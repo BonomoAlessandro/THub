@@ -2,6 +2,12 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## Unveröffentlicht
+
+**Geändert**
+
+- Der Verbrauchsbalken ist besser lesbar: Schrift 13 statt 12 px, die Mini-Balken haben 12 statt 8 Segmente und sind etwas höher.
+
 ## 0.5.0 – 2026-11-27
 
 **Neu**

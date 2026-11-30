@@ -624,7 +624,7 @@ svg.i {
   padding: 0 16px 1px;
   overflow: hidden;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   user-select: none;
@@ -651,20 +651,20 @@ svg.i {
 .usage-sep {
   flex: none;
   width: 1px;
-  height: 12px;
+  height: 13px;
   margin: 0 12px;
   background: var(--border-strong);
 }
 .usage-star {
   display: grid;
   place-items: center;
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
   color: var(--text-faint);
 }
 .usage-star svg.spark {
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
   stroke: currentColor;
   stroke-width: 2.6;
   fill: none;
@@ -683,7 +683,7 @@ svg.i {
 }
 .usage-mini > span {
   width: 5px;
-  height: 8px;
+  height: 9px;
   border-radius: 1.5px;
   background: var(--border-strong);
 }

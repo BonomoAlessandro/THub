@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LIMITS_NOTE,
   NO_DATA_TEXT,
+  SEGMENTS,
   filledSegments,
   fitLevel,
   formatCost,
@@ -39,7 +40,7 @@ function line(items: UsageBarItem[]): string {
         case 'model':
           return `✱${item.name ? ` ${item.name}` : ''}`;
         case 'limit': {
-          const bar = item.segments === undefined ? '' : ` ${'▰'.repeat(item.segments)}${'▱'.repeat(8 - item.segments)}`;
+          const bar = item.segments === undefined ? '' : ` ${'▰'.repeat(item.segments)}${'▱'.repeat(SEGMENTS - item.segments)}`;
           const flags = `${item.warn ? ' [Warnung]' : ''}${item.expired ? ' [gedämpft]' : ''}`;
           return `${item.label}${bar} ${item.percent}${item.reset ? `  ${item.reset}` : ''}${flags}`;
         }
@@ -56,7 +57,7 @@ function line(items: UsageBarItem[]): string {
 describe('Verbrauchsbalken (Ticket 38): Zeile', () => {
   it('zeigt Modell, Session mit Reset, Kosten und Woche mit Reset, wie im Ticket', () => {
     expect(line(usageBarItems(OPUS, LIMITS, NOW))).toBe(
-      '✱ Opus 5.5 │ Session ▰▰▰▱▱▱▱▱ 38 %  Reset 15:40 │ API $4.12 │ Woche ▰▰▱▱▱▱▱▱ 21 %  Reset Mo 09:00',
+      '✱ Opus 5.5 │ Session ▰▰▰▰▰▱▱▱▱▱▱▱ 38 %  Reset 15:40 │ API $4.12 │ Woche ▰▰▰▱▱▱▱▱▱▱▱▱ 21 %  Reset Mo 09:00',
     );
   });
 
@@ -80,16 +81,16 @@ describe('Verbrauchsbalken (Ticket 38): Zeile', () => {
     });
   });
 
-  describe('Mini-Balken mit 8 Segmenten', () => {
+  describe('Mini-Balken mit 12 Segmenten', () => {
     it.each([
       [0, 0],
       [0.4, 1],
-      [21, 2],
-      [38, 3],
-      [50, 4],
-      [90, 7],
-      [99.6, 7],
-      [100, 8],
+      [21, 3],
+      [38, 5],
+      [50, 6],
+      [90, 11],
+      [99.6, 11],
+      [100, 12],
     ])('%s %% füllt %s Segmente', (percent, filled) => {
       expect(filledSegments(percent)).toBe(filled);
     });
@@ -97,9 +98,9 @@ describe('Verbrauchsbalken (Ticket 38): Zeile', () => {
     it('ab 90 % ist das Limit hervorgehoben', () => {
       const items = usageBarItems(OPUS, { ...LIMITS, session: { usedPercent: 90, resetsAt: at(27, 15, 40) } }, NOW);
 
-      expect(line(items)).toContain('Session ▰▰▰▰▰▰▰▱ 90 %  Reset 15:40 [Warnung]');
+      expect(line(items)).toContain('Session ▰▰▰▰▰▰▰▰▰▰▰▱ 90 %  Reset 15:40 [Warnung]');
       expect(line(usageBarItems(OPUS, { ...LIMITS, week: { usedPercent: 100 } }, NOW))).toContain(
-        'Woche ▰▰▰▰▰▰▰▰ 100 % [Warnung]',
+        'Woche ▰▰▰▰▰▰▰▰▰▰▰▰ 100 % [Warnung]',
       );
       expect(line(usageBarItems(OPUS, { ...LIMITS, session: { usedPercent: 89.4 } }, NOW))).not.toContain('[Warnung]');
     });
@@ -107,7 +108,7 @@ describe('Verbrauchsbalken (Ticket 38): Zeile', () => {
     it('nach dem Reset 0 %, gedämpft und ohne Reset, nicht hervorgehoben', () => {
       const expired = { ...LIMITS, session: { usedPercent: 97, resetsAt: at(27, 13, 0) } };
 
-      expect(line(usageBarItems(OPUS, expired, NOW))).toContain('Session ▱▱▱▱▱▱▱▱ 0 % [gedämpft]');
+      expect(line(usageBarItems(OPUS, expired, NOW))).toContain('Session ▱▱▱▱▱▱▱▱▱▱▱▱ 0 % [gedämpft]');
     });
   });
 
@@ -122,7 +123,7 @@ describe('Verbrauchsbalken (Ticket 38): Zeile', () => {
   describe('schmales Fenster', () => {
     it('zuerst entfallen die Resets, dann die Mini-Balken, zuletzt die Kosten; Modell und Prozente bleiben', () => {
       expect([1, 2, 3].map((level) => line(usageBarItems(OPUS, LIMITS, NOW, level as 1 | 2 | 3)))).toEqual([
-        '✱ Opus 5.5 │ Session ▰▰▰▱▱▱▱▱ 38 % │ API $4.12 │ Woche ▰▰▱▱▱▱▱▱ 21 %',
+        '✱ Opus 5.5 │ Session ▰▰▰▰▰▱▱▱▱▱▱▱ 38 % │ API $4.12 │ Woche ▰▰▰▱▱▱▱▱▱▱▱▱ 21 %',
         '✱ Opus 5.5 │ Session 38 % │ API $4.12 │ Woche 21 %',
         '✱ Opus 5.5 │ Session 38 % │ Woche 21 %',
       ]);
@@ -152,7 +153,7 @@ describe('Verbrauchsbalken (Ticket 38): Zeile', () => {
 
     it('ein Claude-Tab ohne eigene Meldung (frisch gestartet, pausiert): die Limits, aber weder Modell noch Kosten', () => {
       expect(line(usageBarItems(undefined, LIMITS, NOW))).toBe(
-        '✱ │ Session ▰▰▰▱▱▱▱▱ 38 %  Reset 15:40 │ Woche ▰▰▱▱▱▱▱▱ 21 %  Reset Mo 09:00',
+        '✱ │ Session ▰▰▰▰▰▱▱▱▱▱▱▱ 38 %  Reset 15:40 │ Woche ▰▰▰▱▱▱▱▱▱▱▱▱ 21 %  Reset Mo 09:00',
       );
     });
   });

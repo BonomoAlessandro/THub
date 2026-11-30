@@ -200,11 +200,11 @@ Braucht Claude für den nächsten Schritt eine Entscheidung, Antwort oder Handlu
 Zeigt das Fenster einen Claude-Tab, steht ganz unten eine Zeile mit dem Modell, dem Verbrauch deines Abos und den Kosten der Session:
 
 ```
-✱ Opus 5.5 │ Session ▰▰▰▱▱▱▱▱ 38 %  Reset 15:40 │ API $4.12 │ Woche ▰▰▱▱▱▱▱▱ 21 %  Reset Mo 09:00
+✱ Opus 5.5 │ Session ▰▰▰▰▰▱▱▱▱▱▱▱ 38 %  Reset 15:40 │ API $4.12 │ Woche ▰▰▰▱▱▱▱▱▱▱▱▱ 21 %  Reset Mo 09:00
 ```
 
 - **Modell:** der Anzeigename des Modells, das im angezeigten Tab läuft.
-- **Session:** wie viel deines 5-Stunden-Fensters verbraucht ist, mit Mini-Balken aus 8 Segmenten, und wann es zurückgesetzt wird.
+- **Session:** wie viel deines 5-Stunden-Fensters verbraucht ist, mit Mini-Balken aus 12 Segmenten, und wann es zurückgesetzt wird.
 - **API:** was die Session zum Listenpreis der API gekostet hätte, so wie Claude Code es berechnet. Nach einem Fortsetzen zählt Claude die früheren Kosten der Session mit; nach `/clear` beginnt eine neue Session bei $0.00.
 - **Woche:** dein Wochenlimit, ebenso mit Mini-Balken und Reset.
 - Ein Reset am selben Tag steht als Uhrzeit da („Reset 15:40“), an einem anderen Tag mit Wochentag („Reset Mo 09:00“), ab einer Woche mit Datum. Ab 90 % ist ein Limit orange hervorgehoben. Ist ein Reset vorbei, zeigt der Balken das Limit gedämpft mit 0 %, bis Claude einen neuen Stand meldet.

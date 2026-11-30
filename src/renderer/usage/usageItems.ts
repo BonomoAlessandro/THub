@@ -5,7 +5,7 @@ import { shownLimit } from '../../shared/usage';
 import type { AccountLimits, TabUsage, UsageExtraLimit, UsageLimit } from '../../shared/types';
 
 /** Segmente eines Mini-Balkens. */
-export const SEGMENTS = 8;
+export const SEGMENTS = 12;
 /** Ab diesem Verbrauch ist ein Limit hervorgehoben (Farbe für Warnungen). */
 export const WARN_PERCENT = 90;
 /** Text ohne Angaben, gedämpft. */
@@ -84,8 +84,8 @@ function limitItem(label: 'Session' | 'Woche', limit: UsageLimit, now: number, l
 }
 
 /**
- * Gefüllte Segmente eines Mini-Balkens mit 8 Segmenten: gerundet, aber mit Verbrauch über 0 % mindestens eines und unter
- * 100 % höchstens sieben, damit „etwas“ und „alles“ zu unterscheiden bleiben.
+ * Gefüllte Segmente eines Mini-Balkens mit 12 Segmenten: gerundet, aber mit Verbrauch über 0 % mindestens eines und unter
+ * 100 % höchstens elf, damit „etwas“ und „alles“ zu unterscheiden bleiben.
  */
 export function filledSegments(percent: number): number {
   if (!(percent > 0)) return 0;

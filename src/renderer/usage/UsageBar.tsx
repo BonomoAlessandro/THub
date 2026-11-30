@@ -129,7 +129,7 @@ function UsageItem({ item }: { item: UsageBarItem }) {
   }
 }
 
-/** Mini-Balken mit 8 Segmenten; die gefüllten in der Farbe des Werts. */
+/** Mini-Balken mit 12 Segmenten; die gefüllten in der Farbe des Werts. */
 function MiniBar({ filled }: { filled: number }) {
   return (
     <span className="usage-mini" aria-hidden="true">
