@@ -61,6 +61,24 @@ const CASES: Record<string, Record<Flavor, string>> = {
   },
 };
 
+/**
+ * Wie Claude (commander) die Argumente liest, soweit es hier zählt (Ticket 42): `--mcp-config` nimmt beliebig viele
+ * Werte bis zur nächsten Option, mit `=` genau einen; `--settings`, `--session-id`, `-n` und `--model` je einen; was
+ * übrig bleibt, ist der Prompt. So zeigt ein Test, dass ein Prompt hinter der ergänzten Option als Prompt ankommt.
+ */
+function readAsClaude(argv: string[]): { mcpConfigs: string[]; prompts: string[] } {
+  const mcpConfigs: string[] = [];
+  const prompts: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg.startsWith('--mcp-config=')) mcpConfigs.push(arg.slice('--mcp-config='.length));
+    else if (arg === '--mcp-config') while (i + 1 < argv.length && !argv[i + 1].startsWith('-')) mcpConfigs.push(argv[++i]);
+    else if (['--settings', '--session-id', '-n', '--model'].includes(arg)) i++;
+    else if (!arg.startsWith('-')) prompts.push(arg);
+  }
+  return { mcpConfigs, prompts };
+}
+
 function flavorOf(id: ShellId): Flavor {
   return id === 'cmd' ? 'cmd' : id === 'gitbash' ? 'bash' : 'ps';
 }
@@ -121,7 +139,7 @@ export function shellSuite(id: ShellId): void {
       ws = createWorkspace(id);
       ws.root = realpathSync.native(ws.root);
       configureStub(ws);
-      hub = new FakeTHub({ tabName: TAB_NAME, sessionId: NEW_ID, hookFile: ws.hookFile });
+      hub = new FakeTHub({ tabName: TAB_NAME, sessionId: NEW_ID, hookFile: ws.hookFile, mcpConfig: ws.mcpConfig });
       await hub.start();
     });
 
@@ -228,7 +246,7 @@ export function shellSuite(id: ShellId): void {
           expect(viaDirect.records).toHaveLength(1);
           const w = viaWrapper.records[0];
           const d = viaDirect.records[0];
-          const added = ['--settings', ws.hookFile, '--session-id', NEW_ID, '-n', TAB_NAME];
+          const added = [`--mcp-config=${ws.mcpConfig}`, '--settings', ws.hookFile, '--session-id', NEW_ID, '-n', TAB_NAME];
           expect(w.argv.slice(0, added.length)).toEqual(added);
           expect(w.argv.slice(added.length)).toEqual(d.argv);
           expect(w.argvCrt2008.slice(added.length)).toEqual(d.argvCrt2008);
@@ -247,29 +265,72 @@ export function shellSuite(id: ShellId): void {
         });
 
         const cases: [string, string, string, string | null, string[]][] = [
-          // Name, getippt, Fall, angegebene Kennung, erwartete argv
-          ['neu', 'claude', 'new', null, ['--settings', '@hook', '--session-id', NEW_ID, '-n', TAB_NAME]],
-          ['--resume x', 'claude --resume x', 'withId', 'x', ['--settings', '@hook', '--resume', 'x']],
-          ['-r x', 'claude -r x', 'withId', 'x', ['--settings', '@hook', '-r', 'x']],
-          ['--session-id', `claude --session-id ${NEW_ID.replace(/1/g, '9')}`, 'withId', NEW_ID.replace(/1/g, '9'), ['--settings', '@hook', '--session-id', NEW_ID.replace(/1/g, '9')]],
-          ['-c', 'claude -c', 'withoutId', null, ['--settings', '@hook', '-c']],
-          ['--resume ohne Wert', 'claude --resume', 'withoutId', null, ['--settings', '@hook', '--resume']],
-          ['--resume vor Option', 'claude --resume --verbose', 'withoutId', null, ['--settings', '@hook', '--resume', '--verbose']],
-          ['-n eigener', 'claude -n eigener', 'new', null, ['--settings', '@hook', '--session-id', NEW_ID, '-n', 'eigener']],
-          ['--name=eigener', 'claude --name=eigener', 'new', null, ['--settings', '@hook', '--session-id', NEW_ID, '--name=eigener']],
-          ['eigenes --settings', 'claude --settings eigene.json', 'new', null, ['--session-id', NEW_ID, '-n', TAB_NAME, '--settings', 'eigene.json']],
-          ['--resume x mit eigenem --settings', 'claude --resume x --settings eigene.json', 'withId', 'x', ['--resume', 'x', '--settings', 'eigene.json']],
-          ['Optionswert sieht aus wie Unterbefehl', 'claude --model mcp', 'new', null, ['--settings', '@hook', '--session-id', NEW_ID, '-n', TAB_NAME, '--model', 'mcp']],
+          // Name, getippt, Fall, angegebene Kennung, erwartete argv; @mcp ist `--mcp-config=<Pfad>` (Ticket 42)
+          ['neu', 'claude', 'new', null, ['@mcp', '--settings', '@hook', '--session-id', NEW_ID, '-n', TAB_NAME]],
+          ['--resume x', 'claude --resume x', 'withId', 'x', ['@mcp', '--settings', '@hook', '--resume', 'x']],
+          ['-r x', 'claude -r x', 'withId', 'x', ['@mcp', '--settings', '@hook', '-r', 'x']],
+          ['--session-id', `claude --session-id ${NEW_ID.replace(/1/g, '9')}`, 'withId', NEW_ID.replace(/1/g, '9'), ['@mcp', '--settings', '@hook', '--session-id', NEW_ID.replace(/1/g, '9')]],
+          ['-c', 'claude -c', 'withoutId', null, ['@mcp', '--settings', '@hook', '-c']],
+          ['--resume ohne Wert', 'claude --resume', 'withoutId', null, ['@mcp', '--settings', '@hook', '--resume']],
+          ['--resume vor Option', 'claude --resume --verbose', 'withoutId', null, ['@mcp', '--settings', '@hook', '--resume', '--verbose']],
+          ['-n eigener', 'claude -n eigener', 'new', null, ['@mcp', '--settings', '@hook', '--session-id', NEW_ID, '-n', 'eigener']],
+          ['--name=eigener', 'claude --name=eigener', 'new', null, ['@mcp', '--settings', '@hook', '--session-id', NEW_ID, '--name=eigener']],
+          ['eigenes --settings', 'claude --settings eigene.json', 'new', null, ['@mcp', '--session-id', NEW_ID, '-n', TAB_NAME, '--settings', 'eigene.json']],
+          ['--resume x mit eigenem --settings', 'claude --resume x --settings eigene.json', 'withId', 'x', ['@mcp', '--resume', 'x', '--settings', 'eigene.json']],
+          ['Optionswert sieht aus wie Unterbefehl', 'claude --model mcp', 'new', null, ['@mcp', '--settings', '@hook', '--session-id', NEW_ID, '-n', TAB_NAME, '--model', 'mcp']],
+          ['Prompt als erstes Argument', 'claude "Erkläre X"', 'new', null, ['@mcp', '--settings', '@hook', '--session-id', NEW_ID, '-n', TAB_NAME, 'Erkläre X']],
+          ['eigenes --settings und Prompt', 'claude --settings eigene.json "Erkläre X"', 'new', null, ['@mcp', '--session-id', NEW_ID, '-n', TAB_NAME, '--settings', 'eigene.json', 'Erkläre X']],
+          ['eigenes --mcp-config', 'claude --mcp-config eigene-mcp.json', 'new', null, ['@mcp', '--settings', '@hook', '--session-id', NEW_ID, '-n', TAB_NAME, '--mcp-config', 'eigene-mcp.json']],
+          ['eigenes --mcp-config= und Prompt', 'claude --mcp-config=eigene-mcp.json "Erkläre X"', 'new', null, ['@mcp', '--settings', '@hook', '--session-id', NEW_ID, '-n', TAB_NAME, '--mcp-config=eigene-mcp.json', 'Erkläre X']],
+          ['Fortsetzen mit Prompt', 'claude --resume x "Weiter"', 'withId', 'x', ['@mcp', '--settings', '@hook', '--resume', 'x', 'Weiter']],
         ];
+
+        const expand = (argv: string[]) => argv.map((x) => (x === '@hook' ? ws.hookFile : x === '@mcp' ? `--mcp-config=${ws.mcpConfig}` : x));
 
         it.each(cases)('%s', async (_name, line, fall, givenId, expected) => {
           const r = await call(s, line);
           expect(r.records).toHaveLength(1);
-          expect(r.records[0].argv).toEqual(expected.map((x) => (x === '@hook' ? ws.hookFile : x)));
+          expect(r.records[0].argv).toEqual(expand(expected));
           const launch = r.requests.find((x) => x.path === '/claude/launch');
           expect(launch?.body).toEqual({ tabId: TAB_ID, case: fall, sessionId: givenId, cwd: expect.any(String) });
           expect(launch!.body.cwd.toLowerCase()).toBe(ws.root.toLowerCase());
           for (const req of r.requests) expect(req.token).toBe(hub.token);
+        });
+      });
+
+      describe(`Aufgaben-Werkzeuge: --mcp-config (claude.${variant}, Ticket 42)`, () => {
+        let s: ShellSession;
+        beforeAll(async () => {
+          s = await start({ variant });
+        });
+
+        it('ein Prompt als erstes Argument kommt als Prompt an, nicht als Wert von --mcp-config', async () => {
+          const plain = await call(s, 'claude "Erkläre X"');
+          const withSettings = await call(s, 'claude --settings eigene.json "Erkläre X"');
+
+          for (const r of [plain, withSettings]) {
+            expect(readAsClaude(r.records[0].argv)).toEqual({ mcpConfigs: [ws.mcpConfig], prompts: ['Erkläre X'] });
+          }
+        });
+
+        it('neben einem eigenen --mcp-config nimmt Claude beide; der des Nutzers steht hinten und gilt bei gleichem Namen', async () => {
+          const r = await call(s, 'claude --mcp-config eigene-mcp.json');
+
+          expect(readAsClaude(r.records[0].argv)).toEqual({ mcpConfigs: [ws.mcpConfig, 'eigene-mcp.json'], prompts: [] });
+        });
+
+        it('nennt /claude/launch keinen Pfad (verwaltete managed-mcp.json), ergänzt er kein --mcp-config', async () => {
+          const { mcpConfig: _mcp, ...withoutMcp } = hub.launchResponse;
+          const saved = hub.launchResponse;
+          hub.launchResponse = withoutMcp;
+          try {
+            const r = await call(s, 'claude "Erkläre X"');
+            expect(r.records[0].argv).toEqual(['--settings', ws.hookFile, '--session-id', NEW_ID, '-n', TAB_NAME, 'Erkläre X']);
+            const resumed = await call(s, 'claude --resume x');
+            expect(resumed.records[0].argv).toEqual(['--settings', ws.hookFile, '--resume', 'x']);
+          } finally {
+            hub.launchResponse = saved;
+          }
         });
       });
 
@@ -606,7 +667,7 @@ export function shellSuite(id: ShellId): void {
     });
 
     describe('Startbefehl', () => {
-      it('"Starter mit --resume x" erreicht claude mit --settings, genau einmal', async () => {
+      it('"Starter mit --resume x" erreicht claude mit --mcp-config und --settings, genau einmal', async () => {
         clearStubRecords(ws);
         hub.clear();
         const s = await start({ startCommand: def.startCommand('--resume x') });
@@ -616,7 +677,7 @@ export function shellSuite(id: ShellId): void {
         await sleep(500);
         const records = readStubRecords(ws);
         expect(records).toHaveLength(1);
-        expect(records[0].argv).toEqual(['--settings', ws.hookFile, '--resume', 'x']);
+        expect(records[0].argv).toEqual([`--mcp-config=${ws.mcpConfig}`, '--settings', ws.hookFile, '--resume', 'x']);
         expect(hub.paths()).toEqual(['/claude/launch', '/claude/started', '/claude/exit']);
         expect(hub.requests[0].body.case).toBe('withId');
         expect(records[0].env.THUB_TAB_ID).toBe(TAB_ID);
@@ -627,7 +688,7 @@ export function shellSuite(id: ShellId): void {
         expect(records[0].env.THUB_STARTER).toBe(ws.starter);
       });
 
-      it('Fortsetzen: der Startbefehl des Kerns erreicht claude über den Starter mit --settings und --resume <Kennung>', async () => {
+      it('Fortsetzen: der Startbefehl des Kerns erreicht claude über den Starter mit --mcp-config, --settings und --resume <Kennung>', async () => {
         clearStubRecords(ws);
         hub.clear();
         const s = await start({ startCommand: resumeCommand(def.integration, RESUME_ID) });
@@ -636,7 +697,7 @@ export function shellSuite(id: ShellId): void {
         await sleep(500);
 
         const records = readStubRecords(ws);
-        expect(records.map((r) => r.argv)).toEqual([['--settings', ws.hookFile, '--resume', RESUME_ID]]);
+        expect(records.map((r) => r.argv)).toEqual([[`--mcp-config=${ws.mcpConfig}`, '--settings', ws.hookFile, '--resume', RESUME_ID]]);
         expect(records[0].env.THUB_STARTER).toBe(ws.starter);
         expect(records[0].env.THUB_START_CMD).toBeUndefined();
         expect(hub.paths()).toEqual(['/claude/launch', '/claude/started', '/claude/exit']);
@@ -712,14 +773,23 @@ export function shellSuite(id: ShellId): void {
           const link = await core.waitForClaudeLink((l) => l !== undefined);
           await core.waitForVisible(/STUB-WAITING/);
 
-          // claude bekommt die Hook-Datei dieses Starts, die Kennung des Kerns und den Tab-Namen mit Umlauten.
+          // claude bekommt die MCP-Konfiguration und die Hook-Datei dieses Starts, die Kennung des Kerns und den Tab-Namen
+          // mit Umlauten.
           const records = readStubRecords(ws);
           expect(records).toHaveLength(1);
           const argv = records[0].argv;
-          expect(argv).toEqual(['--settings', core.localApi.hookFile, '--session-id', expect.stringMatching(UUID), '-n', TAB_NAME]);
+          expect(argv).toEqual([
+            `--mcp-config=${core.localApi.mcpConfig}`,
+            '--settings',
+            core.localApi.hookFile,
+            '--session-id',
+            expect.stringMatching(UUID),
+            '-n',
+            TAB_NAME,
+          ]);
           expect(records[0].env.THUB_TAB_ID).toBe(core.tabId);
           // Während claude läuft, ist der Tab ein unbestätigter Claude-Tab mit genau dieser Kennung.
-          expect(link).toEqual(unconfirmed(argv[3]));
+          expect(link).toEqual(unconfirmed(argv[4]));
 
           // Ctrl+C beendet claude; die Ende-Meldung macht den Tab wieder zum normalen Terminal.
           const atCtrlC = core.output.length;
@@ -735,7 +805,7 @@ export function shellSuite(id: ShellId): void {
         }
       });
 
-      it('claude --resume <Kennung>: Claude-Tab mit dieser Kennung, nur --settings ergänzt', async (ctx) => {
+      it('claude --resume <Kennung>: Claude-Tab mit dieser Kennung, nur --mcp-config und --settings ergänzt', async (ctx) => {
         ctx.skip(!policy.starterAllowed(), 'Eine Gruppenrichtlinie blockiert den Starter auf diesem Rechner');
         const core = exeCore ?? (await startTHub('exe'));
         const id = '0f54d6f0-5e3c-45e6-aabf-d76021219bad';
@@ -744,7 +814,9 @@ export function shellSuite(id: ShellId): void {
 
         expect(await core.run(`claude --resume ${id}`)).toBe(0);
 
-        expect(readStubRecords(ws).map((r) => r.argv)).toEqual([['--settings', core.localApi.hookFile, '--resume', id]]);
+        expect(readStubRecords(ws).map((r) => r.argv)).toEqual([
+          [`--mcp-config=${core.localApi.mcpConfig}`, '--settings', core.localApi.hookFile, '--resume', id],
+        ]);
         expect(core.claudeLinks.slice(before)).toEqual([unconfirmed(id), undefined]);
         expect(core.claudeLink()).toBeUndefined();
       });
@@ -761,8 +833,16 @@ export function shellSuite(id: ShellId): void {
           const records = readStubRecords(ws);
           expect(records).toHaveLength(1);
           const argv = records[0].argv;
-          expect(argv).toEqual(['--settings', core.localApi.hookFile, '--session-id', expect.stringMatching(UUID), '-n', TAB_NAME]);
-          expect(core.claudeLinks).toEqual([unconfirmed(argv[3]), undefined]);
+          expect(argv).toEqual([
+            `--mcp-config=${core.localApi.mcpConfig}`,
+            '--settings',
+            core.localApi.hookFile,
+            '--session-id',
+            expect.stringMatching(UUID),
+            '-n',
+            TAB_NAME,
+          ]);
+          expect(core.claudeLinks).toEqual([unconfirmed(argv[4]), undefined]);
         } finally {
           configureStub(ws);
         }
@@ -839,7 +919,7 @@ export function shellSuite(id: ShellId): void {
           throw new Error(`claude wurde nicht aufgerufen in ${def.id}. Ausgabe:\n${visibleText(core.output).slice(-3000)}`);
         };
 
-        it('Shell im Ordner der Session, claude bekommt --settings und --resume <Kennung>; das Ende macht den Tab normal', async (ctx) => {
+        it('Shell im Ordner der Session, claude bekommt --mcp-config, --settings und --resume <Kennung>; das Ende macht den Tab normal', async (ctx) => {
           ctx.skip(!policy.starterAllowed(), 'Eine Gruppenrichtlinie blockiert den Starter auf diesem Rechner');
           const { core, notices } = await restartWithClaudeTab();
 
@@ -847,7 +927,9 @@ export function shellSuite(id: ShellId): void {
           await core.waitForClaudeLink((l) => l === undefined);
 
           expect(core.orders).toMatchObject([{ cwd: project, startCommand: resumeCommand(def.integration, RESUME_ID) }]);
-          expect(records.map((r) => r.argv)).toEqual([['--settings', core.localApi.hookFile, '--resume', RESUME_ID]]);
+          expect(records.map((r) => r.argv)).toEqual([
+            [`--mcp-config=${core.localApi.mcpConfig}`, '--settings', core.localApi.hookFile, '--resume', RESUME_ID],
+          ]);
           // claude setzt die Session im aktuellen Ordner fort: Das muss der Ordner der Session sein.
           expect(records[0].cwd.toLowerCase()).toBe(project.toLowerCase());
           expect(records[0].env.THUB_TAB_ID).toBe('claude-tab');

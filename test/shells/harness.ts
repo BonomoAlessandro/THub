@@ -60,6 +60,8 @@ export interface Workspace {
   stubCmdDir: string;
   home: string;
   hookFile: string;
+  /** MCP-Konfiguration, wie sie /claude/launch nennt (Ticket 42); liegt neben der Hook-Datei, im Ordner mit Leerzeichen. */
+  mcpConfig: string;
   stubOut: string;
   stubConfig: string;
   mark: string;
@@ -89,6 +91,8 @@ export function createWorkspace(shell: ShellId): Workspace {
   mkdirSync(hookDir);
   const hookFile = path.join(hookDir, 'thub-hooks.json');
   writeFileSync(hookFile, '{}');
+  const mcpConfig = path.join(hookDir, 'claude-mcp.json');
+  writeFileSync(mcpConfig, '{}');
 
   return {
     root,
@@ -98,6 +102,7 @@ export function createWorkspace(shell: ShellId): Workspace {
     stubCmdDir,
     home,
     hookFile,
+    mcpConfig,
     stubOut: path.join(root, 'stub-out.jsonl'),
     stubConfig: path.join(root, 'stub-config.txt'),
     mark: path.join(root, 'mark.txt'),
@@ -177,6 +182,8 @@ export interface LaunchResponse {
   tabName: string;
   sessionId: string;
   hookFile: string;
+  /** Fehlt, wenn THub keine MCP-Konfiguration nennt (verwaltete managed-mcp.json, Ticket 42). */
+  mcpConfig?: string;
 }
 
 export class FakeTHub {
