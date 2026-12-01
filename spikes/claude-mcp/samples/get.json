@@ -1,0 +1,21 @@
+{
+  "anfrage": {
+    "methode": "GET",
+    "pfad": "/mcp",
+    "kopfzeilen": {
+      "accept": "text/event-stream",
+      "accept-encoding": "identity",
+      "user-agent": "claude-code/2.1.333 (cli)",
+      "mcp-protocol-version": "2025-11-25",
+      "x-spike-tab": "<tab-id>",
+      "x-spike-token": "<token>",
+      "connection": "keep-alive",
+      "host": "127.0.0.1:<PORT>"
+    },
+    "inhalt": null
+  },
+  "antwort": {
+    "status": 405,
+    "body": null
+  }
+}

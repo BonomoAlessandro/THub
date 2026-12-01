@@ -1,0 +1,54 @@
+{
+  "anfrage": {
+    "methode": "POST",
+    "pfad": "/mcp",
+    "kopfzeilen": {
+      "accept": "application/json, text/event-stream",
+      "accept-encoding": "identity",
+      "content-type": "application/json",
+      "user-agent": "claude-code/2.1.333 (cli)",
+      "mcp-protocol-version": "2025-11-25",
+      "x-spike-tab": "<tab-id>",
+      "x-spike-token": "<token>",
+      "connection": "keep-alive",
+      "host": "127.0.0.1:<PORT>",
+      "content-length": "46"
+    },
+    "inhalt": {
+      "method": "tools/list",
+      "jsonrpc": "2.0",
+      "id": 1
+    }
+  },
+  "antwort": {
+    "status": 200,
+    "body": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "tools": [
+          {
+            "name": "aufgabe_erfassen",
+            "description": "Legt eine Aufgabe für den Nutzer in THub an. Termin als JJJJ-MM-TT oder JJJJ-MM-TTTHH:MM in lokaler Zeit.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "titel": {
+                  "type": "string",
+                  "description": "Kurzer Titel der Aufgabe"
+                },
+                "termin": {
+                  "type": "string",
+                  "description": "Wann der Nutzer daran denken will: JJJJ-MM-TT oder JJJJ-MM-TTTHH:MM"
+                }
+              },
+              "required": [
+                "titel"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

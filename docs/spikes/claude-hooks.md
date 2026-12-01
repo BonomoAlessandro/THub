@@ -4,7 +4,9 @@ Stand: 2026-11-19 · Claude Code 2.1.328 · Windows 11 · Spike-Code unter `spik
 
 Nachtrag 2026-11-27 (Ticket 37): Hook-Ereignisse zu Agenten, gemessen mit Claude Code 2.1.332, im Abschnitt [Agenten (Ticket 37)](#agenten-ticket-37).
 
-Nachtrag 2026-11-27 (Ticket 38): die Statuszeile (`statusLine`) für den Verbrauchsbalken, gemessen mit Claude Code 2.1.332, im Abschnitt [Statuszeile (Ticket 38)](#statuszeile-ticket-38) am Ende.
+Nachtrag 2026-11-27 (Ticket 38): die Statuszeile (`statusLine`) für den Verbrauchsbalken, gemessen mit Claude Code 2.1.332, im Abschnitt [Statuszeile (Ticket 38)](#statuszeile-ticket-38).
+
+Nachtrag 2026-12-01 (Ticket 41): die Aufgaben-Werkzeuge über einen MCP-Server, gemessen mit Claude Code 2.1.333, im Abschnitt [MCP-Werkzeuge (Ticket 41)](#mcp-werkzeuge-ticket-41) am Ende.
 
 Dieser Spike prüft mit dem installierten Claude Code, ob die Annahmen der Spezifikation (`docs/specs/termhub-v2.md`, Abschnitte „Shell-Integration“ Punkt 2, „Hook-Empfänger und lokale Schnittstelle“, „Claude-Status: Zustandsautomat pro Tab“ und „Weitere Hinweise“) stimmen. Am Ende stehen konkrete Korrekturen für die Spezifikation.
 
@@ -598,3 +600,113 @@ Nach einer Antwort in einer fortgesetzten Session (`fortsetzen bash`), gekürzt;
 - Ohne Git Bash führt Claude den Befehl mit PowerShell aus. Das liess sich am Rechner der Messung nicht in Claude selbst prüfen (Git Bash ist installiert, und `shell` fällt weg); geprüft ist die Zeichenkette in Windows PowerShell und PowerShell 7, aufgerufen wie Claude es tut.
 - Ein Konto mit API-Schlüssel statt Abo ist nur ohne Verbindung zur API geprüft. Ein Gateway mit Ausgabenlimit (`spend_limit`) ist nicht geprüft.
 - `disableAllHooks`, verwaltete Einstellungen mit eigener Statuszeile (`policySettings` gehen vor `--settings`) und `subagentStatusLine` sind nicht gemessen.
+
+## MCP-Werkzeuge (Ticket 41)
+
+Stand: 2026-12-01 · Claude Code 2.1.333 · Windows 11 · Skript `spikes/claude-mcp/mcp.mjs`, Abläufe aller Läufe in `spikes/claude-mcp/befunde-mcp.json`, redigierte Mitschnitte in `spikes/claude-mcp/samples/` (`server-discover`, `initialize`, `notifications-initialized`, `get`, `tools-list`, `tools-call`, `hooks-werkzeug`).
+
+Frage aus Ticket 41: Funktioniert der geplante Weg für die Aufgaben-Werkzeuge mit dem installierten Claude Code? Der Weg: ein MCP-Server über HTTP auf der lokalen Schnittstelle, eingebunden mit `--mcp-config=<Pfad>`, freigegeben mit `permissions.allow: ["mcp__thub"]` aus `--settings`, die Anleitung in `instructions`.
+
+### Kurzfassung
+
+**Der Plan gilt.** Von den Rückfallebenen greift nur eine: Claude lädt die Werkzeuge verzögert, deshalb nennt die Anleitung ihre Namen. Neu für Ticket 42 sind zwei Dinge: Claude fragt vor `initialize` mit `server/discover` an, und neben einer verwalteten `managed-mcp.json` bricht Claude mit `--mcp-config` beim Start ab.
+
+1. **Ersetzung:** Claude setzt `${SPIKE_TOKEN}` und `${SPIKE_TAB_ID}` in den Kopfzeilen einer Datei aus `--mcp-config` aus der Umgebung ein, in jedem Lauf. Ebenso `${SPIKE_PORT}` in der Adresse und `${NAME:-vorgabe}` (ergibt `vorgabe`).
+   - `$SPIKE_TOKEN` ohne Klammern bleibt stehen.
+   - Eine fehlende Variable geht wörtlich mit (`X-Spike-Fehlt: ${SPIKE_FEHLT}`); der Server verbindet sich trotzdem, nur das Debug-Log warnt („--mcp-config: 1 entry warning(s): mcpServers.fehlt: Missing environment variables: SPIKE_FEHLT“).
+   - Das Token kam trotz „TOKEN“ im Namen an. Laut Dokumentation liest Claude in Adresse und Kopfzeilen nur bestimmte Namen von Zugangsdaten leer (etwa `ANTHROPIC_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK`, `NPM_TOKEN`); andere Namen werden ersetzt.
+2. **Form der Option:** Claude nimmt `--mcp-config=<Pfad>` mit `=` an, auch mit einem Prompt dahinter.
+   - `--mcp-config=<Pfad> "Sag nur OK."` startet normal: Der Prompt kommt als Prompt an (`UserPromptSubmit`, im Lauf vom Hook gesperrt, nichts ging an die API), und der Server ist verbunden.
+   - Ohne `=` liest Claude den Prompt als zweite Konfiguration und endet nach 1,5 s mit Exit-Code 1, ohne Session:
+
+     ```
+     Error: Invalid MCP configuration:
+     MCP config file not found: <Arbeitsordner>\Sag nur OK.
+     "Sag nur OK." was read as a value of --mcp-config, not as a prompt · put a prompt before --mcp-config or after --
+     ```
+3. **Freigabe des Servers:** Claude verbindet sich ohne Rückfrage mit dem Server aus `--mcp-config`, 0,3 bis 0,5 s nach `SessionStart`. `/mcp` zeigt ihn als „✔ thub · 1 tool“ mit „Config location: Dynamically configured“.
+4. **Freigabe der Werkzeuge:** Mit `permissions.allow: ["mcp__thub"]` aus `--settings` ruft Claude `mcp__thub__aufgabe_erfassen` ohne Rückfrage auf: im Modus „auto“ des Nutzers und mit `--permission-mode manual`. Es kam kein `PermissionRequest`; das Debug-Log nennt die Regel („Adding 1 allow rule(s) to destination 'flagSettings': ["mcp__thub"]“).
+   - Gegenprobe ohne die Freigabe (Lauf `kontrolle`, Modus „manual“): Claude fragt sofort („Tool use · thub — Aufgabe Erfassen Tool: (MCP) … Do you want to proceed?“). Die Rückfrage schlägt vor, die Regel `mcp__thub__aufgabe_erfassen` in die lokalen Einstellungen des Projekts zu schreiben. Sie wurde mit Esc abgelehnt.
+5. **Anleitung:** Das Modell sieht `instructions`. Auf „Wie lautet das Kennwort in den Anweisungen des MCP-Servers thub? Antworte nur mit dem Kennwort.“ antwortete Haiku mit dem Kennwort, das nur in `instructions` stand. `/context` führt „MCP server instructions“ als eigene Grösse, auch bei verzögert geladenen Werkzeugen. Laut Dokumentation schneidet Claude `instructions` nach 4096 Zeichen ab.
+6. **Verzögertes Laden:** Ja, bei Haiku 5.5 und beim Standardmodell des Nutzers (Opus 5.5), beides ohne Prompt geprüft. `/context` zeigt „MCP tools (loaded on-demand)“ für alle MCP-Werkzeuge, das Debug-Log „[ToolSearch:optimistic] … ENABLE_TOOL_SEARCH=undefined, result=true“.
+   - Das Modell sieht trotzdem die Namen. Auf „Merk dir, dass ich morgen den Installer testen muss.“ holte Haiku das Schema gezielt mit `ToolSearch` (`select:mcp__thub__aufgabe_erfassen`) und rief das Werkzeug 1,4 s später auf (`titel: "Installer testen"`, `termin: "2026-12-02"`).
+   - Ebenso bei „Bis Montag muss ich noch das Zertifikat erneuern.“ (`termin: "2026-12-07"`).
+   - Die Anleitung nannte die Werkzeuge dabei nicht. Haiku bestätigte beide Male in einer Zeile mit Datum und Wochentag aus der Antwort („… für Mi 02.12.2026 angelegt (Kennung t1, Liste „Allgemein“)“).
+7. **Fortsetzen:** Nach `--resume <Kennung>` mit denselben Angaben ist es dieselbe Session (`SessionStart` mit `resume`). Claude verbindet sich neu (`initialize`, `tools/list`, Token und Tab ersetzt), und `/mcp` zeigt den Server mit 1 Werkzeug.
+8. **Mehrere Konfigurationen:** Claude nimmt zwei `--mcp-config` zusammen, die Server beider Dateien sind verbunden.
+   - Bei gleichem Servernamen gilt die **spätere** Angabe, ohne Warnung und mit nur einer Verbindung (Läufe `zwei` und `zwei-umgekehrt`).
+   - Der Starter ergänzt seine Optionen vorne. Ein eigener Server `thub` des Nutzers ersetzt deshalb den von THub.
+   - Ein Server `thub` aus `.mcp.json` im Projekt (dort freigegeben) unterliegt dem aus `--mcp-config` (Lauf `projekt`).
+9. **Protokoll:**
+   - **Erste Anfrage** ist `server/discover` (Kopfzeilen `MCP-Method: server/discover`, `MCP-Protocol-Version: 2026-07-28`). Auf den JSON-RPC-Fehler `-32601` fällt Claude sofort auf `initialize` mit `protocolVersion: "2025-11-25"` zurück (Debug-Log `protocolEra: "legacy"`).
+   - Danach `notifications/initialized` (202 ohne Inhalt), ein `GET` mit `Accept: text/event-stream` (405 genügt, kein weiterer Versuch) und `tools/list`.
+   - Jede `POST`-Anfrage hat `Accept: application/json, text/event-stream`, ab `initialize` auch `MCP-Protocol-Version: 2025-11-25`, dazu `User-Agent: claude-code/2.1.333 (cli)`. Reine JSON-Antworten genügen.
+   - `tools/call` trägt `_meta` mit `claudecode/toolUseId` und `progressToken`.
+   - Die Werkzeuge heissen im Modell `mcp__thub__<Name>` (Hooks `PreToolUse`/`PostToolUse`, `/mcp` „Full name: mcp__thub__aufgabe_erfassen“).
+   - Eine Session-Kennung (`Mcp-Session-Id`) verlangt Claude nicht.
+10. **Nicht erreichbar:** Der Start verzögert sich nicht: Eingabefeld nach 2,0 s (Port geschlossen) bzw. 1,6 s (Server nimmt an, antwortet nie), wie mit erreichbarem Server (1,3 s). Im Hauptbild steht kein Hinweis; nur `/mcp` zeigt den Zustand.
+    - **Port geschlossen:** Claude versucht es dreimal (nach 0,9, 1,9 und 4,7 s) und meldet in `/mcp` „✘ failed“ mit „Issue: ECONNREFUSED: Unable to connect. Is the computer able to access the url?“.
+    - **Keine Antwort:** `server/discover` läuft nach 5 s ab, `initialize` nach der Verbindungsfrist von 30 s; danach bis zu drei neue Versuche. `/mcp` zeigt „◯ connecting…“ bzw. „reconnecting (3/3)…“. `/exit` ging trotzdem sofort.
+    - **403** (Lauf `varianten`, Token falsch): Claude hält den Server für anmeldepflichtig. `/mcp` zeigt „⚠ needs sign-in“, im Hauptbild steht „⚠ 1 MCP server needs authentication · run /mcp“. Eine OAuth-Erkennung (`/.well-known/…`) versuchte Claude nicht.
+11. **Verwaltete Einstellungen** (nur aus der Dokumentation von Claude Code, `code.claude.com/docs/en/managed-mcp`, `…/settings-reference`, `…/permissions`; auf diesem Rechner nichts angelegt oder geändert):
+    - **`managed-mcp.json`** (unter Windows `C:\Program Files\ClaudeCode\managed-mcp.json`): Sie übernimmt die alleinige Kontrolle. Mit `--mcp-config` endet Claude auf einem Arbeitsplatzrechner beim Start: „You cannot dynamically configure MCP servers when an enterprise MCP config is present“. Mit `--strict-mcp-config` ebenso.
+    - **`allowedMcpServers` / `deniedMcpServers`** gelten auch für Server aus `--mcp-config`.
+      - Ist eine Allowlist gesetzt, braucht ein HTTP-Server einen passenden `serverUrl`-Eintrag (etwa `http://127.0.0.1:*/*`); ein `serverName` zählt nur, wenn die Liste keine `serverUrl`-Einträge hat.
+      - Ein leeres `allowedMcpServers: []` sperrt alle.
+      - Die Denylist geht immer vor.
+      - Ein gesperrter Server fehlt still: kein Hinweis, nicht in `/mcp`, keine Werkzeuge, keine Anleitung.
+      - Ohne `allowManagedMcpServersOnly` kann der Nutzer die Allowlist in seinen eigenen Einstellungen erweitern.
+    - **`allowManagedPermissionRulesOnly`:** Claude ignoriert `allow`-Regeln aus `--settings`, fragt also vor jedem THub-Werkzeug, ohne „immer erlauben“.
+    - **`managedMcpServers`** mit einem Server namens `thub`: Ein gleichnamiger Server aus `--mcp-config` ersetzt ihn für diesen Lauf und wird gegen die Allowlist geprüft.
+    - **`strictPluginOnlyCustomization`** mit `mcp`: Die Dokumentation sagt nur, dass Server aus `~/.claude.json` und `.mcp.json` nicht mehr laden; zu `--mcp-config` sagt sie nichts.
+
+### Aufbau
+
+- **Wie bei den früheren Messungen:** ein eigener Server auf `127.0.0.1` mit zufälligem Port und eigenem Token. Er beantwortet `POST /mcp` (MCP, zustandslos, JSON) und `POST /hooks/<Ereignis>` und protokolliert jede Anfrage samt Kopfzeilen (Token gekürzt) und Antwort. Das installierte `claude.exe` lief in node-pty in einem Arbeitsordner im Temp-Ordner, ohne die geerbten `CLAUDE*`- und `THUB_*`-Variablen, mit der Konfiguration des Nutzers.
+- **MCP-Server:**
+  - `initialize` mit `instructions` (darin ein Kennwort, das sonst nirgends vorkommt);
+  - `ping`, `tools/list` mit dem Werkzeug `aufgabe_erfassen` (`titel`, optional `termin`), `tools/call` mit einer Antwort, die mit „Jetzt: …“ beginnt;
+  - unbekannte Methoden mit `-32601`, Benachrichtigungen mit 202 ohne Inhalt, `GET` mit 405, ohne gültiges Token 403.
+- **Dateien wie später in THub:**
+  - `claude-mcp.json` mit dem Server `thub` (Typ `http`, feste Adresse `http://127.0.0.1:<Port>/mcp`, Kopfzeilen `X-Spike-Token: ${SPIKE_TOKEN}` und `X-Spike-Tab: ${SPIKE_TAB_ID}`);
+  - die Hook-Datei für `--settings` mit HTTP-Hooks (curl-Hook für `SessionStart`) und `permissions.allow: ["mcp__thub"]`.
+  - Variablen und Kopfzeilen heissen `SPIKE_*` bzw. `X-Spike-*`, damit nichts mit einer laufenden THub verwechselt wird.
+- **Grenzen der Läufe:** Jeder Lauf hatte eine harte Zeitgrenze von 120 s (danach `taskkill /T` auf die eigene Prozess-ID), von aussen zusätzlich `timeout 150`. Der Vertrauensdialog wurde nur für die Arbeitsordner im Temp-Ordner bestätigt.
+- **Kosten:** 4 Prompts mit Haiku (`haupt` 2, `manual` 1, `kontrolle` 1). Prompts in `form-gleich` sperrte der Hook `UserPromptSubmit` (`decision: block`); sie gingen nicht an die API. Das Standardmodell wurde nur ohne Prompt geprüft (`/mcp`, `/context`).
+
+| Lauf | Prompts | Was er prüft |
+|---|---|---|
+| `start` | 0 | Ersetzung, Freigabe des Servers, Protokoll, `/mcp` (Details, Werkzeug), `/context` mit Haiku |
+| `standard` | 0 | dasselbe mit dem Standardmodell des Nutzers (ohne `--model`) |
+| `haupt` | 2 | „Merk dir, dass ich morgen …“ im Modus „auto“; Frage nach dem Kennwort |
+| `manual` | 1 | „Bis Montag muss ich noch …“ mit `--permission-mode manual` |
+| `kontrolle` | 1 | wie `manual`, Hook-Datei ohne `permissions.allow`; Rückfrage mit Esc abgelehnt |
+| `fortsetzen` | 0 | `--resume` der Session aus `haupt` mit denselben Angaben, `/mcp`, `/context` |
+| `form-gleich` | 0 | `--mcp-config=<Pfad> "Prompt"` (Prompt vom Hook gesperrt) |
+| `form-ohne` | 0 | `--mcp-config <Pfad> "Prompt"` ohne `=` |
+| `zwei`, `zwei-umgekehrt` | 0 | `--mcp-config` von THub und vom Nutzer, beide mit einem Server `thub`, in beiden Reihenfolgen |
+| `varianten` | 0 | `${…}` in der Adresse, fehlende Variable, `${NAME:-vorgabe}`, `$NAME` ohne Klammern |
+| `projekt` | 0 | `.mcp.json` mit einem Server `thub` im Arbeitsordner neben `--mcp-config` |
+| `aus`, `haengt` | 0 | Server nicht erreichbar: Port geschlossen bzw. keine Antwort |
+
+Reproduzieren: `npm ci` im Wurzelordner, dann im Wurzelordner zum Beispiel `node spikes/claude-mcp/mcp.mjs start` (Lauf nach Wahl) und danach `node spikes/claude-mcp/mcp.mjs samples`. `fortsetzen` braucht vorher `haupt`.
+
+### Folgen für THub (Ticket 42)
+
+- **Plan bestätigt:** `claude-mcp.json` mit fester Adresse und `${THUB_TOKEN}`/`${THUB_TAB_ID}` in den Kopfzeilen, `--mcp-config=<Pfad>` mit `=` vom Starter, `permissions.allow: ["mcp__thub"]` in beiden Hook-Dateien, die Anleitung in `instructions`. Die Rückfallebenen „Datei pro Tab“ und „Anleitung über `SessionStart`“ entfallen.
+- **Anleitung:** Sie nennt die Namen der fünf Werkzeuge (Rückfallebene zum verzögerten Laden). Gemessen ging es auch ohne, weil das Modell die Namen der verzögerten Werkzeuge kennt; die Namen kosten wenig und helfen der Werkzeugsuche. Die Anleitung bleibt unter 4096 Zeichen. Wer die Werkzeuge ohne Suche will, könnte den Server mit `"alwaysLoad": true` eintragen; dann wartet der Start aber bis zu 5 s auf ihn. Das ist nicht nötig.
+- **`server/discover`:** Der Endpunkt antwortet darauf wie auf jede unbekannte Methode mit `-32601`; Claude fällt dann auf `initialize` zurück. Auf `initialize` nennt er die angefragte Protokollversion, wenn er sie kennt, sonst `2025-11-25`.
+- **`managed-mcp.json`:** Liegt sie vor, darf der Starter kein `--mcp-config` ergänzen, sonst startet Claude gar nicht mehr. THub nennt dann in `/claude/launch` keinen Pfad; es gibt keine Werkzeuge, wie ohne Starter.
+- **Handbuch:**
+  - Ein eigener Server `thub` des Nutzers ersetzt den von THub.
+  - Ein eigenes `--settings` hebt die Freigabe auf, Claude fragt dann.
+  - Verwaltete Einstellungen können die Werkzeuge sperren (`allowedMcpServers` ohne passenden Eintrag, `deniedMcpServers`) oder die Freigabe aufheben (`allowManagedPermissionRulesOnly`).
+- **403 heisst für Claude „anmelden“:** Kommt ein falsches Token an, zeigt Claude „needs authentication · run /mcp“. Das passiert in THub nur, wenn die Umgebung nicht stimmt, etwa bei einem von Hand kopierten Aufruf; die Antwort bleibt 403 wie an der übrigen Schnittstelle.
+
+### Grenzen
+
+- Prompts nur mit Haiku 5.5; mit dem Standardmodell nur `/mcp` und `/context`. Mit einem einzigen Werkzeug war die Suche leicht; ob Haiku bei fünf Werkzeugen und weniger klaren Sätzen ebenso sicher das richtige findet, zeigt die Abnahme von Ticket 42.
+- Gemessen mit `SPIKE_TOKEN`, nicht mit `THUB_TOKEN`. Beide fallen nicht unter die Namen, die Claude laut Dokumentation leer liest; ändert eine spätere Version diese Liste, zeigt das Debug-Log „never expanded toward a remote server“.
+- Die Zwischenspeicherung der Werkzeuglisten (`MCP_DISCOVERY_CACHE`, laut Dokumentation schrittweise eingeführt) war nicht aktiv: Claude verband sich bei jedem Start. Mit ihr verbände sich Claude erst beim ersten Aufruf eines Werkzeugs.
+- Was ein Prompt tut, während der Server noch verbindet oder hängt, ist nicht gemessen.
+- Verwaltete Einstellungen nur aus der Dokumentation (siehe oben); `strictPluginOnlyCustomization` und `allowManagedHooksOnly` sagen zu `--mcp-config` bzw. `--settings` nichts Ausdrückliches.

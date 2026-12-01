@@ -1,6 +1,6 @@
 # 41 – Vorprüfung: Aufgaben-Werkzeuge mit echtem Claude Code
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `erledigt` (2026-12-01) · Typ: AFK
 Blockiert durch: –
 Herkunft: Spezifikation „Aufgaben“ vom 2026-12-01, erster Schritt der Umsetzung.
 Spezifikation: [aufgaben.md](../specs/aufgaben.md), „Claude-Werkzeuge über die lokale Schnittstelle“, Punkt „Vorprüfung (Spike, erstes Ticket)“
@@ -43,11 +43,11 @@ Die Aufgaben kommen über einen MCP-Server auf der lokalen Schnittstelle zu Clau
 
 ## Akzeptanzkriterien
 
-- [ ] Die Befunde stehen in `docs/spikes/claude-hooks.md` in einem neuen Abschnitt „MCP-Werkzeuge (Ticket 41)“, mit der Version von Claude Code, dem Aufbau und einer Antwort auf jede Frage aus Punkt 3.
-- [ ] Ein redigierter Mitschnitt des Austauschs (`initialize`, `tools/list`, `tools/call` samt Kopfzeilen, ohne Token, Pfade, Session-Kennungen und Kontoangaben) liegt unter `spikes/claude-mcp/samples/`.
-- [ ] Das Skript liegt unter `spikes/claude-mcp/` und lässt sich mit einer Zeile aus den Befunden erneut ausführen.
-- [ ] Weicht ein Befund vom Plan ab, sind die Spezifikation (Abschnitt „Claude-Werkzeuge über die lokale Schnittstelle“) und Ticket 42 angepasst; sonst steht in den Befunden, dass der Plan gilt.
-- [ ] Nichts in `src/` ist geändert, `npm test` ist weiter grün.
+- [x] Die Befunde stehen in `docs/spikes/claude-hooks.md` in einem neuen Abschnitt „MCP-Werkzeuge (Ticket 41)“, mit der Version von Claude Code, dem Aufbau und einer Antwort auf jede Frage aus Punkt 3.
+- [x] Ein redigierter Mitschnitt des Austauschs (`initialize`, `tools/list`, `tools/call` samt Kopfzeilen, ohne Token, Pfade, Session-Kennungen und Kontoangaben) liegt unter `spikes/claude-mcp/samples/`.
+- [x] Das Skript liegt unter `spikes/claude-mcp/` und lässt sich mit einer Zeile aus den Befunden erneut ausführen.
+- [x] Weicht ein Befund vom Plan ab, sind die Spezifikation (Abschnitt „Claude-Werkzeuge über die lokale Schnittstelle“) und Ticket 42 angepasst; sonst steht in den Befunden, dass der Plan gilt.
+- [x] Nichts in `src/` ist geändert, `npm test` ist weiter grün.
 
 ## Abnahme von Hand
 
@@ -62,3 +62,18 @@ Keine. Die Prüfung mit echtem Claude im Alltag gehört zu den Tickets 42 bis 44
   - frühere Messungen: `spikes/claude-hooks/` (`lib.mjs`, `statuszeile.mjs`);
   - Hook-Datei: `src/main/hookFile.ts`;
   - Starter: `resources/shell/starter.ps1`.
+
+## Hinweise aus der Umsetzung
+
+- **Messung:** Claude Code 2.1.333, 4 Prompts mit Haiku. Die Befunde stehen in `docs/spikes/claude-hooks.md`, Abschnitt „MCP-Werkzeuge (Ticket 41)“. Skript: `spikes/claude-mcp/mcp.mjs`, Mitschnitte in `spikes/claude-mcp/samples/`, Abläufe in `spikes/claude-mcp/befunde-mcp.json`.
+- **Der Plan gilt:**
+  - `${…}` in den Kopfzeilen wird ersetzt, `--mcp-config=<Pfad>` mit `=` angenommen, der Server ohne Rückfrage verbunden.
+  - `permissions.allow: ["mcp__thub"]` aus `--settings` gibt die Werkzeuge frei, auch im Modus „manual“. Ohne die Freigabe fragt Claude.
+  - Das Modell sieht `instructions`, und nach `--resume` ist alles wieder da.
+- **Rückfallebene „verzögertes Laden“:** Claude lädt MCP-Werkzeuge verzögert, bei Haiku und beim Standardmodell (Opus). Haiku fand das Werkzeug trotzdem gezielt über die Werkzeugsuche, weil es die Namen kennt. Die Anleitung nennt die Namen trotzdem; eingetragen in Spezifikation und Ticket 42.
+- **Neu für Ticket 42** (in Spezifikation und Ticket eingetragen):
+  - Claude fragt vor `initialize` mit `server/discover` an und fällt auf `-32601` auf `initialize` (`2025-11-25`) zurück.
+  - Liegt eine verwaltete `managed-mcp.json` vor, bricht Claude mit `--mcp-config` beim Start ab. Laut Dokumentation; nicht gemessen, weil auf diesem Rechner keine verwalteten Einstellungen angelegt werden. THub nennt dann keinen Pfad.
+  - Bei zwei `--mcp-config` mit gleichem Servernamen gilt die spätere. Ein eigener Server `thub` des Nutzers ersetzt also den von THub.
+- **Verwaltete Einstellungen** nur aus der Dokumentation: `allowedMcpServers` und `deniedMcpServers` filtern auch Server aus `--mcp-config`, still. `allowManagedPermissionRulesOnly` hebt die Freigabe aus `--settings` auf. Beides steht künftig im Handbuch.
+- **Abweichung vom Aufbau:** Die Prompts für die Prüfung der Option `--mcp-config` sperrte ein Hook `UserPromptSubmit` (`decision: block`), statt ganz auf einen Prompt zu verzichten. So liess sich prüfen, dass der Prompt als Prompt ankommt, ohne dass etwas an die API ging.
