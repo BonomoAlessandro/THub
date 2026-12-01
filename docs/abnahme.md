@@ -334,6 +334,20 @@ Mit echtem Claude Code im Aufgaben-Tab. Wie Zeitleiste, Zahl und Abhaken sich ve
 - [ ] Leere Übersicht: „Noch keine Aufgaben. Erfasse sie rechts mit Claude …“; sind alle abgehakt: „Keine offenen Aufgaben …“. (T45)
 - [ ] Aussehen hell und dunkel, breit und schmal (Trennlinie nach links ziehen): Die acht Listenfarben sind gut unterscheidbar, Rot (überfällig) und Orange (heute) auseinanderzuhalten, lange Titel brechen sauber um. (T45)
 
+## Bearbeiten und Listen verwalten (Ticket 46)
+
+Im Aufgaben-Tab, mit ein paar Aufgaben in mehreren Listen, darunter eine Projekt-Liste (etwa „termhub“ aus einem Tab im Repository). Wie Bearbeiten, Löschen und Listen sich verhalten, steht im [Handbuch](handbuch.md#bearbeiten-und-löschen).
+
+- [ ] Eine Aufgabe aufklappen, Notiz schreiben, Termin und Frist ändern und entfernen. Die Zeitleiste ordnet sie sofort richtig ein. Mit der Maus geklickt, bleibt der Fokus bei Claude, bis du in ein Feld klickst. (T46)
+- [ ] Löschen und „Rückgängig“ innerhalb von 8 Sekunden; nach Ablauf ist sie weg. Mit der Maus auf dem Hinweis hält der Countdown an. (T46)
+- [ ] „Nach Liste“: Liste „termhub“ in „THub“ umbenennen. Eine neue Aufgabe aus dem Projekt-Tab landet weiter in „THub“. Ein Name, den eine andere Liste trägt („post“ neben „Post“), wird abgelehnt, und das Feld sagt es. (T46)
+- [ ] Eine Liste löschen: Die Rückfrage nennt die richtige Zahl (offene und erledigte). Eine leere Liste verschwindet ohne Rückfrage. (T46)
+- [ ] Erledigte einblenden: durchgestrichen mit Datum, nach Zeit am Ende, nach Liste am Ende jeder Liste. Wieder öffnen über den Kreis. (T46)
+- [ ] Filter auf eine Liste: Beide Ansichten zeigen nur sie, die Zahl am Knopf zählt weiter alle. (T46)
+- [ ] Nach einem Neustart sind Ansicht, Filter und „Erledigte“ wie vorher. (T46)
+- [ ] In der Notiz kopieren und einfügen (`Ctrl+C`, `Ctrl+V`) wirkt im Feld, nicht im Terminal. (T46)
+- [ ] Aussehen hell und dunkel, breit und schmal: Kopfzeile (in schmaler Übersicht in zwei Zeilen), aufgeklappte Aufgabe, Menü einer Liste, Hinweis „gelöscht“; der Kalender des Datumsfelds folgt dem Design. (T46)
+
 ## Gruppen-Tab zeigt den gewählten Tab (Ticket 40)
 
 Eine Gruppe aus zwei Claude-Tabs legst du an wie bei Ticket 36. Wie Symbol und Punkt am Pfeil sich verhalten, steht im [Handbuch](handbuch.md#gruppen).

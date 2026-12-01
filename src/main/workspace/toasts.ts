@@ -1,16 +1,24 @@
 // Hinweise unten rechts im Fenster (Tickets 14 und 22): welche gerade stehen, höchstens einer je Platz und Tab, und der
 // Countdown der Hinweise, die von selbst verschwinden; er läuft, solange das Fenster sichtbar ist (Ticket 33). Dazu der
-// Fehler beim Wachhalten (Ticket 31) und die unlesbare Aufgaben-Datei (Ticket 42), die zu keinem Tab gehören. Wann ein
-// Hinweis kommt und wann er geht, entscheidet der Workspace-Kern.
+// Fehler beim Wachhalten (Ticket 31), die unlesbare Aufgaben-Datei (Ticket 42) und die gelöschte Aufgabe mit
+// „Rückgängig“ (Ticket 46), die zu keinem Tab gehören. Wann ein Hinweis kommt und wann er geht, entscheidet der
+// Workspace-Kern.
 
-import type { KeepAwakeFailure, ToastKind, ToastSnapshot } from '../../shared/types';
+import type { Task } from '../../shared/tasks';
+import type { KeepAwakeFailure, ToastCountdown, ToastKind, ToastSnapshot } from '../../shared/types';
 import type { CancelTimer, Clock } from './ports';
 
 /** So lange steht ein „fertig“-Hinweis, gezählt nur, solange das Fenster sichtbar ist. */
 export const FINISHED_TOAST_MS = 6000;
 
+/** So lange lässt sich das Löschen einer Aufgabe rückgängig machen (Ticket 46), gezählt wie bei „fertig“. */
+export const TASK_DELETED_TOAST_MS = 8000;
+
 /** Wie lange ein Hinweis dieser Art steht, in Zeit mit sichtbarem Fenster; ohne Angabe, bis er weggenommen wird. */
-const LIFETIME_MS: Partial<Record<ToastKind, number>> = { finished: FINISHED_TOAST_MS };
+const LIFETIME_MS: Partial<Record<ToastKind, number>> = {
+  finished: FINISHED_TOAST_MS,
+  taskDeleted: TASK_DELETED_TOAST_MS,
+};
 
 /** Die Hinweise zum Claude-Status eines Tabs; sie teilen sich einen Platz pro Tab. */
 export const STATUS_TOASTS: readonly ToastKind[] = ['waiting', 'finished'];
@@ -25,6 +33,8 @@ const REPLACES: Record<ToastKind, readonly ToastKind[]> = {
   openPoints: ['openPoints', 'finished'],
   keepAwakeError: ['keepAwakeError'],
   tasksLoadError: ['tasksLoadError'],
+  // Jede gelöschte Aufgabe hat ihren eigenen Hinweis (`showTaskDeleted`).
+  taskDeleted: [],
 };
 
 interface Toast {
@@ -38,6 +48,8 @@ interface Toast {
   failure?: KeepAwakeFailure;
   /** Nur bei der unlesbaren Aufgaben-Datei: wo sie jetzt liegt. */
   backup?: string;
+  /** Nur bei der gelöschten Aufgabe: ihr ganzer Stand, mit dem „Rückgängig“ sie zurückholt, solange der Hinweis steht. */
+  task?: Task;
   /** Nur bei Hinweisen, die von selbst verschwinden. */
   countdown?: Countdown;
 }
@@ -110,6 +122,36 @@ export class ToastBoard {
     this.changed();
   }
 
+  /**
+   * Zeigt, dass eine Aufgabe gelöscht ist (Ticket 46), mit „Rückgängig“: ohne Tab, mit Countdown. Solange er steht, hält
+   * er den ganzen Stand der Aufgabe (`takeDeletedTask`); mit ihm verschwindet die Möglichkeit, das Löschen rückgängig zu
+   * machen.
+   */
+  showTaskDeleted(task: Task): void {
+    this.drop((t) => t.kind === 'taskDeleted' && t.task?.id === task.id);
+    const toast: Toast = {
+      id: `toast-${this.nextId++}`,
+      kind: 'taskDeleted',
+      task: structuredClone(task),
+      countdown: { total: TASK_DELETED_TOAST_MS, remaining: TASK_DELETED_TOAST_MS, held: false },
+    };
+    this.resume(toast);
+    this.toasts.push(toast);
+    this.changed();
+  }
+
+  /**
+   * Der Stand der gelöschten Aufgabe mit dieser Kennung, solange ihr Hinweis steht; der Hinweis verschwindet dabei.
+   * Nichts, wenn er nicht mehr steht (Countdown abgelaufen, mit × geschlossen).
+   */
+  takeDeletedTask(taskId: string): Task | undefined {
+    const toast = this.toasts.find((t) => t.kind === 'taskDeleted' && t.task?.id === taskId);
+    if (!toast?.task) return undefined;
+    this.drop((t) => t === toast);
+    this.changed();
+    return structuredClone(toast.task);
+  }
+
   /** Nimmt die Hinweise des Tabs weg; mit `kinds` nur die dieser Arten. */
   dismissTab(tabId: string, kinds?: readonly ToastKind[]): void {
     if (this.drop((t) => t.tabId === tabId && (kinds === undefined || kinds.includes(t.kind)))) this.changed();
@@ -158,7 +200,7 @@ export class ToastBoard {
 
   snapshot(): ToastSnapshot[] {
     const now = this.clock.now();
-    return this.toasts.map(({ id, tabId = '', kind, points, failure, backup, countdown }): ToastSnapshot => {
+    return this.toasts.map(({ id, tabId = '', kind, points, failure, backup, task, countdown }): ToastSnapshot => {
       if (kind === 'keepAwakeError') return { id, kind, failure: { ...(failure ?? { action: 'on', reason: 'other' }) } };
       if (kind === 'tasksLoadError') return { id, kind, backup: backup ?? '' };
       if (kind === 'openPoints') return { id, tabId, kind, points: [...(points ?? [])] };
@@ -166,12 +208,13 @@ export class ToastBoard {
       const remaining = countdown.running
         ? Math.max(0, countdown.remaining - (now - countdown.running.since))
         : countdown.remaining;
-      return {
-        id,
-        tabId,
-        kind,
-        countdown: { totalMs: countdown.total, remainingMs: remaining, running: countdown.running !== undefined },
+      const shown: ToastCountdown = {
+        totalMs: countdown.total,
+        remainingMs: remaining,
+        running: countdown.running !== undefined,
       };
+      if (kind === 'taskDeleted') return { id, kind, taskId: task?.id ?? '', title: task?.title ?? '', countdown: shown };
+      return { id, tabId, kind, countdown: shown };
     });
   }
 

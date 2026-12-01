@@ -4,6 +4,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { barEntries, entryTabs, type BarEntry } from '../../shared/barEntries';
+import { isTaskDate } from '../../shared/taskDates';
+import { LIST_COLORS, type ListColor } from '../../shared/tasks';
 import type {
   BusyReason,
   BusyTab,
@@ -15,6 +17,7 @@ import type {
   TabSnapshot,
   TabStatus,
   TabUsage,
+  TaskEdit,
   TasksSnapshot,
   TasksView,
   ToastKind,
@@ -75,7 +78,7 @@ import {
   statusAfterHook,
   type ClaudeStatus,
 } from './tabStatus';
-import { TaskCore } from './tasks';
+import { TaskCore, type TaskChange } from './tasks';
 import { callTaskTool, type ToolResult } from './taskTools';
 import { STATUS_TOASTS, ToastBoard } from './toasts';
 import { mergeLimits, nextTabUsage, readStatusLine } from './usage';
@@ -230,6 +233,38 @@ export interface Workspace extends ClaudeReceiver {
    * meldet der Kern mit `tasks`. Unbekannte Kennungen und unbrauchbare Werte ändern nichts.
    */
   taskSetDone(taskId: string, done: boolean): void;
+  /**
+   * Bearbeiten von Hand in der Übersicht (Ticket 46): Titel, Notiz, Termin, Frist und Liste. Der Titel darf nicht leer
+   * sein, Termin und Frist sind gültige Angaben oder `null` (entfernt), die Liste ist eine bestehende; ist ein Wert
+   * unbrauchbar, ändert sich gar nichts. `acknowledged` bleibt, damit ein neuer Termin die Erinnerung wieder scharf
+   * macht (Ticket 47). Gespeichert wird entprellt; jede Änderung meldet der Kern mit `tasks`.
+   */
+  taskUpdate(taskId: string, change: TaskEdit): void;
+  /**
+   * Löscht eine Aufgabe ohne Rückfrage (Ticket 46) und zeigt den Hinweis `taskDeleted` mit „Rückgängig“, ohne Tab und
+   * unabhängig von „Hinweise im Fenster“. Solange er steht (8 Sekunden mit sichtbarem Fenster), holt `taskRestore` die
+   * Aufgabe zurück; danach ist sie endgültig weg.
+   */
+  taskDelete(taskId: string): void;
+  /**
+   * „Rückgängig“ (Ticket 46): stellt die gelöschte Aufgabe mit derselben Kennung und demselben Stand wieder her, auch
+   * `acknowledged`, und nimmt den Hinweis weg. Ist ihre Liste inzwischen gelöscht, kommt sie nach „Allgemein“. Ohne den
+   * Hinweis (abgelaufen, geschlossen) ändert sich nichts.
+   */
+  taskRestore(taskId: string): void;
+  /**
+   * Benennt eine Liste von Hand um (Ticket 46). Ein leerer Name oder einer, den eine andere Liste schon trägt (ohne
+   * Gross/Klein), ändert nichts; ähnliche Namen sind erlaubt. Der Ordner bleibt, Aufgaben aus dem Projekt landen also
+   * weiter in dieser Liste.
+   */
+  listRename(listId: string, name: string): void;
+  /** Gibt einer Liste eine der acht Listenfarben (Ticket 46). */
+  listRecolor(listId: string, color: ListColor): void;
+  /**
+   * Löscht eine Liste samt allen Aufgaben (Ticket 46), ohne Rückgängig; die Rückfrage stellt die Oberfläche. Ein Filter
+   * auf diese Liste fällt auf „alle“ zurück. Eine Projekt-Liste oder „Allgemein“ entsteht beim nächsten Erfassen neu.
+   */
+  listDelete(listId: string): void;
 
   /**
    * „Neue Gruppe“ (Ticket 36): Eine Gruppe mit diesem einzelnen Tab entsteht an seiner Stelle. Sie heisst wie der
@@ -578,6 +613,7 @@ class WorkspaceCore implements Workspace {
     }
 
     restoredChanged = this.restoreOpenPoints() || restoredChanged;
+    restoredChanged = this.dropStaleTasksFilter() || restoredChanged;
 
     // Wie bisher: Ohne gespeicherte Tabs startet THub mit einem neuen Terminal.
     if (this.state.tabs.length === 0) this.createTab();
@@ -746,16 +782,97 @@ class WorkspaceCore implements Workspace {
   tasksViewChange(patch: Partial<TasksView>): void {
     if (this.stopping) return;
     const next = applyTasksViewPatch(this.state.tasksView, patch);
+    // Ein Filter gilt nur für eine Liste, die es gibt (Ticket 46).
+    if (next.filter !== null && !this.tasks.list(next.filter)) next.filter = this.state.tasksView.filter;
     if (JSON.stringify(next) === JSON.stringify(this.state.tasksView)) return;
     this.state.tasksView = next;
     this.save();
     this.emitTasks();
   }
 
-  // Der Aufgaben-Kern speichert nur bei einer Änderung und meldet sie dann über seinen Rückruf mit `tasks`.
+  // Der Aufgaben-Kern speichert nur bei einer Änderung und meldet sie dann über seinen Rückruf mit `tasks`; das gilt
+  // für alle Befehle der Übersicht. Gespeichert wird entprellt, anders als bei Claude.
   taskSetDone(taskId: string, done: boolean): void {
     if (this.stopping || typeof taskId !== 'string' || typeof done !== 'boolean') return;
     this.tasks.setDone(taskId, done);
+  }
+
+  taskUpdate(taskId: string, change: TaskEdit): void {
+    if (this.stopping || typeof taskId !== 'string' || !this.tasks.task(taskId)) return;
+    const checked = this.checkTaskEdit(change);
+    if (checked) this.tasks.update(taskId, checked);
+  }
+
+  taskDelete(taskId: string): void {
+    if (this.stopping || typeof taskId !== 'string') return;
+    const deleted = this.tasks.delete(taskId);
+    if (deleted) this.toasts.showTaskDeleted(deleted);
+  }
+
+  taskRestore(taskId: string): void {
+    if (this.stopping || typeof taskId !== 'string') return;
+    const deleted = this.toasts.takeDeletedTask(taskId);
+    if (deleted) this.tasks.restore(deleted);
+  }
+
+  listRename(listId: string, name: string): void {
+    if (this.stopping || typeof listId !== 'string' || typeof name !== 'string') return;
+    this.tasks.renameList(listId, name);
+  }
+
+  listRecolor(listId: string, color: ListColor): void {
+    if (this.stopping || typeof listId !== 'string' || !LIST_COLORS.includes(color)) return;
+    this.tasks.recolorList(listId, color);
+  }
+
+  listDelete(listId: string): void {
+    if (this.stopping || typeof listId !== 'string' || !this.tasks.list(listId)) return;
+    // Erst den Filter, damit das Ereignis `tasks` des Aufgaben-Kerns schon „alle“ meldet.
+    if (this.state.tasksView.filter === listId) {
+      this.state.tasksView.filter = null;
+      this.save();
+    }
+    this.tasks.deleteList(listId);
+  }
+
+  /**
+   * Die Änderung aus der Übersicht, geprüft (Ticket 46): nur bekannte Felder mit brauchbaren Werten. `null`, wenn ein
+   * Wert unbrauchbar ist oder nichts zu ändern bleibt; dann ändert sich gar nichts.
+   */
+  private checkTaskEdit(raw: unknown): TaskChange | null {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+    const edit = raw as Record<string, unknown>;
+    const change: TaskChange = {};
+    if (edit.title !== undefined) {
+      if (typeof edit.title !== 'string' || edit.title.trim() === '') return null;
+      change.title = edit.title;
+    }
+    if (edit.note !== undefined) {
+      if (typeof edit.note !== 'string') return null;
+      change.note = edit.note;
+    }
+    for (const key of ['termin', 'frist'] as const) {
+      const value = edit[key];
+      if (value === undefined) continue;
+      if (value !== null && !isTaskDate(value)) return null;
+      change[key] = value;
+    }
+    if (edit.listId !== undefined) {
+      if (typeof edit.listId !== 'string' || !this.tasks.list(edit.listId)) return null;
+      change.listId = edit.listId;
+    }
+    return Object.keys(change).length > 0 ? change : null;
+  }
+
+  /**
+   * Ein Filter auf eine Liste, die es nicht (mehr) gibt, fällt auf „alle“ zurück (Ticket 46), etwa nach einem Neustart
+   * mit einer von Hand geänderten Aufgaben-Datei. Liefert, ob sich die Ansicht geändert hat.
+   */
+  private dropStaleTasksFilter(): boolean {
+    const { filter } = this.state.tasksView;
+    if (filter === null || this.tasks.list(filter)) return false;
+    this.state.tasksView.filter = null;
+    return true;
   }
 
   /**
@@ -785,12 +902,16 @@ class WorkspaceCore implements Workspace {
     this.state.tasksView.claude = { sessionId: link.sessionId, hadPrompt: link.hadPrompt, confirmed: link.confirmed };
   }
 
-  /** Listen, Aufgaben, Uhrzeit für Termine ohne Uhrzeit und Ansicht des Aufgaben-Tabs, ohne seine gemerkte Session. */
+  /**
+   * Listen, Aufgaben, „Allgemein“, Uhrzeit für Termine ohne Uhrzeit und Ansicht des Aufgaben-Tabs, ohne seine gemerkte
+   * Session.
+   */
   private tasksSnapshot(): TasksSnapshot {
     const { claude: _session, ...view } = this.state.tasksView;
     return {
       lists: this.tasks.lists(),
       tasks: this.tasks.tasks(),
+      generalListId: this.tasks.generalListId(),
       reminderTime: this.state.settings.reminderTime,
       view: structuredClone(view),
     };

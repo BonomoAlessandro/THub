@@ -38,6 +38,8 @@ describe('Aufgaben-Werkzeuge (Ticket 42): erfassen', () => {
     expect(second).toContain('Kennung: t2\nListe: Allgemein\n');
     expect(h.storedTasks()).toEqual({
       version: 1,
+      // Die höchsten je vergebenen Nummern (Ticket 46).
+      lastIds: { task: 2, list: 1 },
       lists: [{ id: 'l1', name: 'Allgemein', folder: h.tasksFolder, color: 'blue', createdAt: NOW }],
       tasks: [
         {

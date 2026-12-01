@@ -301,7 +301,7 @@ Die Tabelle entspricht `SHORTCUTS` in [src/renderer/shortcuts.ts](../src/rendere
 
 ## Aufgaben
 
-THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den Installer testen“, „Für die Post sollte ich noch das Formular ausfüllen“. Du erfasst sie in normaler Sprache in jeder Claude-Session in THub, ohne etwas einzurichten, oder direkt im [Aufgaben-Tab](#aufgaben-tab). Dort siehst du sie links in der [Übersicht](#übersicht-und-zahl-am-knopf), und die Zahl am Knopf „Aufgaben“ zeigt jederzeit, was ansteht. Die Aufgaben liegen nur auf diesem Rechner im Datenordner von THub.
+THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den Installer testen“, „Für die Post sollte ich noch das Formular ausfüllen“. Du erfasst sie in normaler Sprache in jeder Claude-Session in THub, ohne etwas einzurichten, oder direkt im [Aufgaben-Tab](#aufgaben-tab). Dort siehst du sie links in der [Übersicht](#übersicht-und-zahl-am-knopf), änderst und löschst sie von Hand ([Bearbeiten und löschen](#bearbeiten-und-löschen)) und räumst die [Listen](#listen-verwalten) auf; die Zahl am Knopf „Aufgaben“ zeigt jederzeit, was ansteht. Neue Aufgaben und Listen entstehen nur über Claude. Die Aufgaben liegen nur auf diesem Rechner im Datenordner von THub.
 
 ### Aufgaben-Tab
 
@@ -320,12 +320,34 @@ THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den In
 ### Übersicht und Zahl am Knopf
 
 - **Zahl am Knopf:** Neben dem Haken im Knopf „Aufgaben“ steht die Zahl der überfälligen und der heute fälligen Aufgaben, also die der Gruppen „Überfällig“ und „Heute“. Sie ist rot, sobald eine Aufgabe überfällig ist, sonst neutral; steht nichts an, fehlt sie. Der Tooltip schlüsselt sie auf, etwa „Aufgaben (Ctrl+Shift+A) – 1 überfällig, 2 heute“.
-- **Zeitleiste:** Die Übersicht links im Aufgaben-Tab zeigt die offenen Aufgaben in den Gruppen Überfällig, Heute, Morgen, Diese Woche, Später und Ohne Termin, nach denselben Regeln wie die Antworten von Claude (siehe „Abfragen“ unter [Erfassen und abfragen über Claude](#erfassen-und-abfragen-über-claude)). Leere Gruppen fehlen. „Überfällig“ steht rot zuoberst und enthält nur Aufgaben mit verstrichener Frist. Ein liegengebliebener Termin steht unter „Heute“ und zeigt sein altes Datum. In jeder Gruppe kommt zuerst, was früher ansteht.
+- **Kopfzeile:** „Aufgaben“, daneben der Filter „Liste: alle ▾“, der Umschalter „Nach Zeit | Nach Liste“ und der Schalter „Erledigte“; ganz rechts der Knopf, der Claude einklappt. Ist die Übersicht schmal, stehen Filter, Umschalter und „Erledigte“ in einer zweiten Zeile. Alle drei bleiben über einen Neustart.
+- **Zeitleiste** („Nach Zeit“): Die Übersicht links im Aufgaben-Tab zeigt die offenen Aufgaben in den Gruppen Überfällig, Heute, Morgen, Diese Woche, Später und Ohne Termin, nach denselben Regeln wie die Antworten von Claude (siehe „Abfragen“ unter [Erfassen und abfragen über Claude](#erfassen-und-abfragen-über-claude)). Leere Gruppen fehlen. „Überfällig“ steht rot zuoberst und enthält nur Aufgaben mit verstrichener Frist. Ein liegengebliebener Termin steht unter „Heute“ und zeigt sein altes Datum. In jeder Gruppe kommt zuerst, was früher ansteht.
+- **Nach Liste:** Jede Liste ist eine Gruppe mit ihrem farbigen Punkt und der Zahl ihrer offenen Aufgaben, „Allgemein“ zuerst, die übrigen alphabetisch. Darin stehen die offenen Aufgaben in der Reihenfolge der Zeitleiste. Auch Listen ohne offene Aufgaben stehen da („Keine offenen Aufgaben.“), damit du sie [verwalten](#listen-verwalten) kannst. Die Zeilen nennen ihre Liste hier nicht noch einmal.
+- **Filter:** „Liste: alle ▾“ öffnet die Listen; wählst du eine, zeigen beide Ansichten nur ihre Aufgaben, und der Filter heisst etwa „Liste: Post“. „Alle Listen“ hebt ihn auf. Die Zahl am Knopf zählt immer alle Listen. Wird die gefilterte Liste gelöscht, gilt wieder „alle“. Hat die Liste keine offenen Aufgaben, steht „Keine offenen Aufgaben in ‚Post‘.“ da.
+- **Erledigte:** Eingeschaltet stehen die erledigten Aufgaben durchgestrichen und mit dem Tag der Erledigung da („erledigt heute“, „erledigt Mo 30.11.“), die neuesten zuerst: nach Zeit in einer Gruppe „Erledigt“ am Ende, nach Liste am Ende jeder Liste. Ein Klick auf ihren Kreis öffnet sie wieder.
 - **Zeile:** Kreis zum Abhaken, Titel, die Liste als farbiger Punkt mit Namen, der Termin und die Frist („bis Fr 04.12.“). Liegt ein Wert heute, steht nur die Uhrzeit da; eine Frist heute ohne Uhrzeit heisst „bis heute“. Eine überfällige Frist ist rot, eine Frist heute orange. In einer schmalen Übersicht stehen Liste, Termin und Frist unter dem Titel.
-- **Abhaken:** Ein Klick auf den Kreis hakt die Aufgabe ab; sie verschwindet aus der Zeitleiste und aus der Zahl. Sie bleibt als erledigt gespeichert, und Claude kennt sie weiter: „Das Zertifikat ist doch noch offen“ öffnet sie wieder.
+- **Abhaken:** Ein Klick auf den Kreis hakt die Aufgabe ab; sie verschwindet aus der Zeitleiste und aus der Zahl. Sie bleibt als erledigt gespeichert, und Claude kennt sie weiter: „Das Zertifikat ist doch noch offen“ öffnet sie wieder, ebenso der Kreis bei eingeblendeten „Erledigten“.
 - **Sofort aktuell:** Was Claude anlegt, ändert oder abhakt, steht sofort in der Übersicht und in der Zahl, auch wenn es in einem anderen Tab geschieht.
 - **Mit der Uhr:** Zeitleiste und Zahl gehen mit der Uhr, jede Minute neu: Um Mitternacht rutscht eine Aufgabe von „Morgen“ nach „Heute“, und eine Frist um 14:00 ist ab 14:00 überfällig, ohne dass du etwas tun musst.
 - **Leer:** Gibt es noch keine Aufgaben, steht ein kurzer Hinweis da: „Noch keine Aufgaben. Erfasse sie rechts mit Claude, etwa: ‚Bis Freitag muss ich noch …‘“. Sind alle erledigt, heisst er „Keine offenen Aufgaben“.
+- **Mit der Maus** bleibt der Fokus bei Claude rechts: Abhaken, Aufklappen, Filter, Umschalter und „Erledigte“ nehmen ihn dem Terminal nicht weg. Erst ein Klick in ein Feld der aufgeklappten Aufgabe holt ihn dorthin.
+
+### Bearbeiten und löschen
+
+- **Aufklappen:** Ein Klick auf eine Zeile klappt sie auf, ein zweiter klappt sie wieder zu; mit der Tastatur geht es mit Enter auf dem Titel. Es ist höchstens eine Aufgabe aufgeklappt. Sie bleibt aufgeklappt, auch wenn du zwischendurch einen anderen Tab anzeigst, und die Übersicht steht danach wieder, wo sie war.
+- **Angaben:** Aufgeklappt stehen unter der Zeile Titel, Notiz, Termin, Frist, Liste, „Erfasst am“ und bei erledigten Aufgaben „Erledigt am“, dazu der Papierkorb zum Löschen.
+- **Titel und Notiz** ändern sich, sobald du das Feld verlässt; beim Titel auch mit Enter. Escape nimmt die Eingabe zurück. Ein leerer Titel ist nicht erlaubt, dann bleibt der alte. Die Notiz ist reiner Text und darf mehrere Zeilen haben.
+- **Termin und Frist** sind je ein Datum mit optionaler Uhrzeit; ohne Datum gibt es keine Uhrzeit. Sie gelten, sobald du Datum und Uhrzeit verlässt oder Enter drückst; „Entfernen“ nimmt den Wert sofort weg, die Aufgabe kommt dann etwa nach „Ohne Termin“. Die Zeitleiste ordnet die Aufgabe sofort neu ein. Ein neuer Termin oder eine neue Frist gilt für die Erinnerungen als neu.
+- **Liste:** Die Auswahl nennt die bestehenden Listen; eine neue Liste entsteht nur über Claude.
+- **Löschen:** Der Papierkorb löscht die Aufgabe ohne Rückfrage. Unten rechts erscheint „‚Installer testen‘ gelöscht“ mit „Rückgängig“. Rund 8 Sekunden lang (gezählt nur, solange THub sichtbar ist; mit der Maus auf dem Hinweis hält die Zeit an) holt „Rückgängig“ die Aufgabe genau so zurück, wie sie war, mit derselben Kennung. Danach oder nach `×` ist sie endgültig weg. Der Hinweis kommt auch, wenn „Hinweise im Fenster“ aus ist. Ist ihre Liste inzwischen gelöscht, kommt sie nach „Allgemein“.
+- **Kennungen** gelöschter Aufgaben und Listen vergibt THub nie wieder, damit Claude mit „t5“ nie eine andere Aufgabe meint.
+
+### Listen verwalten
+
+- **Menü:** In der Ansicht „Nach Liste“ hat jede Liste rechts neben ihrem Namen ein Menü (`…`) mit „Umbenennen“, den acht Farben und „Löschen…“.
+- **Umbenennen** geschieht im Kopf der Liste, auch mit einem Doppelklick auf den Namen. Enter oder ein Klick daneben übernimmt den Namen, Escape bricht ab. Einen Namen, den eine andere Liste schon trägt (ohne Gross und Klein), nimmt THub nicht an: Das Feld sagt „Eine Liste ‚Post‘ gibt es schon.“ und bleibt nach Enter offen; ein Klick daneben lässt den alten Namen stehen. Ähnliche Namen sind von Hand erlaubt. Eine Projekt-Liste behält ihren Ordner: Aufgaben aus dem Projekt landen weiter in ihr, etwa wenn du „termhub“ in „THub“ umbenennst.
+- **Farbe:** Eine der acht Listenfarben; die gewählte hat einen Haken.
+- **Löschen…** fragt nach, etwa „Liste ‚Post‘ mit 4 Aufgaben löschen?“; gezählt werden offene und erledigte. Gelöscht werden die Liste und alle ihre Aufgaben, ohne „Rückgängig“. Eine leere Liste verschwindet ohne Rückfrage. Erfasst du später wieder eine Aufgabe im Projekt einer gelöschten Projekt-Liste, entsteht sie neu; ebenso „Allgemein“.
 
 ### Erfassen und abfragen über Claude
 

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { GroupSnapshot, TabSnapshot, ToastCountdown, ToastSnapshot } from '../../shared/types';
-import { AlertIcon, ArrowRightIcon, CloseIcon, ListIcon } from '../icons';
+import { AlertIcon, ArrowRightIcon, CloseIcon, ListIcon, TrashIcon } from '../icons';
 import { TabIcon } from '../tabs/TabIcon';
 import { tabLabel } from '../tabs/tabLabel';
 import { focusTerminal } from '../terminal/terminalViews';
 import { keepAwakeErrorText } from './keepAwakeErrorText';
+import { taskDeletedText } from './taskDeletedText';
 import { tasksLoadErrorText } from './tasksLoadErrorText';
 import { useStackPlacement } from './useStackPlacement';
 
@@ -52,6 +53,9 @@ export function Toasts({ toasts, tabs, groups, activeTabId }: ToastsProps) {
         .map(({ toast, leaving }) => {
           if (toast.kind === 'keepAwakeError' || toast.kind === 'tasksLoadError') {
             return <ErrorToastCard key={toast.id} toast={toast} leaving={leaving} onLeft={forget} />;
+          }
+          if (toast.kind === 'taskDeleted') {
+            return <TaskDeletedToastCard key={toast.id} toast={toast} leaving={leaving} onLeft={forget} />;
           }
           const tab = tabs.find((t) => t.id === toast.tabId);
           if (!tab) return null;
@@ -114,7 +118,8 @@ function mergeToasts(shown: ShownToast[], next: ToastSnapshot[]): ShownToast[] {
 }
 
 type ErrorToast = Extract<ToastSnapshot, { kind: 'keepAwakeError' | 'tasksLoadError' }>;
-type TabToast = Exclude<ToastSnapshot, ErrorToast>;
+type TaskDeletedToast = Extract<ToastSnapshot, { kind: 'taskDeleted' }>;
+type TabToast = Exclude<ToastSnapshot, ErrorToast | TaskDeletedToast>;
 
 /**
  * Fehler beim Wachhalten (Ticket 31) oder unlesbare Aufgaben-Datei (Ticket 42), als Fehler markiert: Fehlersymbol und
@@ -165,6 +170,66 @@ function ErrorToastCard({
       >
         <CloseIcon />
       </button>
+    </div>
+  );
+}
+
+/**
+ * Eine Aufgabe wurde in der Übersicht gelöscht (Ticket 46): „‚Installer testen‘ gelöscht“ mit dem Knopf „Rückgängig“ und
+ * dem Countdown als Linie wie bei „fertig“; solange die Maus auf der Karte steht, hält er an. Die Karte gehört zu keinem
+ * Tab; ein Klick daneben tut nichts, damit nichts aus Versehen zurückkommt. Das × nimmt sie weg, die Aufgabe bleibt dann
+ * gelöscht.
+ */
+export function TaskDeletedToastCard({
+  toast,
+  leaving,
+  onLeft,
+}: {
+  toast: TaskDeletedToast;
+  leaving: boolean;
+  onLeft(toastId: string): void;
+}) {
+  const text = taskDeletedText(toast.title);
+  const hold = (on: boolean) => api.send({ type: 'holdToast', toastId: toast.id, hold: on });
+  return (
+    <div
+      className={leaving ? 'toast deleted out' : 'toast deleted'}
+      role="status"
+      data-toast-kind="taskDeleted"
+      // Nie den Fokus nehmen, wie bei den übrigen Hinweisen.
+      onMouseDown={(e) => e.preventDefault()}
+      onMouseEnter={() => hold(true)}
+      onMouseLeave={() => hold(false)}
+      onAnimationEnd={(e) => {
+        if (leaving && e.target === e.currentTarget) onLeft(toast.id);
+      }}
+    >
+      <span className="t-ic" aria-hidden="true">
+        <TrashIcon />
+      </span>
+      <div className="t-body">
+        <div className="t-title" title={text.title}>
+          {text.title}
+        </div>
+        <button
+          type="button"
+          className="t-action"
+          tabIndex={-1}
+          onClick={() => api.send({ type: 'taskRestore', taskId: toast.taskId })}
+        >
+          {text.action}
+        </button>
+      </div>
+      <button
+        type="button"
+        className="t-close"
+        aria-label="Hinweis schliessen"
+        tabIndex={-1}
+        onClick={() => api.send({ type: 'dismissToast', toastId: toast.id })}
+      >
+        <CloseIcon />
+      </button>
+      <CountdownLine key={`${toast.countdown.remainingMs}:${toast.countdown.running}`} countdown={toast.countdown} />
     </div>
   );
 }

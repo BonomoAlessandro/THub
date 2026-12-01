@@ -2,7 +2,7 @@
 // Der Kern im Hauptprozess ist die einzige Quelle der Wahrheit: Der Renderer bekommt einen
 // Schnappschuss und danach Änderungsereignisse und schickt nur Befehle.
 
-import type { Task, TaskList } from './tasks';
+import type { ListColor, Task, TaskList } from './tasks';
 
 export type Theme = 'system' | 'light' | 'dark';
 
@@ -256,14 +256,16 @@ export interface ClosedTabInfo {
  *
  * - `keepAwakeError`: Das Wachhalten scheiterte (Ticket 31); gehört zu keinem Tab.
  * - `tasksLoadError`: Die Aufgaben-Datei war unlesbar und liegt beiseite (Ticket 42); gehört zu keinem Tab.
+ * - `taskDeleted`: Eine Aufgabe wurde in der Übersicht gelöscht (Ticket 46); mit „Rückgängig“, solange er steht
+ *   (8 Sekunden mit sichtbarem Fenster). Gehört zu keinem Tab und kommt unabhängig von „Hinweise im Fenster“.
  *
  * „Wartet“ und „fertig“ teilen sich einen Platz pro Tab, offene Punkte haben einen eigenen und ersetzen dazu „fertig“.
  */
-export type ToastKind = 'waiting' | 'finished' | 'openPoints' | 'keepAwakeError' | 'tasksLoadError';
+export type ToastKind = 'waiting' | 'finished' | 'openPoints' | 'keepAwakeError' | 'tasksLoadError' | 'taskDeleted';
 
 /**
- * Countdown eines Hinweises, der von selbst verschwindet. Er läuft nur, solange das Fenster sichtbar ist, auch ohne
- * Fokus (Ticket 33).
+ * Countdown eines Hinweises, der von selbst verschwindet („fertig“, gelöschte Aufgabe). Er läuft nur, solange das Fenster
+ * sichtbar ist, auch ohne Fokus (Ticket 33).
  */
 export interface ToastCountdown {
   /** Ganze Dauer in ms. */
@@ -305,6 +307,21 @@ export type ToastSnapshot =
       tabId?: undefined;
       /** Wo die unlesbare Datei jetzt liegt: `…\aufgaben.json.corrupt-<Zeit>`. */
       backup: string;
+    }
+  /**
+   * Eine Aufgabe wurde in der Übersicht gelöscht (Ticket 46): „‚Installer testen‘ gelöscht“ mit „Rückgängig“
+   * (`taskRestore`). Gehört zu keinem Tab, kommt unabhängig von „Hinweise im Fenster“ und verschwindet mit dem Countdown;
+   * danach ist die Aufgabe endgültig weg.
+   */
+  | {
+      id: string;
+      kind: 'taskDeleted';
+      tabId?: undefined;
+      /** Kennung der gelöschten Aufgabe; mit ihr stellt `taskRestore` sie wieder her. */
+      taskId: string;
+      /** Ihr Titel, für den Text des Hinweises. */
+      title: string;
+      countdown: ToastCountdown;
     };
 
 /** Eine erkannte Shell, wie sie das Pfeil-Menü und die Einstellungen anbieten. */
@@ -317,12 +334,12 @@ export interface ShellOption {
 
 /**
  * Wie der Aufgaben-Tab aussieht (Ticket 44), gespeichert in `state.json` (`tasksView`) und über einen Neustart
- * erhalten. Ansicht, Filter und „Erledigte“ benutzt erst die Übersicht (Ticket 46).
+ * erhalten. Ansicht, Filter und „Erledigte“ stellt die Kopfzeile der Übersicht ein (Ticket 46).
  */
 export interface TasksView {
   /** Die Übersicht nach Zeit (Zeitleiste) oder nach Liste. */
   groupBy: 'time' | 'list';
-  /** Nur die Aufgaben dieser Liste (Kennung); `null`: alle Listen. */
+  /** Nur die Aufgaben dieser Liste (Kennung); `null`: alle Listen. Eine Liste, die es nicht mehr gibt, gilt als `null`. */
   filter: string | null;
   /** Erledigte Aufgaben einblenden. */
   showDone: boolean;
@@ -341,10 +358,28 @@ export interface TasksSnapshot {
   lists: TaskList[];
   /** Alle Aufgaben, offene und erledigte, in der Reihenfolge ihrer Erfassung. */
   tasks: Task[];
+  /**
+   * Die Liste „Allgemein“ (Ticket 46): die mit dem Aufgaben-Ordner als Ordner, auch umbenannt. In der Übersicht nach
+   * Liste steht sie zuerst. `null`, solange es sie nicht gibt.
+   */
+  generalListId: string | null;
   /** Uhrzeit für Termine und Fristen ohne Uhrzeit (`Settings.reminderTime`), für die Zeitleiste. */
   reminderTime: string;
   /** Wie der Aufgaben-Tab aussieht. */
   view: TasksView;
+}
+
+/**
+ * Was die Oberfläche an einer Aufgabe von Hand ändert (Ticket 46); fehlende Felder bleiben. Der Titel darf nicht leer
+ * sein, Termin und Frist sind `JJJJ-MM-TT` oder `JJJJ-MM-TTTHH:MM` oder `null` (entfernt), die Liste ist eine bestehende.
+ */
+export interface TaskEdit {
+  title?: string;
+  /** Reiner Text, auch mehrzeilig; leer heisst ohne Notiz. */
+  note?: string;
+  termin?: string | null;
+  frist?: string | null;
+  listId?: string;
 }
 
 /** Ein zuletzt benutzter Ordner, wie ihn das Pfeil-Menü unter „Neues Terminal in …“ anbietet. */
@@ -514,10 +549,25 @@ export type WorkspaceCommand =
    * Leiste.
    */
   | { type: 'openTasks' }
-  /** Die Ansicht des Aufgaben-Tabs ändern (Ticket 44): Breite und Einklappen des Claude-Fensters, später mehr. */
+  /**
+   * Die Ansicht des Aufgaben-Tabs ändern (Ticket 44): Breite und Einklappen des Claude-Fensters, dazu Ansicht, Filter
+   * und „Erledigte“ der Übersicht (Ticket 46).
+   */
   | { type: 'tasksViewChange'; patch: Partial<TasksView> }
   /** Abhaken in der Übersicht (Ticket 45): die Aufgabe erledigt (`done`) oder wieder offen. */
   | { type: 'taskSetDone'; taskId: string; done: boolean }
+  /** Eine Aufgabe in der Übersicht von Hand ändern (Ticket 46). Ist ein Wert unbrauchbar, ändert sich nichts. */
+  | { type: 'taskUpdate'; taskId: string; change: TaskEdit }
+  /** Symbol „Löschen“ der aufgeklappten Aufgabe (Ticket 46): löscht ohne Rückfrage, mit dem Hinweis `taskDeleted`. */
+  | { type: 'taskDelete'; taskId: string }
+  /** „Rückgängig“ am Hinweis `taskDeleted`: die Aufgabe mit derselben Kennung und demselben Stand zurück. */
+  | { type: 'taskRestore'; taskId: string }
+  /** Liste umbenennen (Ticket 46); ein Name, den eine andere Liste trägt (ohne Gross/Klein), ändert nichts. */
+  | { type: 'listRename'; listId: string; name: string }
+  /** Farbe einer Liste ändern (Ticket 46). */
+  | { type: 'listRecolor'; listId: string; color: ListColor }
+  /** Liste samt allen Aufgaben löschen (Ticket 46), ohne Rückgängig; die Rückfrage stellt die Oberfläche. */
+  | { type: 'listDelete'; listId: string }
   /**
    * Schriftgrösse einen Schritt grösser (1) oder kleiner (-1). Der Kern rechnet vom eigenen Stand aus,
    * damit bei schnellen Schritten (Mausrad, gehaltene Taste) keiner verloren geht.

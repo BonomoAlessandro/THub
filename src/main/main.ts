@@ -301,8 +301,26 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
       ws.tasksViewChange(command.patch);
       return;
     case 'taskSetDone':
-      // Der Kern übergeht unbrauchbare Werte.
+      // Der Kern übergeht unbrauchbare Werte, ebenso bei den Befehlen der Übersicht aus Ticket 46.
       ws.taskSetDone(command.taskId, command.done);
+      return;
+    case 'taskUpdate':
+      ws.taskUpdate(command.taskId, command.change);
+      return;
+    case 'taskDelete':
+      ws.taskDelete(command.taskId);
+      return;
+    case 'taskRestore':
+      ws.taskRestore(command.taskId);
+      return;
+    case 'listRename':
+      ws.listRename(command.listId, command.name);
+      return;
+    case 'listRecolor':
+      ws.listRecolor(command.listId, command.color);
+      return;
+    case 'listDelete':
+      ws.listDelete(command.listId);
       return;
   }
 }

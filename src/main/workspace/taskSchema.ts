@@ -5,15 +5,30 @@
 import { isTaskDate } from '../../shared/taskDates';
 import { LIST_COLORS, type ListColor, type Task, type TaskAcknowledged, type TaskList } from '../../shared/tasks';
 
+/**
+ * Die höchste je vergebene Nummer der Kennungen von Aufgaben („t5“ → 5) und Listen (Ticket 46). Kennungen gelöschter
+ * Aufgaben und Listen kommen so nie wieder; sonst bekäme eine neue Aufgabe die Kennung der eben gelöschten, und
+ * „Rückgängig“ stiesse mit ihr zusammen.
+ */
+export interface TaskFileIds {
+  task: number;
+  list: number;
+}
+
 /** Inhalt von `aufgaben.json`. */
 export interface TaskFile {
   version: 1;
+  /**
+   * Seit Ticket 46, ohne neue Schema-Version: Fehlt der Zähler (Datei einer älteren THub) oder ist er kleiner als der
+   * Bestand, ergibt er sich aus den höchsten Nummern im Bestand.
+   */
+  lastIds: TaskFileIds;
   lists: TaskList[];
   tasks: Task[];
 }
 
 export function emptyTaskFile(): TaskFile {
-  return { version: 1, lists: [], tasks: [] };
+  return { version: 1, lastIds: { task: 0, list: 0 }, lists: [], tasks: [] };
 }
 
 /**
@@ -22,6 +37,36 @@ export function emptyTaskFile(): TaskFile {
  */
 export function readTaskFile(raw: unknown): TaskFile {
   if (!isRecord(raw)) return emptyTaskFile();
+  const { lists, tasks } = readEntries(raw);
+  const stored = isRecord(raw.lastIds) ? raw.lastIds : {};
+  return {
+    version: 1,
+    lastIds: {
+      task: Math.max(storedNumber(stored.task), highestIdNumber('t', tasks)),
+      list: Math.max(storedNumber(stored.list), highestIdNumber('l', lists)),
+    },
+    lists,
+    tasks,
+  };
+}
+
+/** Die Nummer einer Kennung mit diesem Buchstaben („t12“ → 12); 0 für jede andere Kennung. */
+export function idNumber(prefix: string, id: string): number {
+  const m = new RegExp(`^${prefix}(\\d+)$`).exec(id);
+  return m ? Number(m[1]) : 0;
+}
+
+/** Die höchste Nummer unter den Kennungen mit diesem Buchstaben („t1“, „t2“ …); 0 ohne solche Kennungen. */
+function highestIdNumber(prefix: string, items: readonly { id: string }[]): number {
+  return items.reduce((max, { id }) => Math.max(max, idNumber(prefix, id)), 0);
+}
+
+/** Ein gespeicherter Zähler: eine ganze Zahl ab 0, sonst 0. */
+function storedNumber(value: unknown): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0;
+}
+
+function readEntries(raw: Record<string, unknown>): Pick<TaskFile, 'lists' | 'tasks'> {
   const lists: TaskList[] = [];
   const listIds = new Set<string>();
   for (const item of Array.isArray(raw.lists) ? raw.lists : []) {
@@ -38,7 +83,7 @@ export function readTaskFile(raw: unknown): TaskFile {
     taskIds.add(task.id);
     tasks.push(task);
   }
-  return { version: 1, lists, tasks };
+  return { lists, tasks };
 }
 
 function readList(raw: unknown): TaskList | null {

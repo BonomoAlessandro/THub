@@ -55,3 +55,26 @@ export interface Task {
 export function isOpen(task: Task): boolean {
   return task.doneAt === null;
 }
+
+/** Gleiche Listennamen: ohne Gross- und Kleinschreibung, ohne Leerzeichen am Rand. */
+export function sameListName(a: string, b: string): boolean {
+  return listNameKey(a) === listNameKey(b);
+}
+
+/** Ein Listenname zum Vergleichen: ohne Leerzeichen am Rand, klein geschrieben. */
+export function listNameKey(name: string): string {
+  return name.trim().normalize('NFC').toLocaleLowerCase('de');
+}
+
+/** Warum ein neuer Listenname nicht geht (Ticket 46): leer, oder eine andere Liste trägt ihn schon. */
+export type ListRenameProblem = 'empty' | 'taken';
+
+/**
+ * Ob eine Liste von Hand so heissen darf (Spezifikation „Listen-Zuordnung“, Regel 4): nicht leer und kein Name, den eine
+ * andere Liste schon trägt (`sameListName`). Dieselbe Liste darf ihre Schreibweise ändern; ähnliche Namen sind von Hand
+ * erlaubt. Kern und Oberfläche prüfen mit derselben Regel; `null` heisst, der Name geht.
+ */
+export function listRenameProblem(lists: readonly TaskList[], id: string, name: string): ListRenameProblem | null {
+  if (name.trim() === '') return 'empty';
+  return lists.some((l) => l.id !== id && sameListName(l.name, name)) ? 'taken' : null;
+}
