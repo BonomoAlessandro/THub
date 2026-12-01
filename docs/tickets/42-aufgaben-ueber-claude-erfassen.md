@@ -1,7 +1,7 @@
 # 42 – Aufgaben über Claude erfassen und abfragen
 
 Status: `ready-for-agent` · Typ: AFK
-Blockiert durch: 41 (Befunde der Vorprüfung, gegebenenfalls Rückfallebene)
+Blockiert durch: 41 (Befunde der Vorprüfung sind eingearbeitet: Der Plan gilt, die Anleitung nennt die Werkzeuge, dazu `server/discover` und `managed-mcp.json`)
 Herkunft: Spezifikation „Aufgaben“ vom 2026-12-01, zweiter Schritt der Umsetzung.
 Spezifikation: [aufgaben.md](../specs/aufgaben.md), User Stories 1 bis 9, 11 bis 14, 19, 20, 25 bis 29, 86 bis 89; Abschnitte „Überblick“, „Datenmodell und Aufgaben-Datei“, „Listen-Zuordnung“ (Regeln 1 und 3 ohne ähnliche Namen), „Claude-Werkzeuge über die lokale Schnittstelle“, „Gemeinsame Regel: Zeitleiste“
 
@@ -38,11 +38,13 @@ Der erste durchgehende Schnitt: In jeder Claude-Session in THub kann der Nutzer 
    - **Methoden:**
      - `initialize` mit `instructions`, dazu `ping`, `tools/list` und `tools/call`;
      - Nachrichten ohne `id` (Benachrichtigungen wie `notifications/initialized`, `notifications/cancelled` und unbekannte): 202 ohne Inhalt;
-     - Anfragen mit unbekannter Methode: JSON-RPC-Fehler `-32601`;
+     - Anfragen mit unbekannter Methode: JSON-RPC-Fehler `-32601`. Das gilt auch für `server/discover`: Claude Code 2.1.333 fragt damit zuerst an und fällt auf `-32601` sofort auf `initialize` zurück (Ticket 41);
      - `GET`: 405;
      - ohne gültiges `X-THub-Token`: 403.
+   - **Protokollversion:** Auf `initialize` nennt er die angefragte Version, wenn er sie kennt (`2025-11-25`, `2025-06-18`, `2025-03-26`), sonst `2025-11-25`. Claude 2.1.333 fragt `2025-11-25` an.
+   - Eine `Mcp-Session-Id` vergibt er nicht, Bündel (Arrays) muss er nicht beherrschen. Reine JSON-Antworten genügen.
    - Den Tab kennt er aus `X-THub-Tab`; für die Zuordnung braucht ihn erst Ticket 43.
-   - Die Protokollversion und weitere Einzelheiten richten sich nach den Befunden aus Ticket 41.
+   - Mitschnitt des Austauschs mit Claude: `spikes/claude-mcp/samples/`.
 8. **Fünf Werkzeuge** nach der Tabelle der Spezifikation:
    - `aufgabe_erfassen`, `aufgaben_auflisten`, `aufgabe_aendern`, `aufgabe_erledigen` und `listen_auflisten`. Es gibt kein Werkzeug zum Löschen.
    - `aufgaben_auflisten` ohne `liste` zeigt in diesem Ticket alle Listen; den Vorrang der Projekt-Liste bringt Ticket 43.
@@ -54,22 +56,28 @@ Der erste durchgehende Schnitt: In jeder Claude-Session in THub kann der Nutzer 
    - **Anleitung** in `instructions`, sinngemäss wie in der Spezifikation:
      - Listennamen ohne Artikel und Präposition;
      - zuerst `aufgaben_auflisten`, wenn die Zeit unbekannt ist;
-     - gegebenenfalls die Namen der Werkzeuge (Befund aus Ticket 41).
-     - Den Wortlaut in einer Datei halten, damit er sich leicht nachschärfen lässt.
-     - Die Anleitung geht immer mit, auch bei ausgeschalteten offenen Punkten, auch auf der Rückfallebene über `SessionStart`.
+     - die Namen der fünf Werkzeuge. Ticket 41 hat gezeigt: Claude lädt MCP-Werkzeuge verzögert (bei Haiku und Opus) und holt ihr Schema erst über die Werkzeugsuche.
+     - Den Wortlaut in einer Datei halten, damit er sich leicht nachschärfen lässt. Er bleibt unter 4096 Zeichen, sonst schneidet Claude ihn ab.
+     - Die Anleitung geht immer mit, auch bei ausgeschalteten offenen Punkten. Sie kommt nur über `instructions`; Ticket 41 hat gezeigt, dass das Modell sie sieht. Eine Rückfallebene über `SessionStart` braucht es nicht.
 9. **Claude bekommt den Server:**
-   - THub schreibt beim Start neben die Hook-Dateien `claude-mcp.json` mit dem Server `thub`: Typ `http`, die Adresse fest eingetragen wie in der Hook-Datei, Kopfzeilen `X-THub-Token: ${THUB_TOKEN}` und `X-THub-Tab: ${THUB_TAB_ID}`. Bei einem anderen Befund aus Ticket 41 gilt die Rückfallebene.
+   - THub schreibt beim Start neben die Hook-Dateien `claude-mcp.json` mit dem Server `thub`: Typ `http`, die Adresse fest eingetragen wie in der Hook-Datei, Kopfzeilen `X-THub-Token: ${THUB_TOKEN}` und `X-THub-Tab: ${THUB_TAB_ID}`. Ticket 41 hat bestätigt, dass Claude `${…}` in den Kopfzeilen aus der Umgebung einsetzt; die Rückfallebene mit einer Datei pro Tab entfällt.
    - `/claude/launch` nennt den Pfad zusätzlich zur Hook-Datei.
+   - **Verwaltete `managed-mcp.json`:** Liegt `%ProgramFiles%\ClaudeCode\managed-mcp.json` vor, nennt `/claude/launch` keinen Pfad.
+     - Grund: Mit `--mcp-config` bricht Claude dann beim Start ab („You cannot dynamically configure MCP servers when an enterprise MCP config is present“, laut Dokumentation von Claude Code).
+     - Der Kern fragt das bei jedem `/claude/launch` über den System-Port ab (neue Abfrage „Datei vorhanden“). Den Pfad gibt der Hauptprozess beim Erzeugen mit, wie die Angaben der lokalen Schnittstelle.
    - **Starter** (`resources/shell/starter.ps1`):
-     - Er ergänzt `--mcp-config=<Pfad>` mit `=` bei jedem Start und jedem Fortsetzen (oder die Form, die Ticket 41 festlegt), auch neben einem eigenen `--settings` oder `--mcp-config` des Nutzers.
-     - Ohne `=` läse Claude einen folgenden Prompt als weitere Konfiguration, weil die Option beliebig viele Werte nimmt (`VariadicOptions` im Starter).
+     - Er ergänzt `--mcp-config=<Pfad>` mit `=` bei jedem Start und jedem Fortsetzen, sofern `/claude/launch` einen Pfad nennt, auch neben einem eigenen `--settings` oder `--mcp-config` des Nutzers.
+     - Ohne `=` läse Claude einen folgenden Prompt als weitere Konfiguration, weil die Option beliebig viele Werte nimmt (`VariadicOptions` im Starter). Ticket 41 hat beides gemessen: Mit `=` kommt der Prompt als Prompt an. Ohne `=` bricht Claude ab („Invalid MCP configuration … was read as a value of --mcp-config, not as a prompt“).
      - Alles andere reicht er unverändert durch. Ohne THub ergänzt er nichts.
+     - Bei gleichem Servernamen gilt in Claude die spätere `--mcp-config`. Weil der Starter vorne ergänzt, ersetzt ein eigener Server `thub` des Nutzers den von THub; das ist gewollt und steht im Handbuch.
    - Beide Hook-Dateien (mit und ohne Statuszeile) bekommen `permissions.allow: ["mcp__thub"]`.
 10. **Doku:**
     - Handbuch, ein neuer Abschnitt „Aufgaben“:
       - Erfassen über Claude mit Beispielen, Termin und Frist;
       - dass nur Claude-Sessions in THub die Werkzeuge haben;
       - dass ein eigenes `--settings` die Freigabe aufhebt und Claude dann fragt;
+      - dass ein eigener MCP-Server namens `thub` den von THub ersetzt;
+      - dass verwaltete Einstellungen die Werkzeuge sperren (`managed-mcp.json`, `allowedMcpServers` ohne passenden Eintrag, `deniedMcpServers`) oder die Freigabe aufheben können (`allowManagedPermissionRulesOnly`);
       - dass Claude nicht löscht.
     - `docs/entwicklung.md`: Endpunkt `/mcp`, `claude-mcp.json`, `aufgaben.json`, Aufgaben-Ordner.
     - Changelog unter „Unveröffentlicht“.
@@ -77,9 +85,10 @@ Der erste durchgehende Schnitt: In jeder Claude-Session in THub kann der Nutzer 
 ## Akzeptanzkriterien
 
 - [ ] Tests am Workspace-Kern mit der echten lokalen Schnittstelle (`test/workspace/`, MCP-Aufrufe als echte HTTP-Anfragen mit Token und Tab):
-  - `initialize` mit `instructions`, `tools/list` mit genau den fünf Werkzeugen, kein Löschen;
+  - `initialize` mit `instructions` und der Protokollversion (angefragte `2025-11-25` zurück, unbekannte ergibt `2025-11-25`), `tools/list` mit genau den fünf Werkzeugen, kein Löschen;
+  - `instructions` nennt die fünf Werkzeuge und ist kürzer als 4096 Zeichen;
   - Benachrichtigungen (auch unbekannte) ergeben 202 ohne Inhalt;
-  - eine unbekannte Methode ergibt `-32601`, ohne Token 403, `GET` 405.
+  - eine unbekannte Methode ergibt `-32601`, auch `server/discover`; ohne Token 403, `GET` 405.
 - [ ] Werkzeug-Tests mit steuerbarer Uhr:
   - Erfassen mit und ohne Termin und Frist, mit und ohne Uhrzeit, mit Notiz;
   - genannte bestehende Liste (andere Schreibweise), genannte neue Liste, keine Liste → „Allgemein“ (entsteht beim ersten Mal);
@@ -104,9 +113,9 @@ Der erste durchgehende Schnitt: In jeder Claude-Session in THub kann der Nutzer 
   - eine beschädigte Datei wird beiseitegelegt und ergibt den Hinweis `tasksLoadError`;
   - unbekannte Felder und eine fehlende Datei werden toleriert;
   - `reminderTime` wird gelesen, fehlt sie, gilt 09:00.
-- [ ] Hook-Datei und Starter-Vertrag: `permissions.allow` in beiden Hook-Dateien, `claude-mcp.json` mit fester Adresse und den Platzhaltern für Token und Tab, `/claude/launch` nennt deren Pfad.
+- [ ] Hook-Datei und Starter-Vertrag: `permissions.allow` in beiden Hook-Dateien, `claude-mcp.json` mit fester Adresse und den Platzhaltern für Token und Tab, `/claude/launch` nennt deren Pfad. Meldet das nachgemachte System eine `managed-mcp.json`, fehlt der Pfad.
 - [ ] `npm run test:shells`:
-  - Der Starter ergänzt `--mcp-config=<Pfad>` in allen Fällen (neu, mit Kennung, Fortsetzen).
+  - Der Starter ergänzt `--mcp-config=<Pfad>` in allen Fällen (neu, mit Kennung, Fortsetzen). Nennt `/claude/launch` keinen Pfad, ergänzt er keins.
   - Auch neben eigenem `--settings` und `--mcp-config`.
   - Bei **einem Prompt als erstem Argument** (`claude "Erkläre X"`) kommt der Prompt beim nachgemachten `claude` als Prompt an, nicht als Wert von `--mcp-config`; ebenso mit eigenem `--settings` plus Prompt.
   - Er reicht alles andere unverändert durch und ergänzt ohne THub nichts.
@@ -143,6 +152,7 @@ Mit echtem Claude Code in der installierten THub, nach einem neuen Start von Cla
 - Die Spielregeln aus [`README.md`](README.md) gelten, besonders: geerbte `THUB_*` entfernen, den Testmodus verwenden, nie Anfragen an die echte App schicken.
 - Für jeden Start von Claude und der App eine harte Zeitgrenze setzen.
 - Fundstellen:
+  - Befunde der Vorprüfung: `docs/spikes/claude-hooks.md`, Abschnitt „MCP-Werkzeuge (Ticket 41)“; Wegwerf-Server und Mitschnitte unter `spikes/claude-mcp/`;
   - lokale Schnittstelle und ihre Tests: `src/main/localApi.ts`, `test/workspace/localApi.test.ts`, `test/workspace/hookFile.test.ts`;
   - Hook-Datei: `src/main/hookFile.ts`;
   - zusätzlicher Kontext für `SessionStart`: `claudeHookReply` in `src/main/workspace/workspace.ts`;

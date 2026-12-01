@@ -1,0 +1,49 @@
+{
+  "anfrage": {
+    "methode": "POST",
+    "pfad": "/mcp",
+    "kopfzeilen": {
+      "accept": "application/json, text/event-stream",
+      "accept-encoding": "identity",
+      "content-type": "application/json",
+      "user-agent": "claude-code/2.1.333 (cli)",
+      "mcp-protocol-version": "2025-11-25",
+      "x-spike-tab": "<tab-id>",
+      "x-spike-token": "<token>",
+      "connection": "keep-alive",
+      "host": "127.0.0.1:<PORT>",
+      "content-length": "230"
+    },
+    "inhalt": {
+      "method": "tools/call",
+      "params": {
+        "name": "aufgabe_erfassen",
+        "arguments": {
+          "titel": "Installer testen",
+          "termin": "2026-12-02"
+        },
+        "_meta": {
+          "claudecode/toolUseId": "<tool-use-id>",
+          "progressToken": 2
+        }
+      },
+      "jsonrpc": "2.0",
+      "id": 2
+    }
+  },
+  "antwort": {
+    "status": 200,
+    "body": {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Jetzt: Di 01.12.2026 13:41\nErfasst in Allgemein: Installer testen, Termin Mi 02.12.2026 (Kennung t1)."
+          }
+        ]
+      }
+    }
+  }
+}

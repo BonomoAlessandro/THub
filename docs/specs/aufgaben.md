@@ -157,7 +157,7 @@ THub bekommt eine eigene Aufgabenverwaltung für **einmalige Aufgaben**.
   - **Benachrichtigungen:** Windows-Benachrichtigung zeigen und schliessen, Klick melden. Im Betrieb `Notification` von Electron. Damit Windows sie THub zuordnet, setzt der Hauptprozess die App-Kennung (`setAppUserModelId`): in der installierten THub die Kennung des Installers, im Entwicklungsstart eine eigene (`ch.custom.thub.dev`), damit die Entwicklung die installierte THub nicht berührt.
 - **Fenster:** Ein Klick auf eine Windows-Benachrichtigung holt das Fenster nach vorne. Dafür bekommt der Kern einen Port mit einer Methode „Fenster nach vorne“, im Betrieb über den Hauptprozess, in Tests aufzeichnend.
   - **Autostart:** „Mit Windows starten“ setzen. Im Betrieb über die Anmelde-Einstellungen von Electron (Eintrag unter `Run` des Benutzers) mit dem festen Namen „THub“, sonst nichts. Im Entwicklungsstart tut er nichts, sonst zeigte der Eintrag auf Electron ohne die App.
-  - Der **System-Port** bekommt eine Abfrage, ob in einem Ordner `.git` liegt (Ordner oder Datei), für die Suche nach dem Git-Repository.
+  - Der **System-Port** bekommt eine Abfrage, ob in einem Ordner `.git` liegt (Ordner oder Datei), für die Suche nach dem Git-Repository, und eine Abfrage, ob eine Datei existiert, für die verwaltete `managed-mcp.json` (siehe „Claude-Werkzeuge über die lokale Schnittstelle“).
 - Der **Aufgaben-Ordner** (`<Datenordner>\aufgaben`) ist der Arbeitsordner des Claude im Aufgaben-Tab und der Ordner der Liste „Allgemein“. Der Hauptprozess legt ihn beim Start an und gibt dem Kern den Pfad beim Erzeugen mit, wie die Angaben der lokalen Schnittstelle.
 - **Testmodus** (`THUB_TEST_HIDDEN=1`): Benachrichtigungen und Autostart tun nichts am System, sie schreiben nur eine Zeile in die Ausgabe („Testmodus: Windows-Benachrichtigung …“, „Testmodus: Mit Windows starten → an“). Wie beim Wachhalten dürfen Agenten nie echte Benachrichtigungen oder einen echten Autostart-Eintrag erzeugen.
 - Die Ausschlüsse „Windows-Benachrichtigungen“ und „Autostart“ aus THub 2 entfallen nur für diese Funktion. Für Claude-Status gibt es weiterhin keine Windows-Benachrichtigungen.
@@ -214,12 +214,19 @@ Regeln, in dieser Reihenfolge:
 ### Claude-Werkzeuge über die lokale Schnittstelle
 
 - **Weg:** Die bestehende lokale Schnittstelle bekommt einen MCP-Endpunkt `POST /mcp` (Streamable HTTP, zustandslos, Antworten als JSON, kein SSE). Er beherrscht `initialize`, `notifications/initialized`, `ping`, `tools/list` und `tools/call`. Benachrichtigungen (Nachrichten ohne `id`, auch unbekannte wie `notifications/cancelled`) beantwortet er mit 202 ohne Inhalt, Anfragen mit einer unbekannten Methode mit dem JSON-RPC-Fehler `-32601`, `GET` mit 405. Ohne gültiges `X-THub-Token` gibt es wie überall 403. Den Tab kennt er aus `X-THub-Tab`.
+  - Claude Code (gemessen mit 2.1.333) fragt vor `initialize` mit `server/discover` an, der Probe einer neueren Protokollrevision. Darauf antwortet der Endpunkt wie auf jede unbekannte Methode mit `-32601`, und Claude fällt sofort auf `initialize` zurück.
+  - Auf `initialize` nennt er die angefragte Protokollversion, wenn er sie kennt (`2025-11-25`, `2025-06-18`, `2025-03-26`), sonst `2025-11-25`. Eine Session-Kennung (`Mcp-Session-Id`) vergibt er nicht.
 - **MCP-Konfiguration:** Beim Start schreibt THub neben die Hook-Dateien eine Datei `claude-mcp.json` mit einem Server `thub`:
   - Typ `http`, die Adresse fest eingetragen wie in der Hook-Datei (`<Adresse der Schnittstelle>/mcp`);
   - Kopfzeilen `X-THub-Token: ${THUB_TOKEN}` und `X-THub-Tab: ${THUB_TAB_ID}`.
 
-  Token und Tab kommen aus der Umgebung des Terminals, das Token liegt damit nicht auf der Platte. `/claude/launch` nennt den Pfad zusätzlich zur Hook-Datei. Der Starter ergänzt `--mcp-config=<Pfad>` bei jedem Start und jedem Fortsetzen (mit `=`, weil `--mcp-config` sonst auch die folgenden Argumente, etwa einen Prompt, als weitere Konfigurationen liest), auch wenn du ein eigenes `--settings` oder `--mcp-config` angibst; Claude nimmt mehrere `--mcp-config` zusammen. Ohne Starter (etwa bei einer blockierenden Gruppenrichtlinie) gibt es keine Werkzeuge, wie es dann auch keinen Status gibt.
-- **Freigabe:** Beide Hook-Dateien bekommen `permissions.allow: ["mcp__thub"]`. Damit fragt Claude vor keinem THub-Werkzeug um Erlaubnis. Gibst du ein eigenes `--settings` an, fehlt die Freigabe, und Claude fragt; das ist in Ordnung und gehört ins Handbuch.
+  Token und Tab kommen aus der Umgebung des Terminals, das Token liegt damit nicht auf der Platte. `/claude/launch` nennt den Pfad zusätzlich zur Hook-Datei. Der Starter ergänzt `--mcp-config=<Pfad>` bei jedem Start und jedem Fortsetzen (mit `=`, weil `--mcp-config` sonst auch die folgenden Argumente, etwa einen Prompt, als weitere Konfigurationen liest), auch wenn du ein eigenes `--settings` oder `--mcp-config` angibst. Claude nimmt mehrere `--mcp-config` zusammen; bei gleichem Servernamen gilt die spätere Angabe. Weil der Starter vorne ergänzt, ersetzt ein eigener Server `thub` des Nutzers den von THub. Ohne Starter (etwa bei einer blockierenden Gruppenrichtlinie) gibt es keine Werkzeuge, wie es dann auch keinen Status gibt.
+
+  **Verwaltete `managed-mcp.json`:** Liegt `%ProgramFiles%\ClaudeCode\managed-mcp.json` vor, nennt `/claude/launch` keinen Pfad, und der Starter ergänzt kein `--mcp-config`. Claude bräche sonst beim Start ab („You cannot dynamically configure MCP servers when an enterprise MCP config is present“). Dann gibt es keine Werkzeuge. THub prüft das bei jedem `/claude/launch`, damit eine später verteilte Datei sofort gilt.
+- **Freigabe:** Beide Hook-Dateien bekommen `permissions.allow: ["mcp__thub"]`. Damit fragt Claude vor keinem THub-Werkzeug um Erlaubnis, auch nicht im Modus „manual“. Gibst du ein eigenes `--settings` an, fehlt die Freigabe, und Claude fragt; das ist in Ordnung und gehört ins Handbuch.
+  - **Verwaltete Einstellungen** können das aufheben: Mit `allowManagedPermissionRulesOnly` fragt Claude vor jedem Werkzeug.
+  - Eine Allowlist (`allowedMcpServers`) ohne passenden Eintrag oder ein Eintrag in `deniedMcpServers` sperrt den Server still, ohne Hinweis und ohne Werkzeuge. Ein passender Eintrag wäre etwa `http://127.0.0.1:*/*`.
+  - THub erkennt beides nicht; das Handbuch nennt es.
 - **Werkzeuge:** Die Namen sind ASCII. Termin und Frist sind `JJJJ-MM-TT` oder `JJJJ-MM-TTTHH:MM` in lokaler Zeit; `null` entfernt einen Wert.
 
 | Werkzeug | Parameter | Wirkung und Antwort |
@@ -241,17 +248,17 @@ Regeln, in dieser Reihenfolge:
   - Bestätige jede Änderung in einer Zeile mit Liste und Datum samt Wochentag aus der Antwort.
   - Termin heisst „daran denken“, Frist heisst „erledigt sein bis“. Löse relative Angaben gegen die Zeit in der letzten Antwort auf. Kennst du die aktuelle Zeit nicht aus einer Antwort dieser Session, rufe zuerst `aufgaben_auflisten` auf; Claude Code nennt dir nur das Datum, und nach einem Fortsetzen kann es veraltet sein.
   - Löschen kannst du nicht; verweise auf die Übersicht in THub (`Ctrl+Shift+A`).
-  - Die Anweisung geht immer mit, unabhängig von der Einstellung „Offene Punkte“.
-- **Vorprüfung (Spike, erstes Ticket)** mit echtem Claude Code im Testmodus, Befunde in den Spike-Notizen zu den Hooks:
-  - Ersetzt Claude `${…}` in Adresse und Kopfzeilen einer Datei aus `--mcp-config`?
-  - Fragt Claude bei einem Server aus `--mcp-config` nicht nach einer Freigabe des Servers?
-  - Greift `permissions.allow` aus `--settings` für MCP-Werkzeuge?
-  - Bekommt das Modell `instructions` zu sehen?
-  - Bleibt alles beim Fortsetzen mit `--resume` erhalten?
-  - Wie verhält sich Claude, wenn verwaltete Einstellungen MCP-Server einschränken?
-  - Nimmt Claude `--mcp-config=<Pfad>` mit `=` an?
-  - Lädt Claude die Werkzeuge verzögert (nur Namen, das Schema erst über eine Werkzeugsuche), beim Standardmodell des Nutzers und bei Haiku? Erreicht „Merk dir …“ dann trotzdem verlässlich das Werkzeug?
-  - **Rückfallebenen:** Ohne Ersetzung schreibt `/claude/launch` pro Tab eine Datei mit den Werten; dann liegt das Token auf der Platte, und THub räumt die Datei beim Schliessen des Tabs ab. Ohne `instructions` kommt die Anweisung über den `SessionStart`-Hook, neben der Anweisung für offene Punkte, aber unabhängig von deren Einstellung. Lädt Claude die Werkzeuge verzögert, nennt die Anweisung ihre Namen.
+  - Die Anweisung nennt die Namen der fünf Werkzeuge (`aufgabe_erfassen`, `aufgaben_auflisten`, `aufgabe_aendern`, `aufgabe_erledigen`, `listen_auflisten`). Claude lädt MCP-Werkzeuge verzögert; die Namen helfen der Werkzeugsuche.
+  - Die Anweisung geht immer mit, unabhängig von der Einstellung „Offene Punkte“. Sie bleibt unter 4096 Zeichen, weil Claude längere abschneidet.
+- **Vorprüfung (Ticket 41, erledigt)** mit Claude Code 2.1.333, Befunde in den Spike-Notizen zu den Hooks, Abschnitt „MCP-Werkzeuge (Ticket 41)“. **Der Plan gilt:**
+  - Claude setzt `${…}` in Adresse und Kopfzeilen einer Datei aus `--mcp-config` ein. Das Token liegt also nicht auf der Platte.
+  - Claude verbindet sich ohne Rückfrage mit dem Server aus `--mcp-config`.
+  - `permissions.allow: ["mcp__thub"]` aus `--settings` gibt die Werkzeuge frei, in den Modi „auto“ und „manual“.
+  - Das Modell sieht `instructions`.
+  - Nach `--resume` ist alles wieder da.
+  - Claude nimmt `--mcp-config=<Pfad>` mit `=` an. Ohne `=` liest es einen folgenden Prompt als Konfiguration und bricht mit „Invalid MCP configuration“ ab.
+  - Claude lädt die Werkzeuge verzögert, bei Haiku und beim Standardmodell (Opus). Das Modell kennt aber ihre Namen und holte bei „Merk dir, dass ich morgen …“ das Schema gezielt über die Werkzeugsuche. Deshalb nennt die Anweisung die Namen; das ist die einzige Rückfallebene, die greift.
+  - Neu dazu kamen `server/discover` (siehe „Weg“) und die verwaltete `managed-mcp.json` (siehe „MCP-Konfiguration“).
 
 ### Erinnerungen
 
@@ -377,8 +384,8 @@ Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen,
 `test/workspace/`, mit den nachgemachten Ports aus `test/support/`. Dazu kommen ein Aufgaben-Speicher im Arbeitsspeicher, ein aufzeichnender Port Benachrichtigungen (gezeigte und geschlossene Benachrichtigungen, Klick einspeisbar) und ein aufzeichnender Port Autostart. Die MCP-Aufrufe gehen als echte HTTP-Anfragen an `/mcp`, mit Token und Tab, wie die Hook-Tests.
 
 - **Protokoll:**
-  - `initialize` mit `instructions`, `tools/list` ohne Löschen;
-  - Fehler für unbekannte Methoden, 403 ohne Token, 405 für `GET`.
+  - `initialize` mit `instructions` und der Protokollversion, `tools/list` ohne Löschen;
+  - Fehler für unbekannte Methoden (auch `server/discover`), 403 ohne Token, 405 für `GET`.
 - **Erfassen und Listen-Zuordnung:**
   - Tab im Repository und im Unterordner davon, Tab ohne Repository;
   - Worktree mit `.git`-Datei;
@@ -419,7 +426,7 @@ Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen,
 - **Hook-Dateien und Starter-Vertrag:**
   - `permissions.allow` in beiden Hook-Dateien;
   - `claude-mcp.json` mit den Platzhaltern;
-  - `/claude/launch` nennt deren Pfad.
+  - `/claude/launch` nennt deren Pfad, aber nicht, wenn eine verwaltete `managed-mcp.json` vorliegt.
 
 **Vorbild:** die Tests der Hooks und des Verbrauchsbalkens (echte HTTP-Anfragen, Uhr, Neustart, Leser der älteren Version).
 
@@ -482,7 +489,7 @@ Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen,
   Die Tickets 41 bis 48 schneiden daraus durchgehende Abschnitte (Kern, Oberfläche, Tests). Abweichend von dieser Reihenfolge kommt die gemeinsame Zeitleiste schon mit dem Aufgaben-Kern (Ticket 42), weil die Werkzeuge nach ihr gruppieren. Der Aufgaben-Tab mit Claude (Ticket 44) kommt vor der Übersicht (Ticket 45), damit es nie einen Aufgaben-Tab ohne Shell gibt. Die Zuordnung zu Projekt-Listen ist ein eigenes Ticket (43).
 - **Handbuch und Spezifikation von THub 2 anpassen**, sobald die Funktion umgesetzt ist:
   - Das Handbuch sagt heute „Windows-Benachrichtigungen und Blinken in der Taskleiste gibt es nie“ (Abschnitt „Hinweise im Fenster“), und THub 2 schliesst Windows-Benachrichtigungen und Autostart aus. Beides gilt künftig nur noch für den Claude-Status.
-  - Neu im Handbuch: die Aufgaben samt dem Hinweis, dass ein eigenes `--settings` die Freigabe der Werkzeuge aufhebt.
+  - Neu im Handbuch: die Aufgaben samt dem Hinweis, dass ein eigenes `--settings` die Freigabe der Werkzeuge aufhebt, dass ein eigener MCP-Server namens `thub` den von THub ersetzt und dass verwaltete Einstellungen die Werkzeuge sperren können (`managed-mcp.json`, `allowedMcpServers`, `deniedMcpServers`, `allowManagedPermissionRulesOnly`).
 - **Datum und Zeit:** Alles rechnet in der Zeit dieses Rechners. Ändert sich die Zeitzone, bleiben Termine bei ihrer Uhrzeit (09:00 bleibt 09:00).
 - **Deinstallation:** Ein Eintrag „Mit Windows starten“ sollte bei der Deinstallation verschwinden. Ob der Installer das schon tut, klärt das Ticket zu den Einstellungen; sonst bekommt der Deinstaller einen Schritt dafür. Er darf nur bei einer echten Deinstallation wirken, nicht bei einem Update, bei dem electron-builder den alten Deinstaller ebenfalls aufruft.
 - **Abnahme von Hand** (Sammlung für die Prüflisten der Tickets):

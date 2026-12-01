@@ -1,0 +1,47 @@
+[
+  {
+    "hook": "PreToolUse",
+    "tool_name": "ToolSearch",
+    "tool_input": {
+      "query": "select:mcp__thub__aufgabe_erfassen",
+      "max_results": 5
+    }
+  },
+  {
+    "hook": "PostToolUse",
+    "tool_name": "ToolSearch",
+    "tool_input": {
+      "query": "select:mcp__thub__aufgabe_erfassen",
+      "max_results": 5
+    },
+    "tool_response": {
+      "matches": [
+        "mcp__thub__aufgabe_erfassen"
+      ],
+      "query": "select:mcp__thub__aufgabe_erfassen",
+      "total_deferred_tools": 140
+    }
+  },
+  {
+    "hook": "PreToolUse",
+    "tool_name": "mcp__thub__aufgabe_erfassen",
+    "tool_input": {
+      "titel": "Installer testen",
+      "termin": "2026-12-02"
+    }
+  },
+  {
+    "hook": "PostToolUse",
+    "tool_name": "mcp__thub__aufgabe_erfassen",
+    "tool_input": {
+      "titel": "Installer testen",
+      "termin": "2026-12-02"
+    },
+    "tool_response": [
+      {
+        "type": "text",
+        "text": "Jetzt: Di 01.12.2026 13:41\nErfasst in Allgemein: Installer testen, Termin Mi 02.12.2026 (Kennung t1)."
+      }
+    ]
+  }
+]

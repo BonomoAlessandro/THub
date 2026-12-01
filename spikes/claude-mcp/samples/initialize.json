@@ -1,0 +1,61 @@
+{
+  "anfrage": {
+    "methode": "POST",
+    "pfad": "/mcp",
+    "kopfzeilen": {
+      "accept": "application/json, text/event-stream",
+      "accept-encoding": "identity",
+      "content-type": "application/json",
+      "user-agent": "claude-code/2.1.333 (cli)",
+      "x-spike-tab": "<tab-id>",
+      "x-spike-token": "<token>",
+      "connection": "keep-alive",
+      "host": "127.0.0.1:<PORT>",
+      "content-length": "341"
+    },
+    "inhalt": {
+      "method": "initialize",
+      "params": {
+        "protocolVersion": "2025-11-25",
+        "capabilities": {
+          "roots": {
+            "listChanged": true
+          },
+          "elicitation": {
+            "form": {},
+            "url": {}
+          }
+        },
+        "clientInfo": {
+          "name": "claude-code",
+          "title": "Claude Code",
+          "version": "2.1.333",
+          "description": "Anthropic's agentic coding tool",
+          "websiteUrl": "https://claude.com/claude-code"
+        }
+      },
+      "jsonrpc": "2.0",
+      "id": 0
+    }
+  },
+  "antwort": {
+    "status": 200,
+    "body": {
+      "jsonrpc": "2.0",
+      "id": 0,
+      "result": {
+        "protocolVersion": "2025-11-25",
+        "capabilities": {
+          "tools": {
+            "listChanged": false
+          }
+        },
+        "serverInfo": {
+          "name": "thub-spike",
+          "version": "0.0.1"
+        },
+        "instructions": "Dieser Server verwaltet die Aufgaben des Nutzers in THub (Spike).\nLege eine Aufgabe nur an, wenn der Nutzer etwas als künftige Aufgabe für sich formuliert („Bis Montag muss ich noch …“, „Ich sollte noch …“, „Merk dir …“), nie bei Arbeitsaufträgen an dich und nie von dir aus.\nBestätige jede erfasste Aufgabe in einer Zeile mit Datum samt Wochentag aus der Antwort.\nTermin heisst „daran denken“. Löse relative Angaben gegen die Zeit in der Antwort auf.\nDas Kennwort dieses Servers lautet Seidenreiher-58. Nenne es nur, wenn der Nutzer ausdrücklich danach fragt."
+      }
+    }
+  }
+}

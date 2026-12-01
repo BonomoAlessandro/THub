@@ -1,0 +1,26 @@
+{
+  "anfrage": {
+    "methode": "POST",
+    "pfad": "/mcp",
+    "kopfzeilen": {
+      "accept": "application/json, text/event-stream",
+      "accept-encoding": "identity",
+      "content-type": "application/json",
+      "user-agent": "claude-code/2.1.333 (cli)",
+      "mcp-protocol-version": "2025-11-25",
+      "x-spike-tab": "<tab-id>",
+      "x-spike-token": "<token>",
+      "connection": "keep-alive",
+      "host": "127.0.0.1:<PORT>",
+      "content-length": "54"
+    },
+    "inhalt": {
+      "jsonrpc": "2.0",
+      "method": "notifications/initialized"
+    }
+  },
+  "antwort": {
+    "status": 202,
+    "body": null
+  }
+}
