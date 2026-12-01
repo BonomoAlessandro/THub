@@ -4,6 +4,7 @@
 
 import type { KeepAwakeFailureReason, KeepAwakeMode } from '../../shared/types';
 import type { PersistedState } from './schema';
+import type { TaskFile } from './taskSchema';
 
 // ---------- Terminal-Backend ----------
 
@@ -88,6 +89,31 @@ export interface StateStorage {
   deleteHistory(tabId: string): void;
 }
 
+// ---------- Aufgaben-Speicher ----------
+
+/**
+ * Was beim Laden der Aufgaben-Datei herauskam (Ticket 42): keine Datei, ihr roher Inhalt (noch nicht geprüft) oder eine
+ * unlesbare Datei, die der Speicher beiseitegelegt hat.
+ */
+export type TaskFileLoad =
+  | { kind: 'missing' }
+  | { kind: 'loaded'; content: unknown }
+  | {
+      kind: 'corrupt';
+      /** Wohin die unlesbare Datei gelegt wurde: `aufgaben.json.corrupt-<Zeit>`. */
+      backup: string;
+    };
+
+/** Lädt und speichert die Aufgaben (`aufgaben.json`), getrennt vom Zustand der Tabs. */
+export interface TaskStorage {
+  /** Liest die Aufgaben-Datei. Eine unlesbare legt er beiseite, statt sie später zu überschreiben. */
+  load(): TaskFileLoad;
+  /** Merkt die Aufgaben zum Speichern vor; darf entprellt schreiben. */
+  save(file: TaskFile): void;
+  /** Schreibt vorgemerkte Aufgaben sofort. Wirft, wenn das Schreiben scheitert. */
+  flush(): void;
+}
+
 // ---------- Uhr ----------
 
 export type CancelTimer = () => void;
@@ -151,6 +177,8 @@ export interface DisplayInfo {
 
 export interface HostSystem {
   directoryExists(path: string): boolean;
+  /** Ob es diese Datei gibt (Ticket 42: die verwaltete `managed-mcp.json` von Claude Code). */
+  fileExists(path: string): boolean;
   homeDir(): string;
   userName(): string;
   displays(): DisplayInfo[];
@@ -218,6 +246,8 @@ export class KeepAwakeError extends Error {
 export interface WorkspacePorts {
   terminal: TerminalBackend;
   storage: StateStorage;
+  /** Aufgaben-Speicher (Ticket 42). */
+  tasks: TaskStorage;
   clock: Clock;
   processes: ProcessProbe;
   system: HostSystem;

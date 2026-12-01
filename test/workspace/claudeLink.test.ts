@@ -58,6 +58,7 @@ describe('Claude-Zuordnung', () => {
         tabName: 'anna.mueller',
         sessionId: expect.stringMatching(UUID),
         hookFile: h.localApi.hookFile,
+        mcpConfig: h.localApi.mcpConfig,
       });
       expect(JSON.parse(fs.readFileSync(body.hookFile, 'utf8'))).toHaveProperty('hooks.SessionEnd');
       expect(h.storedTab(tabId)?.claude).toEqual({
@@ -91,7 +92,11 @@ describe('Claude-Zuordnung', () => {
 
       const res = await h.api.launch({ tabId, case: 'withId', sessionId: SID, cwd: 'C:\\proj' });
 
-      expect(JSON.parse(res.body)).toEqual({ tabName: 'anna.mueller', hookFile: h.localApi.hookFile });
+      expect(JSON.parse(res.body)).toEqual({
+        tabName: 'anna.mueller',
+        hookFile: h.localApi.hookFile,
+        mcpConfig: h.localApi.mcpConfig,
+      });
       expect(h.storedTab(tabId)?.claude).toEqual({ sessionId: SID, cwd: 'C:\\proj', confirmed: false, hadPrompt: false });
     });
 
@@ -100,7 +105,11 @@ describe('Claude-Zuordnung', () => {
 
       const res = await h.api.launch({ tabId, case: 'withoutId', cwd: 'C:\\proj' });
 
-      expect(JSON.parse(res.body)).toEqual({ tabName: 'anna.mueller', hookFile: h.localApi.hookFile });
+      expect(JSON.parse(res.body)).toEqual({
+        tabName: 'anna.mueller',
+        hookFile: h.localApi.hookFile,
+        mcpConfig: h.localApi.mcpConfig,
+      });
       expect(h.storedTab(tabId)?.claude).toEqual({ cwd: 'C:\\proj', confirmed: false, hadPrompt: false });
     });
 

@@ -38,7 +38,7 @@ import type {
 } from '../../src/main/workspace/ports';
 import type { PersistedClaudeLink, PersistedState } from '../../src/main/workspace/schema';
 import { createWorkspace as createCore, type Workspace as Core } from '../../src/main/workspace/workspace';
-import { MemoryStorage } from '../support/fakes';
+import { MemoryStorage, MemoryTaskStorage } from '../support/fakes';
 
 export const REPO = path.resolve(__dirname, '..', '..');
 export const SYSTEM_ROOT = process.env.SystemRoot ?? 'C:\\Windows';
@@ -60,6 +60,8 @@ export interface Workspace {
   stubCmdDir: string;
   home: string;
   hookFile: string;
+  /** MCP-Konfiguration, wie sie /claude/launch nennt (Ticket 42); liegt neben der Hook-Datei, im Ordner mit Leerzeichen. */
+  mcpConfig: string;
   stubOut: string;
   stubConfig: string;
   mark: string;
@@ -89,6 +91,8 @@ export function createWorkspace(shell: ShellId): Workspace {
   mkdirSync(hookDir);
   const hookFile = path.join(hookDir, 'thub-hooks.json');
   writeFileSync(hookFile, '{}');
+  const mcpConfig = path.join(hookDir, 'claude-mcp.json');
+  writeFileSync(mcpConfig, '{}');
 
   return {
     root,
@@ -98,6 +102,7 @@ export function createWorkspace(shell: ShellId): Workspace {
     stubCmdDir,
     home,
     hookFile,
+    mcpConfig,
     stubOut: path.join(root, 'stub-out.jsonl'),
     stubConfig: path.join(root, 'stub-config.txt'),
     mark: path.join(root, 'mark.txt'),
@@ -177,6 +182,8 @@ export interface LaunchResponse {
   tabName: string;
   sessionId: string;
   hookFile: string;
+  /** Fehlt, wenn THub keine MCP-Konfiguration nennt (verwaltete managed-mcp.json, Ticket 42). */
+  mcpConfig?: string;
 }
 
 export class FakeTHub {
@@ -722,6 +729,13 @@ function testSystem(home: string): HostSystem {
         return false;
       }
     },
+    fileExists(file) {
+      try {
+        return statSync(file).isFile();
+      } catch {
+        return false;
+      }
+    },
     homeDir: () => home,
     userName: () => 'tester',
     displays: () => [
@@ -874,13 +888,20 @@ export class CoreShell {
       {
         terminal: recording,
         storage: recordingStorage,
+        // Aufgaben (Ticket 42) im Arbeitsspeicher; die Shell-Tests erfassen keine.
+        tasks: new MemoryTaskStorage(),
         clock: realClock,
         processes,
         system: testSystem(ws.root),
         // Die Shell-Tests halten den Rechner nie wach.
         keepAwake: { set: () => Promise.resolve() },
       },
-      { shells: [shell], localApi: api?.info, resumeLaunchGraceMs: extra.resumeLaunchGraceMs },
+      {
+        shells: [shell],
+        localApi: api?.info,
+        resumeLaunchGraceMs: extra.resumeLaunchGraceMs,
+        tasksFolder: path.join(ws.root, 'Daten äöü', 'aufgaben'),
+      },
     );
     const s = new CoreShell(def, ws, storage, core, orders, savedLinks, api);
     // Wie main.ts: Erst wenn der Kern laeuft, gehen die Anfragen an ihn.

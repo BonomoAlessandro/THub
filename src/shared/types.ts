@@ -65,6 +65,11 @@ export interface Settings {
    * keinen Balken, und neu gestartete Sessions zeigen wieder ihre eigene Statuszeile.
    */
   usageBar: boolean;
+  /**
+   * Aufgaben (Ticket 42): Termine und Fristen ohne Uhrzeit gelten zu dieser Uhrzeit, `HH:MM`, Standard `09:00`. Bestimmt
+   * den Ordnungswert der Zeitleiste und später die Erinnerungen; einstellbar erst mit Ticket 48.
+   */
+  reminderTime: string;
 }
 
 /**
@@ -238,9 +243,12 @@ export interface ClosedTabInfo {
  * - `openPoints`: Claudes letzte Antwort endet mit offenen Fragen oder Punkten; erscheint auch für den sichtbaren Tab
  *   und bleibt, bis er mit × geschlossen wird, auch über einen Neustart (Ticket 22).
  *
+ * - `keepAwakeError`: Das Wachhalten scheiterte (Ticket 31); gehört zu keinem Tab.
+ * - `tasksLoadError`: Die Aufgaben-Datei war unlesbar und liegt beiseite (Ticket 42); gehört zu keinem Tab.
+ *
  * „Wartet“ und „fertig“ teilen sich einen Platz pro Tab, offene Punkte haben einen eigenen und ersetzen dazu „fertig“.
  */
-export type ToastKind = 'waiting' | 'finished' | 'openPoints' | 'keepAwakeError';
+export type ToastKind = 'waiting' | 'finished' | 'openPoints' | 'keepAwakeError' | 'tasksLoadError';
 
 /**
  * Countdown eines Hinweises, der von selbst verschwindet. Er läuft nur, solange das Fenster sichtbar ist, auch ohne
@@ -274,7 +282,19 @@ export type ToastSnapshot =
    * Fehler beim Wachhalten (Ticket 31), als Fehler markiert. Er gehört zu keinem Tab, steht, bis `×` oder ein Klick ihn
    * schliesst, und höchstens einmal da.
    */
-  | { id: string; kind: 'keepAwakeError'; tabId?: undefined; failure: KeepAwakeFailure };
+  | { id: string; kind: 'keepAwakeError'; tabId?: undefined; failure: KeepAwakeFailure }
+  /**
+   * Die Aufgaben-Datei liess sich beim Start nicht lesen (Ticket 42), als Fehler markiert: THub hat sie beiseitegelegt und
+   * mit leeren Aufgaben begonnen. Gehört zu keinem Tab und steht, bis `×` oder ein Klick ihn schliesst, wie der Fehler
+   * beim Wachhalten.
+   */
+  | {
+      id: string;
+      kind: 'tasksLoadError';
+      tabId?: undefined;
+      /** Wo die unlesbare Datei jetzt liegt: `…\aufgaben.json.corrupt-<Zeit>`. */
+      backup: string;
+    };
 
 /** Eine erkannte Shell, wie sie das Pfeil-Menü und die Einstellungen anbieten. */
 export interface ShellOption {

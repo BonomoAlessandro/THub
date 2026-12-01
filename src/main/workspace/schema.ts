@@ -3,6 +3,7 @@
 
 import * as path from 'node:path';
 import { barEntries } from '../../shared/barEntries';
+import { DEFAULT_REMINDER_TIME, isTimeOfDay } from '../../shared/taskDates';
 import { FONT_SIZE, type AccountLimits, type KeepAwakeMode, type Settings, type Theme } from '../../shared/types';
 import { rememberDir, samePath } from './folders';
 import { gatherGroups } from './groups';
@@ -158,6 +159,8 @@ export function normalizeSettings(raw: unknown): Settings {
       : 'system',
     // Fehlt die Angabe (Zustand von vor Ticket 38), ist der Verbrauchsbalken an, ohne neue Schema-Version.
     usageBar: typeof s.usageBar === 'boolean' ? s.usageBar : true,
+    // Fehlt die Angabe (Zustand von vor Ticket 42), gilt 09:00, ohne neue Schema-Version.
+    reminderTime: isTimeOfDay(s.reminderTime) ? s.reminderTime : DEFAULT_REMINDER_TIME,
   };
   if (isNonEmptyString(s.defaultShellId)) settings.defaultShellId = s.defaultShellId;
   return settings;

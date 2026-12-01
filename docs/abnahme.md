@@ -289,6 +289,19 @@ Mit echtem Claude Code, das nach dem Update in THub neu gestartet oder fortgeset
 - [ ] **[Claude]** Im Modus mit Rückfragen fragt ein Agent nach einer Berechtigung: orange, im nicht sichtbaren Tab mit Hinweis „wartet“; nach der Antwort wieder violett. (T37)
 - [ ] **[Claude]** Tab schliessen, während nur noch ein Agent rechnet: Rückfrage „arbeitet“. Ist ein Tab, in dem nur ein Agent rechnet, der gewählte Tab seiner Gruppe, zeigt der Gruppen-Tab „arbeitet“; ist er es nicht, kommt am Schluss der grüne Punkt am Pfeil (seit Ticket 40). (T37, T40)
 
+## Aufgaben über Claude (Ticket 42)
+
+Mit echtem Claude Code in der installierten THub, nach einem neuen Start von Claude im Tab (`/exit`, dann `claude`), damit Claude die MCP-Konfiguration und die neue Hook-Datei bekommt. Eine Übersicht der Aufgaben gibt es noch nicht (Tickets 44 und 45); was Claude angelegt hat, zeigt „Was steht an?“ oder `aufgaben.json` im Datenordner. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#aufgaben).
+
+- [ ] **[Claude]** „Bis Montag muss ich noch …“ legt eine Aufgabe an. Claude bestätigt sie mit dem richtigen Datum und Wochentag und fragt nicht um Erlaubnis. (T42)
+- [ ] **[Claude]** „Für die Post sollte ich noch das Formular ausfüllen“ legt die Liste „Post“ an, nicht „die Post“. Ein zweites „Für die post: …“ landet in derselben Liste. (T42)
+- [ ] **[Claude]** Mitten in der Arbeit: „Bis Montag muss ich noch die Tests anpassen“ führt zu einer kurzen Rückfrage, ob Claude eine Aufgabe anlegen oder die Tests gleich anpassen soll. (T42)
+- [ ] **[Claude]** Ein Arbeitsauftrag wie „Pass die Tests an“ legt keine Aufgabe an. (T42)
+- [ ] **[Claude]** Als **erste Bitte einer neuen Session**: „In 2 Stunden muss ich …“ ergibt die richtige Uhrzeit. „Nächsten Freitag …“ ergibt das richtige Datum. (T42)
+- [ ] **[Claude]** Ein Start mit Prompt, etwa `claude "Was steht an?"`, startet normal und beantwortet den Prompt. (T42)
+- [ ] **[Claude]** „Lösch die Aufgabe …“: Claude verweist auf die Übersicht. (T42)
+- [ ] **[Claude]** „Was steht an?“, „Das Zertifikat ist erledigt“, „Schieb den Installer-Test auf Freitag“ tun, was sie sagen. (T42)
+
 ## Gruppen-Tab zeigt den gewählten Tab (Ticket 40)
 
 Eine Gruppe aus zwei Claude-Tabs legst du an wie bei Ticket 36. Wie Symbol und Punkt am Pfeil sich verhalten, steht im [Handbuch](handbuch.md#gruppen).

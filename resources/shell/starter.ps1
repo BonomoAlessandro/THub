@@ -13,7 +13,7 @@
 #   1. echtes claude im PATH finden (ohne den Ordner des Starters; claude.exe vor claude.cmd; nie .ps1)
 #   2. Aufruf einordnen: durchreichen oder Fall new / withId / withoutId
 #   3. POST /claude/launch (ohne Proxy, ca. 1 s Zeitlimit); ohne Antwort claude unveraendert starten
-#   4. --settings, --session-id, -n ergaenzen
+#   4. --mcp-config=<Pfad> (Aufgaben-Werkzeuge), --settings, --session-id, -n ergaenzen
 #   5. Befehlszeile selbst bauen und mit geerbter Konsole starten; POST /claude/started
 #   6. warten, POST /claude/exit, Exit-Code weitergeben
 #
@@ -380,6 +380,10 @@ if (-not $class.PassThrough -and $env:THUB_API -and $env:THUB_TAB_ID) {
         }
         $report = $true
         if ($launch -ne $null) {
+            # Aufgaben-Werkzeuge (Ticket 42), bei jedem Start und Fortsetzen, auch neben eigenem --settings oder
+            # --mcp-config. Mit "=": --mcp-config nimmt beliebig viele Werte (VariadicOptions) und laese sonst einen
+            # folgenden Prompt als weitere Konfiguration. Ohne Pfad (verwaltete managed-mcp.json) kommt nichts dazu.
+            if ($launch.mcpConfig) { $added += '--mcp-config=' + [string]$launch.mcpConfig }
             if (-not $class.HasSettings -and $launch.hookFile) { $added += '--settings', [string]$launch.hookFile }
             if ($class.Case -eq 'new' -and $launch.sessionId) {
                 $added += '--session-id', [string]$launch.sessionId

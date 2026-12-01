@@ -5,6 +5,7 @@ import { TabIcon } from '../tabs/TabIcon';
 import { tabLabel } from '../tabs/tabLabel';
 import { focusTerminal } from '../terminal/terminalViews';
 import { keepAwakeErrorText } from './keepAwakeErrorText';
+import { tasksLoadErrorText } from './tasksLoadErrorText';
 import { useStackPlacement } from './useStackPlacement';
 
 const api = window.thub;
@@ -49,7 +50,7 @@ export function Toasts({ toasts, tabs, groups, activeTabId }: ToastsProps) {
         .slice()
         .reverse()
         .map(({ toast, leaving }) => {
-          if (toast.kind === 'keepAwakeError') {
+          if (toast.kind === 'keepAwakeError' || toast.kind === 'tasksLoadError') {
             return <ErrorToastCard key={toast.id} toast={toast} leaving={leaving} onLeft={forget} />;
           }
           const tab = tabs.find((t) => t.id === toast.tabId);
@@ -112,12 +113,12 @@ function mergeToasts(shown: ShownToast[], next: ToastSnapshot[]): ShownToast[] {
   return result;
 }
 
-type ErrorToast = Extract<ToastSnapshot, { kind: 'keepAwakeError' }>;
+type ErrorToast = Extract<ToastSnapshot, { kind: 'keepAwakeError' | 'tasksLoadError' }>;
 type TabToast = Exclude<ToastSnapshot, ErrorToast>;
 
 /**
- * Fehler beim Wachhalten (Ticket 31), als Fehler markiert: Fehlersymbol und Rand in der Fehlerfarbe, für Screenreader
- * `role="alert"`. Er gehört zu keinem Tab; ein Klick oder das × schliesst ihn.
+ * Fehler beim Wachhalten (Ticket 31) oder unlesbare Aufgaben-Datei (Ticket 42), als Fehler markiert: Fehlersymbol und
+ * Rand in der Fehlerfarbe, für Screenreader `role="alert"`. Er gehört zu keinem Tab; ein Klick oder das × schliesst ihn.
  */
 function ErrorToastCard({
   toast,
@@ -128,14 +129,15 @@ function ErrorToastCard({
   leaving: boolean;
   onLeft(toastId: string): void;
 }) {
-  const { title, reason, consequence } = keepAwakeErrorText(toast.failure);
+  const { title, reason, consequence } =
+    toast.kind === 'keepAwakeError' ? keepAwakeErrorText(toast.failure) : tasksLoadErrorText(toast.backup);
   const dismiss = () => api.send({ type: 'dismissToast', toastId: toast.id });
   return (
     <div
       className={leaving ? 'toast error out' : 'toast error'}
       role="alert"
       title="Hinweis schliessen"
-      data-toast-kind="keepAwakeError"
+      data-toast-kind={toast.kind}
       // Nie den Fokus nehmen, wie bei den übrigen Hinweisen.
       onMouseDown={(e) => e.preventDefault()}
       onClick={dismiss}

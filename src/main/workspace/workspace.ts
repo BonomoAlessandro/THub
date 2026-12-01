@@ -70,6 +70,8 @@ import {
   statusAfterHook,
   type ClaudeStatus,
 } from './tabStatus';
+import { TaskCore } from './tasks';
+import { callTaskTool, type ToolResult } from './taskTools';
 import { STATUS_TOASTS, ToastBoard } from './toasts';
 import { mergeLimits, nextTabUsage, readStatusLine } from './usage';
 import { placeWindow } from './windowPlacement';
@@ -124,6 +126,16 @@ export interface WorkspaceOptions {
   localApi?: LocalApiInfo;
   /** Frist für die Start-Meldung nach einem Fortsetzen, in Millisekunden; Standard 30 s. Nur Tests verkürzen sie. */
   resumeLaunchGraceMs?: number;
+  /**
+   * Der Aufgaben-Ordner `<Datenordner>\aufgaben` (Ticket 42), Ordner der Liste „Allgemein“. Der Hauptprozess legt ihn
+   * beim Start an; der Kern legt keine Ordner an.
+   */
+  tasksFolder: string;
+  /**
+   * Wo eine verwaltete MCP-Konfiguration von Claude Code läge (`%ProgramFiles%\ClaudeCode\managed-mcp.json`, Ticket 42).
+   * Gibt es sie bei einem Start von Claude, nennt `/claude/launch` keine MCP-Konfiguration. Ohne Angabe gibt es keine.
+   */
+  managedMcpConfig?: string;
 }
 
 /** Wie ein neuer Tab angelegt wird. */
@@ -365,6 +377,8 @@ export function createWorkspace(ports: WorkspacePorts, options: WorkspaceOptions
     options.shells,
     options.localApi,
     options.resumeLaunchGraceMs ?? RESUME_LAUNCH_GRACE_MS,
+    options.tasksFolder,
+    options.managedMcpConfig,
   );
 }
 
@@ -495,6 +509,8 @@ class WorkspaceCore implements Workspace {
   private readonly toasts: ToastBoard;
   /** Die zuletzt an den Port Wachhalten gemeldete Stufe; `null` vor der ersten Meldung beim Start. */
   private keepAwakeLevel: KeepAwakeLevel | null = null;
+  /** Der Aufgaben-Kern (Ticket 42): Listen und Aufgaben, eigene Datei `aufgaben.json`. */
+  private readonly tasks: TaskCore;
 
   constructor(
     private readonly ports: WorkspacePorts,
@@ -502,9 +518,15 @@ class WorkspaceCore implements Workspace {
     private readonly localApi: LocalApiInfo | undefined,
     /** Frist für die Start-Meldung nach einem Fortsetzen (`RESUME_LAUNCH_GRACE_MS`). */
     private readonly resumeLaunchGraceMs: number,
+    tasksFolder: string,
+    /** Pfad einer verwalteten `managed-mcp.json` (`WorkspaceOptions.managedMcpConfig`). */
+    private readonly managedMcpConfig: string | undefined,
   ) {
     if (shells.length === 0) throw new Error('Der Workspace-Kern braucht mindestens eine Shell.');
     this.toasts = new ToastBoard(ports.clock, () => this.emit({ type: 'toasts', toasts: this.toasts.snapshot() }));
+    // Eine unlesbare Aufgaben-Datei liegt beiseite; THub beginnt mit leeren Aufgaben und sagt, wo sie liegt.
+    this.tasks = new TaskCore(ports.tasks, ports.clock, tasksFolder);
+    if (this.tasks.loadError) this.toasts.showTasksLoadError(this.tasks.loadError);
 
     const loaded = readPersistedState(ports.storage.loadState(), {
       homeDir: ports.system.homeDir(),
@@ -1654,7 +1676,12 @@ class WorkspaceCore implements Workspace {
     // Mit dem Verbrauchsbalken die Hook-Datei mit `statusLine`, sonst die ohne: Claude zeigt dann seine eigene
     // Statuszeile (Ticket 38). Eine laufende Session behält, womit sie gestartet ist.
     const hookFile = this.state.settings.usageBar ? this.localApi.hookFile : this.localApi.hookFileWithoutStatusLine;
-    return newId ? { tabName: tab.name, sessionId: newId, hookFile } : { tabName: tab.name, hookFile };
+    const response: ClaudeLaunchResponse = newId ? { tabName: tab.name, sessionId: newId, hookFile } : { tabName: tab.name, hookFile };
+    // Die Aufgaben-Werkzeuge (Ticket 42), ausser neben einer verwalteten managed-mcp.json: Mit `--mcp-config` bräche
+    // Claude dann beim Start ab. Bei jedem Start geprüft, damit eine später verteilte Datei sofort gilt.
+    const managed = this.managedMcpConfig !== undefined && this.ports.system.fileExists(this.managedMcpConfig);
+    if (!managed) response.mcpConfig = this.localApi.mcpConfig;
+    return response;
   }
 
   claudeStarted(tabId: string, pid: number): void {
@@ -1779,6 +1806,26 @@ class WorkspaceCore implements Workspace {
       }
     }
     if (changed) this.emitUsage();
+  }
+
+  /**
+   * Aufgaben-Werkzeug aus einer Claude-Session (Ticket 42). Die Liste hängt in diesem Ticket noch nicht vom Tab ab; ohne
+   * genannte Liste kommt eine Aufgabe nach „Allgemein“ (Projekt-Listen: Ticket 43). Eine Änderung steht auf der Platte,
+   * bevor die Antwort an Claude geht; scheitert das Schreiben, erfährt Claude es.
+   */
+  claudeToolCall(_tabId: string | undefined, name: string, args: unknown): ToolResult {
+    const result = callTaskTool(this.tasks, name, args, {
+      now: this.ports.clock.now(),
+      reminderTime: this.state.settings.reminderTime,
+    });
+    try {
+      this.tasks.flush();
+    } catch (err) {
+      console.error('Aufgaben konnten nicht gespeichert werden:', err);
+      const firstLine = result.text.split('\n')[0];
+      return { text: `${firstLine}\nDie Aufgaben konnten nicht gespeichert werden. Versuche es noch einmal.`, isError: true };
+    }
+    return result;
   }
 
   /** Die Angaben für den Verbrauchsbalken: Modell und Kosten der Claude-Tabs, die schon gemeldet haben, und die Limits. */
@@ -2102,6 +2149,7 @@ class WorkspaceCore implements Workspace {
     for (const runtime of this.runtimes.values()) this.cancelLaunchWait(runtime);
     this.saveWindowNow();
     this.ports.storage.flush();
+    this.tasks.flush();
   }
 
   shutdown(): Promise<void> {

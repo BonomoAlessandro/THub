@@ -5,18 +5,21 @@ import {
   HOOK_FILE_NAME,
   HOOK_FILE_WITHOUT_STATUS_LINE_NAME,
   HTTP_HOOK_EVENTS,
+  MCP_CONFIG_NAME,
   STATUS_LINE_PATH,
   findCurl,
   hookSettings,
+  mcpConfig,
   statusLineCommand,
   writeHookFile,
   writeHookFiles,
 } from '../../src/main/hookFile';
-import { startWorkspaceWithApi } from '../support/harness';
+import { MANAGED_MCP_CONFIG, startWorkspaceWithApi } from '../support/harness';
 import { makeTempDir } from '../support/tempDir';
 
 // Die im Spike mit dem echten Claude Code 2.1.328 geprüfte Vorlage, seit Ticket 37 mit SubagentStart und SubagentStop
-// und seit Ticket 38 mit statusLine (beides geprüft mit 2.1.332); <PORT> steht für den Port der Schnittstelle.
+// und seit Ticket 38 mit statusLine (beides geprüft mit 2.1.332), seit Ticket 42 mit `permissions.allow` für die
+// Aufgaben-Werkzeuge (geprüft in Ticket 41 mit 2.1.333); <PORT> steht für den Port der Schnittstelle.
 const TEMPLATE = new URL('../../spikes/claude-hooks/empfohlene-hook-datei.json', import.meta.url);
 const CURL = 'C:\\Windows\\System32\\curl.exe';
 
@@ -89,7 +92,7 @@ describe('Hook-Datei', () => {
   it('lässt SessionStart und statusLine weg, wenn curl.exe fehlt; die HTTP-Hooks bleiben', () => {
     const { SessionStart: _curl, ...httpHooks } = template(51234).hooks;
 
-    expect(hookSettings('http://127.0.0.1:51234', null)).toEqual({ hooks: httpHooks });
+    expect(hookSettings('http://127.0.0.1:51234', null)).toEqual({ hooks: httpHooks, permissions: { allow: ['mcp__thub'] } });
   });
 
   describe('statusLine für den Verbrauchsbalken (Ticket 38)', () => {
@@ -111,7 +114,10 @@ describe('Hook-Datei', () => {
       const withBar = hookSettings('http://127.0.0.1:51234', CURL);
 
       expect(hookSettings('http://127.0.0.1:51234', null)).not.toHaveProperty('statusLine');
-      expect(hookSettings('http://127.0.0.1:51234', CURL, { statusLine: false })).toEqual({ hooks: withBar.hooks });
+      expect(hookSettings('http://127.0.0.1:51234', CURL, { statusLine: false })).toEqual({
+        hooks: withBar.hooks,
+        permissions: withBar.permissions,
+      });
     });
 
     it('fehlt, wenn sich der Pfad zu curl.exe nicht ohne Anführungszeichen schreiben lässt', () => {
@@ -127,11 +133,12 @@ describe('Hook-Datei', () => {
       expect(files).toEqual({
         hookFile: path.join(dir, HOOK_FILE_NAME),
         hookFileWithoutStatusLine: path.join(dir, HOOK_FILE_WITHOUT_STATUS_LINE_NAME),
+        mcpConfig: path.join(dir, MCP_CONFIG_NAME),
       });
       expect(JSON.parse(fs.readFileSync(files.hookFile, 'utf8'))).toEqual(template(4711));
       const { statusLine: _bar, ...withoutBar } = template(4711) as { hooks: unknown; statusLine?: unknown };
       expect(JSON.parse(fs.readFileSync(files.hookFileWithoutStatusLine, 'utf8'))).toEqual(withoutBar);
-      expect(fs.readdirSync(dir).sort()).toEqual([HOOK_FILE_WITHOUT_STATUS_LINE_NAME, HOOK_FILE_NAME].sort());
+      expect(fs.readdirSync(dir).sort()).toEqual([HOOK_FILE_WITHOUT_STATUS_LINE_NAME, HOOK_FILE_NAME, MCP_CONFIG_NAME].sort());
     });
   });
 
@@ -159,5 +166,82 @@ describe('Hook-Datei', () => {
     expect(JSON.parse(fs.readFileSync(h.localApi.hookFileWithoutStatusLine, 'utf8'))).toEqual(
       hookSettings(h.localApi.url, findCurl(), { statusLine: false }),
     );
+  });
+});
+
+describe('Aufgaben-Werkzeuge für Claude (Ticket 42)', () => {
+  /** So steht der Server `thub` in claude-mcp.json: Token und Tab setzt Claude aus der Umgebung des Terminals ein. */
+  const expectedConfig = (url: string) => ({
+    mcpServers: {
+      thub: {
+        type: 'http',
+        url: `${url}/mcp`,
+        headers: { 'X-THub-Token': '${THUB_TOKEN}', 'X-THub-Tab': '${THUB_TAB_ID}' },
+      },
+    },
+  });
+
+  it('beide Hook-Dateien geben die Werkzeuge des Servers thub frei, damit Claude nicht um Erlaubnis fragt', () => {
+    const dir = makeTempDir();
+
+    const files = writeHookFiles(dir, 'http://127.0.0.1:4711', CURL);
+
+    for (const file of [files.hookFile, files.hookFileWithoutStatusLine]) {
+      expect(JSON.parse(fs.readFileSync(file, 'utf8')).permissions).toEqual({ allow: ['mcp__thub'] });
+    }
+    expect(hookSettings('http://127.0.0.1:4711', null).permissions).toEqual({ allow: ['mcp__thub'] });
+  });
+
+  it('claude-mcp.json: Server thub, Typ http, feste Adresse, Platzhalter für Token und Tab', () => {
+    const dir = makeTempDir();
+
+    const files = writeHookFiles(dir, 'http://127.0.0.1:4711', CURL);
+
+    expect(mcpConfig('http://127.0.0.1:4711')).toEqual(expectedConfig('http://127.0.0.1:4711'));
+    expect(JSON.parse(fs.readFileSync(files.mcpConfig, 'utf8'))).toEqual(expectedConfig('http://127.0.0.1:4711'));
+  });
+
+  it('liegt neben den Hook-Dateien, wird bei jedem Start neu geschrieben, und das Token steht nicht darin', async () => {
+    const h = await startWorkspaceWithApi();
+    const first = h.localApi;
+
+    expect(path.dirname(first.mcpConfig)).toBe(path.dirname(first.hookFile));
+    expect(path.basename(first.mcpConfig)).toBe('claude-mcp.json');
+    expect(JSON.parse(fs.readFileSync(first.mcpConfig, 'utf8'))).toEqual(expectedConfig(first.url));
+    expect(fs.readFileSync(first.mcpConfig, 'utf8')).not.toContain(first.token);
+
+    await h.restart();
+
+    expect(h.localApi.mcpConfig).toBe(first.mcpConfig);
+    expect(JSON.parse(fs.readFileSync(h.localApi.mcpConfig, 'utf8'))).toEqual(expectedConfig(h.localApi.url));
+  });
+
+  it('/claude/launch nennt den Pfad der MCP-Konfiguration in jedem Fall, auch beim Fortsetzen', async () => {
+    const h = await startWorkspaceWithApi();
+    const tabId = h.activeTab()!.id;
+
+    for (const request of [
+      { tabId, case: 'new' },
+      { tabId, case: 'withId', sessionId: 'ec84ffa6-a2f2-4150-983c-65e55fc1ff58' },
+      { tabId, case: 'withoutId' },
+    ]) {
+      const res = await h.api.launch(request);
+      expect(res.status).toBe(200);
+      expect(JSON.parse(res.body).mcpConfig).toBe(h.localApi.mcpConfig);
+    }
+  });
+
+  it('mit einer verwalteten managed-mcp.json fehlt der Pfad; geprüft bei jedem Start von Claude', async () => {
+    const h = await startWorkspaceWithApi();
+    const tabId = h.activeTab()!.id;
+
+    h.system.addFile(MANAGED_MCP_CONFIG);
+    const managed = JSON.parse((await h.api.launch({ tabId, case: 'new' })).body);
+    h.system.removeFile(MANAGED_MCP_CONFIG);
+    const free = JSON.parse((await h.api.launch({ tabId, case: 'new' })).body);
+
+    expect(managed).not.toHaveProperty('mcpConfig');
+    expect(managed.hookFile).toBe(h.localApi.hookFile);
+    expect(free.mcpConfig).toBe(h.localApi.mcpConfig);
   });
 });

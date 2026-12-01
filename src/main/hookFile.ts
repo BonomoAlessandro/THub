@@ -7,8 +7,12 @@
 // - seit Ticket 38 ein Eintrag `statusLine`: Er leitet das JSON der Statuszeile mit curl.exe an /claude/statusline
 //   weiter und gibt nichts aus. So bekommt der Verbrauchsbalken seine Angaben, und Claude zeigt keine eigene
 //   Statuszeile (Messung im Abschnitt „Statuszeile (Ticket 38)“ des Spikes).
+// - seit Ticket 42 `permissions.allow: ["mcp__thub"]`: Claude ruft die Aufgaben-Werkzeuge ohne Rückfrage auf, auch im
+//   Modus „manual“ (Messung im Abschnitt „MCP-Werkzeuge (Ticket 41)“ des Spikes).
 // Es gibt die Datei zweimal: mit `statusLine` und ohne, für den ausgeschalteten Verbrauchsbalken. Welche ein Start von
 // Claude bekommt, entscheidet der Kern beim Start.
+// Daneben liegt seit Ticket 42 die MCP-Konfiguration `claude-mcp.json` mit dem Server `thub` (Aufgaben-Werkzeuge auf
+// /mcp); der Starter gibt sie Claude mit `--mcp-config=<Pfad>` mit.
 // Lädt nie Electron.
 
 import * as fs from 'node:fs';
@@ -38,6 +42,15 @@ export const HTTP_HOOK_EVENTS = [
 
 /** Endpunkt der lokalen Schnittstelle für das JSON der Statuszeile (Ticket 38). */
 export const STATUS_LINE_PATH = '/claude/statusline';
+
+/** MCP-Konfiguration mit dem Server `thub` (Ticket 42), neben den Hook-Dateien. */
+export const MCP_CONFIG_NAME = 'claude-mcp.json';
+/** Endpunkt der lokalen Schnittstelle für die Aufgaben-Werkzeuge (MCP, Ticket 42). */
+export const MCP_PATH = '/mcp';
+/** Name des MCP-Servers; die Werkzeuge heissen in Claude `mcp__thub__<Name>`. */
+export const MCP_SERVER_NAME = 'thub';
+/** Freigabe aller Werkzeuge des Servers `thub` in der Hook-Datei: Claude fragt vor keinem um Erlaubnis. */
+export const MCP_PERMISSION = `mcp__${MCP_SERVER_NAME}`;
 
 /** Zeitlimit der HTTP-Hooks in Sekunden. Hängt der Empfänger, wartet Claude bei jedem Ereignis so lange. */
 const HTTP_TIMEOUT_S = 2;
@@ -71,6 +84,13 @@ interface StatusLineCommand {
 export interface HookSettings {
   hooks: Record<string, { hooks: (HttpHook | CommandHook)[] }[]>;
   statusLine?: StatusLineCommand;
+  /** Freigabe der Aufgaben-Werkzeuge (Ticket 42). */
+  permissions: { allow: string[] };
+}
+
+/** Inhalt von `claude-mcp.json`, so wie ihn Claude Code aus `--mcp-config` liest. */
+export interface McpConfig {
+  mcpServers: Record<string, { type: 'http'; url: string; headers: Record<string, string> }>;
 }
 
 export interface HookSettingsOptions {
@@ -107,7 +127,7 @@ export function hookSettings(
       },
     ];
   }
-  const settings: HookSettings = { hooks };
+  const settings: HookSettings = { hooks, permissions: { allow: [MCP_PERMISSION] } };
   const command = statusLine && curlExe ? statusLineCommand(curlExe, `${apiUrl}${STATUS_LINE_PATH}`) : null;
   if (command) settings.statusLine = { type: 'command', command };
   return settings;
@@ -184,27 +204,53 @@ export function writeHookFile(
   curlExe: string | null = findCurl(),
   options: HookSettingsOptions = {},
 ): void {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(hookSettings(apiUrl, curlExe, options), null, 2)}\n`, 'utf8');
-  fs.renameSync(tmp, file);
+  writeJsonAtomically(file, hookSettings(apiUrl, curlExe, options));
 }
 
-/** Die beiden Hook-Dateien eines Starts. */
+/**
+ * MCP-Konfiguration für die lokale Schnittstelle unter `apiUrl` (Ticket 42): Server `thub`, Typ `http`, die Adresse fest
+ * eingetragen, Token und Tab als Platzhalter, die Claude aus der Umgebung des Terminals einsetzt. So liegt das Token nicht
+ * auf der Platte. Claude ersetzt `${…}` in den Kopfzeilen einer Datei aus `--mcp-config` (gemessen in Ticket 41).
+ */
+export function mcpConfig(apiUrl: string): McpConfig {
+  return {
+    mcpServers: {
+      [MCP_SERVER_NAME]: {
+        type: 'http',
+        url: `${apiUrl}${MCP_PATH}`,
+        headers: { 'X-THub-Token': '${THUB_TOKEN}', 'X-THub-Tab': '${THUB_TAB_ID}' },
+      },
+    },
+  };
+}
+
+/** Die Dateien für Claude eines Starts: beide Hook-Dateien und die MCP-Konfiguration. */
 export interface HookFiles {
   /** Mit `statusLine` für den Verbrauchsbalken (ohne curl.exe ohne). */
   hookFile: string;
   /** Ohne `statusLine`, für den ausgeschalteten Verbrauchsbalken. */
   hookFileWithoutStatusLine: string;
+  /** `claude-mcp.json` mit dem Server `thub` (Ticket 42). */
+  mcpConfig: string;
 }
 
-/** Schreibt beide Hook-Dateien in den Ordner `dir` neu (Ticket 38). */
+/** Schreibt beide Hook-Dateien (Ticket 38) und die MCP-Konfiguration (Ticket 42) in den Ordner `dir` neu. */
 export function writeHookFiles(dir: string, apiUrl: string, curlExe: string | null = findCurl()): HookFiles {
   const files: HookFiles = {
     hookFile: path.join(dir, HOOK_FILE_NAME),
     hookFileWithoutStatusLine: path.join(dir, HOOK_FILE_WITHOUT_STATUS_LINE_NAME),
+    mcpConfig: path.join(dir, MCP_CONFIG_NAME),
   };
   writeHookFile(files.hookFile, apiUrl, curlExe);
   writeHookFile(files.hookFileWithoutStatusLine, apiUrl, curlExe, { statusLine: false });
+  writeJsonAtomically(files.mcpConfig, mcpConfig(apiUrl));
   return files;
+}
+
+/** Schreibt JSON atomar über eine Temp-Datei: Claude liest nie eine halbe Datei. */
+function writeJsonAtomically(file: string, content: object): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(content, null, 2)}\n`, 'utf8');
+  fs.renameSync(tmp, file);
 }

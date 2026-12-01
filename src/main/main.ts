@@ -1,4 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { IPC, type DirectoryPurpose, type WorkspaceCommand } from '../shared/types';
 import { dataFolders, takeOverLegacyData, type DataFolders } from './dataFolder';
@@ -11,6 +12,7 @@ import { PtyManager } from './ptyManager';
 import { shellIntegrationDir } from './shellLaunch';
 import { detectShells } from './shells';
 import { STATE_FILE_NAME, StateStore } from './store';
+import { TASKS_FILE_NAME, TASKS_FOLDER_NAME, TaskFileStore } from './taskStore';
 import { createProcessProbe } from './processProbe';
 import { createKeepAwake } from './keepAwake';
 import { hostSystem, systemClock } from './system';
@@ -85,6 +87,8 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
         processes,
       }),
       storage: new StateStore(path.join(app.getPath('userData'), STATE_FILE_NAME)),
+      // Die Aufgaben in einer eigenen Datei neben state.json (Ticket 42).
+      tasks: new TaskFileStore(path.join(app.getPath('userData'), TASKS_FILE_NAME)),
       clock: systemClock,
       processes,
       system: hostSystem,
@@ -95,7 +99,13 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
         failInTestMode: process.env.THUB_TEST_KEEPAWAKE_FAIL === '1',
       }),
     },
-    { shells, localApi: api?.info },
+    {
+      shells,
+      localApi: api?.info,
+      tasksFolder: createTasksFolder(),
+      // Liegt eine verwaltete MCP-Konfiguration von Claude Code vor, bekommt Claude keine eigene (Ticket 42).
+      managedMcpConfig: path.join(process.env.ProgramFiles || 'C:\\Program Files', 'ClaudeCode', 'managed-mcp.json'),
+    },
   );
   localApi?.connect(workspace);
   workspace.subscribe((event) => sendToRenderer(IPC.workspaceEvent, event));
@@ -123,6 +133,20 @@ function takeOverOldData(f: DataFolders): void {
 }
 
 /**
+ * Legt den Aufgaben-Ordner `<Datenordner>\aufgaben` an (Ticket 42), den Ordner der Liste „Allgemein“, und liefert seinen
+ * Pfad. Scheitert das Anlegen, läuft THub trotzdem; die Liste hat dann einen Ordner, den es noch nicht gibt.
+ */
+function createTasksFolder(): string {
+  const folder = path.join(app.getPath('userData'), TASKS_FOLDER_NAME);
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+  } catch (err) {
+    console.error(`Der Aufgaben-Ordner ${folder} konnte nicht angelegt werden:`, err);
+  }
+  return folder;
+}
+
+/**
  * Startet die lokale Schnittstelle und schreibt die Hook-Datei für diesen Start neu (Adresse und Port ändern
  * sich bei jedem Start). Scheitert das, läuft THub ohne Claude-Erkennung: Der Starter erreicht THub
  * nicht und startet claude unverändert.
@@ -131,7 +155,8 @@ async function startLocalApi(): Promise<{ server: LocalApiServer; info: LocalApi
   let server: LocalApiServer | null = null;
   try {
     server = await LocalApiServer.start();
-    // Beide Hook-Dateien, mit und ohne `statusLine` (Ticket 38); welche ein Start bekommt, entscheidet der Kern.
+    // Beide Hook-Dateien, mit und ohne `statusLine` (Ticket 38); welche ein Start bekommt, entscheidet der Kern. Dazu die
+    // MCP-Konfiguration claude-mcp.json für die Aufgaben-Werkzeuge (Ticket 42).
     const files = writeHookFiles(app.getPath('userData'), server.url);
     return { server, info: { url: server.url, token: server.token, ...files } };
   } catch (err) {
