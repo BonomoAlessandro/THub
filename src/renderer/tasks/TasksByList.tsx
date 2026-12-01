@@ -130,7 +130,7 @@ export function TasksByList({ groups, lists, tasks, now, onSetDone, manage, ...r
       ))}
       {menu && menuList && (
         <Menu
-          label={`Liste ‚${menuList.name}‘`}
+          label={`Liste „${menuList.name}“`}
           anchor={menu.anchor}
           entries={listMenuEntries(menuList, {
             rename: () => setRenaming({ listId: menuList.id, name: menuList.name }),
@@ -194,7 +194,7 @@ export type RenameEnd = 'enter' | 'blur' | 'escape';
 export interface ListRenaming {
   /** Der Name im Feld. */
   name: string;
-  /** Was das Feld sagt, etwa „Eine Liste ‚Post‘ gibt es schon.“; `null`, wenn der Name geht. */
+  /** Was das Feld sagt (etwa: Eine Liste „Post“ gibt es schon.); `null`, wenn der Name geht. */
   message: string | null;
   onChange(name: string): void;
   onDone(how: RenameEnd): void;
@@ -232,7 +232,7 @@ export function ListHead({ list, openCount, menuOpen, onMenu, onStartRename, ren
           <button
             type="button"
             className="icon-btn list-menu-btn"
-            aria-label={`Liste ‚${list.name}‘ verwalten`}
+            aria-label={`Liste „${list.name}“ verwalten`}
             title="Liste verwalten"
             aria-haspopup="menu"
             aria-expanded={menuOpen}

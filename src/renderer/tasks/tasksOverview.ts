@@ -22,12 +22,12 @@ export interface EmptyOverviewText {
 /** Hinweis in der leeren Übersicht, solange es keine Aufgaben gibt. */
 export const TASKS_EMPTY: EmptyOverviewText = {
   title: 'Noch keine Aufgaben.',
-  hint: 'Erfasse sie rechts mit Claude, etwa: ‚Bis Freitag muss ich noch …‘',
+  hint: 'Erfasse sie rechts mit Claude, etwa: „Bis Freitag muss ich noch …“',
 };
 /** Hinweis in der leeren Übersicht, wenn alle Aufgaben erledigt sind. */
 export const TASKS_ALL_DONE: EmptyOverviewText = {
   title: 'Keine offenen Aufgaben.',
-  hint: 'Erfasse neue rechts mit Claude, etwa: ‚Bis Freitag muss ich noch …‘',
+  hint: 'Erfasse neue rechts mit Claude, etwa: „Bis Freitag muss ich noch …“',
 };
 
 /** Die Grössen der Gruppen „Überfällig“ und „Heute“; ihre Summe ist die Zahl am Knopf. */
@@ -68,8 +68,8 @@ export function filterLabel(filter: string | null, lists: readonly TaskList[]): 
 /** Hinweis, wenn die Liste im Filter keine offenen Aufgaben hat. */
 export function filterEmptyText(listName: string): EmptyOverviewText {
   return {
-    title: `Keine offenen Aufgaben in ‚${listName}‘.`,
-    hint: `Erfasse neue rechts mit Claude, etwa: ‚Für ${listName}: …‘`,
+    title: `Keine offenen Aufgaben in „${listName}“.`,
+    hint: `Erfasse neue rechts mit Claude, etwa: „Für ${listName}: …“`,
   };
 }
 
@@ -77,12 +77,12 @@ export function filterEmptyText(listName: string): EmptyOverviewText {
 export const LIST_EMPTY = 'Keine offenen Aufgaben.';
 
 /**
- * Die Rückfrage vor dem Löschen einer Liste: „Liste ‚Post‘ mit 4 Aufgaben löschen?“, gezählt offene und erledigte.
+ * Die Rückfrage vor dem Löschen einer Liste (etwa: Liste „Post“ mit 4 Aufgaben löschen?), gezählt offene und erledigte.
  * Ohne Aufgaben gibt es keine Rückfrage (`null`).
  */
 export function listDeleteQuestion(name: string, count: number): string | null {
   if (count === 0) return null;
-  return `Liste ‚${name}‘ mit ${count} ${count === 1 ? 'Aufgabe' : 'Aufgaben'} löschen?`;
+  return `Liste „${name}“ mit ${count} ${count === 1 ? 'Aufgabe' : 'Aufgaben'} löschen?`;
 }
 
 /**
@@ -95,7 +95,7 @@ export function listRenameMessage(lists: readonly TaskList[], listId: string, na
       return 'Der Name darf nicht leer sein.';
     case 'taken': {
       const other = lists.find((l) => l.id !== listId && sameListName(l.name, name));
-      return `Eine Liste ‚${other?.name ?? name.trim()}‘ gibt es schon.`;
+      return `Eine Liste „${other?.name ?? name.trim()}“ gibt es schon.`;
     }
     default:
       return null;

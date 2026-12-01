@@ -222,14 +222,14 @@ describe('leere Übersicht', () => {
     const html = timelineHtml([]);
 
     expect(html).toContain('class="tasks-empty"');
-    expect(text(html)).toBe('Noch keine Aufgaben. Erfasse sie rechts mit Claude, etwa: ‚Bis Freitag muss ich noch …‘');
+    expect(text(html)).toBe('Noch keine Aufgaben. Erfasse sie rechts mit Claude, etwa: „Bis Freitag muss ich noch …“');
     expect(html).not.toContain('task-group');
   });
 
   it('sind alle erledigt, sagt der Hinweis das', () => {
     const html = timelineHtml([task('t1', 'Abgehakt', { doneAt: at(1, 10) })]);
 
-    expect(text(html)).toBe('Keine offenen Aufgaben. Erfasse neue rechts mit Claude, etwa: ‚Bis Freitag muss ich noch …‘');
+    expect(text(html)).toBe('Keine offenen Aufgaben. Erfasse neue rechts mit Claude, etwa: „Bis Freitag muss ich noch …“');
     expect(html).not.toContain('Abgehakt');
   });
 });

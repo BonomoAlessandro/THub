@@ -179,16 +179,16 @@ describe('Filter', () => {
 
 describe('Texte', () => {
   it.each([
-    ['Post', 4, 'Liste ‚Post‘ mit 4 Aufgaben löschen?'],
-    ['Post', 1, 'Liste ‚Post‘ mit 1 Aufgabe löschen?'],
+    ['Post', 4, 'Liste „Post“ mit 4 Aufgaben löschen?'],
+    ['Post', 1, 'Liste „Post“ mit 1 Aufgabe löschen?'],
     ['Post', 0, null],
   ])('Rückfrage zum Löschen der Liste %s mit %i Aufgaben', (name, count, expected) => {
     expect(listDeleteQuestion(name, count)).toBe(expected);
   });
 
   it('Umbenennen: ein Name einer anderen Liste ist nicht erlaubt, das Feld sagt es; Ähnliches und die eigene Schreibweise gehen', () => {
-    expect(listRenameMessage(LISTS, 'l1', 'POST')).toBe('Eine Liste ‚post‘ gibt es schon.');
-    expect(listRenameMessage(LISTS, 'l1', ' admin ')).toBe('Eine Liste ‚Admin‘ gibt es schon.');
+    expect(listRenameMessage(LISTS, 'l1', 'POST')).toBe('Eine Liste „post“ gibt es schon.');
+    expect(listRenameMessage(LISTS, 'l1', ' admin ')).toBe('Eine Liste „Admin“ gibt es schon.');
     expect(listRenameMessage(LISTS, 'l1', '')).toBe('Der Name darf nicht leer sein.');
     expect(listRenameMessage(LISTS, 'l1', 'Posts')).toBeNull();
     expect(listRenameMessage(LISTS, 'l2', 'Post')).toBeNull();
@@ -217,14 +217,14 @@ describe('Hinweis „gelöscht“', () => {
   };
 
   it('Text', () => {
-    expect(taskDeletedText('Installer testen')).toEqual({ title: '‚Installer testen‘ gelöscht', action: 'Rückgängig' });
+    expect(taskDeletedText('Installer testen')).toEqual({ title: '„Installer testen“ gelöscht', action: 'Rückgängig' });
   });
 
   it('Karte mit „Rückgängig“, × und dem Countdown als Linie', () => {
     const html = renderToStaticMarkup(createElement(TaskDeletedToastCard, { toast, leaving: false, onLeft: vi.fn() }));
 
     expect(html).toMatch(/^<div class="toast deleted" role="status" data-toast-kind="taskDeleted"/);
-    expect(text(html)).toBe('‚Installer testen‘ gelöscht Rückgängig');
+    expect(text(html)).toBe('„Installer testen“ gelöscht Rückgängig');
     expect(html).toMatch(/<button type="button" class="t-action"[^>]*>Rückgängig<\/button>/);
     expect(html).toContain('aria-label="Hinweis schliessen"');
     // Die Linie schrumpft von der Hälfte in den übrigen 4 Sekunden auf null.
@@ -350,7 +350,7 @@ describe('Zeitleiste mit Erledigten und Filter', () => {
       createElement(TasksTimeline, { timeline: TL, lists: LISTS, onSetDone: vi.fn(), filter: 'l4', now: NOW }),
     );
 
-    expect(text(html)).toBe('Keine offenen Aufgaben in ‚Admin‘. Erfasse neue rechts mit Claude, etwa: ‚Für Admin: …‘');
+    expect(text(html)).toBe('Keine offenen Aufgaben in „Admin“. Erfasse neue rechts mit Claude, etwa: „Für Admin: …“');
   });
 });
 
@@ -367,7 +367,7 @@ describe('Kopf einer Liste mit Menü', () => {
     expect(html).toMatch(/<h3 class="list-name"[^>]*>post<\/h3>/);
     expect(html).toContain('<span class="list-count">2</span>');
     expect(html).toMatch(
-      /<button type="button" class="icon-btn list-menu-btn" aria-label="Liste ‚post‘ verwalten" title="Liste verwalten" aria-haspopup="menu" aria-expanded="false"/,
+      /<button type="button" class="icon-btn list-menu-btn" aria-label="Liste „post“ verwalten" title="Liste verwalten" aria-haspopup="menu" aria-expanded="false"/,
     );
   });
 
@@ -378,12 +378,12 @@ describe('Kopf einer Liste mit Menü', () => {
         openCount: 1,
         menuOpen: false,
         onMenu: vi.fn(),
-        renaming: { name: 'Post', message: 'Eine Liste ‚post‘ gibt es schon.', onChange: vi.fn(), onDone: vi.fn() },
+        renaming: { name: 'Post', message: 'Eine Liste „post“ gibt es schon.', onChange: vi.fn(), onDone: vi.fn() },
       }),
     );
 
     expect(html).toMatch(/<input[^>]* class="task-input list-name-input" aria-label="Name der Liste"[^>]* aria-invalid="true"[^>]* value="Post"/);
-    expect(html).toMatch(/<span class="list-name-error"[^>]*>Eine Liste ‚post‘ gibt es schon.<\/span>/);
+    expect(html).toMatch(/<span class="list-name-error"[^>]*>Eine Liste „post“ gibt es schon.<\/span>/);
     expect(html).not.toContain('list-menu-btn');
   });
 

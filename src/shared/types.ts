@@ -309,7 +309,7 @@ export type ToastSnapshot =
       backup: string;
     }
   /**
-   * Eine Aufgabe wurde in der Übersicht gelöscht (Ticket 46): „‚Installer testen‘ gelöscht“ mit „Rückgängig“
+   * Eine Aufgabe wurde in der Übersicht gelöscht (Ticket 46): „Installer testen“ gelöscht mit „Rückgängig“
    * (`taskRestore`). Gehört zu keinem Tab, kommt unabhängig von „Hinweise im Fenster“ und verschwindet mit dem Countdown;
    * danach ist die Aufgabe endgültig weg.
    */

@@ -175,7 +175,7 @@ function ErrorToastCard({
 }
 
 /**
- * Eine Aufgabe wurde in der Übersicht gelöscht (Ticket 46): „‚Installer testen‘ gelöscht“ mit dem Knopf „Rückgängig“ und
+ * Eine Aufgabe wurde in der Übersicht gelöscht (Ticket 46): „Installer testen“ gelöscht mit dem Knopf „Rückgängig“ und
  * dem Countdown als Linie wie bei „fertig“; solange die Maus auf der Karte steht, hält er an. Die Karte gehört zu keinem
  * Tab; ein Klick daneben tut nichts, damit nichts aus Versehen zurückkommt. Das × nimmt sie weg, die Aufgabe bleibt dann
  * gelöscht.
