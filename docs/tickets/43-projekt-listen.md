@@ -1,6 +1,6 @@
 # 43 – Aufgaben landen in der Liste des Projekts
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `erledigt` (2026-12-01, Abnahme von Hand siehe `docs/abnahme.md`) · Typ: AFK
 Blockiert durch: 42
 Herkunft: Spezifikation „Aufgaben“ vom 2026-12-01.
 Spezifikation: [aufgaben.md](../specs/aufgaben.md), User Stories 10, 15 bis 18, 21, 22, 24; Abschnitt „Listen-Zuordnung“
@@ -76,3 +76,29 @@ Eine Aufgabe, die der Nutzer in einem Projekt-Tab ohne Liste erfasst, kommt in d
   - Claude-Zuordnung und `claude.cwd`: `src/main/workspace/claude.ts`;
   - Ordner der Tabs: `src/main/workspace/cwdReport.ts`, `src/main/workspace/folders.ts`;
   - System-Port: `src/main/workspace/ports.ts`, `src/main/system.ts`, nachgemacht in `test/support/fakes.ts`.
+
+## Hinweise aus der Umsetzung
+
+- **Abweichungen und Festlegungen:**
+  - **Ähnlich:** Die Grenze 1 oder 2 richtet sich nach dem **kürzeren** der beiden Namen; Abstand 2 gilt nur, wenn beide länger als 5 Zeichen sind. So sind „Garten“ und „Karte“ oder „Kunde“ und „Kinder“ nicht ähnlich. Der Abstand ist der echte Damerau-Levenshtein (nicht die eingeschränkte Fassung), gezählt nach Kleinschreibung in Zeichen, Umlaute als ein Zeichen.
+  - **Ablehnung:** Sie nennt alle ähnlichen Listen („Es gibt schon die Listen „Admin“ und „Admins“. Meinst du eine davon? …“) und sagt, dass noch nichts gespeichert ist. `neueListe: true` überspringt nur die Prüfung; ein gleicher Name bleibt dieselbe Liste. Projekt-Listen und „Allgemein“ werden nie wegen eines ähnlichen Namens abgelehnt.
+  - **`neueListe` und `alle`** müssen `true` oder `false` sein, sonst ein Werkzeug-Fehler mit Satz (wie `erledigt`).
+  - **Auflisten im Projekt:** Die Liste des Projekts ist die mit diesem `folder`. Eine freie Liste mit dem Namen des Projektordners zählt erst, wenn sie beim Erfassen den Ordner bekommen hat. Die Antwort nennt „(Projekt dieses Tabs)“ und endet mit „Die Aufgaben aller Listen zeigt aufgaben_auflisten mit alle: true.“; ohne Liste beginnt sie mit „Das Projekt dieses Tabs (<Ordner>) hat noch keine Liste; deshalb folgen die Aufgaben aller Listen.“ Eine genannte `liste` geht `alle` und dem Projekt vor.
+  - **„Allgemein“** folgt derselben Regel wie eine Projekt-Liste mit dem Aufgaben-Ordner. Heisst ein Projektordner „Allgemein“, bekommt die Liste des Aufgaben-Ordners den Namen „Allgemein (THub)“, statt dass es zwei Listen „Allgemein“ gibt. Ist auch „<Name> (<übergeordneter Ordner>)“ vergeben, kommt eine Nummer dazu („web (kunde-b) 2“).
+  - **Bestehender Test geändert:** „Farben“ in `test/workspace/taskTools.test.ts` legte die Listen „A“ bis „J“ an; einbuchstabige Namen ähneln einander nach der neuen Regel. Er nimmt jetzt Namen, die einander nicht ähneln.
+  - **Handbuch:** neuer Unterabschnitt „Wie eine Aufgabe ihre Liste findet“. Den Changelog ergänzt der Koordinator.
+- **Vertrag:**
+  - **System-Port:** `HostSystem.hasDotGit(dir)`: `.git` als Ordner oder Datei. Im Betrieb `statSync` in `src/main/system.ts`, ebenso in `test/shells/harness.ts`; nachgemacht in `FakeSystem` über die vorhandenen Angaben `directories` und `files` (`<Ordner>\.git`).
+  - **Projektordner:** `projectFolder(tab, ctx)` in `src/main/workspace/projectFolder.ts`, rein. `ProjectTab` (`startCwd`, `lastCwd`, `claude.cwd`; ein `PersistedTab` passt), `ProjectContext` (`homeDir`, `tasksFolder`, `hasDotGit`), Ergebnis der Ordner ohne abschliessenden Trenner oder `null` für „Allgemein“. Dazu `isDriveRoot`.
+  - **Listen-Zuordnung** (`taskLists.ts`): `ListTarget` mit `{ kind: 'project'; folder }`; neu `findListByFolder`, `similarListName`, `similarLists`, `listNameDistance`.
+  - **Werkzeuge** (`taskTools.ts`): `ToolContext.project` (Projektordner oder `null`); `neueListe` in `aufgabe_erfassen` und `aufgabe_aendern`.
+  - **Workspace-Kern:** `tasksFolder` ist jetzt ein Feld; `taskProject(tabId)` ruft `projectFolder` mit dem Tab aus `X-THub-Tab` und gibt das Ergebnis als `project` an `callTaskTool`.
+- **Für Ticket 44 (Aufgaben-Tab):** Die Ausnahme gehört in `projectFolder` direkt nach `if (!tab) return null;`, etwa `if (tab.special === 'tasks') return null;`, dazu `special` in `ProjectTab`. Der Test passt zu `test/workspace/taskProjectLists.test.ts` („Projekt-Listen (Ticket 43): Aufgaben ohne genannte Liste“).
+- **Für Ticket 46:** Eine gelöschte Projekt-Liste entsteht beim nächsten Erfassen neu, weil `resolveList` dann keine Liste mit dem Ordner findet; ebenso „Allgemein“.
+- **Tests:** `test/workspace/taskListRules.test.ts` (59, rein: Abstand, ähnliche Namen, Anfang, Pfadvergleich, Laufwerkswurzel, Projektordner mit nachgemachtem `hasDotGit`, Ende der Suche am Benutzerordner), `test/workspace/taskProjectLists.test.ts` (36, Workspace-Kern mit der echten lokalen Schnittstelle: alle Fälle der Akzeptanzkriterien, Nummer bei doppeltem Namen, „Allgemein (THub)“, Anleitung und Schema). `npm test`: 1568 Tests. `npm run test:shells`: siehe Bericht; zwei Fälle im Starter-Vergleich („Gleichheit der Argumente“) scheiterten im ersten Lauf, weil der Starter die Schnittstelle bei Last nicht innert 1 s erreichte (der Rechner lief zugleich die Shell-Tests eines anderen Tickets); einzeln wiederholt waren sie grün. Der Starter ist unverändert.
+- **Echtes Claude Code 2.1.333** in der Test-App nach dem Aufbau „Echtes Claude mit Verbindung zur API“ (Testmodus, eigener Datenordner mit `cmd` als Standard-Shell, Startskript im cmd-Tab, Starter, `--model haiku`, Konfiguration des Nutzers, CDP nur auf der eigenen Seite, harte Zeitgrenze, danach nur der eigene Prozessbaum), 3 Prompts. Arbeitsordner war der Unterordner `src` eines frisch angelegten Git-Repositorys `kundenportal` im Temp-Ordner; `aufgaben.json` enthielt vorab die freie Liste „Admin“.
+  - Vertrauensdialog nur für diesen Ordner bestätigt (in dieser Version ist „No, exit“ vorausgewählt; ein Enter allein lehnt ab).
+  - „Bis Freitag muss ich noch den Installer testen“ → Aufgabe in der neuen Liste „kundenportal“ mit dem Ordner des Repositorys (nicht `src`), Frist 2026-12-04. Claude: „Ich habe die Aufgabe in THub erfasst: „Installer testen“, Liste kundenportal (neu), Frist Fr 04.12.2026, ohne Termin.“
+  - „Für Admn: Zertifikat erneuern bis Ende Monat“ → das Werkzeug lehnte ab („Called thub · 1 failed“), es entstand nichts. Claude fragte: „Meinst du die bestehende Liste „Admin“ oder soll „Admn“ eine neue Liste werden? Ich habe die Aufgabe „Zertifikat erneuern“ (Frist Do 31.12.2026) noch nicht gespeichert.“
+  - „Nein, ich will wirklich eine neue Liste Admn.“ → neue Liste „Admn“ mit der Aufgabe, Frist 2026-12-31. Beendet mit `/exit`; der Tab war danach wieder ein normales Terminal.
+- **Grenzen:** Massgebend ist der Ordner, in dem die Claude-Session begann; ein Ordnerwechsel innerhalb von Claude ändert das Projekt nicht. Die Suche nach `.git` fragt bei jedem Werkzeug-Aufruf je Ebene einmal das Dateisystem, höchstens bis zum Benutzerordner bzw. zur Laufwerkswurzel. Ob der Vorrang der Projekt-Liste bei „Was steht an?“ im Alltag passt, zeigt die Abnahme von Hand (mit echtem Claude nicht geprüft, weil die drei Prompts für Erfassen und Rückfrage gebraucht wurden).
