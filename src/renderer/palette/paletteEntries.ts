@@ -198,7 +198,7 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
         id: `tab:${tab.id}`,
         label: tabLabel(tab, ctx.groups),
         detail: tab.cwd,
-        tab: tab.special ? { kind: tab.kind, status: tab.status, special: tab.special } : { kind: tab.kind, status: tab.status },
+        tab: { kind: tab.kind, status: tab.status, special: tab.special },
         run: () => showTab(tab.id, active),
       })),
     },
