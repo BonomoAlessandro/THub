@@ -348,6 +348,19 @@ Im Aufgaben-Tab, mit ein paar Aufgaben in mehreren Listen, darunter eine Projekt
 - [ ] In der Notiz kopieren und einfügen (`Ctrl+C`, `Ctrl+V`) wirkt im Feld, nicht im Terminal. (T46)
 - [ ] Aussehen hell und dunkel, breit und schmal: Kopfzeile (in schmaler Übersicht in zwei Zeilen), aufgeklappte Aufgabe, Menü einer Liste, Hinweis „gelöscht“; der Kalender des Datumsfelds folgt dem Design. (T46)
 
+## Erinnerungen (Ticket 47)
+
+Mit dem Installer, denn im Entwicklungsstart zeigt Windows die Benachrichtigungen unter Umständen nicht, weil die Verknüpfung mit der App-Kennung fehlt. Aufgaben am einfachsten im Aufgaben-Tab mit Claude erfassen, etwa „Erinnere mich in 2 Minuten an den Installer-Test“. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#erinnerungen).
+
+- [ ] **[Claude]** Eine Erinnerung zur vollen Minute: Hinweis in THub und Windows-Benachrichtigung „Aufgabe fällig“ mit „<Titel> · <Liste>“. (T47)
+- [ ] THub minimiert, Klick auf die Benachrichtigung: THub kommt nach vorne, und die Aufgabe ist in der Übersicht aufgeklappt. (T47)
+- [ ] „Erledigt“ im Hinweis: Die Benachrichtigung verschwindet auch aus dem Infocenter von Windows. (T47)
+- [ ] „Später → morgen früh“: Der Termin steht morgen um 09:00. Das Menü nennt rechts die neuen Zeiten. (T47)
+- [ ] **[Claude]** Frist erreicht: oranger Hinweis „Frist erreicht“. (T47)
+- [ ] **[Claude]** THub über einen Termin hinweg geschlossen und wieder gestartet: Die verpasste Erinnerung erscheint. (T47)
+- [ ] „Nicht stören“ in Windows an: Der Hinweis in THub erscheint trotzdem. (T47)
+- [ ] Aussehen hell und dunkel, auch neben einem Hinweis von Claude; der Hinweis weicht der Eingabe aus wie die übrigen. (T47)
+
 ## Gruppen-Tab zeigt den gewählten Tab (Ticket 40)
 
 Eine Gruppe aus zwei Claude-Tabs legst du an wie bei Ticket 36. Wie Symbol und Punkt am Pfeil sich verhalten, steht im [Handbuch](handbuch.md#gruppen).
