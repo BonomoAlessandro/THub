@@ -2,6 +2,16 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## Unveröffentlicht
+
+**Neu**
+
+- Aufgaben über Claude erfassen: In jeder Claude-Session in THub genügt etwa „Bis Montag muss ich noch den Installer testen“. Claude legt die Aufgabe ohne Rückfrage an und bestätigt sie mit Datum und Wochentag. Aufgaben haben einen Termin (wann daran denken) und eine Frist (bis wann erledigt), eine Notiz und eine Liste („Für die Post: …“); ohne Angabe kommen sie nach „Allgemein“. Claude beantwortet „Was steht an?“ nach Überfällig, Heute, Morgen, Diese Woche, Später und Ohne Termin, ändert und hakt Aufgaben ab, löscht aber nie. Die Aufgaben liegen nur auf diesem Rechner in `aufgaben.json`; eine unlesbare Datei wird beiseitegelegt und gemeldet. (42)
+
+**Geändert**
+
+- Der Starter gibt Claude zusätzlich die Aufgaben-Werkzeuge von THub mit (`--mcp-config`), und die Hook-Dateien geben sie frei, damit Claude nicht um Erlaubnis fragt. Gibt eine Firma die MCP-Server zentral vor (`managed-mcp.json`), lässt THub das weg. (42)
+
 ## 0.5.1 – 2026-11-30
 
 **Geändert**
