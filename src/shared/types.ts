@@ -516,6 +516,8 @@ export type WorkspaceCommand =
   | { type: 'openTasks' }
   /** Die Ansicht des Aufgaben-Tabs ändern (Ticket 44): Breite und Einklappen des Claude-Fensters, später mehr. */
   | { type: 'tasksViewChange'; patch: Partial<TasksView> }
+  /** Abhaken in der Übersicht (Ticket 45): die Aufgabe erledigt (`done`) oder wieder offen. */
+  | { type: 'taskSetDone'; taskId: string; done: boolean }
   /**
    * Schriftgrösse einen Schritt grösser (1) oder kleiner (-1). Der Kern rechnet vom eigenen Stand aus,
    * damit bei schnellen Schritten (Mausrad, gehaltene Taste) keiner verloren geht.

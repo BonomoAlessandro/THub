@@ -224,6 +224,12 @@ export interface Workspace extends ClaudeReceiver {
    * übersteht einen Neustart; jede Änderung meldet der Kern mit `tasks`.
    */
   tasksViewChange(patch: Partial<TasksView>): void;
+  /**
+   * Abhaken in der Übersicht (Ticket 45): hakt die Aufgabe ab (`done`) oder öffnet sie wieder. Eine schon erledigte
+   * behält ihren Zeitpunkt der Erledigung. Gespeichert wird entprellt wie jede Änderung der Oberfläche; jede Änderung
+   * meldet der Kern mit `tasks`. Unbekannte Kennungen und unbrauchbare Werte ändern nichts.
+   */
+  taskSetDone(taskId: string, done: boolean): void;
 
   /**
    * „Neue Gruppe“ (Ticket 36): Eine Gruppe mit diesem einzelnen Tab entsteht an seiner Stelle. Sie heisst wie der
@@ -744,6 +750,12 @@ class WorkspaceCore implements Workspace {
     this.state.tasksView = next;
     this.save();
     this.emitTasks();
+  }
+
+  // Der Aufgaben-Kern speichert nur bei einer Änderung und meldet sie dann über seinen Rückruf mit `tasks`.
+  taskSetDone(taskId: string, done: boolean): void {
+    if (this.stopping || typeof taskId !== 'string' || typeof done !== 'boolean') return;
+    this.tasks.setDone(taskId, done);
   }
 
   /**

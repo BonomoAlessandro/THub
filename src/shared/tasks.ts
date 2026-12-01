@@ -4,7 +4,7 @@
 
 /**
  * Die acht festen Listenfarben, in der Reihenfolge, in der neue Listen sie bekommen (`nextListColor`). Die
- * Design-Variablen dazu kommen mit der Übersicht (Ticket 45).
+ * Design-Variablen dazu (`--list-<Farbe>`, hell und dunkel) stehen in `src/renderer/styles/tokens.css` (Ticket 45).
  */
 export const LIST_COLORS = ['blue', 'green', 'amber', 'red', 'violet', 'teal', 'pink', 'slate'] as const;
 

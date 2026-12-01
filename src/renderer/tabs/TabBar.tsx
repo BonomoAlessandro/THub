@@ -2,8 +2,8 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import { barEntries } from '../../shared/barEntries';
 import type { GroupSnapshot, KeepAwakeMode, RecentDir, ShellOption, TabSnapshot } from '../../shared/types';
 import { setKeepAwake } from '../commands';
-import { shortcutHint } from '../shortcuts';
 import { TasksButton } from '../tasks/TasksButton';
+import { tasksButtonTooltip, type TasksDue } from '../tasks/tasksOverview';
 import { ChevronIcon, GearIcon, PlusIcon } from '../icons';
 import { Menu, type MenuPoint } from '../popup/Menu';
 import { focusTerminal } from '../terminal/terminalViews';
@@ -50,6 +50,8 @@ interface TabBarProps {
   keepAwakeMode: KeepAwakeMode;
   /** Der Aufgaben-Tab wird angezeigt (Ticket 44); der Knopf „Aufgaben“ ist dann hervorgehoben. */
   tasksActive: boolean;
+  /** Überfällige und heute fällige Aufgaben für die Zahl am Knopf „Aufgaben“ und seinen Tooltip (Ticket 45). */
+  tasksDue: TasksDue;
   /** Der Knopf „Aufgaben“ öffnet den Aufgaben-Tab oder springt zu ihm. */
   onOpenTasks(): void;
 }
@@ -79,9 +81,11 @@ interface GroupMenuState {
   at: MenuPoint;
 }
 
+/** Was der Tooltip zeigt; beim Knopf „Aufgaben“ die Zahlen zur Zeit des Zeichnens (Ticket 45). */
 type TooltipContent =
   | { kind: 'tab'; tabId: string }
   | { kind: 'group'; groupId: string }
+  | { kind: 'tasks' }
   | { kind: 'text'; text: string };
 type TooltipState = TooltipContent & { anchor: DOMRect };
 
@@ -106,6 +110,7 @@ export function TabBar({
   keepAwake,
   keepAwakeMode,
   tasksActive,
+  tasksDue,
   onOpenTasks,
 }: TabBarProps) {
   const stripRef = useRef<HTMLDivElement>(null);
@@ -442,10 +447,9 @@ export function TabBar({
       </div>
       <TasksButton
         active={tasksActive}
+        due={tasksDue}
         onClick={onOpenTasks}
-        onHover={(el) =>
-          el ? tooltip.schedule(el, { kind: 'text', text: `Aufgaben (${shortcutHint('openTasks')})` }) : hideTooltip()
-        }
+        onHover={(el) => (el ? tooltip.schedule(el, { kind: 'tasks' }) : hideTooltip())}
       />
       <button
         className="icon-btn"
@@ -507,6 +511,7 @@ export function TabBar({
       )}
 
       {tip?.kind === 'text' && <Tooltip anchor={tip.anchor}>{tip.text}</Tooltip>}
+      {tip?.kind === 'tasks' && <Tooltip anchor={tip.anchor}>{tasksButtonTooltip(tasksDue)}</Tooltip>}
       {tip && tipTab && (
         <Tooltip anchor={tip.anchor}>
           <b>{tipTab.name}</b>

@@ -313,7 +313,7 @@ Regeln, in dieser Reihenfolge:
 
 - **Knopf „Aufgaben“** in der Titelleiste links neben dem Zahnrad:
   - Symbol mit Zahl (Überfällig + Heute). Die Zahl ist rot bei mindestens einer überfälligen Aufgabe, sonst neutral, und fehlt bei 0.
-  - Tooltip „Aufgaben – 1 überfällig, 2 heute“.
+  - Tooltip „Aufgaben – 1 überfällig, 2 heute“, mit dem Kürzel: „Aufgaben (Ctrl+Shift+A) – 1 überfällig, 2 heute“ (Ticket 45).
   - Ein Klick öffnet den Aufgaben-Tab oder springt zu ihm.
   - `Ctrl+Shift+A` steht in der Tabelle der Tastenkürzel und in der Übersicht der Kürzel. In der Befehlspalette heisst der Eintrag „Aufgaben öffnen“.
 - **Aufgaben-Tab** (Merkmal `special: "tasks"`):
@@ -355,6 +355,12 @@ Regeln, in dieser Reihenfolge:
   - **Erledigte** stehen eingeblendet in einer Gruppe „Erledigt“ am Ende (nach Zeit) bzw. am Ende jeder Liste, durchgestrichen und mit dem Tag der Erledigung, die neuesten zuerst.
   - **Leer:** „Noch keine Aufgaben. Erfasse sie rechts mit Claude, etwa: ‚Bis Freitag muss ich noch …‘“
 - **Uhr der Oberfläche:** Zeitleiste und Zahl werden im Minutentakt neu berechnet, wie die Uhrzeiten im Verbrauchsbalken. Dafür gibt es keine Meldungen des Kerns.
+- **Umsetzung (Ticket 45):**
+  - **Eine Uhr für beides:** Die Oberfläche rechnet die Zeitleiste einmal und gibt sie dem Knopf und der Übersicht: mit jedem Ereignis `tasks` und kurz nach Beginn jeder Minute, jeweils mit der Zeit beim Rechnen. In der Test-App sprang eine Frist rund 0,1 s nach Beginn ihrer Minute nach „Überfällig“, und die Zahl wurde rot.
+  - **Zeile:** Alle Zeilen teilen sich die Spalten Titel, Liste, Termin und Frist, damit Listen und Daten untereinander stehen; die Spalten folgen auf den längsten Titel, der freie Platz bleibt rechts. Ist die Übersicht schmaler als 520 px, stehen Liste, Termin und Frist klein unter dem Titel. Lange Titel brechen um. Beim Überfahren zeigt der Kreis den Haken.
+  - **Farben:** Überfällig ist `--task-overdue`, heute `--task-today` (hell dunkleres Orange als die Warnfarbe, damit es als Text lesbar bleibt und sich vom Rot abhebt). Die Listenfarben `--list-blue` bis `--list-slate` haben als Punkt hell mindestens 3 : 1, dunkel mindestens 5,6 : 1 Kontrast zur Zeile, auch beim Überfahren, und untereinander einen Abstand von mindestens 17 (CIEDE2000).
+  - **Leer:** Sind alle Aufgaben erledigt, heisst der Hinweis „Keine offenen Aufgaben. Erfasse neue rechts mit Claude, etwa: ‚Bis Freitag muss ich noch …‘“; „Noch keine Aufgaben …“ steht nur, solange es gar keine gibt.
+  - **Abhaken** sendet `taskSetDone`; die Zeile verschwindet mit dem nächsten Ereignis `tasks`. Gespeichert wird entprellt wie bei jeder Änderung der Oberfläche.
 - **Einstellungen:** neuer Abschnitt „Aufgaben“ mit „Erinnern ohne Uhrzeit um“ (Uhrzeit, Standard 09:00) und „Mit Windows starten“ (aus). THub startet auch beim Start mit Windows mit sichtbarem Fenster wie sonst.
 
 ### Gemeinsame Regel: Zeitleiste

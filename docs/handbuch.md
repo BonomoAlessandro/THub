@@ -301,12 +301,12 @@ Die Tabelle entspricht `SHORTCUTS` in [src/renderer/shortcuts.ts](../src/rendere
 
 ## Aufgaben
 
-THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den Installer testen“, „Für die Post sollte ich noch das Formular ausfüllen“. Du erfasst sie in normaler Sprache in jeder Claude-Session in THub, ohne etwas einzurichten, oder direkt im [Aufgaben-Tab](#aufgaben-tab). Die Aufgaben liegen nur auf diesem Rechner im Datenordner von THub. Die Übersicht im Aufgaben-Tab kommt noch; bis dahin fragst du Claude.
+THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den Installer testen“, „Für die Post sollte ich noch das Formular ausfüllen“. Du erfasst sie in normaler Sprache in jeder Claude-Session in THub, ohne etwas einzurichten, oder direkt im [Aufgaben-Tab](#aufgaben-tab). Dort siehst du sie links in der [Übersicht](#übersicht-und-zahl-am-knopf), und die Zahl am Knopf „Aufgaben“ zeigt jederzeit, was ansteht. Die Aufgaben liegen nur auf diesem Rechner im Datenordner von THub.
 
 ### Aufgaben-Tab
 
 - **Öffnen:** der Knopf „Aufgaben“ (Haken im Kreis) in der Titelleiste links neben dem Zahnrad, `Ctrl+Shift+A` oder „Aufgaben öffnen“ in der Befehlspalette. Beim ersten Mal entsteht der Tab am Ende der Leiste, danach springen Knopf und Kürzel zu ihm. Es gibt ihn höchstens einmal. Solange er angezeigt wird, ist der Knopf hervorgehoben.
-- **Aufbau:** Links steht die Fläche der Übersicht mit der Kopfzeile „Aufgaben“; die Übersicht selbst folgt noch. Rechts läuft ein Claude, bei dem du Aufgaben direkt erfasst („Bis Freitag muss ich noch …“) und abfragst („Was steht an?“).
+- **Aufbau:** Links steht die [Übersicht](#übersicht-und-zahl-am-knopf) mit der Kopfzeile „Aufgaben“ und der Zeitleiste. Rechts läuft ein Claude, bei dem du Aufgaben direkt erfasst („Bis Freitag muss ich noch …“) und abfragst („Was steht an?“); was er anlegt oder ändert, steht sofort links.
 - **Breite:** Die Linie zwischen den beiden Seiten lässt sich mit der Maus ziehen, mit dem Fokus darauf auch mit den Pfeiltasten. Das Claude-Fenster ist anfangs 40 % breit, höchstens 85 % und mindestens 15 %. Der Knopf rechts in der Kopfzeile klappt Claude ein; dann bleibt rechts ein schmaler Streifen „Claude“, ein Klick darauf klappt es wieder auf. Breite und Einklappen bleiben über einen Neustart. Eingeklappt läuft Claude weiter, in seiner bisherigen Breite.
 - **Claude darin** läuft mit der Standard-Shell im Ordner `aufgaben` im Datenordner von THub, nie im Standardordner für neue Tabs. Der Tab startet Claude selbst über den [Starter](#wie-thub-claude-erkennt), beim ersten Öffnen mit einer neuen Session. THub merkt sich die Session des Tabs und setzt sie fort: nach dem Schliessen und Wiederöffnen, nach einem Neustart von THub und auch, wenn du Claude darin mit `/exit` beendet hattest. Hatte die Session noch keinen Prompt, beginnt eine neue. Beim allerersten Start fragt Claude, ob es dem Ordner vertraut.
 - **Claude beendet:** Die Shell bleibt; `claude` startet es neu wie in jedem Tab, und THub merkt sich danach diese neue Session. Lässt sich die gemerkte Session nicht mehr fortsetzen (etwa weil Claude alte Sessions aufgeräumt hat), steht im Terminal „Claude-Session konnte nicht fortgesetzt werden“, und das nächste Öffnen beginnt eine neue.
@@ -316,6 +316,16 @@ THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den In
 - **Schliessen** geht ohne Rückfrage, auch wenn Claude gerade arbeitet. Der Tab kommt nicht unter „Zuletzt geschlossen“, weil Knopf und Kürzel ihn wieder öffnen.
 - **Nach einem Neustart** ist ein offener Aufgaben-Tab wieder da. Wird er nicht gleich angezeigt, ist er pausiert wie andere Claude-Tabs und startet Claude, sobald du ihn anzeigst.
 - **Ältere THub:** Startest du mit demselben Datenordner eine ältere THub ohne Aufgaben-Tab, zeigt sie ihn als gewöhnlichen Claude-Tab im Ordner `aufgaben`.
+
+### Übersicht und Zahl am Knopf
+
+- **Zahl am Knopf:** Neben dem Haken im Knopf „Aufgaben“ steht die Zahl der überfälligen und der heute fälligen Aufgaben, also die der Gruppen „Überfällig“ und „Heute“. Sie ist rot, sobald eine Aufgabe überfällig ist, sonst neutral; steht nichts an, fehlt sie. Der Tooltip schlüsselt sie auf, etwa „Aufgaben (Ctrl+Shift+A) – 1 überfällig, 2 heute“.
+- **Zeitleiste:** Die Übersicht links im Aufgaben-Tab zeigt die offenen Aufgaben in den Gruppen Überfällig, Heute, Morgen, Diese Woche, Später und Ohne Termin, nach denselben Regeln wie die Antworten von Claude (siehe „Abfragen“ unter [Erfassen und abfragen über Claude](#erfassen-und-abfragen-über-claude)). Leere Gruppen fehlen. „Überfällig“ steht rot zuoberst und enthält nur Aufgaben mit verstrichener Frist. Ein liegengebliebener Termin steht unter „Heute“ und zeigt sein altes Datum. In jeder Gruppe kommt zuerst, was früher ansteht.
+- **Zeile:** Kreis zum Abhaken, Titel, die Liste als farbiger Punkt mit Namen, der Termin und die Frist („bis Fr 04.12.“). Liegt ein Wert heute, steht nur die Uhrzeit da; eine Frist heute ohne Uhrzeit heisst „bis heute“. Eine überfällige Frist ist rot, eine Frist heute orange. In einer schmalen Übersicht stehen Liste, Termin und Frist unter dem Titel.
+- **Abhaken:** Ein Klick auf den Kreis hakt die Aufgabe ab; sie verschwindet aus der Zeitleiste und aus der Zahl. Sie bleibt als erledigt gespeichert, und Claude kennt sie weiter: „Das Zertifikat ist doch noch offen“ öffnet sie wieder.
+- **Sofort aktuell:** Was Claude anlegt, ändert oder abhakt, steht sofort in der Übersicht und in der Zahl, auch wenn es in einem anderen Tab geschieht.
+- **Mit der Uhr:** Zeitleiste und Zahl gehen mit der Uhr, jede Minute neu: Um Mitternacht rutscht eine Aufgabe von „Morgen“ nach „Heute“, und eine Frist um 14:00 ist ab 14:00 überfällig, ohne dass du etwas tun musst.
+- **Leer:** Gibt es noch keine Aufgaben, steht ein kurzer Hinweis da: „Noch keine Aufgaben. Erfasse sie rechts mit Claude, etwa: ‚Bis Freitag muss ich noch …‘“. Sind alle erledigt, heisst er „Keine offenen Aufgaben“.
 
 ### Erfassen und abfragen über Claude
 
@@ -335,7 +345,7 @@ THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den In
 - **Keine Liste genannt, im Projekt:** Die Aufgabe kommt in die Liste des Projekts, in dem der Tab arbeitet. Das Projekt ist das Git-Repository, also der nächste Ordner mit `.git` vom Ordner des Tabs nach oben. So füllen alle Tabs im selben Repository dieselbe Liste, auch aus einem Unterordner. Ein Git-Worktree ist ein eigenes Projekt. Ohne Repository ist der Ordner des Tabs das Projekt. Massgebend ist der Ordner, in dem Claude gestartet wurde; ein `cd` danach ändert daran nichts.
 - **Name einer Projekt-Liste:** Sie heisst wie der Ordner des Projekts, etwa „termhub“. Gibt es schon eine Liste mit diesem Namen ohne Ordner (etwa aus „für web: …“), wird sie zur Liste des Projekts; es gibt also nie zwei Listen „web“. Gehört der Name schon zu einem anderen Projekt, kommt der übergeordnete Ordner dazu: „web (kunde-b)“.
 - **„Allgemein“:** Ohne Liste und ohne Projekt kommt eine Aufgabe nach „Allgemein“: in einem Tab im Benutzerordner, auf einer Laufwerkswurzel wie `D:\`, im Aufgaben-Ordner und immer aus dem [Aufgaben-Tab](#aufgaben-tab), auch wenn Claude dort in einem anderen Ordner läuft. Ist der Benutzerordner selbst ein Git-Repository (etwa für Einstellungsdateien), gilt das auch für seine Unterordner ohne eigenes Repository, etwa `Downloads`. So entsteht nie eine Liste mit deinem Benutzernamen.
-- **Farben:** Jede Liste bekommt automatisch eine eigene Farbe für die spätere Übersicht.
+- **Farben:** Jede Liste bekommt automatisch eine der acht Listenfarben, die am wenigsten benutzte; in der [Übersicht](#übersicht-und-zahl-am-knopf) steht sie als Punkt vor dem Namen der Liste.
 
 ### Wo die Werkzeuge gelten
 

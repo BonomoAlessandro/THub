@@ -300,6 +300,10 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
       // Der Kern übernimmt nur brauchbare Felder.
       ws.tasksViewChange(command.patch);
       return;
+    case 'taskSetDone':
+      // Der Kern übergeht unbrauchbare Werte.
+      ws.taskSetDone(command.taskId, command.done);
+      return;
   }
 }
 
