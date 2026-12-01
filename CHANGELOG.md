@@ -7,6 +7,7 @@ Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in
 **Neu**
 
 - Aufgaben über Claude erfassen: In jeder Claude-Session in THub genügt etwa „Bis Montag muss ich noch den Installer testen“. Claude legt die Aufgabe ohne Rückfrage an und bestätigt sie mit Datum und Wochentag. Aufgaben haben einen Termin (wann daran denken) und eine Frist (bis wann erledigt), eine Notiz und eine Liste („Für die Post: …“); ohne Angabe kommen sie nach „Allgemein“. Claude beantwortet „Was steht an?“ nach Überfällig, Heute, Morgen, Diese Woche, Später und Ohne Termin, ändert und hakt Aufgaben ab, löscht aber nie. Die Aufgaben liegen nur auf diesem Rechner in `aufgaben.json`; eine unlesbare Datei wird beiseitegelegt und gemeldet. (42)
+- Aufgaben ohne genannte Liste landen in der Liste des Projekts, also des Git-Repositorys des Tabs oder sonst seines Ordners; im Benutzerordner und auf einer Laufwerkswurzel in „Allgemein“. „Was steht an?“ nennt im Projekt-Tab dessen Aufgaben. Ähnelt ein genannter Listenname einer bestehenden Liste („Admn“ neben „Admin“), fragt Claude nach, statt eine zweite Liste anzulegen. (43)
 
 **Geändert**
 
