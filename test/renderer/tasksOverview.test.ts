@@ -1,0 +1,249 @@
+import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { TasksButton } from '../../src/renderer/tasks/TasksButton';
+import { TaskRow, TasksTimeline } from '../../src/renderer/tasks/TasksTimeline';
+import { listColorVar, tasksButtonTooltip, tasksDue } from '../../src/renderer/tasks/tasksOverview';
+import { LIST_COLORS, type Task, type TaskList } from '../../src/shared/tasks';
+import { timeline, type Timeline, type TimelineEntry } from '../../src/shared/timeline';
+
+// Übersicht im Aufgaben-Tab und Zahl am Knopf „Aufgaben“ (Ticket 45): der Tooltip des Knopfs als reiner Text, Knopf,
+// Zeilen und Zeitleiste als Markup wie Gruppen-Tab und Verbrauchsbalken. Die Zeitleiste kommt aus der gemeinsamen
+// Funktion (Ticket 42); die Zeiten stehen in der Zeit des Rechners, auf dem die Tests laufen. Die Woche geht von Montag
+// 30.11. bis Sonntag 06.12.2026.
+
+/** Lokaler Zeitpunkt im Dezember 2026. */
+const at = (day: number, hours = 0, minutes = 0) => new Date(2026, 11, day, hours, minutes).getTime();
+
+/** Dienstag, 1. Dezember 2026, 10:15 Uhr. */
+const NOW = at(1, 10, 15);
+
+const LISTS: TaskList[] = [
+  { id: 'l1', name: 'Allgemein', folder: 'D:\\THub\\aufgaben', color: 'slate', createdAt: 1 },
+  { id: 'l2', name: 'Post', color: 'amber', createdAt: 2 },
+  { id: 'l3', name: 'THub', folder: 'C:\\dev\\thub', color: 'blue', createdAt: 3 },
+];
+
+let created = 0;
+
+function task(id: string, title: string, values: Partial<Pick<Task, 'listId' | 'termin' | 'frist' | 'doneAt'>> = {}): Task {
+  return {
+    id,
+    listId: values.listId ?? 'l1',
+    title,
+    note: '',
+    termin: values.termin ?? null,
+    frist: values.frist ?? null,
+    createdAt: ++created,
+    doneAt: values.doneAt ?? null,
+    acknowledged: { termin: null, frist: null },
+  };
+}
+
+function entryOf(tl: Timeline, id: string): TimelineEntry {
+  const found = tl.groups.flatMap((g) => g.entries).find((e) => e.task.id === id);
+  if (!found) throw new Error(`${id} steht in keiner Gruppe`);
+  return found;
+}
+
+/** Text ohne Tags, wie man ihn liest. */
+function text(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buttonHtml(overdue: number, today: number, active = false): string {
+  return renderToStaticMarkup(
+    createElement(TasksButton, { active, due: { overdue, today }, onClick: vi.fn(), onHover: vi.fn() }),
+  );
+}
+
+function rowHtml(entry: TimelineEntry): string {
+  return renderToStaticMarkup(
+    createElement(TaskRow, { entry, list: LISTS.find((l) => l.id === entry.task.listId), onSetDone: vi.fn() }),
+  );
+}
+
+function timelineHtml(tasks: Task[]): string {
+  return renderToStaticMarkup(
+    createElement(TasksTimeline, { timeline: timeline(tasks, '09:00', NOW), lists: LISTS, onSetDone: vi.fn() }),
+  );
+}
+
+describe('Zahl am Knopf „Aufgaben“', () => {
+  it('überfällig und heute zählen getrennt; Erledigtes und Späteres nicht', () => {
+    const tl = timeline(
+      [
+        task('t1', 'Zertifikat erneuern', { frist: '2026-11-30' }),
+        task('t2', 'Formular ausfüllen', { termin: '2026-12-01T14:00' }),
+        task('t3', 'Review lesen', { termin: '2026-11-30' }),
+        task('t4', 'Installer testen', { termin: '2026-12-02T09:00' }),
+        task('t5', 'Doku aufräumen'),
+        task('t6', 'Längst erledigt', { frist: '2026-11-20', doneAt: at(1, 8) }),
+      ],
+      '09:00',
+      NOW,
+    );
+
+    expect(tasksDue(tl)).toEqual({ overdue: 1, today: 2 });
+  });
+
+  describe('Tooltip', () => {
+    it.each([
+      ['überfällig', 1, 0, 'Aufgaben (Ctrl+Shift+A) – 1 überfällig'],
+      ['heute', 0, 2, 'Aufgaben (Ctrl+Shift+A) – 2 heute'],
+      ['beides', 1, 2, 'Aufgaben (Ctrl+Shift+A) – 1 überfällig, 2 heute'],
+      ['keines', 0, 0, 'Aufgaben (Ctrl+Shift+A)'],
+    ])('%s', (_label, overdue, today, expected) => {
+      expect(tasksButtonTooltip({ overdue, today })).toBe(expected);
+    });
+  });
+
+  it('der Knopf zeigt die Zahl, neutral ohne Überfälliges', () => {
+    const html = buttonHtml(0, 3);
+
+    expect(html).toMatch(/^<button[^>]* aria-label="Aufgaben"/);
+    expect(html).toContain('<circle');
+    expect(html).toMatch(/<span class="tasks-count">3<\/span>/);
+    expect(html).not.toContain('data-overdue');
+  });
+
+  it('rot, sobald eine Aufgabe überfällig ist; gezählt werden Überfällig und Heute', () => {
+    const html = buttonHtml(1, 2);
+
+    expect(html).toMatch(/<span class="tasks-count" data-overdue="true">3<\/span>/);
+  });
+
+  it('ohne Zahl, wenn nichts ansteht', () => {
+    const html = buttonHtml(0, 0);
+
+    expect(html).not.toContain('tasks-count');
+    expect(html).not.toMatch(/>\d+</);
+    expect(html).toContain('class="icon-btn tasks-btn"');
+  });
+
+  it('mit Zahl bleibt der Knopf hervorgehoben, solange der Aufgaben-Tab angezeigt wird', () => {
+    const html = buttonHtml(1, 0, true);
+
+    expect(html).toContain('class="icon-btn tasks-btn on counted"');
+    expect(html).toContain('aria-current="page"');
+  });
+});
+
+describe('Zeile der Zeitleiste', () => {
+  it('Kreis zum Abhaken, Titel, Liste als farbiger Punkt mit Name, Termin und Frist', () => {
+    const tl = timeline([task('t4', 'Installer testen', { listId: 'l3', termin: '2026-12-02T09:00', frist: '2026-12-04' })], '09:00', NOW);
+    const html = rowHtml(entryOf(tl, 't4'));
+
+    expect(html).toMatch(/^<li class="task-row" data-task-id="t4">/);
+    expect(html).toMatch(/<button[^>]* class="task-check" role="checkbox" aria-checked="false" aria-label="Abhaken: Installer testen"/);
+    expect(html).toContain('<span class="task-title">Installer testen</span>');
+    expect(html).toContain(
+      '<span class="task-list"><span class="task-dot" style="background:var(--list-blue)"></span><span class="task-list-name">THub</span></span>',
+    );
+    expect(html).toContain('<span class="task-termin">Mi 02.12. 09:00</span>');
+    expect(html).toContain('<span class="task-frist">bis Fr 04.12.</span>');
+    expect(text(html)).toBe('Installer testen THub Mi 02.12. 09:00 bis Fr 04.12.');
+  });
+
+  it('eine überfällige Frist ist rot markiert', () => {
+    const tl = timeline([task('t1', 'Zertifikat erneuern', { listId: 'l2', frist: '2026-11-30' })], '09:00', NOW);
+    const html = rowHtml(entryOf(tl, 't1'));
+
+    expect(html).toContain('<span class="task-frist" data-due="overdue">bis Mo 30.11.</span>');
+    expect(html).toContain('style="background:var(--list-amber)"');
+  });
+
+  it('eine Frist heute ist orange markiert', () => {
+    const tl = timeline([task('t2', 'Formular ausfüllen', { listId: 'l2', frist: '2026-12-01T14:00' })], '09:00', NOW);
+    const html = rowHtml(entryOf(tl, 't2'));
+
+    expect(html).toContain('<span class="task-frist" data-due="today">bis 14:00</span>');
+  });
+
+  it('ohne Termin und Frist bleiben deren Felder leer', () => {
+    const tl = timeline([task('t5', 'Doku aufräumen')], '09:00', NOW);
+    const html = rowHtml(entryOf(tl, 't5'));
+
+    expect(html).toContain('<span class="task-termin"></span><span class="task-frist"></span>');
+    expect(text(html)).toBe('Doku aufräumen Allgemein');
+  });
+
+  it('ein vergangener Termin zeigt unter „Heute“ sein altes Datum', () => {
+    const tl = timeline([task('t3', 'Review lesen', { listId: 'l3', termin: '2026-11-30' })], '09:00', NOW);
+    const html = rowHtml(entryOf(tl, 't3'));
+
+    expect(html).toContain('<span class="task-termin">Mo 30.11.</span>');
+  });
+});
+
+describe('Zeitleiste', () => {
+  it('die Gruppen in ihrer Reihenfolge, ohne leere Gruppen, „Überfällig“ zuoberst', () => {
+    const html = timelineHtml([
+      task('t4', 'Installer testen', { listId: 'l3', termin: '2026-12-02T09:00', frist: '2026-12-04' }),
+      task('t5', 'Doku aufräumen'),
+      task('t2', 'Formular ausfüllen', { listId: 'l2', termin: '2026-12-01T14:00' }),
+      task('t1', 'Zertifikat erneuern', { frist: '2026-11-30' }),
+      task('t3', 'Review lesen', { listId: 'l3', termin: '2026-11-30' }),
+    ]);
+
+    const groups = [...html.matchAll(/<section class="task-group" data-group="(\w+)"[^>]*><h3[^>]*>([^<]+)<\/h3>/g)].map(
+      (m) => [m[1], m[2]],
+    );
+    expect(groups).toEqual([
+      ['overdue', 'Überfällig'],
+      ['today', 'Heute'],
+      ['tomorrow', 'Morgen'],
+      ['noDate', 'Ohne Termin'],
+    ]);
+    // Die Zeilen in der Reihenfolge der Zeitleiste: in „Heute“ zuerst der liegengebliebene Termin von gestern.
+    expect([...html.matchAll(/data-task-id="(t\d)"/g)].map((m) => m[1])).toEqual(['t1', 't3', 't2', 't4', 't5']);
+    expect(html).not.toContain('Diese Woche');
+    expect(html).not.toContain('Später');
+    expect(html).not.toContain('tasks-empty');
+  });
+
+  it('erledigte Aufgaben stehen nicht in der Zeitleiste', () => {
+    const html = timelineHtml([
+      task('t1', 'Offen', { termin: '2026-12-01' }),
+      task('t2', 'Abgehakt', { termin: '2026-12-01', doneAt: at(1, 10) }),
+    ]);
+
+    expect(html).toContain('Offen');
+    expect(html).not.toContain('Abgehakt');
+  });
+});
+
+describe('leere Übersicht', () => {
+  it('ohne Aufgaben ein Hinweis, wie man sie erfasst', () => {
+    const html = timelineHtml([]);
+
+    expect(html).toContain('class="tasks-empty"');
+    expect(text(html)).toBe('Noch keine Aufgaben. Erfasse sie rechts mit Claude, etwa: ‚Bis Freitag muss ich noch …‘');
+    expect(html).not.toContain('task-group');
+  });
+
+  it('sind alle erledigt, sagt der Hinweis das', () => {
+    const html = timelineHtml([task('t1', 'Abgehakt', { doneAt: at(1, 10) })]);
+
+    expect(text(html)).toBe('Keine offenen Aufgaben. Erfasse neue rechts mit Claude, etwa: ‚Bis Freitag muss ich noch …‘');
+    expect(html).not.toContain('Abgehakt');
+  });
+});
+
+describe('Listenfarben', () => {
+  it('jede der acht Farben hat eine eigene Design-Variable, hell und dunkel', () => {
+    const css = readFileSync(new URL('../../src/renderer/styles/tokens.css', import.meta.url), 'utf8');
+    const [, dark, light] = css.split(/:root\[data-theme='(?:dark|light)'\]/);
+
+    for (const block of [dark, light]) {
+      const values = LIST_COLORS.map((color) => new RegExp(`--list-${color}: (#[0-9a-f]{6});`).exec(block)?.[1]);
+      expect(values.every(Boolean)).toBe(true);
+      expect(new Set(values).size).toBe(LIST_COLORS.length);
+    }
+    expect(listColorVar('teal')).toBe('var(--list-teal)');
+  });
+});

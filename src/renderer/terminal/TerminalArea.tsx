@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import type { TaskList } from '../../shared/tasks';
+import type { Timeline } from '../../shared/timeline';
 import { TASKS_CLAUDE_WIDTH, type TabSnapshot, type TasksView } from '../../shared/types';
 import { PanelOpenIcon } from '../icons';
 import { TasksPanel } from '../tasks/TasksPanel';
@@ -8,11 +10,20 @@ import { notifyTerminalChange, terminalViews } from './terminalViews';
 
 const api = window.thub;
 
-/** Der Aufbau des Aufgaben-Tabs (Ticket 44): seine Ansicht und wie die Oberfläche sie ändert. */
+/**
+ * Der Aufbau des Aufgaben-Tabs (Ticket 44): seine Ansicht und wie die Oberfläche sie ändert, dazu was die Übersicht zeigt
+ * (Ticket 45).
+ */
 export interface TasksLayout {
   view: TasksView;
   /** Breite oder Einklappen des Claude-Fensters ändern; der Kern speichert es. */
   onChange(patch: Partial<TasksView>): void;
+  /** Die Zeitleiste nach der Uhr der Oberfläche. */
+  timeline: Timeline;
+  /** Alle Listen, für Name und Farbe in den Zeilen. */
+  lists: TaskList[];
+  /** Eine Aufgabe abhaken (`done`) oder wieder öffnen; der Kern meldet den neuen Stand mit `tasks`. */
+  onSetDone(taskId: string, done: boolean): void;
 }
 
 interface TerminalAreaProps {
@@ -79,6 +90,9 @@ export function TerminalArea({ tabs, activeTabId, fontSize, tasks }: TerminalAre
       {/* Übersicht und Trennlinie stehen vor der Karte; die Karte behält so ihren Platz unter den Kindern. */}
       {tasks && (
         <TasksPanel
+          timeline={tasks.timeline}
+          lists={tasks.lists}
+          onSetDone={tasks.onSetDone}
           claudeCollapsed={collapsed}
           onToggleClaude={() => tasks.onChange({ claudeCollapsed: !collapsed })}
         />

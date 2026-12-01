@@ -156,8 +156,13 @@ describe('fester Aufgaben-Tab', () => {
 });
 
 describe('Knopf „Aufgaben“', () => {
-  it('ein Knopf mit dem Haken im Kreis, noch ohne Zahl', () => {
-    const html = renderToStaticMarkup(createElement(TasksButton, { active: false, onClick: vi.fn(), onHover: vi.fn() }));
+  // Die Zahl prüft `tasksOverview.test.ts` (Ticket 45).
+  const NOTHING_DUE = { overdue: 0, today: 0 };
+
+  it('ein Knopf mit dem Haken im Kreis, ohne Zahl, solange nichts ansteht', () => {
+    const html = renderToStaticMarkup(
+      createElement(TasksButton, { active: false, due: NOTHING_DUE, onClick: vi.fn(), onHover: vi.fn() }),
+    );
 
     expect(html).toMatch(/^<button[^>]* aria-label="Aufgaben"/);
     expect(html).toContain('<circle');
@@ -166,7 +171,9 @@ describe('Knopf „Aufgaben“', () => {
   });
 
   it('hervorgehoben, solange der Aufgaben-Tab angezeigt wird', () => {
-    const html = renderToStaticMarkup(createElement(TasksButton, { active: true, onClick: vi.fn(), onHover: vi.fn() }));
+    const html = renderToStaticMarkup(
+      createElement(TasksButton, { active: true, due: NOTHING_DUE, onClick: vi.fn(), onHover: vi.fn() }),
+    );
 
     expect(html).toContain('class="icon-btn tasks-btn on"');
     expect(html).toContain('aria-current="page"');

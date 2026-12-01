@@ -313,7 +313,7 @@ Mit echtem Claude Code in der installierten THub, nach einem neuen Start von Cla
 
 ## Aufgaben-Tab mit Claude (Ticket 44)
 
-Mit echtem Claude Code in der installierten THub. Der Knopf „Aufgaben“ (Haken im Kreis) steht links neben dem Zahnrad. Links im Tab steht bis Ticket 45 nur die Kopfzeile „Aufgaben“. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#aufgaben-tab).
+Mit echtem Claude Code in der installierten THub. Der Knopf „Aufgaben“ (Haken im Kreis) steht links neben dem Zahnrad. Links im Tab steht die Übersicht (Ticket 45). Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#aufgaben-tab).
 
 - [ ] **[Claude]** Erstes Öffnen des Aufgaben-Tabs: Claude fragt, ob es dem Aufgaben-Ordner vertraut. Danach lässt sich rechts erfassen. (T44)
 - [ ] **[Claude]** Trennlinie ziehen, Claude einklappen und aufklappen. Nach einem Neustart von THub ist alles wie vorher, und Claude setzt die Session fort. (T44)
@@ -321,6 +321,18 @@ Mit echtem Claude Code in der installierten THub. Der Knopf „Aufgaben“ (Hake
 - [ ] **[Claude]** In Claude `/exit`, Tab schliessen, wieder öffnen: Claude setzt die letzte Session fort. (T44)
 - [ ] Der Aufgaben-Tab lässt sich verschieben, aber nicht umbenennen, nicht duplizieren und nicht in eine Gruppe ziehen. (T44)
 - [ ] Aussehen hell und dunkel. (T44)
+
+## Übersicht und Zahl am Knopf (Ticket 45)
+
+Mit echtem Claude Code im Aufgaben-Tab. Wie Zeitleiste, Zahl und Abhaken sich verhalten, steht im [Handbuch](handbuch.md#übersicht-und-zahl-am-knopf).
+
+- [ ] Der Knopf „Aufgaben“ zeigt die richtige Zahl (überfällig und heute), rot, sobald etwas überfällig ist; ohne Fälliges fehlt sie. Der Tooltip stimmt, etwa „Aufgaben (Ctrl+Shift+A) – 1 überfällig, 2 heute“. (T45)
+- [ ] **[Claude]** Rechts mit Claude erfassen: Die Aufgabe erscheint sofort links in der richtigen Gruppe und, wenn sie überfällig oder heute fällig ist, in der Zahl. Ebenso aus einem anderen Claude-Tab. (T45)
+- [ ] **[Claude]** Eine Aufgabe mit Termin morgen und Frist heute steht unter „Heute“, die Frist orange („bis heute“). (T45)
+- [ ] Um Mitternacht (oder mit einer Frist in wenigen Minuten, etwa „bis in 3 Minuten muss ich noch …“) wandern Aufgaben ohne Neustart in die richtige Gruppe; die Frist wird rot und die Zahl rot. (T45)
+- [ ] Ein Klick auf den Kreis hakt ab: Die Zeile verschwindet, die Zahl sinkt; Claude nennt die Aufgabe danach als erledigt. (T45)
+- [ ] Leere Übersicht: „Noch keine Aufgaben. Erfasse sie rechts mit Claude …“; sind alle abgehakt: „Keine offenen Aufgaben …“. (T45)
+- [ ] Aussehen hell und dunkel, breit und schmal (Trennlinie nach links ziehen): Die acht Listenfarben sind gut unterscheidbar, Rot (überfällig) und Orange (heute) auseinanderzuhalten, lange Titel brechen sauber um. (T45)
 
 ## Gruppen-Tab zeigt den gewählten Tab (Ticket 40)
 

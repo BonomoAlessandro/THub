@@ -653,6 +653,197 @@ svg.i {
   color: var(--text);
 }
 
+/* ---------- Übersicht im Aufgaben-Tab (Ticket 45) ----------
+ * Unter der Kopfzeile die Zeitleiste, die allein scrollt. Alle Zeilen teilen sich die Spalten der Zeitleiste
+ * (Kreis, Titel, Liste, Termin, Frist) über `subgrid`, damit Listen und Daten untereinander stehen; `.task-meta` fällt
+ * dafür weg (`display: contents`). Die Spalten stehen nahe beim längsten Titel, der freie Platz bleibt rechts. In einer
+ * schmalen Übersicht rücken Liste, Termin und Frist unter den Titel. */
+.tasks-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 4px 10px 16px;
+  container-type: inline-size;
+}
+.task-timeline {
+  display: grid;
+  grid-template-columns: 22px minmax(10em, max-content) auto auto auto minmax(0, 1fr);
+  column-gap: 14px;
+}
+.task-group,
+.task-rows {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.task-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.task-group-title {
+  grid-column: 1 / -1;
+  margin: 16px 8px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.task-group:first-child .task-group-title {
+  margin-top: 10px;
+}
+.task-group[data-group='overdue'] .task-group-title {
+  color: var(--task-overdue);
+}
+.task-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 34px;
+  padding: 5px 8px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.task-row:hover {
+  background: var(--hover);
+}
+.task-meta {
+  display: contents;
+}
+/* Kreis zum Abhaken; beim Überfahren erscheint der Haken. */
+.task-check {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--text-faint);
+  transition: color var(--dur-fast);
+}
+.task-check svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.task-check path {
+  opacity: 0;
+  transition: opacity var(--dur-fast);
+}
+.task-check:hover,
+.task-check:focus-visible {
+  color: var(--text);
+}
+.task-check:hover path,
+.task-check:focus-visible path {
+  opacity: 1;
+}
+.task-title {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.task-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 13em;
+  margin-left: 10px;
+  color: var(--text-muted);
+}
+.task-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.task-list-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-termin,
+.task-frist {
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Frist überfällig rot, heute orange. */
+.task-frist[data-due='overdue'] {
+  color: var(--task-overdue);
+  font-weight: 600;
+}
+.task-frist[data-due='today'] {
+  color: var(--task-today);
+  font-weight: 600;
+}
+@container (max-width: 520px) {
+  .task-timeline {
+    grid-template-columns: 22px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  .task-row {
+    align-items: start;
+  }
+  .task-title {
+    padding-top: 2px;
+  }
+  .task-meta {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 2px;
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  .task-meta > :empty {
+    display: none;
+  }
+  .task-list {
+    margin-left: 0;
+  }
+}
+
+.tasks-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 400px;
+  margin: 56px auto 0;
+  padding: 0 16px;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.tasks-empty p {
+  margin: 0;
+}
+.tasks-empty svg.i {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 6px;
+  stroke-width: 1.5;
+  color: var(--text-faint);
+}
+.tasks-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
 .tasks-split {
   position: relative;
   flex: none;
@@ -706,9 +897,26 @@ svg.i {
   letter-spacing: 0.04em;
 }
 
-/* Knopf „Aufgaben“ in der Titelleiste: hervorgehoben, solange der Aufgaben-Tab angezeigt wird. */
+/* Knopf „Aufgaben“ in der Titelleiste: hervorgehoben, solange der Aufgaben-Tab angezeigt wird. Mit Zahl (Ticket 45)
+   wird er breiter; die Zahl ist rot, sobald eine Aufgabe überfällig ist. */
 .titlebar .tasks-btn.on {
   color: var(--text);
+}
+.titlebar .tasks-btn.counted {
+  display: flex;
+  gap: 5px;
+  width: auto;
+  padding: 0 8px 0 7px;
+}
+.tasks-count {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.tasks-count[data-overdue] {
+  color: var(--task-overdue);
 }
 
 /* ---------- Verbrauchsbalken (Ticket 38) ----------

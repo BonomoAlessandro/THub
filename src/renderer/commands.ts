@@ -93,6 +93,11 @@ export function openTasks(): void {
   api.send({ type: 'openTasks' });
 }
 
+/** Eine Aufgabe abhaken (`done`) oder wieder öffnen (Kreis in der Übersicht, Ticket 45). */
+export function setTaskDone(taskId: string, done: boolean): void {
+  api.send({ type: 'taskSetDone', taskId, done });
+}
+
 /** Neues Terminal im Standardordner mit der Standard-Shell (`+`, Ctrl+Shift+T). */
 export function newTab(): void {
   api.send({ type: 'createTab' });

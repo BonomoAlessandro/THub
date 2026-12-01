@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { TabSnapshot, UsageSnapshot } from '../../shared/types';
 import { SparkIcon } from '../icons';
 import { Tooltip } from '../tabs/Tooltip';
+import { useMinuteClock } from '../useMinuteClock';
 import {
   LEVELS,
   SEGMENTS,
@@ -157,23 +158,6 @@ function UsageTooltipContent({ tooltip }: { tooltip: ReturnType<typeof usageTool
       <p className="tip-note">{tooltip.note}</p>
     </>
   );
-}
-
-/** Die Uhr des Balkens: jetzt, neu zu Beginn jeder Minute. */
-function useMinuteClock(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const tick = () => {
-      const current = Date.now();
-      setNow(current);
-      // Kurz nach dem Minutenwechsel, damit „15:40“ und der Reset um 15:40 zusammen kommen.
-      timer = setTimeout(tick, 60_000 - (current % 60_000) + 50);
-    };
-    timer = setTimeout(tick, 60_000 - (Date.now() % 60_000) + 50);
-    return () => clearTimeout(timer);
-  }, []);
-  return now;
 }
 
 /** Tooltip über dem Balken, nach einer kurzen Verzögerung. */

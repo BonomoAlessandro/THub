@@ -85,6 +85,20 @@
   --st-finished: #4ade80;
   --st-paused: #8b8b96;
 
+  /* Aufgaben (Ticket 45): Frist überfällig (rot) und heute (orange), auch die Zahl am Knopf „Aufgaben“. Die acht
+     Listenfarben in der Reihenfolge von LIST_COLORS (src/shared/tasks.ts): als Punkt mindestens 5,6 : 1 auf der Zeile
+     und beim Überfahren, untereinander mindestens 18 (CIEDE2000). */
+  --task-overdue: #f87171;
+  --task-today: #fb923c;
+  --list-blue: #60a5fa;
+  --list-green: #86d96b;
+  --list-amber: #fbbf24;
+  --list-red: #f87171;
+  --list-violet: #c084fc;
+  --list-teal: #2dd4bf;
+  --list-pink: #f472b6;
+  --list-slate: #a1a1aa;
+
   /* Terminal-Farbschema dunkel. Cursor in --accent; Auswahl: --accent mit 30 % Deckkraft. */
   --term-bg: #141417;
   --term-fg: #d4d4dc;
@@ -151,6 +165,20 @@
   --st-processes: #2563eb;
   --st-finished: #16a34a;
   --st-paused: #9090a0;
+
+  /* Aufgaben (Ticket 45): Frist überfällig und heute als Text mindestens 5 : 1 auf der Zeile und untereinander 16
+     (CIEDE2000); die Listenfarben als Punkt mindestens 3 : 1 auf der Zeile und beim Überfahren, untereinander
+     mindestens 17. */
+  --task-overdue: #c62828;
+  --task-today: #b45309;
+  --list-blue: #2563eb;
+  --list-green: #15803d;
+  --list-amber: #c27803;
+  --list-red: #dc2626;
+  --list-violet: #9333ea;
+  --list-teal: #0f766e;
+  --list-pink: #db2777;
+  --list-slate: #71717a;
 
   /* Terminal-Farbschema hell. */
   --term-bg: #ffffff;

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { openTasks, runShortcut, takesSharedKey } from './commands';
+import { DEFAULT_REMINDER_TIME } from '../shared/taskDates';
+import { timeline } from '../shared/timeline';
+import { openTasks, runShortcut, setTaskDone, takesSharedKey } from './commands';
 import { WheelSteps } from './fontSize';
 import { Palette } from './palette/Palette';
 import type { PaletteContext } from './palette/paletteEntries';
@@ -9,10 +11,12 @@ import { ShortcutsDialog } from './settings/ShortcutsDialog';
 import { resolveShortcut, resolveWheel, type ShortcutAction } from './shortcuts';
 import { CloseDialog } from './tabs/CloseDialog';
 import { TabBar, type RenameTarget } from './tabs/TabBar';
+import { tasksDue } from './tasks/tasksOverview';
 import { TerminalArea } from './terminal/TerminalArea';
 import { Toasts } from './toasts/Toasts';
 import { UsageBar } from './usage/UsageBar';
 import { focusTerminal } from './terminal/terminalViews';
+import { useMinuteClock } from './useMinuteClock';
 import { useWorkspace } from './useWorkspace';
 
 /**
@@ -155,6 +159,19 @@ export function App() {
     [tabs, groups, activeTabId, keepAwakeOn, keepAwakeMode, startRenameTab, startRenameGroup],
   );
 
+  // Zeitleiste und Zahl am Knopf „Aufgaben“ (Ticket 45): neu mit jedem Ereignis `tasks` und zu Beginn jeder Minute, ohne
+  // Meldungen des Kerns. So rutscht eine Aufgabe um Mitternacht nach „Heute“, und eine Frist wird pünktlich überfällig.
+  // Die Uhr gibt nur den Takt; gerechnet wird mit der Zeit beim Rechnen, damit ein Ereignis `tasks` nie mit einer bis zu
+  // einer Minute alten Zeit zeichnet.
+  const minute = useMinuteClock();
+  const taskItems = view?.tasks.tasks;
+  const reminderTime = view?.tasks.reminderTime ?? DEFAULT_REMINDER_TIME;
+  const tasksTimeline = useMemo(
+    () => timeline(taskItems ?? [], reminderTime, Date.now()),
+    // `minute` löst nur das Neurechnen aus.
+    [taskItems, reminderTime, minute],
+  );
+
   if (!view) return null;
 
   // Ein inzwischen geschlossener Tab, eine verschwundene Gruppe wird nicht mehr umbenannt.
@@ -186,6 +203,7 @@ export function App() {
         onFinishRename={finishRename}
         onOpenSettings={() => setSettingsOpen(true)}
         tasksActive={tasksActive}
+        tasksDue={tasksDue(tasksTimeline)}
         onOpenTasks={openTasks}
         keepAwake={view.settings.keepAwake}
         keepAwakeMode={view.settings.keepAwakeMode}
@@ -194,7 +212,17 @@ export function App() {
         tabs={view.tabs}
         activeTabId={view.activeTabId}
         fontSize={view.settings.fontSize}
-        tasks={tasksActive ? { view: view.tasks.view, onChange: changeTasksView } : null}
+        tasks={
+          tasksActive
+            ? {
+                view: view.tasks.view,
+                onChange: changeTasksView,
+                timeline: tasksTimeline,
+                lists: view.tasks.lists,
+                onSetDone: setTaskDone,
+              }
+            : null
+        }
       />
       {usageBarTab && <UsageBar usage={view.usage} tab={usageBarTab} tabs={view.tabs} />}
       <Toasts toasts={view.toasts} tabs={view.tabs} groups={view.groups} activeTabId={view.activeTabId} />
