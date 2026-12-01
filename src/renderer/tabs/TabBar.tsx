@@ -2,6 +2,8 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import { barEntries } from '../../shared/barEntries';
 import type { GroupSnapshot, KeepAwakeMode, RecentDir, ShellOption, TabSnapshot } from '../../shared/types';
 import { setKeepAwake } from '../commands';
+import { shortcutHint } from '../shortcuts';
+import { TasksButton } from '../tasks/TasksButton';
 import { ChevronIcon, GearIcon, PlusIcon } from '../icons';
 import { Menu, type MenuPoint } from '../popup/Menu';
 import { focusTerminal } from '../terminal/terminalViews';
@@ -46,6 +48,10 @@ interface TabBarProps {
   /** Rechner wach halten an/aus und die gewählte Stufe (Ticket 28), für den Schalter neben dem Zahnrad. */
   keepAwake: boolean;
   keepAwakeMode: KeepAwakeMode;
+  /** Der Aufgaben-Tab wird angezeigt (Ticket 44); der Knopf „Aufgaben“ ist dann hervorgehoben. */
+  tasksActive: boolean;
+  /** Der Knopf „Aufgaben“ öffnet den Aufgaben-Tab oder springt zu ihm. */
+  onOpenTasks(): void;
 }
 
 /** Das offene Pfeil-Menü: die beim Öffnen abgefragten Ordner, und ob es per Tastatur geöffnet wurde. */
@@ -99,6 +105,8 @@ export function TabBar({
   onOpenSettings,
   keepAwake,
   keepAwakeMode,
+  tasksActive,
+  onOpenTasks,
 }: TabBarProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   const chevronRef = useRef<HTMLButtonElement>(null);
@@ -300,7 +308,8 @@ export function TabBar({
           ? tooltip.schedule(el, { kind: 'tab', tabId: tab.id })
           : hideTooltip()
       }
-      onPointerDown={(e) => drag.startDrag(e, { kind: 'tab', id: tab.id })}
+      // Der Aufgaben-Tab lässt sich verschieben, aber in keine Gruppe ziehen (Ticket 44).
+      onPointerDown={(e) => drag.startDrag(e, { kind: 'tab', id: tab.id, solo: tab.special !== undefined })}
       onContextMenu={(x, y) => openTabMenu(tab.id, { x, y })}
     />
   );
@@ -431,6 +440,13 @@ export function TabBar({
           <ChevronIcon />
         </button>
       </div>
+      <TasksButton
+        active={tasksActive}
+        onClick={onOpenTasks}
+        onHover={(el) =>
+          el ? tooltip.schedule(el, { kind: 'text', text: `Aufgaben (${shortcutHint('openTasks')})` }) : hideTooltip()
+        }
+      />
       <button
         className="icon-btn"
         aria-label="Einstellungen"

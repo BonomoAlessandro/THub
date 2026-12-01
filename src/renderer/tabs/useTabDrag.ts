@@ -15,6 +15,8 @@ export interface DragEntry {
   kind: 'tab' | 'group';
   /** Kennung des Tabs bzw. der Gruppe. */
   id: string;
+  /** Ein Tab, der in keine Gruppe kommt (der Aufgaben-Tab, Ticket 44): Er wird nur umsortiert. */
+  solo?: boolean;
 }
 
 /** Was die Tab-Leiste vom Ziehen anzeigt. */
@@ -83,12 +85,12 @@ export function useTabDrag(
       let frame = 0;
 
       const tabEls = () => [...strip.querySelectorAll<HTMLElement>(':scope > .tab')];
-      // Wohin der Eintrag an der Stelle der Maus fiele; nur ein einzelner Tab kann in eine Gruppe.
+      // Wohin der Eintrag an der Stelle der Maus fiele; nur ein einzelner Tab kann in eine Gruppe, der Aufgaben-Tab nicht.
       const dropAt = (els: HTMLElement[]): DropPoint =>
         dropPoint(
           pointer.x,
           els.map((el) => el.getBoundingClientRect()),
-          entry.kind === 'tab' ? els.map((el) => el.dataset.groupId !== undefined) : null,
+          entry.kind === 'tab' && !entry.solo ? els.map((el) => el.dataset.groupId !== undefined) : null,
         );
       const show = (mark: number | null, intoGroupId: string | null) =>
         setState((prev) =>

@@ -15,6 +15,8 @@ import type {
   TabSnapshot,
   TabStatus,
   TabUsage,
+  TasksSnapshot,
+  TasksView,
   ToastKind,
   UsageSnapshot,
   WorkspaceEvent,
@@ -47,13 +49,15 @@ import {
 } from './ports';
 import { ProcessTracker, shellProcesses, type ProcessTab, type ShellRoot, type ShellTree } from './processRules';
 import { projectFolder } from './projectFolder';
-import { resumeCommand, sessionToResume } from './resume';
+import { newSessionCommand, resumeCommand, sessionToResume } from './resume';
 import { shellLabel, wslDistribution } from './shellIds';
 import {
+  applyTasksViewPatch,
   MAX_CLOSED_TABS,
   normalizeSettings,
   normalizeWindow,
   readPersistedState,
+  TASKS_TAB_NAME,
   type ClosedTab,
   type PersistedClaudeLink,
   type PersistedGroup,
@@ -201,6 +205,25 @@ export interface Workspace extends ClaudeReceiver {
    * keinen, bleibt alles, wie es ist.
    */
   activateTabAt(index: number): void;
+
+  /**
+   * „Aufgaben öffnen“ (Knopf, Ctrl+Shift+A, Befehlspalette; Ticket 44): zeigt den Aufgaben-Tab an, oder er entsteht als
+   * einzelner Tab am Ende der Leiste und wird aktiv. Es gibt ihn höchstens einmal. Er heisst fest „Aufgaben“, läuft mit
+   * der Standard-Shell im Aufgaben-Ordner und startet dort Claude über den Starter: Er setzt die gemerkte Session des
+   * Aufgaben-Tabs fort, wenn sie sich nach den bestehenden Regeln fortsetzen lässt (`sessionToResume`), sonst beginnt er
+   * eine neue. Liefert seine Kennung, leer, wenn der Kern beendet wird.
+   *
+   * Der Aufgaben-Tab lässt sich verschieben, aber nicht umbenennen, nicht gruppieren und nicht duplizieren. Er schliesst
+   * ohne Rückfrage und kommt nicht in „Zuletzt geschlossen“. Seine Claude-Session merkt sich der Kern auch über das
+   * Schliessen und das Ende von Claude hinaus; nach einem Neustart ist er pausiert wie jeder andere Claude-Tab.
+   */
+  openTasks(): string;
+  /**
+   * Ändert die Ansicht des Aufgaben-Tabs (Ticket 44): Breite des Claude-Fensters (Anteil, zwischen 0,15 und 0,85) und ob
+   * es eingeklappt ist, dazu Ansicht, Filter und „Erledigte“ der Übersicht. Unbrauchbare Werte ändern nichts. Die Ansicht
+   * übersteht einen Neustart; jede Änderung meldet der Kern mit `tasks`.
+   */
+  tasksViewChange(patch: Partial<TasksView>): void;
 
   /**
    * „Neue Gruppe“ (Ticket 36): Eine Gruppe mit diesem einzelnen Tab entsteht an seiner Stelle. Sie heisst wie der
@@ -418,6 +441,8 @@ interface TabRuntime {
   paused: boolean;
   /** Der nächste Start setzt diese Claude-Session fort (Startbefehl „Starter mit `--resume <Kennung>`“). */
   resume?: string;
+  /** Der nächste Start beginnt eine neue Claude-Session (Aufgaben-Tab, Ticket 44: Startbefehl „Starter ohne Argumente“). */
+  newSession?: boolean;
   /**
    * Von THub gestartetes Fortsetzen dieser Session, von dem Claude sich noch nicht gemeldet hat (kein Hook-Ereignis
    * ausser `SessionEnd`). Solange entscheidet erst die Ende-Meldung des Starters, ob der Tab normal wird.
@@ -519,15 +544,19 @@ class WorkspaceCore implements Workspace {
     private readonly localApi: LocalApiInfo | undefined,
     /** Frist für die Start-Meldung nach einem Fortsetzen (`RESUME_LAUNCH_GRACE_MS`). */
     private readonly resumeLaunchGraceMs: number,
-    /** Der Aufgaben-Ordner, Ordner der Liste „Allgemein“; legt der Hauptprozess beim Start an. */
+    /**
+     * Der Aufgaben-Ordner, Ordner der Liste „Allgemein“ und Arbeitsordner des Aufgaben-Tabs (Ticket 44); legt der
+     * Hauptprozess beim Start an.
+     */
     private readonly tasksFolder: string,
     /** Pfad einer verwalteten `managed-mcp.json` (`WorkspaceOptions.managedMcpConfig`). */
     private readonly managedMcpConfig: string | undefined,
   ) {
     if (shells.length === 0) throw new Error('Der Workspace-Kern braucht mindestens eine Shell.');
     this.toasts = new ToastBoard(ports.clock, () => this.emit({ type: 'toasts', toasts: this.toasts.snapshot() }));
-    // Eine unlesbare Aufgaben-Datei liegt beiseite; THub beginnt mit leeren Aufgaben und sagt, wo sie liegt.
-    this.tasks = new TaskCore(ports.tasks, ports.clock, tasksFolder);
+    // Eine unlesbare Aufgaben-Datei liegt beiseite; THub beginnt mit leeren Aufgaben und sagt, wo sie liegt. Jede
+    // Änderung, auch durch Claude, geht als ganzer Stand an die Oberfläche (Ticket 44).
+    this.tasks = new TaskCore(ports.tasks, ports.clock, tasksFolder, () => this.emitTasks());
     if (this.tasks.loadError) this.toasts.showTasksLoadError(this.tasks.loadError);
 
     const loaded = readPersistedState(ports.storage.loadState(), {
@@ -565,6 +594,7 @@ class WorkspaceCore implements Workspace {
       homeDir: this.ports.system.homeDir(),
       toasts: this.toasts.snapshot(),
       usage: this.usageSnapshot(),
+      tasks: this.tasksSnapshot(),
     };
   }
 
@@ -585,7 +615,8 @@ class WorkspaceCore implements Workspace {
 
   duplicateTab(tabId: string): string {
     const source = this.findTab(tabId);
-    if (this.stopping || !source) return '';
+    // Den Aufgaben-Tab gibt es höchstens einmal (Ticket 44).
+    if (this.stopping || !source || source.special) return '';
     // Dieselbe Shell-Kennung, auch wenn die Shell auf diesem Rechner fehlt: Dann startet das Duplikat wie die Quelle
     // mit der Standard-Shell und kommt mit seiner Shell zurück, sobald es sie wieder gibt. Direkt nach der Quelle, in
     // ihrer Gruppe, falls sie in einer steht.
@@ -618,7 +649,8 @@ class WorkspaceCore implements Workspace {
   renameTab(tabId: string, name: string): void {
     const tab = this.findTab(tabId);
     const trimmed = name.trim();
-    if (this.stopping || !tab || !trimmed || trimmed === tab.name) return;
+    // Der Aufgaben-Tab heisst fest „Aufgaben“ (Ticket 44).
+    if (this.stopping || !tab || tab.special || !trimmed || trimmed === tab.name) return;
     tab.name = trimmed;
     tab.nameIsManual = true;
     this.tabsChanged();
@@ -678,11 +710,90 @@ class WorkspaceCore implements Workspace {
     if (entry) this.activateTab(this.entryShownTab(entry).id);
   }
 
+  // ---------- Aufgaben-Tab (Ticket 44) ----------
+
+  openTasks(): string {
+    if (this.stopping) return '';
+    const existing = this.state.tabs.find((t) => t.special === 'tasks');
+    if (existing) {
+      this.activateTab(existing.id);
+      return existing.id;
+    }
+    // Am Ende der Leiste, einzeln, mit festem Namen; der Aufgaben-Ordner kommt nicht unter die zuletzt benutzten Ordner.
+    const tab: PersistedTab = {
+      id: randomUUID(),
+      name: TASKS_TAB_NAME,
+      nameIsManual: true,
+      shellId: this.defaultShell().id,
+      startCwd: this.tasksFolder,
+      special: 'tasks',
+    };
+    this.state.tabs.push(tab);
+    const runtime = newRuntime(false);
+    this.runtimes.set(tab.id, runtime);
+    this.prepareTasksClaude(tab, runtime);
+    this.state.activeTabId = tab.id;
+    this.tabsChanged();
+    return tab.id;
+  }
+
+  tasksViewChange(patch: Partial<TasksView>): void {
+    if (this.stopping) return;
+    const next = applyTasksViewPatch(this.state.tasksView, patch);
+    if (JSON.stringify(next) === JSON.stringify(this.state.tasksView)) return;
+    this.state.tasksView = next;
+    this.save();
+    this.emitTasks();
+  }
+
+  /**
+   * Der nächste Start des Aufgaben-Tabs startet Claude: Lässt sich die gemerkte Session nach den bestehenden Regeln
+   * fortsetzen (`sessionToResume`), setzt er sie fort, und der Tab ist bis dahin ein Claude-Tab wie jeder fortgesetzte;
+   * sonst, auch beim allerersten Mal, beginnt er eine neue Session (Startbefehl „Starter ohne Argumente“).
+   */
+  private prepareTasksClaude(tab: PersistedTab, runtime: TabRuntime): void {
+    const remembered = this.state.tasksView.claude;
+    const link: PersistedClaudeLink | undefined = remembered && { ...remembered, cwd: this.tasksFolder };
+    const sessionId = link && sessionToResume(link);
+    if (link && sessionId) {
+      tab.claude = link;
+      runtime.resume = sessionId;
+    } else {
+      delete tab.claude;
+      runtime.newSession = true;
+    }
+  }
+
+  /**
+   * Merkt sich die Claude-Session des Aufgaben-Tabs (Ticket 44), sobald seine Zuordnung eine Kennung hat. Endet Claude
+   * oder schliesst der Tab, bleibt sie; eine neue Session im Tab ersetzt sie.
+   */
+  private rememberTasksSession(tab: PersistedTab, link: PersistedClaudeLink | undefined): void {
+    if (tab.special !== 'tasks' || !link?.sessionId) return;
+    this.state.tasksView.claude = { sessionId: link.sessionId, hadPrompt: link.hadPrompt, confirmed: link.confirmed };
+  }
+
+  /** Listen, Aufgaben, Uhrzeit für Termine ohne Uhrzeit und Ansicht des Aufgaben-Tabs, ohne seine gemerkte Session. */
+  private tasksSnapshot(): TasksSnapshot {
+    const { claude: _session, ...view } = this.state.tasksView;
+    return {
+      lists: this.tasks.lists(),
+      tasks: this.tasks.tasks(),
+      reminderTime: this.state.settings.reminderTime,
+      view: structuredClone(view),
+    };
+  }
+
+  private emitTasks(): void {
+    this.emit({ type: 'tasks', tasks: this.tasksSnapshot() });
+  }
+
   // ---------- Gruppen ----------
 
   createGroup(tabId: string): string {
     const tab = this.findTab(tabId);
-    if (this.stopping || !tab || tab.groupId !== undefined) return '';
+    // Der Aufgaben-Tab kommt in keine Gruppe (Ticket 44).
+    if (this.stopping || !tab || tab.groupId !== undefined || tab.special) return '';
     const group: PersistedGroup = { id: randomUUID(), name: this.autoGroupName(tab), selectedTabId: tab.id };
     this.state.groups.push(group);
     tab.groupId = group.id;
@@ -694,7 +805,7 @@ class WorkspaceCore implements Workspace {
   moveTabToGroup(tabId: string, groupId: string): void {
     const tab = this.findTab(tabId);
     const group = this.findGroup(groupId);
-    if (this.stopping || !tab || !group || tab.groupId === group.id) return;
+    if (this.stopping || !tab || !group || tab.groupId === group.id || tab.special) return;
     this.leaveGroup(tab);
     const { tabs } = this.state;
     tabs.splice(tabs.indexOf(tab), 1);
@@ -826,7 +937,8 @@ class WorkspaceCore implements Workspace {
     if (tabs.length === 0) return;
     const busy: BusyTab[] = [];
     for (const tab of tabs) {
-      const reason = this.busyReason(tab);
+      // Der Aufgaben-Tab schliesst ohne Rückfrage, auch wenn Claude darin arbeitet (Ticket 44).
+      const reason = tab.special ? undefined : this.busyReason(tab);
       if (!reason) continue;
       const resumes = tab.claude !== undefined && sessionToResume(tab.claude) !== undefined;
       busy.push({ id: tab.id, name: tab.name, reason, resumes });
@@ -867,8 +979,9 @@ class WorkspaceCore implements Workspace {
       this.runtimes.delete(tab.id);
       this.toasts.dismissTab(tab.id);
       shells.push({ tabId: tab.id, root: runtime && shellRoot(runtime) });
-      // Claude-Tabs haben keinen Verlauf; sonst nur, wenn es seit der letzten Sicherung Neues gibt.
-      if (!tab.claude && runtime && runtime.output !== runtime.saved) changed.push(tab.id);
+      // Claude-Tabs haben keinen Verlauf; sonst nur, wenn es seit der letzten Sicherung Neues gibt. Der Aufgaben-Tab hat
+      // nie einen (Ticket 44).
+      if (!tab.claude && !tab.special && runtime && runtime.output !== runtime.saved) changed.push(tab.id);
       // Seine Gruppe merkt sich der geschlossene Tab für das Wiederöffnen; die Gruppe wählt einen anderen Tab.
       const group = this.groupOf(tab);
       const place = group && { id: group.id, name: group.name, position: this.members(group).indexOf(tab) };
@@ -876,10 +989,16 @@ class WorkspaceCore implements Workspace {
       this.state.tabs.splice(index, 1);
       // Ein geschlossener Tab nimmt seine offenen Punkte mit, auch in die Liste der geschlossenen Tabs.
       delete tab.openPoints;
-      const closed: ClosedTab = { tab: structuredClone(tab), index, closedAt: this.ports.clock.now() };
-      if (place) closed.group = place;
-      this.state.closedTabs.unshift(closed);
-      this.rememberRecentDir(tab.lastCwd ?? tab.startCwd);
+      if (tab.special) {
+        // Der Aufgaben-Tab kommt nicht in „Zuletzt geschlossen“ (Ticket 44): Knopf und Kürzel öffnen ihn wieder, und
+        // seine Claude-Session steht in `tasksView`.
+        this.deleteHistory(tab.id);
+      } else {
+        const closed: ClosedTab = { tab: structuredClone(tab), index, closedAt: this.ports.clock.now() };
+        if (place) closed.group = place;
+        this.state.closedTabs.unshift(closed);
+        this.rememberRecentDir(tab.lastCwd ?? tab.startCwd);
+      }
       if (this.state.activeTabId === tab.id) {
         // In der Gruppe der nächste (sonst der vorherige) Tab; ohne ihn der Nachbar in der Leiste.
         const neighbour = successor ?? this.neighbourAt(index);
@@ -1149,7 +1268,8 @@ class WorkspaceCore implements Workspace {
       });
     }
     const resume = this.resumeStart(tab, runtime, shell);
-    const cwd = resume ? this.sessionCwd(tab) : this.resolveCwd(tab);
+    const fresh = resume ? undefined : this.newSessionStart(runtime, shell);
+    const cwd = this.startDir(tab, resume !== undefined);
     const order: StartOrder = {
       file: shell.file,
       args: shellArgs(shell, cwd),
@@ -1160,6 +1280,7 @@ class WorkspaceCore implements Workspace {
     };
     if (shell.integration) order.integration = shell.integration;
     if (resume) order.startCommand = resume.command;
+    else if (fresh) order.startCommand = fresh;
 
     const run = {};
     // Pro Prozess neu: Eine angefangene Sequenz eines früheren Prozesses gehört nicht dazu.
@@ -1194,6 +1315,7 @@ class WorkspaceCore implements Workspace {
         },
       });
       if (resume) runtime.resume = undefined;
+      runtime.newSession = undefined;
       if (isCurrent()) {
         runtime.pid = pid;
         // Von THub gestartetes Fortsetzen: Bis Claude sich meldet, entscheidet erst die Ende-Meldung des Starters. Die
@@ -1244,6 +1366,15 @@ class WorkspaceCore implements Workspace {
     this.tabsChanged();
   }
 
+  /**
+   * Wo die Shell eines Tabs startet: beim Fortsetzen im Ordner der Session, sonst im zuletzt aktiven Ordner (Rückfallkette
+   * siehe `resolveCwd`). Der Aufgaben-Tab startet immer im Aufgaben-Ordner, nie im Standardordner (Ticket 44).
+   */
+  private startDir(tab: PersistedTab, resume: boolean): string {
+    if (tab.special) return this.firstExistingDir([this.tasksFolder]);
+    return resume ? this.sessionCwd(tab) : this.resolveCwd(tab);
+  }
+
   /** Startordner: zuletzt aktiver Ordner → Startordner → Standardordner → Benutzerordner. */
   private resolveCwd(tab: PersistedTab): string {
     return this.firstExistingDir([tab.lastCwd, tab.startCwd, this.state.settings.defaultCwd]);
@@ -1273,6 +1404,7 @@ class WorkspaceCore implements Workspace {
    * @returns ob sich der gespeicherte Tab dabei geändert hat
    */
   private restoreTab(tab: PersistedTab, shown: boolean): boolean {
+    if (tab.special) return this.restoreTasksTab(tab, shown);
     const link = tab.claude;
     if (!link) {
       this.runtimes.set(tab.id, newRuntime(true));
@@ -1290,6 +1422,21 @@ class WorkspaceCore implements Workspace {
     delete tab.claude;
     if (link.cwd) tab.lastCwd = link.cwd;
     return true;
+  }
+
+  /**
+   * Der Aufgaben-Tab nach einem Neustart (Ticket 44): ohne Verlauf, mit Claude wie beim Öffnen (`prepareTasksClaude`),
+   * ob die gemerkte Session nun fortgesetzt wird oder eine neue beginnt. Nicht angezeigt ist er pausiert wie jeder
+   * fortzusetzende Claude-Tab. Liefert, ob sich der gespeicherte Tab dabei geändert hat.
+   */
+  private restoreTasksTab(tab: PersistedTab, shown: boolean): boolean {
+    const runtime = newRuntime(false);
+    this.runtimes.set(tab.id, runtime);
+    this.deleteHistory(tab.id);
+    const before = JSON.stringify(tab.claude);
+    this.prepareTasksClaude(tab, runtime);
+    runtime.paused = !shown;
+    return JSON.stringify(tab.claude) !== before;
   }
 
   /** Der Tab wird angezeigt: Ein pausierter Claude-Tab setzt jetzt seine Session fort. */
@@ -1322,6 +1469,16 @@ class WorkspaceCore implements Workspace {
       return undefined;
     }
     return { sessionId, command: resumeCommand(shell.integration, sessionId) };
+  }
+
+  /**
+   * Ob dieser Start eine neue Claude-Session beginnt (Aufgaben-Tab, Ticket 44): der Startbefehl „Starter ohne Argumente“
+   * in der Sprache der Shell. Ohne Integration kann die Shell keinen Startbefehl ausführen; der Tab bleibt dann ein
+   * normales Terminal.
+   */
+  private newSessionStart(runtime: TabRuntime, shell: ShellInfo): string | undefined {
+    if (!runtime.newSession || !shell.integration || !shell.capturesClaude) return undefined;
+    return newSessionCommand(shell.integration);
   }
 
   /**
@@ -1396,7 +1553,7 @@ class WorkspaceCore implements Workspace {
   /** Normale Tabs mit Ausgabe seit der letzten Sicherung, in der Reihenfolge der Leiste; Claude-Tabs haben keinen Verlauf. */
   private changedTabIds(): string[] {
     return this.state.tabs
-      .filter((tab) => !tab.claude)
+      .filter((tab) => !tab.claude && !tab.special)
       .map((tab) => tab.id)
       .filter((id) => {
         const runtime = this.runtimes.get(id);
@@ -1479,6 +1636,7 @@ class WorkspaceCore implements Workspace {
     if (this.stopping) return;
     const next = normalizeSettings({ ...this.state.settings, ...patch });
     if (JSON.stringify(next) === JSON.stringify(this.state.settings)) return;
+    const reminderTimeChanged = next.reminderTime !== this.state.settings.reminderTime;
     this.state.settings = next;
     // Offene Punkte ausgeschaltet: Auch die gespeicherten verschwinden; wieder eingeschaltet kommen nur neue.
     if (!next.openPoints) for (const tab of this.state.tabs) delete tab.openPoints;
@@ -1488,6 +1646,8 @@ class WorkspaceCore implements Workspace {
     if (!next.notifications) this.toasts.clear(STATUS_TOASTS);
     if (!next.openPoints) this.toasts.clear(['openPoints']);
     this.reportKeepAwake();
+    // Die Uhrzeit für Termine ohne Uhrzeit gehört zum Stand der Aufgaben (Ticket 44).
+    if (reminderTimeChanged) this.emitTasks();
   }
 
   /**
@@ -1703,6 +1863,12 @@ class WorkspaceCore implements Workspace {
     // Kennung oder abgelehnter Vertrauensdialog. `/exit` und zweimal Ctrl+C enden mit 0. Der Tab bleibt offen.
     if (resuming !== undefined && exitCode !== 0 && (sessionId === undefined || sessionId === resuming)) {
       this.emit({ type: 'notice', tabId, level: 'error', text: 'Claude-Session konnte nicht fortgesetzt werden' });
+      // Der Aufgaben-Tab vergisst diese Session (Ticket 44), etwa nachdem Claude alte Sessions aufgeräumt hat: Das nächste
+      // Öffnen beginnt eine neue, statt wieder daran zu scheitern.
+      if (tab.special && this.state.tasksView.claude?.sessionId === resuming) {
+        delete this.state.tasksView.claude;
+        this.save();
+      }
     }
   }
 
@@ -1981,6 +2147,7 @@ class WorkspaceCore implements Workspace {
       // Claude-Tabs bekommen keinen Verlauf. Wird der Tab wieder normal, sichert ihn die nächste Sicherung neu.
       if (!tab.claude) this.deleteHistory(tab.id);
       tab.claude = link;
+      this.rememberTasksSession(tab, link);
     } else {
       delete tab.claude;
       const hadUsage = runtime?.usage !== undefined;
@@ -2235,6 +2402,7 @@ class WorkspaceCore implements Workspace {
         paused: this.runtimes.get(tab.id)?.paused ?? false,
       };
       if (tab.groupId !== undefined) snapshot.groupId = tab.groupId;
+      if (tab.special) snapshot.special = tab.special;
       return snapshot;
     });
   }

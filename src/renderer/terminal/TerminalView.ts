@@ -206,6 +206,9 @@ export class TerminalView {
   }
 
   fit(): void {
+    // Ohne Fläche (das eingeklappte Claude-Fenster im Aufgaben-Tab, Ticket 44) behält die Ansicht ihre Grösse; sonst
+    // bekäme die Shell zwei Spalten, und Claude zeichnete seine Ausgabe dafür neu.
+    if (this.host.clientWidth === 0 || this.host.clientHeight === 0) return;
     try {
       this.fitAddon.fit();
     } catch {

@@ -1,26 +1,49 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import type { TabSnapshot } from '../../shared/types';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { TASKS_CLAUDE_WIDTH, type TabSnapshot, type TasksView } from '../../shared/types';
+import { PanelOpenIcon } from '../icons';
+import { TasksPanel } from '../tasks/TasksPanel';
+import { TasksSplitter } from '../tasks/TasksSplitter';
 import { TerminalView } from './TerminalView';
-import { terminalViews } from './terminalViews';
+import { notifyTerminalChange, terminalViews } from './terminalViews';
 
 const api = window.thub;
+
+/** Der Aufbau des Aufgaben-Tabs (Ticket 44): seine Ansicht und wie die Oberfläche sie ändert. */
+export interface TasksLayout {
+  view: TasksView;
+  /** Breite oder Einklappen des Claude-Fensters ändern; der Kern speichert es. */
+  onChange(patch: Partial<TasksView>): void;
+}
 
 interface TerminalAreaProps {
   tabs: TabSnapshot[];
   activeTabId: string | null;
   /** Schriftgrösse aller Terminals. */
   fontSize: number;
+  /**
+   * Der aktive Tab ist der Aufgaben-Tab (Ticket 44): links die Übersicht, rechts sein Terminal, getrennt durch eine
+   * ziehbare Linie. `null` bei jedem anderen Tab.
+   */
+  tasks: TasksLayout | null;
 }
 
 /**
  * Terminal-Fläche als Karte: ein xterm.js pro Tab, alle übereinander. Inaktive Ansichten werden
  * ausgeblendet, nicht zerstört, damit Inhalt und laufende Programme erhalten bleiben. Ein pausierter
  * Claude-Tab bekommt seine Ansicht erst, wenn er angezeigt wird: Dann setzt der Kern seine Session fort.
+ *
+ * Im Aufgaben-Tab (Ticket 44) steht links die Übersicht, und die Karte mit dem Stapel wird schmaler; eingeklappt bleibt
+ * von ihr ein schmaler Streifen zum Aufklappen. Der Stapel bleibt dabei dasselbe Element mit denselben Ansichten: In
+ * einem eigenen Teilbaum baute React die Ansicht neu auf, und ihr Inhalt ginge verloren. Ändert sich so die Breite der
+ * Karte, passt sich die Ansicht über den Grössenbeobachter des Stapels an.
  */
-export function TerminalArea({ tabs, activeTabId, fontSize }: TerminalAreaProps) {
+export function TerminalArea({ tabs, activeTabId, fontSize, tasks }: TerminalAreaProps) {
+  const areaRef = useRef<HTMLElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(activeTabId);
   activeRef.current = activeTabId;
+  /** Der Anteil des Claude-Fensters, solange die Trennlinie gezogen wird; danach gilt die gespeicherte Ansicht. */
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
 
   // Ändert sich die Grösse der Fläche, passt sich die sichtbare Ansicht an; verdeckte beim Anzeigen.
   useEffect(() => {
@@ -33,8 +56,44 @@ export function TerminalArea({ tabs, activeTabId, fontSize }: TerminalAreaProps)
     return () => observer.disconnect();
   }, []);
 
+  const collapsed = tasks !== null && tasks.view.claudeCollapsed;
+  const claudeWidth = dragWidth ?? tasks?.view.claudeWidth ?? TASKS_CLAUDE_WIDTH.default;
+
+  // Wieder aufgeklappt: Die Ansicht hat ihre Fläche zurück, passt sich an und bekommt den Fokus. Eingeklappt behält sie
+  // ihre Grösse (`TerminalView.fit`). In beiden Fällen werten die Hinweise die Lage der Eingabe neu aus.
+  const wasCollapsed = useRef(collapsed);
+  useLayoutEffect(() => {
+    if (wasCollapsed.current === collapsed) return;
+    wasCollapsed.current = collapsed;
+    const id = activeRef.current;
+    if (!id) return;
+    if (!collapsed) terminalViews.get(id)?.show();
+    notifyTerminalChange(id);
+  }, [collapsed]);
+
+  const areaClass = ['terminal-area', tasks && 'tasks', collapsed && 'collapsed'].filter(Boolean).join(' ');
+  const areaStyle = tasks ? ({ '--claude-width': `${claudeWidth * 100}%` } as CSSProperties) : undefined;
+
   return (
-    <main className="terminal-area">
+    <main ref={areaRef} className={areaClass} style={areaStyle}>
+      {/* Übersicht und Trennlinie stehen vor der Karte; die Karte behält so ihren Platz unter den Kindern. */}
+      {tasks && (
+        <TasksPanel
+          claudeCollapsed={collapsed}
+          onToggleClaude={() => tasks.onChange({ claudeCollapsed: !collapsed })}
+        />
+      )}
+      {tasks && !collapsed && (
+        <TasksSplitter
+          areaRef={areaRef}
+          width={claudeWidth}
+          onDrag={setDragWidth}
+          onDone={(width) => {
+            setDragWidth(null);
+            if (width !== null) tasks.onChange({ claudeWidth: width });
+          }}
+        />
+      )}
       <div className="terminal-card">
         <div className="terminal-stack" ref={stackRef}>
           {tabs
@@ -56,6 +115,17 @@ export function TerminalArea({ tabs, activeTabId, fontSize }: TerminalAreaProps)
               Neues Terminal
             </button>
           </div>
+        )}
+        {collapsed && (
+          <button
+            className="claude-strip"
+            aria-label="Claude aufklappen"
+            title="Claude aufklappen"
+            onClick={() => tasks.onChange({ claudeCollapsed: false })}
+          >
+            <PanelOpenIcon />
+            <span className="claude-strip-label">Claude</span>
+          </button>
         )}
       </div>
     </main>

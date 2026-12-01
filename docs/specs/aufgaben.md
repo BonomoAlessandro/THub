@@ -192,8 +192,8 @@ THub bekommt eine eigene Aufgabenverwaltung für **einmalige Aufgaben**.
 - **Farben:** acht feste Listenfarben als Design-Variablen, hell und dunkel. Eine neue Liste bekommt die am wenigsten benutzte, bei Gleichstand die erste.
 - **Zusätzlich in `state.json`**, ohne neue Schema-Version und tolerant gelesen wie die Gruppen:
   - `settings.reminderTime` (`"09:00"`) und `settings.openAtLogin` (`false`);
-  - `tasksView` mit Ansicht (`time` / `list`), Filter (Listen-Kennung oder keiner), „Erledigte“, Breite des Claude-Fensters (Anteil, Standard 0,4), ob es eingeklappt ist, und der gemerkten Claude-Session des Aufgaben-Tabs (`claude`: Kennung, ob sie einen Prompt hatte, ob Claude sie bestätigt hat);
-  - der Aufgaben-Tab als Eintrag in `tabs` mit dem Merkmal `"special": "tasks"`, mit seiner Claude-Zuordnung wie jeder Claude-Tab. Eine ältere THub übergeht das Merkmal und zeigt einen gewöhnlichen Claude-Tab im Aufgaben-Ordner. Das prüft der bestehende Test mit dem Leser einer älteren Version.
+  - `tasksView` mit Ansicht (`groupBy`: `time` / `list`), Filter (`filter`: Listen-Kennung oder `null`), „Erledigte“ (`showDone`), Breite des Claude-Fensters (`claudeWidth`, Anteil von 0,15 bis 0,85, Standard 0,4), ob es eingeklappt ist (`claudeCollapsed`), und der gemerkten Claude-Session des Aufgaben-Tabs (`claude`: `sessionId`, `hadPrompt`, `confirmed`; Ticket 44);
+  - der Aufgaben-Tab als Eintrag in `tabs` mit dem Merkmal `"special": "tasks"`, mit seiner Claude-Zuordnung wie jeder Claude-Tab. Beim Lesen gibt es ihn höchstens einmal (ein weiterer verliert das Merkmal), mit festem Namen und ohne Gruppe; in `closedTabs` steht er nie. Eine ältere THub übergeht das Merkmal und zeigt einen gewöhnlichen Claude-Tab im Aufgaben-Ordner. Das prüft ein Test mit dem Leser einer älteren Version.
 
 ### Listen-Zuordnung
 
@@ -319,19 +319,24 @@ Regeln, in dieser Reihenfolge:
 - **Aufgaben-Tab** (Merkmal `special: "tasks"`):
   - Es gibt ihn höchstens einmal. Er heisst fest „Aufgaben“ und trägt ein eigenes Symbol (Haken im Kreis), bei laufendem Claude mit dem Status wie ein Claude-Tab.
   - Beim ersten Öffnen kommt er ans Ende der Leiste und lässt sich wie jeder Tab verschieben.
-  - Nicht umbenennbar, nicht gruppierbar, nicht duplizierbar: Der Kern lehnt Umbenennen und Gruppieren für ihn ab. Die Einträge dazu fehlen im Rechtsklick-Menü und in der Befehlspalette, F2 und Doppelklick benennen nicht um, Ziehen auf einen Gruppen-Tab ist nicht möglich.
-  - Schliessen ohne Rückfrage. Der Tab kommt nicht in „Zuletzt geschlossen“ (`Ctrl+Shift+Z`), weil Knopf und Kürzel ihn wieder öffnen.
+  - Nicht umbenennbar, nicht gruppierbar, nicht duplizierbar: Der Kern lehnt Umbenennen, Gruppieren, Verschieben in eine Gruppe und Duplizieren für ihn ab. Die Einträge dazu fehlen im Rechtsklick-Menü und in der Befehlspalette, F2 und Doppelklick benennen nicht um, Ziehen auf einen Gruppen-Tab ist nicht möglich (über seiner Mitte gilt die Einfügestelle davor oder dahinter).
+  - Schliessen ohne Rückfrage, auch wenn Claude darin arbeitet oder wartet, auch über „Andere Tabs schliessen“. Der Tab kommt nicht in „Zuletzt geschlossen“ (`Ctrl+Shift+Z`), weil Knopf und Kürzel ihn wieder öffnen. Er hat keinen gesicherten Verlauf, und der Aufgaben-Ordner kommt nicht unter die zuletzt benutzten Ordner.
 - **Claude im Aufgaben-Tab:**
   - Der Tab besitzt eine Shell wie jeder Tab, mit der Standard-Shell, im Aufgaben-Ordner (`<Datenordner>\aufgaben`, wird bei Bedarf angelegt) und mit dem Startbefehl für Claude über den Starter.
   - THub merkt sich die Claude-Session des Tabs in `tasksView.claude`, auch nach dem Schliessen des Tabs und nachdem Claude darin beendet wurde.
-  - Beim Öffnen, Wiederöffnen und nach jedem Neustart startet der Tab Claude: Er setzt die gemerkte Session fort, wenn sie sich nach den bestehenden Regeln fortsetzen lässt, sonst beginnt er eine neue. Dafür gibt es neben dem Startbefehl zum Fortsetzen einen Startbefehl für eine neue Session (der Starter ohne Argumente), pro Shell.
+  - Beim Öffnen, Wiederöffnen und nach jedem Neustart startet der Tab Claude: Er setzt die gemerkte Session fort, wenn sie sich nach den bestehenden Regeln fortsetzen lässt (`sessionToResume`), sonst beginnt er eine neue. Dafür gibt es neben dem Startbefehl zum Fortsetzen einen Startbefehl für eine neue Session (der Starter ohne Argumente, `newSessionCommand`), pro Shell und mit demselben Rückfall: Ohne `THUB_STARTER` ruft er `claude` direkt auf, und der Tab bleibt ein normales Terminal.
+  - Setzt er fort, ist der Tab bis zur Meldung des Starters schon ein Claude-Tab wie jeder fortgesetzte; beginnt er neu, wird er es mit der Meldung des Starters.
+  - Endet das Fortsetzen mit einem Fehler, ohne dass Claude sich gemeldet hat (etwa weil Claude die Session aufgeräumt hat), vergisst THub die gemerkte Session; das nächste Öffnen beginnt eine neue, statt wieder daran zu scheitern.
+  - Wird nur die Shell neu gestartet (nach `exit` eine Taste), startet Claude nicht von selbst.
   - Nach einem Neustart ist der Tab pausiert wie andere Claude-Tabs und startet, sobald er angezeigt wird.
   - Beendest du Claude darin, bleibt die Shell. Claude startest du dann mit `claude` neu wie in jedem Tab; THub merkt sich danach die neue Session.
   - Beim allerersten Start fragt Claude, ob es dem Ordner vertraut; das gehört in die Abnahme.
   - Der Verbrauchsbalken erscheint unter dem Aufgaben-Tab wie unter jedem Claude-Tab.
 - **Aufbau:**
   - Links die Übersicht, rechts das Terminal mit Claude (Anteil aus `tasksView`, Standard 40 %), getrennt durch eine ziehbare Linie. Eingeklappt bleibt rechts ein schmaler Streifen zum Aufklappen.
-  - Das Terminal ist dieselbe xterm.js-Ansicht wie in jedem Tab und bleibt im gemeinsamen Stapel der Terminal-Ansichten; für den Aufgaben-Tab ist sie nur schmaler, mit der Übersicht daneben. Beim Ziehen und Einklappen meldet sie ihre Grösse neu.
+  - Beide Seiten sind eigene Karten; die Linie liegt in der Lücke dazwischen. Beim Ziehen folgt das Terminal der Maus, gespeichert wird beim Loslassen. Beide Seiten bleiben dabei mindestens 220 px (Übersicht) bzw. 280 px (Claude) breit, dazu gelten 15 % bis 85 %. Mit dem Fokus auf der Linie verschieben die Pfeiltasten sie um 5 %.
+  - Einklappen und Aufklappen über einen Knopf rechts in der Kopfzeile der Übersicht; eingeklappt zeigt der Streifen „Claude“, ein Klick darauf klappt auf.
+  - Das Terminal ist dieselbe xterm.js-Ansicht wie in jedem Tab und bleibt im gemeinsamen Stapel der Terminal-Ansichten; für den Aufgaben-Tab ist die Karte mit dem Stapel nur schmaler, mit der Übersicht daneben. Ändert sich ihre Breite (Ziehen, Aufklappen), passt sich die Ansicht über den Grössenbeobachter des Stapels an. Eingeklappt hat sie keine Fläche und behält ihre Grösse, damit Claude nicht für zwei Spalten neu zeichnet.
 - **Übersicht:**
   - **Kopfzeile:** „Aufgaben“, Filter „Liste: alle ▾“, Umschalter „Nach Zeit | Nach Liste“, Schalter „Erledigte“.
   - **Zeitleiste:** die Gruppen, wie sie die gemeinsame Funktion liefert, ohne leere Gruppen.
@@ -371,7 +376,8 @@ Eine reine Funktion bekommt Aufgaben, `reminderTime` und „jetzt“. Sie liefer
 
 ### IPC
 
-- `WorkspaceSnapshot` bekommt die Aufgaben (Listen, Aufgaben, `reminderTime`, `tasksView`). Ein neues `WorkspaceEvent` `tasks` meldet jede Änderung als neuen Stand. Die Mengen sind klein, ein ganzer Stand ist einfacher als Einzelmeldungen.
+- `WorkspaceSnapshot` bekommt die Aufgaben als `tasks` (`TasksSnapshot`: `lists`, `tasks`, `reminderTime`, `view` mit der Ansicht aus `tasksView`, ohne die gemerkte Claude-Session). Ein neues `WorkspaceEvent` `tasks` meldet jede Änderung als neuen Stand: Änderungen der Aufgaben, auch durch Claude, der Ansicht und von `reminderTime`. Ein Werkzeug, das nur liest, meldet nichts. Die Mengen sind klein, ein ganzer Stand ist einfacher als Einzelmeldungen.
+- Den Aufgaben-Tab erkennt die Oberfläche an `TabSnapshot.special` (`"tasks"`).
 - Neue `WorkspaceCommand`:
   - `openTasks`;
   - `taskUpdate` (Titel, Notiz, Termin, Frist, Liste);
@@ -379,7 +385,7 @@ Eine reine Funktion bekommt Aufgaben, `reminderTime` und „jetzt“. Sie liefer
   - `taskDelete` und `taskRestore` (Rückgängig mit dem gelöschten Stand);
   - `listRename`, `listRecolor` und `listDelete`;
   - `reminderAction` (`done`, `later` mit Wahl, `open`, `dismiss`);
-  - `tasksViewChange`.
+  - `tasksViewChange` mit einem Teil der Ansicht (`patch`); der Kern übernimmt nur brauchbare Felder und begrenzt die Breite.
 - Den Klick auf eine Windows-Benachrichtigung meldet der Port Benachrichtigungen an den Kern. Der Kern holt das Fenster über den Port „Fenster nach vorne“ und schickt der Oberfläche ein Ereignis „Aufgabe zeigen“.
 
 ## Testentscheidungen

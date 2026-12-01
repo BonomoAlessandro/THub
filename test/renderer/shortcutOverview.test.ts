@@ -71,6 +71,7 @@ describe('Übersicht der Tastenkürzel', () => {
       },
       Fenster: {
         Befehlspalette: ['Ctrl+Shift+P'],
+        'Aufgaben öffnen': ['Ctrl+Shift+A'],
       },
     });
     expect(shortcutOverview().map((s) => s.group)).toEqual(['Tabs', 'Bearbeiten', 'Darstellung', 'Fenster']);
@@ -114,6 +115,7 @@ describe('Übersicht der Tastenkürzel', () => {
       'fontSize',
       'resetFontSize',
       'palette',
+      'openTasks',
     ];
     const fromTable = new Set(SHORTCUTS.flatMap((s) => [s.action(1).type, s.action(-1).type]));
     expect(fromTable).toEqual(new Set(all));

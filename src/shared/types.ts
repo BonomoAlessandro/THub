@@ -2,6 +2,8 @@
 // Der Kern im Hauptprozess ist die einzige Quelle der Wahrheit: Der Renderer bekommt einen
 // Schnappschuss und danach Änderungsereignisse und schickt nur Befehle.
 
+import type { Task, TaskList } from './tasks';
+
 export type Theme = 'system' | 'light' | 'dark';
 
 /** Das Design, das gerade gilt: hell oder dunkel; „System“ ist dabei schon aufgelöst. */
@@ -140,6 +142,13 @@ export type TabProcessState = 'pending' | 'running' | 'exited';
 export type TabKind = 'terminal' | 'claude';
 
 /**
+ * Ein besonderer Tab (Ticket 44): `tasks` ist der Aufgaben-Tab mit der Übersicht der Aufgaben und einem Claude im
+ * Aufgaben-Ordner. Es gibt ihn höchstens einmal; er heisst fest „Aufgaben“, kommt in keine Gruppe, lässt sich weder
+ * umbenennen noch duplizieren und schliesst ohne Rückfrage, ohne in „Zuletzt geschlossen“ zu kommen.
+ */
+export type SpecialTab = 'tasks';
+
+/**
  * Angezeigter Status am Tab, nach Vorrang von oben nach unten (der erste zutreffende gilt):
  * - `paused`: Claude-Session nach einem Neustart noch nicht fortgesetzt (Ticket 12);
  * - `waiting`: Claude wartet auf dich;
@@ -170,6 +179,8 @@ export interface TabSnapshot {
   paused: boolean;
   /** Die Gruppe, in der der Tab steht (Ticket 36); fehlt bei einem einzelnen Tab. */
   groupId?: string;
+  /** Ein besonderer Tab (Ticket 44); fehlt bei jedem gewöhnlichen Tab. */
+  special?: SpecialTab;
 }
 
 /**
@@ -304,6 +315,38 @@ export interface ShellOption {
   name: string;
 }
 
+/**
+ * Wie der Aufgaben-Tab aussieht (Ticket 44), gespeichert in `state.json` (`tasksView`) und über einen Neustart
+ * erhalten. Ansicht, Filter und „Erledigte“ benutzt erst die Übersicht (Ticket 46).
+ */
+export interface TasksView {
+  /** Die Übersicht nach Zeit (Zeitleiste) oder nach Liste. */
+  groupBy: 'time' | 'list';
+  /** Nur die Aufgaben dieser Liste (Kennung); `null`: alle Listen. */
+  filter: string | null;
+  /** Erledigte Aufgaben einblenden. */
+  showDone: boolean;
+  /** Anteil des Claude-Fensters rechts an der Breite des Tabs (`TASKS_CLAUDE_WIDTH`). */
+  claudeWidth: number;
+  /** Das Claude-Fenster ist eingeklappt: Rechts bleibt ein schmaler Streifen zum Aufklappen. */
+  claudeCollapsed: boolean;
+}
+
+/** Anteil des Claude-Fensters im Aufgaben-Tab (Ticket 44): kleinster, grösster und Standardwert. */
+export const TASKS_CLAUDE_WIDTH = { min: 0.15, max: 0.85, default: 0.4 } as const;
+
+/** Die Aufgaben für die Oberfläche (Ticket 44): der ganze Stand, klein genug, um ihn bei jeder Änderung zu schicken. */
+export interface TasksSnapshot {
+  /** Alle Listen, in der Reihenfolge ihres Entstehens. */
+  lists: TaskList[];
+  /** Alle Aufgaben, offene und erledigte, in der Reihenfolge ihrer Erfassung. */
+  tasks: Task[];
+  /** Uhrzeit für Termine und Fristen ohne Uhrzeit (`Settings.reminderTime`), für die Zeitleiste. */
+  reminderTime: string;
+  /** Wie der Aufgaben-Tab aussieht. */
+  view: TasksView;
+}
+
 /** Ein zuletzt benutzter Ordner, wie ihn das Pfeil-Menü unter „Neues Terminal in …“ anbietet. */
 export interface RecentDir {
   path: string;
@@ -332,6 +375,8 @@ export interface WorkspaceSnapshot {
   toasts: ToastSnapshot[];
   /** Modell, Kosten und Limits für den Verbrauchsbalken (Ticket 38). */
   usage: UsageSnapshot;
+  /** Listen, Aufgaben und die Ansicht des Aufgaben-Tabs (Ticket 44). */
+  tasks: TasksSnapshot;
 }
 
 /** Änderungsereignisse vom Kern an den Renderer. */
@@ -350,6 +395,11 @@ export type WorkspaceEvent =
   | { type: 'toasts'; toasts: ToastSnapshot[] }
   /** Modell, Kosten oder Limits für den Verbrauchsbalken haben sich geändert (Ticket 38): der ganze neue Stand. */
   | { type: 'usage'; usage: UsageSnapshot }
+  /**
+   * Die Aufgaben, die Uhrzeit für Termine ohne Uhrzeit oder die Ansicht des Aufgaben-Tabs haben sich geändert (Ticket 44),
+   * auch durch Claude: der ganze neue Stand.
+   */
+  | { type: 'tasks'; tasks: TasksSnapshot }
   /** Die Einstellungen haben sich geändert; dazu die daraus folgende Standard-Shell (siehe `WorkspaceSnapshot`). */
   | { type: 'settings'; settings: Settings; defaultShellId: string }
   /** Rohe Ausgabe der Shell eines Tabs. */
@@ -459,6 +509,13 @@ export type WorkspaceCommand =
   /** Die Maus steht auf dem Hinweis (`hold`) bzw. nicht mehr; solange hält sein Countdown an. */
   | { type: 'holdToast'; toastId: string; hold: boolean }
   | { type: 'updateSettings'; patch: Partial<Settings> }
+  /**
+   * „Aufgaben öffnen“ (Knopf, Ctrl+Shift+A, Befehlspalette; Ticket 44): zum Aufgaben-Tab, oder er entsteht am Ende der
+   * Leiste.
+   */
+  | { type: 'openTasks' }
+  /** Die Ansicht des Aufgaben-Tabs ändern (Ticket 44): Breite und Einklappen des Claude-Fensters, später mehr. */
+  | { type: 'tasksViewChange'; patch: Partial<TasksView> }
   /**
    * Schriftgrösse einen Schritt grösser (1) oder kleiner (-1). Der Kern rechnet vom eigenen Stand aus,
    * damit bei schnellen Schritten (Mausrad, gehaltene Taste) keiner verloren geht.

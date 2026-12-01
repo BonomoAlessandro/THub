@@ -42,17 +42,22 @@ export class TaskCore {
    * gab. Der Kern startet dann mit leeren Aufgaben.
    */
   readonly loadError: string | null;
+  /** Meldet jede Änderung nach dem Laden (Ticket 44); den Stand beim Laden holt der Workspace-Kern selbst. */
+  private changed: () => void = () => {};
 
+  /** @param changed wird nach jeder Änderung aufgerufen, auch durch Claude; nicht beim Laden */
   constructor(
     private readonly storage: TaskStorage,
     private readonly clock: Clock,
     /** Der Aufgaben-Ordner, Ordner der Liste „Allgemein“; legt der Hauptprozess beim Start an. */
     private readonly tasksFolder: string,
+    changed?: () => void,
   ) {
     const loaded = storage.load();
     this.loadError = loaded.kind === 'corrupt' ? loaded.backup : null;
     this.file = readTaskFile(loaded.kind === 'loaded' ? loaded.content : null);
     if (this.adoptOrphans()) this.save();
+    if (changed) this.changed = changed;
   }
 
   /** Alle Listen, in der Reihenfolge ihres Entstehens. */
@@ -167,6 +172,7 @@ export class TaskCore {
 
   private save(): void {
     this.storage.save(structuredClone(this.file));
+    this.changed();
   }
 }
 

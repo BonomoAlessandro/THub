@@ -30,20 +30,34 @@ export function sessionToResume(link: PersistedClaudeLink): string | undefined {
  * @param sessionId eine Kennung aus `sessionToResume`
  */
 export function resumeCommand(integration: ShellIntegration, sessionId: string): string {
-  const args = `--resume ${sessionId}`;
+  return starterCommand(integration, `--resume ${sessionId}`);
+}
+
+/**
+ * Startbefehl für eine neue Claude-Session (Aufgaben-Tab, Ticket 44), in der Sprache der Shell: der Starter ohne
+ * Argumente, mit demselben Rückfall wie `resumeCommand`. Ohne THUB_STARTER ruft er `claude` direkt auf; THub erfährt
+ * dann nichts von der Session, und der Tab bleibt ein normales Terminal.
+ */
+export function newSessionCommand(integration: ShellIntegration): string {
+  return starterCommand(integration, '');
+}
+
+/** Der Starter mit diesen Argumenten (schon in der Form für die Befehlszeile), ohne THUB_STARTER `claude` direkt. */
+function starterCommand(integration: ShellIntegration, args: string): string {
+  const tail = args ? ` ${args}` : '';
   switch (integration) {
     case 'powershell':
       return (
         `if ($env:THUB_STARTER) { & "$env:SystemRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" ` +
-        `-NoProfile -NoLogo -ExecutionPolicy Bypass -File $env:THUB_STARTER ${args} } else { claude ${args} }`
+        `-NoProfile -NoLogo -ExecutionPolicy Bypass -File $env:THUB_STARTER${tail} } else { claude${tail} }`
       );
     case 'cmd':
       return (
         `if defined THUB_STARTER ("%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" ` +
-        `-NoProfile -NoLogo -ExecutionPolicy Bypass -File "%THUB_STARTER%" ${args}) else claude ${args}`
+        `-NoProfile -NoLogo -ExecutionPolicy Bypass -File "%THUB_STARTER%"${tail}) else claude${tail}`
       );
     case 'bash':
       // __thub_starter richtet die Integration zusammen mit dem claude-Ersatz ein, nur mit THUB_STARTER.
-      return `if [ -n "$THUB_STARTER" ]; then __thub_starter ${args}; else claude ${args}; fi`;
+      return `if [ -n "$THUB_STARTER" ]; then __thub_starter${tail}; else claude${tail}; fi`;
   }
 }

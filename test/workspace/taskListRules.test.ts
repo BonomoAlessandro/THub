@@ -157,6 +157,13 @@ describe('Projektordner eines Tabs', () => {
     expect(projectFolder(undefined, context())).toBeNull();
   });
 
+  it('„Allgemein“ beim Aufgaben-Tab, auch wenn Claude darin in einem Repository läuft (Ticket 44)', () => {
+    const ctx = context('D:\\web');
+
+    expect(projectFolder({ startCwd: TASKS, claude: { cwd: 'D:\\web' }, special: 'tasks' }, ctx)).toBeNull();
+    expect(projectFolder({ startCwd: TASKS, claude: { cwd: 'D:\\web' } }, ctx)).toBe('D:\\web');
+  });
+
   it('die Suche endet am Benutzerordner: ein Repository darüber zählt nicht', () => {
     const ctx = context('C:\\Users', 'C:\\');
 

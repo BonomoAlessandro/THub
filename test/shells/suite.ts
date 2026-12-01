@@ -7,7 +7,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkExecutionPolicy, type ExecutionPolicyCheck } from '../../src/main/executionPolicy';
 import { createProcessProbe } from '../../src/main/processProbe';
-import { resumeCommand } from '../../src/main/workspace/resume';
+import { newSessionCommand, resumeCommand } from '../../src/main/workspace/resume';
 import type { WorkspaceEvent } from '../../src/shared/types';
 import { MemoryStorage } from '../support/fakes';
 import {
@@ -715,6 +715,39 @@ export function shellSuite(id: ShellId): void {
 
         const records = readStubRecords(ws);
         expect(records.map((r) => r.argv)).toEqual([['--resume', RESUME_ID]]);
+        expect(records[0].env.THUB_STARTER).toBeUndefined();
+        expect(hub.requests).toEqual([]);
+      });
+
+      it('Aufgaben-Tab (Ticket 44): „Starter ohne Argumente“ startet über den Starter eine neue Session, genau einmal', async () => {
+        clearStubRecords(ws);
+        hub.clear();
+        const s = await start({ startCommand: newSessionCommand(def.integration) });
+        await s.mark();
+        await s.mark();
+        await sleep(500);
+
+        const records = readStubRecords(ws);
+        expect(records.map((r) => r.argv)).toEqual([
+          [`--mcp-config=${ws.mcpConfig}`, '--settings', ws.hookFile, '--session-id', NEW_ID, '-n', TAB_NAME],
+        ]);
+        expect(records[0].env.THUB_STARTER).toBe(ws.starter);
+        expect(records[0].env.THUB_START_CMD).toBeUndefined();
+        expect(hub.paths()).toEqual(['/claude/launch', '/claude/started', '/claude/exit']);
+        expect(hub.requests[0].body).toMatchObject({ tabId: TAB_ID, case: 'new', sessionId: null });
+        expect(hub.requests[2].body).toEqual({ tabId: TAB_ID, sessionId: NEW_ID, exitCode: 0 });
+      });
+
+      it('Aufgaben-Tab ohne THUB_STARTER (Gruppenrichtlinie): der Startbefehl ruft claude direkt ohne Argumente auf', async () => {
+        clearStubRecords(ws);
+        hub.clear();
+        const s = await start({ startCommand: newSessionCommand(def.integration), claudeStarter: () => false });
+        await s.mark();
+        await s.mark();
+        await sleep(500);
+
+        const records = readStubRecords(ws);
+        expect(records.map((r) => r.argv)).toEqual([[]]);
         expect(records[0].env.THUB_STARTER).toBeUndefined();
         expect(hub.requests).toEqual([]);
       });

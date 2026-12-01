@@ -9,7 +9,7 @@ Ausführliche Bedienung von THub. Eine Kurzfassung steht im [README](../README.m
 - **Neues Terminal:** `+` oder `Ctrl+Shift+T` öffnet sofort ein Terminal mit der Standard-Shell im Standardordner, am Ende der Leiste. Das gilt für jeden neuen Tab (Pfeil-Menü, Befehlspalette), egal welcher Tab aktiv ist; nur „Duplizieren“ legt ihn direkt neben die Quelle, und ein wieder geöffneter Tab kommt an seine alte Stelle.
 - **Pfeil neben `+`** („Shell oder Ordner wählen“): zuerst die erkannten Shells, die Standard-Shell mit dem Etikett „Standard“; ein Klick öffnet einen Tab mit dieser Shell im Standardordner. Darunter „Neues Terminal in …“ mit den zuletzt benutzten Ordnern (Name, darunter der Pfad) und „Ordner wählen …“ (Ordner-Dialog von Windows).
 - **Namen:** Ein neuer Tab heisst wie sein Ordner, im Benutzerordner wie der Benutzer, auf einem Laufwerk wie das Laufwerk (`D:`). Bei Gleichstand kommt „ 2“, „ 3“ usw. dazu; Gross- und Kleinschreibung zählen dabei nicht. Der Name bleibt danach, auch nach `cd`.
-- **Umbenennen:** Doppelklick auf den Tab, `F2`, Rechtsklick-Menü oder Befehlspalette. Der Tab wird selbst zum Eingabefeld; Enter oder ein Klick daneben übernimmt, Escape bricht ab. Ein leerer Name zählt nicht; ein von Hand vergebener Name wird nie automatisch überschrieben.
+- **Umbenennen:** Doppelklick auf den Tab, `F2`, Rechtsklick-Menü oder Befehlspalette. Der Tab wird selbst zum Eingabefeld; Enter oder ein Klick daneben übernimmt, Escape bricht ab. Ein leerer Name zählt nicht; ein von Hand vergebener Name wird nie automatisch überschrieben. Nur der [Aufgaben-Tab](#aufgaben-tab) heisst fest „Aufgaben“.
 - **Wechseln:** Klick auf den Tab, `Ctrl+Tab` / `Ctrl+Shift+Tab` und `Ctrl+PageDown` / `Ctrl+PageUp` (im Kreis), `Ctrl+1` … `Ctrl+9` oder die Befehlspalette. Eine Gruppe zählt dabei als ein Eintrag, ihr gewählter Tab (siehe [Gruppen](#gruppen)). Ein Klick auf einen Tab lässt den Fokus im Terminal. Die Klickfläche eines Tabs reicht über die ganze Höhe der Titelleiste: Im maximierten Fenster trifft auch ein Klick ganz oben am Bildschirmrand den Tab; im normalen Fenster bleibt dort der Rand, an dem man die Fenstergrösse zieht.
 - **Tooltip** beim Überfahren: Name, aktueller Ordner, Shell und Status.
 - **Viele Tabs:** Die Tabs werden schmaler (bis 112 px), die Leiste wird scrollbar, auch mit dem Mausrad; der aktive Tab bleibt sichtbar. Zwischen `+` und dem Zahnrad bleibt immer eine freie Fläche von mindestens 56 px: Sie verschiebt das Fenster, ein Doppelklick maximiert es.
@@ -31,6 +31,7 @@ Ausführliche Bedienung von THub. Eine Kurzfassung steht im [README](../README.m
 - **Rückfrage nur, wenn noch etwas läuft:** Claude wartet auf dich, Claude arbeitet, oder im Terminal laufen Prozesse. Ein ruhender Tab schliesst sofort, auch ein ruhender Claude-Tab. Massgeblich ist, was wirklich läuft, nicht das Symbol: Ein grüner Tab mit laufendem Dev-Server fragt nach, „fertig“ oder „pausiert“ allein nicht. Die Rückfrage nennt den Grund und `Ctrl+Shift+Z`; den Fokus hat „Abbrechen“, „Schliessen“ ist der Gefahr-Knopf.
 - **Andere Tabs schliessen** (Rechtsklick-Menü, Befehlspalette): höchstens eine gemeinsame Rückfrage, die die Tabs nennt, in denen noch etwas läuft. Bestätigt schliessen alle, „Abbrechen“ lässt alle offen. Bei einem Tab in einer Gruppe schliesst es nur die anderen Tabs dieser Gruppe; ebenso fragt „Gruppe schliessen“ höchstens einmal.
 - **Fenster schliessen oder THub beenden** fragt nie nach, auch nicht, wenn Claude gerade arbeitet: Alles kommt beim nächsten Start zurück.
+- **Der [Aufgaben-Tab](#aufgaben-tab)** schliesst immer ohne Rückfrage und kommt nicht unter „Zuletzt geschlossen“; der Knopf „Aufgaben“ und `Ctrl+Shift+A` öffnen ihn wieder, mit derselben Claude-Session.
 - **Mit dem Tab endet alles, was darin läuft:** die Shell und alle ihre Nachfahren, auch Programme mit eigener Konsole (etwa per `Start-Process` gestartet). THub beendet einen Prozess nur, wenn Prozess-ID und Startzeit noch stimmen.
 - **Wieder öffnen:** `Ctrl+Shift+Z` öffnet den zuletzt geschlossenen Tab, „Zuletzt geschlossen …“ in der Befehlspalette jeden der letzten zehn. Der Tab kommt an seiner alten Stelle mit Name, Shell und Ordner zurück und wird aktiv: ein normaler Tab mit seinem Verlauf im zuletzt aktiven Ordner, ein Claude-Tab setzt seine Session sofort fort. Die Liste übersteht einen Neustart. Offene Punkte (siehe unten) kommen nicht mit zurück.
 
@@ -50,6 +51,8 @@ Rechtsklick auf einen Tab öffnet sein Menü an der Stelle des Klicks, ohne den 
 | Schliessen (`Ctrl+Shift+W`) | wie `×`, mit Rückfrage, wenn noch etwas läuft |
 | Andere Tabs schliessen | bei einem einzelnen Tab alle übrigen Einträge der Leiste samt Gruppen, bei einem Tab in einer Gruppe die anderen Tabs dieser Gruppe; mit höchstens einer gemeinsamen Rückfrage |
 
+Beim [Aufgaben-Tab](#aufgaben-tab) fehlen Umbenennen, Duplizieren und die Einträge zu Gruppen.
+
 ### Umsortieren per Ziehen
 
 - Ab 4 px Bewegung mit gedrückter linker Taste wird ein Tab gezogen: Ein Abbild folgt der Maus, der Tab steht blass an seinem Platz, eine Marke zeigt, wo er landet.
@@ -58,6 +61,7 @@ Rechtsklick auf einen Tab öffnet sein Menü an der Stelle des Klicks, ohne den 
 - Ein Klick ohne Bewegung aktiviert den Tab wie gewohnt.
 - Die Reihenfolge übersteht einen Neustart, und `Ctrl+1` … `Ctrl+9` folgen ihr.
 - Gruppen-Tabs zieht man genauso; die Gruppe wandert als Ganzes. Einen Tab auf die Mitte eines Gruppen-Tabs ziehen schiebt ihn in die Gruppe (siehe [Gruppen](#gruppen)).
+- Der [Aufgaben-Tab](#aufgaben-tab) lässt sich verschieben, aber in keine Gruppe ziehen: Über einem Gruppen-Tab gilt für ihn nur die Einfügestelle davor oder dahinter.
 
 ### Gruppen
 
@@ -103,11 +107,12 @@ Mehrere Tabs lassen sich zu einer Gruppe zusammenfassen, etwa alle Konsolen eine
 |---|---|
 | Neues Terminal | wie `+` |
 | Neues Terminal in … | Unterliste: zuletzt benutzte Ordner und „Ordner wählen …“, wie im Pfeil-Menü |
-| Tab umbenennen | den aktiven Tab |
+| Tab umbenennen | den aktiven Tab; fehlt beim Aufgaben-Tab |
 | Tab schliessen | den aktiven Tab, mit Rückfrage nach denselben Regeln |
 | Andere Tabs schliessen | nur, wenn es etwas zu schliessen gibt: bei einem einzelnen Tab weitere Tabs, in einer Gruppe weitere Tabs der Gruppe |
-| Neue Gruppe | nur bei einem einzelnen Tab; wie im Rechtsklick-Menü am Tab ([Gruppen](#gruppen)) |
+| Neue Gruppe | nur bei einem einzelnen Tab, nicht beim Aufgaben-Tab; wie im Rechtsklick-Menü am Tab ([Gruppen](#gruppen)) |
 | Aus Gruppe nehmen, Gruppe umbenennen, Gruppe auflösen | nur bei einem Tab in einer Gruppe; wie in den Rechtsklick-Menüs |
+| Aufgaben öffnen | zum [Aufgaben-Tab](#aufgaben-tab), wie der Knopf „Aufgaben“ |
 | Zuletzt geschlossen … | Unterliste der letzten zehn geschlossenen Tabs (mit der Gruppe, in die ein Tab zurückkehrt); Enter öffnet den gewählten wieder |
 | Einstellungen | öffnet den Einstellungsdialog |
 | Standardordner ändern | Ordner-Dialog wie „Ändern …“ in den Einstellungen |
@@ -147,6 +152,7 @@ Beim Beenden sichert THub alles. Beim nächsten Start ist es wieder da:
 - **Gruppen** mit ihren Namen, Tabs und gewählten Tabs (siehe [Gruppen](#gruppen)).
 - **Normale Tabs** starten im zuletzt aktiven Ordner. Ihr früherer Inhalt steht ausgegraut im Scrollback über der neuen Eingabezeile, mit der Trennlinie „Wiederhergestellt · <Datum, Uhrzeit der Sicherung>“; eine Bewegung des Mausrads nach oben zeigt ihn. Laufende Programme kommen nicht zurück, nur die Shell.
 - **Claude-Tabs** setzen ihre Session fort, siehe [Claude Code in THub](#claude-code-in-thub).
+- **Der Aufgaben-Tab** mit der Breite des Claude-Fensters und ob es eingeklappt ist; Claude darin startet wie beim Öffnen (siehe [Aufgaben-Tab](#aufgaben-tab)).
 - **Das Fenster** mit Grösse, Position und Maximiert-Zustand. Beim allerersten Start öffnet es maximiert. Liegt es ausserhalb aller Bildschirme (etwa nach dem Abziehen eines Monitors), öffnet es zentriert auf dem Hauptbildschirm.
 - **Offene Punkte,** deren Hinweis du nicht geschlossen hast.
 
@@ -283,9 +289,10 @@ Die Tabelle entspricht `SHORTCUTS` in [src/renderer/shortcuts.ts](../src/rendere
 | Darstellung | Schriftgrösse zurücksetzen | `Ctrl` `0` |
 | Darstellung | Schriftgrösse ändern | `Ctrl` + Mausrad |
 | Fenster | Befehlspalette | `Ctrl+Shift+P` |
+| Fenster | Aufgaben öffnen | `Ctrl+Shift+A` |
 
 - `+`, `-` und `0` zählen nach dem erzeugten Zeichen, nicht nach der Tastenposition: Die Schweizer Tastatur (`+` auf Shift+1) und der Ziffernblock funktionieren, `Ctrl` `=` zählt wie `Ctrl` `+`.
-- `Z` zählt nach dem erzeugten Buchstaben, also auch auf der Schweizer und der deutschen Tastatur, wo `Z` dort liegt, wo die US-Tastatur `Y` hat. Ohne lateinischen Buchstaben (etwa im russischen Layout) gilt die Position der US-Tastatur.
+- `Z` und `A` zählen nach dem erzeugten Buchstaben, also auch auf der Schweizer und der deutschen Tastatur, wo `Z` dort liegt, wo die US-Tastatur `Y` hat, und auf der französischen, wo `A` auf der Taste von `Q` liegt. Ohne lateinischen Buchstaben (etwa im russischen Layout) gilt die Position der US-Tastatur.
 - Mit Alt oder AltGr ist nie ein Kürzel gemeint.
 - `Ctrl+C` und `Ctrl+V` gehören weiter dem Programm im Terminal, wenn THub nichts zu kopieren bzw. selbst einzufügen hat: `Ctrl+C` ohne Markierung bricht ab, `Ctrl+V` in PowerShell ohne Claude fügt über PowerShell ein (siehe „Kopieren und Einfügen“).
 - Alle anderen Tasten gehen ans Terminal, auch `Ctrl+K`.
@@ -294,7 +301,21 @@ Die Tabelle entspricht `SHORTCUTS` in [src/renderer/shortcuts.ts](../src/rendere
 
 ## Aufgaben
 
-THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den Installer testen“, „Für die Post sollte ich noch das Formular ausfüllen“. Du erfasst sie in normaler Sprache in jeder Claude-Session in THub, ohne etwas einzurichten. Die Aufgaben liegen nur auf diesem Rechner im Datenordner von THub. Eine Übersicht in THub selbst kommt noch; bis dahin fragst du Claude.
+THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den Installer testen“, „Für die Post sollte ich noch das Formular ausfüllen“. Du erfasst sie in normaler Sprache in jeder Claude-Session in THub, ohne etwas einzurichten, oder direkt im [Aufgaben-Tab](#aufgaben-tab). Die Aufgaben liegen nur auf diesem Rechner im Datenordner von THub. Die Übersicht im Aufgaben-Tab kommt noch; bis dahin fragst du Claude.
+
+### Aufgaben-Tab
+
+- **Öffnen:** der Knopf „Aufgaben“ (Haken im Kreis) in der Titelleiste links neben dem Zahnrad, `Ctrl+Shift+A` oder „Aufgaben öffnen“ in der Befehlspalette. Beim ersten Mal entsteht der Tab am Ende der Leiste, danach springen Knopf und Kürzel zu ihm. Es gibt ihn höchstens einmal. Solange er angezeigt wird, ist der Knopf hervorgehoben.
+- **Aufbau:** Links steht die Fläche der Übersicht mit der Kopfzeile „Aufgaben“; die Übersicht selbst folgt noch. Rechts läuft ein Claude, bei dem du Aufgaben direkt erfasst („Bis Freitag muss ich noch …“) und abfragst („Was steht an?“).
+- **Breite:** Die Linie zwischen den beiden Seiten lässt sich mit der Maus ziehen, mit dem Fokus darauf auch mit den Pfeiltasten. Das Claude-Fenster ist anfangs 40 % breit, höchstens 85 % und mindestens 15 %. Der Knopf rechts in der Kopfzeile klappt Claude ein; dann bleibt rechts ein schmaler Streifen „Claude“, ein Klick darauf klappt es wieder auf. Breite und Einklappen bleiben über einen Neustart. Eingeklappt läuft Claude weiter, in seiner bisherigen Breite.
+- **Claude darin** läuft mit der Standard-Shell im Ordner `aufgaben` im Datenordner von THub, nie im Standardordner für neue Tabs. Der Tab startet Claude selbst über den [Starter](#wie-thub-claude-erkennt), beim ersten Öffnen mit einer neuen Session. THub merkt sich die Session des Tabs und setzt sie fort: nach dem Schliessen und Wiederöffnen, nach einem Neustart von THub und auch, wenn du Claude darin mit `/exit` beendet hattest. Hatte die Session noch keinen Prompt, beginnt eine neue. Beim allerersten Start fragt Claude, ob es dem Ordner vertraut.
+- **Claude beendet:** Die Shell bleibt; `claude` startet es neu wie in jedem Tab, und THub merkt sich danach diese neue Session. Lässt sich die gemerkte Session nicht mehr fortsetzen (etwa weil Claude alte Sessions aufgeräumt hat), steht im Terminal „Claude-Session konnte nicht fortgesetzt werden“, und das nächste Öffnen beginnt eine neue.
+- **Aufgaben aus diesem Claude** ohne genannte Liste kommen immer nach „Allgemein“, auch wenn Claude dort in einem anderen Ordner läuft.
+- **Status und Verbrauch:** Der Tab zeigt den Status von Claude wie jeder Claude-Tab, ruhend den Haken im Kreis; darunter steht der [Verbrauchsbalken](#verbrauchsbalken).
+- **Fester Tab:** Er heisst immer „Aufgaben“ und lässt sich verschieben, aber nicht umbenennen (weder mit Doppelklick noch mit `F2`), nicht duplizieren und in keine Gruppe nehmen. Diese Einträge fehlen in seinem Rechtsklick-Menü und in der Befehlspalette.
+- **Schliessen** geht ohne Rückfrage, auch wenn Claude gerade arbeitet. Der Tab kommt nicht unter „Zuletzt geschlossen“, weil Knopf und Kürzel ihn wieder öffnen.
+- **Nach einem Neustart** ist ein offener Aufgaben-Tab wieder da. Wird er nicht gleich angezeigt, ist er pausiert wie andere Claude-Tabs und startet Claude, sobald du ihn anzeigst.
+- **Ältere THub:** Startest du mit demselben Datenordner eine ältere THub ohne Aufgaben-Tab, zeigt sie ihn als gewöhnlichen Claude-Tab im Ordner `aufgaben`.
 
 ### Erfassen und abfragen über Claude
 
@@ -313,7 +334,7 @@ THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den In
 - **Ähnlicher Name:** Ähnelt der genannte Name einer bestehenden Liste, legt Claude nichts an und fragt nach, etwa bei „Admn“ oder „Admins“ neben „Admin“. Meinst du die bestehende Liste, landet die Aufgabe dort; willst du wirklich eine neue, entsteht sie nach deinem Ja. Ähnlich heisst: höchstens ein Tippfehler (zwei vertauschte Buchstaben zählen als einer), wenn beide Namen länger als 5 Zeichen sind höchstens zwei, oder der eine Name ist der Anfang des anderen („Pos“ und „Post“, ab 3 Zeichen).
 - **Keine Liste genannt, im Projekt:** Die Aufgabe kommt in die Liste des Projekts, in dem der Tab arbeitet. Das Projekt ist das Git-Repository, also der nächste Ordner mit `.git` vom Ordner des Tabs nach oben. So füllen alle Tabs im selben Repository dieselbe Liste, auch aus einem Unterordner. Ein Git-Worktree ist ein eigenes Projekt. Ohne Repository ist der Ordner des Tabs das Projekt. Massgebend ist der Ordner, in dem Claude gestartet wurde; ein `cd` danach ändert daran nichts.
 - **Name einer Projekt-Liste:** Sie heisst wie der Ordner des Projekts, etwa „termhub“. Gibt es schon eine Liste mit diesem Namen ohne Ordner (etwa aus „für web: …“), wird sie zur Liste des Projekts; es gibt also nie zwei Listen „web“. Gehört der Name schon zu einem anderen Projekt, kommt der übergeordnete Ordner dazu: „web (kunde-b)“.
-- **„Allgemein“:** Ohne Liste und ohne Projekt kommt eine Aufgabe nach „Allgemein“: in einem Tab im Benutzerordner, auf einer Laufwerkswurzel wie `D:\` und im Aufgaben-Ordner. Ist der Benutzerordner selbst ein Git-Repository (etwa für Einstellungsdateien), gilt das auch für seine Unterordner ohne eigenes Repository, etwa `Downloads`. So entsteht nie eine Liste mit deinem Benutzernamen.
+- **„Allgemein“:** Ohne Liste und ohne Projekt kommt eine Aufgabe nach „Allgemein“: in einem Tab im Benutzerordner, auf einer Laufwerkswurzel wie `D:\`, im Aufgaben-Ordner und immer aus dem [Aufgaben-Tab](#aufgaben-tab), auch wenn Claude dort in einem anderen Ordner läuft. Ist der Benutzerordner selbst ein Git-Repository (etwa für Einstellungsdateien), gilt das auch für seine Unterordner ohne eigenes Repository, etwa `Downloads`. So entsteht nie eine Liste mit deinem Benutzernamen.
 - **Farben:** Jede Liste bekommt automatisch eine eigene Farbe für die spätere Übersicht.
 
 ### Wo die Werkzeuge gelten
@@ -330,7 +351,7 @@ THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den In
 
 - In `aufgaben.json` im Datenordner von THub, getrennt vom Zustand der Tabs. Was Claude bestätigt hat, ist schon gespeichert, auch wenn THub danach abstürzt oder hart beendet wird.
 - Ist die Datei beim Start unlesbar, legt THub sie als `aufgaben.json.corrupt-<Zeit>` beiseite, beginnt mit leeren Aufgaben und zeigt unten rechts einen rot markierten Hinweis „Aufgaben nicht lesbar“ mit dem Pfad. So lassen sich die Aufgaben notfalls retten. Der Hinweis gehört zu keinem Tab, erscheint auch, wenn „Hinweise im Fenster“ aus ist, und bleibt stehen, bis du ihn anklickst oder mit `×` schliesst.
-- Der Ordner `aufgaben` im Datenordner ist der Ordner der Liste „Allgemein“.
+- Der Ordner `aufgaben` im Datenordner ist der Ordner der Liste „Allgemein“ und der Arbeitsordner von Claude im Aufgaben-Tab.
 
 ## Claude Code in THub
 

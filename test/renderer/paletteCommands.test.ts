@@ -152,6 +152,7 @@ describe('Befehlspalette', () => {
         'Andere Tabs schliessen',
         // Der aktive Tab steht einzeln (Ticket 36).
         'Neue Gruppe',
+        'Aufgaben öffnen',
         'Zuletzt geschlossen …',
         'Einstellungen',
         'Standardordner ändern',

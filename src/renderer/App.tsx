@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { runShortcut, takesSharedKey } from './commands';
+import { openTasks, runShortcut, takesSharedKey } from './commands';
 import { WheelSteps } from './fontSize';
 import { Palette } from './palette/Palette';
 import type { PaletteContext } from './palette/paletteEntries';
@@ -16,27 +16,31 @@ import { focusTerminal } from './terminal/terminalViews';
 import { useWorkspace } from './useWorkspace';
 
 /**
- * Das Fenster: Tab-Leiste oben, darunter die Terminal-Fläche, in Claude-Tabs ganz unten der Verbrauchsbalken, unten
- * rechts die Hinweise; darüber bei Bedarf die Befehlspalette, die Einstellungen, die Übersicht der Tastenkürzel oder die
- * Rückfrage vor dem Schliessen.
+ * Das Fenster: Tab-Leiste oben, darunter die Terminal-Fläche (im Aufgaben-Tab mit der Übersicht links), in Claude-Tabs
+ * ganz unten der Verbrauchsbalken, unten rechts die Hinweise; darüber bei Bedarf die Befehlspalette, die Einstellungen,
+ * die Übersicht der Tastenkürzel oder die Rückfrage vor dem Schliessen.
  */
 export function App() {
   /** Was gerade umbenannt wird: ein Tab oder eine Gruppe (Ticket 36). */
   const [renaming, setRenaming] = useState<RenameTarget | null>(null);
   // Eine über „Neue Gruppe“ entstandene Gruppe geht sofort ins Umbenennen.
-  const { view, renameTab, renameGroup, closeQuestion, answerCloseQuestion } = useWorkspace((groupId) =>
-    setRenaming({ kind: 'group', id: groupId }),
+  const { view, renameTab, renameGroup, changeTasksView, closeQuestion, answerCloseQuestion } = useWorkspace(
+    (groupId) => setRenaming({ kind: 'group', id: groupId }),
   );
-  const startRenameTab = useCallback((tabId: string) => setRenaming({ kind: 'tab', id: tabId }), []);
+  // Für die Handler ausserhalb von React (Tastenkürzel): immer der zuletzt angezeigte Zustand.
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  // Der Aufgaben-Tab heisst fest „Aufgaben“ (Ticket 44): F2, Doppelklick, Menü und Palette benennen ihn nicht um.
+  const startRename = useCallback((target: RenameTarget) => {
+    if (target.kind === 'tab' && viewRef.current?.tabs.find((t) => t.id === target.id)?.special) return;
+    setRenaming(target);
+  }, []);
+  const startRenameTab = useCallback((tabId: string) => startRename({ kind: 'tab', id: tabId }), [startRename]);
   const startRenameGroup = useCallback((groupId: string) => setRenaming({ kind: 'group', id: groupId }), []);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Die offene Übersicht der Tastenkürzel und woher sie kam: Aus den Einstellungen geht es danach dorthin zurück. */
   const [shortcutsFrom, setShortcutsFrom] = useState<'palette' | 'settings' | null>(null);
-
-  // Für die Handler ausserhalb von React (Tastenkürzel): immer der zuletzt angezeigte Zustand.
-  const viewRef = useRef(view);
-  viewRef.current = view;
 
   const finishRename = useCallback(
     (target: RenameTarget, name: string | null) => {
@@ -166,6 +170,8 @@ export function App() {
   // reicht das Terminal bis unten. Kommt oder geht er, passt das Terminal seine Grösse an (TerminalArea).
   const activeTab = view.tabs.find((t) => t.id === view.activeTabId);
   const usageBarTab = view.settings.usageBar && activeTab?.kind === 'claude' ? activeTab : undefined;
+  // Im Aufgaben-Tab (Ticket 44) steht links die Übersicht, rechts das Terminal mit Claude.
+  const tasksActive = activeTab?.special === 'tasks';
 
   return (
     <>
@@ -176,13 +182,20 @@ export function App() {
         shells={view.shells}
         defaultShellId={view.defaultShellId}
         renaming={renamingNow}
-        onStartRename={setRenaming}
+        onStartRename={startRename}
         onFinishRename={finishRename}
         onOpenSettings={() => setSettingsOpen(true)}
+        tasksActive={tasksActive}
+        onOpenTasks={openTasks}
         keepAwake={view.settings.keepAwake}
         keepAwakeMode={view.settings.keepAwakeMode}
       />
-      <TerminalArea tabs={view.tabs} activeTabId={view.activeTabId} fontSize={view.settings.fontSize} />
+      <TerminalArea
+        tabs={view.tabs}
+        activeTabId={view.activeTabId}
+        fontSize={view.settings.fontSize}
+        tasks={tasksActive ? { view: view.tasks.view, onChange: changeTasksView } : null}
+      />
       {usageBarTab && <UsageBar usage={view.usage} tab={usageBarTab} tabs={view.tabs} />}
       <Toasts toasts={view.toasts} tabs={view.tabs} groups={view.groups} activeTabId={view.activeTabId} />
       {settingsOpen && (

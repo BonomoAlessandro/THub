@@ -21,6 +21,8 @@ export interface ProjectTab {
   lastCwd?: string;
   /** Die Claude-Session des Tabs mit ihrem Ordner. */
   claude?: { cwd: string };
+  /** `tasks` beim Aufgaben-Tab (Ticket 44). */
+  special?: 'tasks';
 }
 
 /**
@@ -28,11 +30,13 @@ export interface ProjectTab {
  * - **Ausgangspunkt** ist der Ordner der Claude-Session, sonst der letzte Ordner des Tabs.
  * - **„Allgemein“** gilt bei einem unbekannten Tab und wenn der Ausgangspunkt oder der gefundene Projektordner der
  *   Benutzerordner, eine Laufwerkswurzel oder der Aufgaben-Ordner ist. So entsteht nie eine Liste mit dem Benutzernamen.
+ *   Ebenso beim Aufgaben-Tab (Ticket 44), auch wenn Claude darin in einem anderen Ordner läuft.
  * - **Projektordner** ist das nächste Git-Repository vom Ausgangspunkt nach oben, sonst der Ausgangspunkt selbst. Die
  *   Suche endet am Benutzerordner.
  */
 export function projectFolder(tab: ProjectTab | undefined, ctx: ProjectContext): string | null {
   if (!tab) return null;
+  if (tab.special === 'tasks') return null;
   const start = cleanPath(tab.claude?.cwd || (tab.lastCwd ?? tab.startCwd));
   if (!start || isGeneralFolder(start, ctx)) return null;
   const project = gitRoot(start, ctx) ?? start;

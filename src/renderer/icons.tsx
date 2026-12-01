@@ -277,3 +277,38 @@ export function UngroupIcon() {
     </svg>
   );
 }
+
+/**
+ * Haken im Kreis (Ticket 44): der Knopf „Aufgaben“ in der Titelleiste und, als Typ-Symbol (`type`), der ruhende
+ * Aufgaben-Tab.
+ */
+export function TasksIcon({ type = false }: { type?: boolean }) {
+  return (
+    <svg className={type ? 'ty' : 'i'} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8.5 12.5 2.5 2.5 4.5-5.5" />
+    </svg>
+  );
+}
+
+/** Fenster mit Bereich rechts, Pfeil hinein: das Claude-Fenster im Aufgaben-Tab einklappen (Ticket 44). */
+export function PanelCloseIcon() {
+  return (
+    <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M15 3v18" />
+      <path d="m8 9 3 3-3 3" />
+    </svg>
+  );
+}
+
+/** Fenster mit Bereich rechts, Pfeil heraus: das Claude-Fenster im Aufgaben-Tab aufklappen (Ticket 44). */
+export function PanelOpenIcon() {
+  return (
+    <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M15 3v18" />
+      <path d="m10 15-3-3 3-3" />
+    </svg>
+  );
+}

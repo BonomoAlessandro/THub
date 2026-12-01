@@ -49,8 +49,9 @@ export function Tab({
     }
   };
 
+  // Der Aufgaben-Tab heisst fest „Aufgaben“ (Ticket 44).
   const onDoubleClick = (e: MouseEvent) => {
-    if (!renaming && !(e.target as Element).closest('.tab-close')) onStartRename();
+    if (!renaming && !tab.special && !(e.target as Element).closest('.tab-close')) onStartRename();
   };
 
   return (
@@ -60,6 +61,7 @@ export function Tab({
       aria-selected={active}
       data-tab-id={tab.id}
       data-entry-id={tab.id}
+      data-special={tab.special}
       onPointerDown={renaming ? undefined : onPointerDown}
       onMouseDown={onMouseDown}
       onClick={renaming ? undefined : onActivate}
@@ -72,7 +74,7 @@ export function Tab({
       onMouseEnter={(e) => onHover(e.currentTarget)}
       onMouseLeave={() => onHover(null)}
     >
-      <TabIcon kind={tab.kind} status={tab.status} />
+      <TabIcon kind={tab.kind} status={tab.status} special={tab.special} />
       {renaming ? (
         <RenameInput initial={tab.name} onFinish={onFinishRename} />
       ) : (
