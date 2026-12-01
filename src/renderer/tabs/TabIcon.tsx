@@ -1,5 +1,5 @@
-import type { TabKind, TabStatus } from '../../shared/types';
-import { GroupTypeIcon, PauseIcon, SparkIcon, TerminalTypeIcon } from '../icons';
+import type { SpecialTab, TabKind, TabStatus } from '../../shared/types';
+import { GroupTypeIcon, PauseIcon, SparkIcon, TasksIcon, TerminalTypeIcon } from '../icons';
 
 /** Status als Text, für den Tooltip des Tabs (Wortlaut aus dem Prototyp). */
 export const STATUS_TEXT: Record<TabStatus, string> = {
@@ -14,6 +14,8 @@ export const STATUS_TEXT: Record<TabStatus, string> = {
 interface TabIconProps {
   kind: TabKind;
   status: TabStatus;
+  /** Der Aufgaben-Tab (Ticket 44): ruhend der Haken im Kreis wie am Knopf „Aufgaben“. */
+  special?: SpecialTab;
 }
 
 /**
@@ -22,10 +24,10 @@ interface TabIconProps {
  * Ping-Ring (wartet); blauer, atmender Punkt (Prozesse laufen); grüner Punkt (fertig); graues Pause-Symbol.
  * Die Animationen stehen im CSS (`.st[data-s=…]`).
  */
-export function TabIcon({ kind, status }: TabIconProps) {
+export function TabIcon({ kind, status, special }: TabIconProps) {
   return (
     <span className="st" data-s={status} aria-hidden="true">
-      <StatusGlyph kind={kind} status={status} />
+      <StatusGlyph kind={kind} status={status} special={special} />
     </span>
   );
 }
@@ -42,9 +44,10 @@ export function GroupIcon({ status }: { status: TabStatus }) {
   );
 }
 
-function StatusGlyph({ kind, status }: TabIconProps) {
+function StatusGlyph({ kind, status, special }: TabIconProps) {
   switch (status) {
     case 'idle':
+      if (special === 'tasks') return <TasksIcon type />;
       return kind === 'claude' ? <SparkIcon /> : <TerminalTypeIcon />;
     case 'working':
       return <SparkIcon />;

@@ -21,7 +21,9 @@ export type ShortcutAction =
   /** Schriftgrösse aller Terminals zurück auf den Standard. */
   | { type: 'resetFontSize' }
   /** Die Befehlspalette öffnen. */
-  | { type: 'palette' };
+  | { type: 'palette' }
+  /** Zum Aufgaben-Tab, oder er entsteht (Ticket 44). */
+  | { type: 'openTasks' };
 
 /** Die Angaben eines Tastendrucks, die für die Kürzel zählen (Teil von `KeyboardEvent`). */
 export interface KeyInput {
@@ -198,6 +200,14 @@ export const SHORTCUTS: readonly Shortcut[] = [
     label: 'Befehlspalette',
     triggers: [{ by: 'code', code: 'KeyP', ctrl: true, shift: true }],
     action: () => ({ type: 'palette' }),
+  },
+  {
+    id: 'openTasks',
+    group: 'Fenster',
+    label: 'Aufgaben öffnen',
+    // Nach dem erzeugten Buchstaben wie Ctrl+Shift+Z: auf der französischen Tastatur liegt A woanders (Ticket 44).
+    triggers: [{ by: 'letter', letter: 'a' }],
+    action: () => ({ type: 'openTasks' }),
   },
 ];
 

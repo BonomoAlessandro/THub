@@ -4,7 +4,16 @@
 import * as path from 'node:path';
 import { barEntries } from '../../shared/barEntries';
 import { DEFAULT_REMINDER_TIME, isTimeOfDay } from '../../shared/taskDates';
-import { FONT_SIZE, type AccountLimits, type KeepAwakeMode, type Settings, type Theme } from '../../shared/types';
+import {
+  FONT_SIZE,
+  TASKS_CLAUDE_WIDTH,
+  type AccountLimits,
+  type KeepAwakeMode,
+  type Settings,
+  type SpecialTab,
+  type TasksView,
+  type Theme,
+} from '../../shared/types';
 import { rememberDir, samePath } from './folders';
 import { gatherGroups } from './groups';
 import { MAX_OPEN_POINTS } from './openPoints';
@@ -45,6 +54,11 @@ export interface PersistedTab {
    * alle Tabs einzeln.
    */
   groupId?: string;
+  /**
+   * Ein besonderer Tab (Ticket 44): `tasks` ist der Aufgaben-Tab, höchstens einmal und nie in einer Gruppe. Eine ältere
+   * THub kennt das Feld nicht und zeigt einen gewöhnlichen Claude-Tab im Aufgaben-Ordner.
+   */
+  special?: SpecialTab;
 }
 
 /** Eine Gruppe von Tabs (Ticket 36), ohne neue Schema-Version; fehlt die Liste, gibt es keine Gruppen. */
@@ -75,6 +89,25 @@ export interface ClosedTab {
   group?: ClosedTabGroup;
 }
 
+/**
+ * Die gemerkte Claude-Session des Aufgaben-Tabs (Ticket 44). Sie bleibt, wenn Claude im Tab endet und wenn der Tab
+ * schliesst; eine neue Session im Tab ersetzt sie. Ob sie sich fortsetzen lässt, entscheiden dieselben Regeln wie bei
+ * jedem Claude-Tab (`sessionToResume`).
+ */
+export interface TasksClaudeSession {
+  sessionId: string;
+  /** Die Session hatte einen Prompt. */
+  hadPrompt: boolean;
+  /** Claude hat die Session per Hook bestätigt. */
+  confirmed: boolean;
+}
+
+/** Die Ansicht des Aufgaben-Tabs (Ticket 44), wie sie gespeichert wird: dazu seine gemerkte Claude-Session. */
+export interface PersistedTasksView extends TasksView {
+  /** Fehlt, solange im Aufgaben-Tab noch nie eine Claude-Session lief. */
+  claude?: TasksClaudeSession;
+}
+
 export interface WindowState {
   /** Grösse und Position im normalen, nicht maximierten Zustand. */
   bounds: Rect;
@@ -101,11 +134,19 @@ export interface PersistedState {
    * nicht gespeichert.
    */
   usageLimits?: AccountLimits;
+  /**
+   * Die Ansicht des Aufgaben-Tabs und seine gemerkte Claude-Session (Ticket 44), ohne neue Schema-Version; fehlt sie,
+   * gelten die Standardwerte. Eine ältere THub kennt das Feld nicht und lässt es weg.
+   */
+  tasksView: PersistedTasksView;
 }
 
 export const MAX_CLOSED_TABS = 10;
+/** Der feste Name des Aufgaben-Tabs (Ticket 44). */
+export const TASKS_TAB_NAME = 'Aufgaben';
 const THEMES: readonly Theme[] = ['system', 'light', 'dark'];
 const KEEP_AWAKE_MODES: readonly KeepAwakeMode[] = ['system', 'display'];
+const TASKS_GROUP_BY: readonly TasksView['groupBy'][] = ['time', 'list'];
 
 /** Was das Lesen des Zustands von der Umgebung braucht. */
 export interface SchemaContext {
@@ -129,6 +170,7 @@ export function emptyState(): PersistedState {
     activeTabId: null,
     recentDirs: [],
     closedTabs: [],
+    tasksView: normalizeTasksView(undefined),
   };
 }
 
@@ -223,6 +265,7 @@ function normalizeV2(raw: Record<string, unknown>, ctx: SchemaContext): Persiste
     seen.add(tab.id);
     tabs.push(tab);
   }
+  normalizeSpecialTabs(tabs);
   const activeTabId = validActiveTabId(raw.activeTabId, tabs);
   const grouped = normalizeGroups(raw.groups, tabs, activeTabId);
 
@@ -237,6 +280,7 @@ function normalizeV2(raw: Record<string, unknown>, ctx: SchemaContext): Persiste
       .filter(isNonEmptyString)
       .reduceRight<string[]>(rememberDir, []),
     closedTabs: normalizeClosedTabs(raw.closedTabs, seen, ctx),
+    tasksView: normalizeTasksView(raw.tasksView),
   };
   const window = normalizeWindow(raw.window);
   if (window) state.window = window;
@@ -260,7 +304,67 @@ function normalizeTab(raw: unknown, ctx: SchemaContext): PersistedTab | null {
   const openPoints = normalizeOpenPoints(raw.openPoints);
   if (openPoints) tab.openPoints = openPoints;
   if (isNonEmptyString(raw.groupId)) tab.groupId = raw.groupId;
+  if (raw.special === 'tasks') tab.special = 'tasks';
   return tab;
+}
+
+/**
+ * Der Aufgaben-Tab (Ticket 44) höchstens einmal, mit festem Namen und nie in einer Gruppe; ein weiterer mit dem Merkmal
+ * wird ein gewöhnlicher Tab.
+ */
+function normalizeSpecialTabs(tabs: PersistedTab[]): void {
+  let seen = false;
+  for (const tab of tabs) {
+    if (tab.special !== 'tasks') continue;
+    if (seen) {
+      delete tab.special;
+      continue;
+    }
+    seen = true;
+    tab.name = TASKS_TAB_NAME;
+    tab.nameIsManual = true;
+    delete tab.groupId;
+  }
+}
+
+/** Die Ansicht des Aufgaben-Tabs (Ticket 44), feldweise geprüft; Unbrauchbares wird durch den Standardwert ersetzt. */
+export function normalizeTasksView(raw: unknown): PersistedTasksView {
+  const v = isRecord(raw) ? raw : {};
+  const view: PersistedTasksView = {
+    groupBy: TASKS_GROUP_BY.includes(v.groupBy as TasksView['groupBy']) ? (v.groupBy as TasksView['groupBy']) : 'time',
+    filter: isNonEmptyString(v.filter) ? v.filter : null,
+    showDone: v.showDone === true,
+    claudeWidth: isFiniteNumber(v.claudeWidth) ? clampClaudeWidth(v.claudeWidth) : TASKS_CLAUDE_WIDTH.default,
+    claudeCollapsed: v.claudeCollapsed === true,
+  };
+  const claude = normalizeTasksClaude(v.claude);
+  if (claude) view.claude = claude;
+  return view;
+}
+
+/**
+ * Die Ansicht des Aufgaben-Tabs nach einer Änderung aus der Oberfläche (`tasksViewChange`): Nur brauchbare Werte gelten,
+ * alles andere bleibt, wie es ist. Die Breite wird auf `TASKS_CLAUDE_WIDTH` begrenzt.
+ */
+export function applyTasksViewPatch(current: PersistedTasksView, patch: unknown): PersistedTasksView {
+  const next: PersistedTasksView = structuredClone(current);
+  if (!isRecord(patch)) return next;
+  if (TASKS_GROUP_BY.includes(patch.groupBy as TasksView['groupBy'])) next.groupBy = patch.groupBy as TasksView['groupBy'];
+  if (patch.filter === null || isNonEmptyString(patch.filter)) next.filter = patch.filter;
+  if (typeof patch.showDone === 'boolean') next.showDone = patch.showDone;
+  if (isFiniteNumber(patch.claudeWidth)) next.claudeWidth = clampClaudeWidth(patch.claudeWidth);
+  if (typeof patch.claudeCollapsed === 'boolean') next.claudeCollapsed = patch.claudeCollapsed;
+  return next;
+}
+
+/** Der Anteil des Claude-Fensters, zwischen `TASKS_CLAUDE_WIDTH.min` und `.max`. */
+export function clampClaudeWidth(width: number): number {
+  return Math.min(TASKS_CLAUDE_WIDTH.max, Math.max(TASKS_CLAUDE_WIDTH.min, width));
+}
+
+function normalizeTasksClaude(raw: unknown): TasksClaudeSession | null {
+  if (!isRecord(raw) || !isNonEmptyString(raw.sessionId)) return null;
+  return { sessionId: raw.sessionId, hadPrompt: raw.hadPrompt === true, confirmed: raw.confirmed === true };
 }
 
 /**
@@ -337,7 +441,8 @@ function normalizeClosedTabs(raw: unknown, openIds: Set<string>, ctx: SchemaCont
 function normalizeClosedTab(raw: unknown, ctx: SchemaContext): ClosedTab | null {
   if (!isRecord(raw)) return null;
   const tab = normalizeTab(raw.tab, ctx);
-  if (!tab) return null;
+  // Der Aufgaben-Tab kommt nie in „Zuletzt geschlossen“ (Ticket 44); Knopf und Kürzel öffnen ihn wieder.
+  if (!tab || tab.special !== undefined) return null;
   // Seine Gruppe merkt sich ein geschlossener Tab in `group`, nicht am Tab.
   delete tab.groupId;
   const entry: ClosedTab = {

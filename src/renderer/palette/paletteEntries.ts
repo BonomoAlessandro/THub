@@ -6,6 +6,7 @@ import type {
   GroupSnapshot,
   KeepAwakeMode,
   RecentDir,
+  SpecialTab,
   TabKind,
   TabSnapshot,
   TabStatus,
@@ -18,6 +19,7 @@ import {
   dissolveGroup,
   keepAwake,
   newTab,
+  openTasks,
   pickDefaultFolder,
   pickFolderForNewTab,
   removeFromGroup,
@@ -50,7 +52,8 @@ export type PaletteIcon =
   | 'monitor'
   | 'copy'
   | 'folderOutput'
-  | 'ungroup';
+  | 'ungroup'
+  | 'tasks';
 
 export interface PaletteItem {
   /** Eindeutig in der Palette. */
@@ -58,8 +61,8 @@ export interface PaletteItem {
   label: string;
   /** Kleiner daneben, z.B. der Ordner eines Tabs; die Suche findet ihn auch. */
   detail?: string;
-  /** Ein Tab: Art und Status für das Symbol wie in der Tab-Leiste. */
-  tab?: { kind: TabKind; status: TabStatus };
+  /** Ein Tab: Art und Status für das Symbol wie in der Tab-Leiste, beim Aufgaben-Tab dazu `special` (Ticket 44). */
+  tab?: { kind: TabKind; status: TabStatus; special?: SpecialTab };
   /** Symbol eines Befehls. */
   icon?: PaletteIcon;
   /** Tastenkürzel desselben Befehls, als Hinweis rechts; aus der Tabelle der Tastenkürzel. */
@@ -91,7 +94,8 @@ export interface PaletteContext {
 /**
  * Tabs und Befehle, wie im Prototyp. Was einen aktiven Tab bzw. einen zweiten Tab braucht, fehlt ohne ihn. Tabs in einer
  * Gruppe heissen „Gruppenname › Tabname“, so trifft die Suche auch den Namen der Gruppe; die Befehle zu Gruppen
- * (Ticket 36) erscheinen nur, wo sie zum aktiven Tab passen.
+ * (Ticket 36) erscheinen nur, wo sie zum aktiven Tab passen. Den Aufgaben-Tab (Ticket 44) kann man weder umbenennen noch
+ * in eine Gruppe nehmen; bei ihm fehlen diese Befehle.
  */
 export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
   const active = ctx.activeTabId;
@@ -99,10 +103,12 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
   const activeGroup = activeTab?.groupId === undefined ? undefined : ctx.groups.find((g) => g.id === activeTab.groupId);
   // In einer Gruppe schliesst „Andere Tabs schliessen“ nur die anderen Tabs dieser Gruppe.
   const others = activeGroup ? activeGroup.tabIds.length - 1 : ctx.tabs.length - 1;
+  const fixed = activeTab?.special !== undefined;
   const commands: (PaletteItem | false)[] = [
     { id: 'newTab', icon: 'plus', label: 'Neues Terminal', hint: shortcutHint('newTab'), run: newTab },
     { id: 'newTabIn', icon: 'folder', label: 'Neues Terminal in …', opens: 'folders' },
-    active !== null && {
+    active !== null &&
+      !fixed && {
       id: 'rename',
       icon: 'pencil',
       label: 'Tab umbenennen',
@@ -125,7 +131,8 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
       },
     // Wie im Rechtsklick-Menü am Tab bzw. am Gruppen-Tab.
     activeTab !== undefined &&
-      activeGroup === undefined && {
+      activeGroup === undefined &&
+      !fixed && {
         id: 'createGroup',
         icon: 'folderPlus',
         label: 'Neue Gruppe',
@@ -150,6 +157,7 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
       label: 'Gruppe auflösen',
       run: () => dissolveGroup(activeGroup.id),
     },
+    { id: 'openTasks', icon: 'tasks', label: 'Aufgaben öffnen', hint: shortcutHint('openTasks'), run: openTasks },
     {
       id: 'closed',
       icon: 'history',
@@ -190,7 +198,7 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
         id: `tab:${tab.id}`,
         label: tabLabel(tab, ctx.groups),
         detail: tab.cwd,
-        tab: { kind: tab.kind, status: tab.status },
+        tab: tab.special ? { kind: tab.kind, status: tab.status, special: tab.special } : { kind: tab.kind, status: tab.status },
         run: () => showTab(tab.id, active),
       })),
     },

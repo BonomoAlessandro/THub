@@ -293,6 +293,13 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
     case 'stepFontSize':
       ws.stepFontSize(command.step);
       return;
+    case 'openTasks':
+      ws.openTasks();
+      return;
+    case 'tasksViewChange':
+      // Der Kern übernimmt nur brauchbare Felder.
+      ws.tasksViewChange(command.patch);
+      return;
   }
 }
 

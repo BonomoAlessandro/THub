@@ -6,6 +6,8 @@ import type {
   Settings,
   ShellOption,
   TabSnapshot,
+  TasksSnapshot,
+  TasksView,
   ToastSnapshot,
   UsageSnapshot,
 } from '../shared/types';
@@ -31,6 +33,8 @@ export interface WorkspaceView {
   toasts: ToastSnapshot[];
   /** Modell, Kosten und Limits für den Verbrauchsbalken (Ticket 38). */
   usage: UsageSnapshot;
+  /** Listen, Aufgaben und die Ansicht des Aufgaben-Tabs (Ticket 44). */
+  tasks: TasksSnapshot;
 }
 
 /** Eine offene Rückfrage des Kerns vor dem Schliessen: diese Tabs schliessen, in `busy` läuft noch etwas. */
@@ -52,6 +56,11 @@ export function useWorkspace(onGroupCreated: (groupId: string) => void): {
   renameTab(tabId: string, name: string): void;
   /** Benennt eine Gruppe um und zeigt den neuen Namen sofort; der Kern bestätigt mit dem nächsten Ereignis. */
   renameGroup(groupId: string, name: string): void;
+  /**
+   * Ändert die Ansicht des Aufgaben-Tabs (Ticket 44) und zeigt sie sofort, etwa die Breite nach dem Ziehen der
+   * Trennlinie; der Kern bestätigt mit dem nächsten Ereignis `tasks`.
+   */
+  changeTasksView(patch: Partial<TasksView>): void;
   /** Die offene Rückfrage vor dem Schliessen; eine neue ersetzt sie. */
   closeQuestion: CloseQuestion | null;
   /** Antwort auf die Rückfrage: Bestätigt schliesst der Kern ihre Tabs, sonst bleiben alle offen. */
@@ -98,6 +107,9 @@ export function useWorkspace(onGroupCreated: (groupId: string) => void): {
           return;
         case 'usage':
           setView((current) => current && { ...current, usage: event.usage });
+          return;
+        case 'tasks':
+          setView((current) => current && { ...current, tasks: event.tasks });
           return;
         case 'settings':
           setView(
@@ -146,6 +158,7 @@ export function useWorkspace(onGroupCreated: (groupId: string) => void): {
         homeDir: snapshot.homeDir,
         toasts: snapshot.toasts,
         usage: snapshot.usage,
+        tasks: snapshot.tasks,
       });
     });
 
@@ -198,10 +211,15 @@ export function useWorkspace(onGroupCreated: (groupId: string) => void): {
     if (trimmed) api.send({ type: 'renameGroup', groupId, name: trimmed });
   }, []);
 
+  const changeTasksView = useCallback((patch: Partial<TasksView>) => {
+    setView((current) => current && { ...current, tasks: { ...current.tasks, view: { ...current.tasks.view, ...patch } } });
+    api.send({ type: 'tasksViewChange', patch });
+  }, []);
+
   const answerCloseQuestion = useCallback((question: CloseQuestion, confirmed: boolean) => {
     setCloseQuestion((current) => (current === question ? null : current));
     if (confirmed) api.send({ type: 'closeTabs', tabIds: question.tabIds });
   }, []);
 
-  return { view, renameTab, renameGroup, closeQuestion, answerCloseQuestion };
+  return { view, renameTab, renameGroup, changeTasksView, closeQuestion, answerCloseQuestion };
 }

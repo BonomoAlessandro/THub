@@ -61,6 +61,9 @@ export function runShortcut(action: ShortcutAction, ui: UiActions): void {
     case 'palette':
       ui.openPalette();
       return;
+    case 'openTasks':
+      openTasks();
+      return;
   }
 }
 
@@ -80,6 +83,14 @@ export function takesSharedKey(
   if (!terminal) return false;
   const shellId = runningShellId(tab, workspace.shells, workspace.defaultShellId);
   return terminal.clipboardKey(action.type, shellId) !== 'program';
+}
+
+/**
+ * „Aufgaben öffnen“ (Knopf in der Titelleiste, Ctrl+Shift+A, Befehlspalette; Ticket 44): zum Aufgaben-Tab, oder der Kern
+ * legt ihn am Ende der Leiste an.
+ */
+export function openTasks(): void {
+  api.send({ type: 'openTasks' });
 }
 
 /** Neues Terminal im Standardordner mit der Standard-Shell (`+`, Ctrl+Shift+T). */

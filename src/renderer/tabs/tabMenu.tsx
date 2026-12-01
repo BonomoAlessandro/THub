@@ -24,21 +24,28 @@ const api = window.thub;
  * Gruppen (Ticket 36): „Neue Gruppe“ bei einem einzelnen Tab, „In Gruppe „…““ für jede andere Gruppe (flach, das Menü
  * kennt keine Untermenüs) und „Aus Gruppe nehmen“ bei einem Tab in einer Gruppe. Dasselbe Menü öffnet ein Rechtsklick
  * auf einen Tab in der Liste einer Gruppe.
+ * Der Aufgaben-Tab (Ticket 44) heisst fest „Aufgaben“, kommt in keine Gruppe und gibt es nur einmal: Bei ihm fehlen
+ * Umbenennen, Duplizieren und die Einträge zu Gruppen.
  * @param groups alle Gruppen, in der Reihenfolge der Leiste
  * @param onRename startet das Umbenennen des Tabs, wie Doppelklick oder F2
  */
 export function tabMenuEntries(tab: TabSnapshot, groups: readonly GroupSnapshot[], onRename: () => void): MenuEntry[] {
+  const own: MenuEntry[] = tab.special
+    ? []
+    : [
+        { kind: 'item', label: 'Umbenennen', icon: <PencilIcon />, kbd: shortcutHint('renameTab'), run: onRename },
+        {
+          kind: 'item',
+          label: 'Duplizieren',
+          icon: <DuplicateIcon />,
+          run: () => api.send({ type: 'duplicateTab', tabId: tab.id }),
+        },
+        { kind: 'separator' },
+        ...groupEntries(tab, groups),
+        { kind: 'separator' },
+      ];
   return [
-    { kind: 'item', label: 'Umbenennen', icon: <PencilIcon />, kbd: shortcutHint('renameTab'), run: onRename },
-    {
-      kind: 'item',
-      label: 'Duplizieren',
-      icon: <DuplicateIcon />,
-      run: () => api.send({ type: 'duplicateTab', tabId: tab.id }),
-    },
-    { kind: 'separator' },
-    ...groupEntries(tab, groups),
-    { kind: 'separator' },
+    ...own,
     {
       kind: 'item',
       label: 'Ordner im Explorer öffnen',

@@ -17,6 +17,7 @@ import {
   PlusIcon,
   SearchIcon,
   SlidersIcon,
+  TasksIcon,
   UngroupIcon,
 } from '../icons';
 import { usePopupOpen } from '../popup/popups';
@@ -51,6 +52,7 @@ const ICONS: Record<PaletteIcon, ReactNode> = {
   copy: <CopyIcon />,
   folderOutput: <FolderOutputIcon />,
   ungroup: <UngroupIcon />,
+  tasks: <TasksIcon />,
 };
 
 /** Überschrift über dem Suchfeld in einer Unterliste. */
@@ -249,7 +251,11 @@ export function Palette({ context, onClose }: PaletteProps) {
                     onClick={() => choose(item)}
                   >
                     <span className="mi-ic">
-                      {item.tab ? <TabIcon kind={item.tab.kind} status={item.tab.status} /> : item.icon && ICONS[item.icon]}
+                      {item.tab ? (
+                        <TabIcon kind={item.tab.kind} status={item.tab.status} special={item.tab.special} />
+                      ) : (
+                        item.icon && ICONS[item.icon]
+                      )}
                     </span>
                     <span className="pal-main">
                       {item.label}
