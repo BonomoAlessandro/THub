@@ -211,6 +211,12 @@ Regeln, in dieser Reihenfolge:
 3. **„Allgemein“** ist eine gewöhnliche Liste, deren `folder` der Aufgaben-Ordner ist. Sie entsteht beim ersten Bedarf und nach dem Löschen wieder neu. Gibt es dann schon eine freie Liste „Allgemein“ (etwa aus „Für Allgemein: …“), bekommt sie den Ordner, wie bei Projekt-Listen.
 4. Beim Umbenennen von Hand ist ein Name, den eine andere Liste schon trägt, nicht erlaubt (Story 82). Ähnliche Namen sind von Hand erlaubt.
 
+- **Umsetzung (Ticket 43):**
+  - **Projektordner** ist eine reine Regel (`projectFolder.ts`) mit dem System-Port (`hasDotGit`). Der Workspace-Kern bestimmt ihn bei jedem Aufruf eines Werkzeugs aus dem Tab in `X-THub-Tab`. Gespeichert wird er in Windows-Schreibweise ohne abschliessenden Trenner, so wie der Tab ihn meldet.
+  - **Ähnlich:** Die Grenze 1 oder 2 richtet sich nach dem kürzeren der beiden Namen; Abstand 2 gilt also nur, wenn beide länger als 5 Zeichen sind („Garten“ und „Karte“ sind nicht ähnlich). Die Ablehnung nennt alle ähnlichen Listen. `neueListe: true` überspringt nur diese Prüfung; ein gleicher Name bleibt dieselbe Liste. Projekt-Listen und „Allgemein“ (Regeln 2 und 3) werden nie wegen eines ähnlichen Namens abgelehnt.
+  - **„Allgemein“** folgt derselben Regel wie eine Projekt-Liste mit dem Aufgaben-Ordner. Trägt eine Projekt-Liste schon den Namen „Allgemein“ (ein Projektordner dieses Namens), heisst die neue „Allgemein (THub)“. Ist auch „<Name> (<übergeordneter Ordner>)“ schon vergeben, kommt eine Nummer dazu („web (kunde-b) 2“).
+  - **Auflisten im Projekt:** Die Liste des Projekts ist die mit diesem `folder`. Eine freie Liste mit dem Namen des Projektordners zählt erst, wenn sie beim nächsten Erfassen den Ordner bekommen hat. Die Antwort nennt die Liste mit „(Projekt dieses Tabs)“ und endet mit „Die Aufgaben aller Listen zeigt aufgaben_auflisten mit alle: true.“; ohne Liste beginnt sie mit „Das Projekt dieses Tabs (<Ordner>) hat noch keine Liste; deshalb folgen die Aufgaben aller Listen.“
+
 ### Claude-Werkzeuge über die lokale Schnittstelle
 
 - **Weg:** Die bestehende lokale Schnittstelle bekommt einen MCP-Endpunkt `POST /mcp` (Streamable HTTP, zustandslos, Antworten als JSON, kein SSE). Er beherrscht `initialize`, `notifications/initialized`, `ping`, `tools/list` und `tools/call`. Benachrichtigungen (Nachrichten ohne `id`, auch unbekannte wie `notifications/cancelled`) beantwortet er mit 202 ohne Inhalt, Anfragen mit einer unbekannten Methode mit dem JSON-RPC-Fehler `-32601`, `GET` mit 405. Ohne gültiges `X-THub-Token` gibt es wie überall 403. Den Tab kennt er aus `X-THub-Tab`.
@@ -264,7 +270,7 @@ Regeln, in dieser Reihenfolge:
   - **Kennungen** sind kurz und fortlaufend („t1“, „l1“), damit Claude sie leicht nennt.
   - **Antworten** stehen Feld für Feld in Zeilen: „Erfasst: Installer testen“, „Kennung: t1“, „Liste: Allgemein (neue Liste)“, „Termin: Do 03.12.2026 09:00“ bzw. „keiner“, „Frist: …“ bzw. „keine“, gegebenenfalls „Notiz: …“. Beim Auflisten steht pro Aufgabe eine Zeile „- t1 · Titel · Liste … · Termin … · Frist …“ unter der Überschrift ihrer Gruppe.
   - **`bis`** gilt nur für die offenen Aufgaben; die Gruppe „Erledigt“ zeigt alle erledigten.
-  - **Ähnliche Namen und `neueListe`** kommen mit Ticket 43; bis dahin gibt es den Parameter nicht, und die Anleitung erwähnt die Rückfrage dazu nicht.
+  - **Ähnliche Namen und `neueListe`** kamen mit Ticket 43 (siehe „Listen-Zuordnung“). Die Ablehnung lautet etwa: „Es gibt schon die Liste „Admin“. Meinst du diese? Noch ist nichts gespeichert. Frag den Nutzer; meint er „Admin“, rufe erneut mit liste „Admin“ auf, für eine neue Liste „Admn“ erneut mit neueListe: true.“ Die Anleitung sagt Claude, dass es nachfragt und `neueListe` nie von sich aus setzt.
   - Der **Fehler-Hinweis** zur unlesbaren Datei heisst „Aufgaben nicht lesbar“, darunter „Die Aufgaben konnten nicht gelesen werden; die Datei liegt unter …“ und „THub hat mit leeren Aufgaben begonnen.“
 
 ### Erinnerungen

@@ -143,7 +143,8 @@ describe('Aufgaben-Werkzeuge (Ticket 42): Listen', () => {
   it('Farben: Eine neue Liste bekommt die am wenigsten benutzte Farbe, bei Gleichstand die erste', async () => {
     const { h, mcp } = await setup();
 
-    for (const name of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']) {
+    // Namen, die einander nicht ähneln (Ticket 43); sonst lehnte das Werkzeug ab.
+    for (const name of ['Post', 'Admin', 'Garten', 'Steuern', 'Velo', 'Ferien', 'Kunde', 'Auto', 'Haus', 'Musik']) {
       ok(await mcp.callTool('aufgabe_erfassen', { titel: `Für ${name}`, liste: name }));
     }
 

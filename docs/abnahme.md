@@ -302,6 +302,15 @@ Mit echtem Claude Code in der installierten THub, nach einem neuen Start von Cla
 - [ ] **[Claude]** „Lösch die Aufgabe …“: Claude verweist auf die Übersicht. (T42)
 - [ ] **[Claude]** „Was steht an?“, „Das Zertifikat ist erledigt“, „Schieb den Installer-Test auf Freitag“ tun, was sie sagen. (T42)
 
+## Projekt-Listen (Ticket 43)
+
+Mit echtem Claude Code in der installierten THub, nach einem neuen Start von Claude im Tab. Bereithalten: ein Git-Repository mit einem Unterordner. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#wie-eine-aufgabe-ihre-liste-findet).
+
+- [ ] **[Claude]** Eine Aufgabe aus einem Projekt-Tab landet in der Liste des Projekts (Name des Repository-Ordners), auch aus einem Unterordner: Claude im Unterordner starten und eine Aufgabe ohne Liste erfassen; Claude bestätigt dieselbe Liste. (T43)
+- [ ] **[Claude]** Eine Aufgabe aus einem Tab im Benutzerordner landet in „Allgemein“. (T43)
+- [ ] **[Claude]** Ein Tippfehler im Listennamen („Für Admn: …“, wenn es „Admin“ schon gibt) führt zu einer Rückfrage von Claude statt zu einer neuen Liste. Nach „ja, Admin“ landet die Aufgabe in „Admin“; nach „nein, neue Liste“ entsteht „Admn“. (T43)
+- [ ] **[Claude]** „Was steht an?“ in einem Projekt-Tab nennt zuerst die Aufgaben des Projekts, „alle“ dann alle. (T43)
+
 ## Gruppen-Tab zeigt den gewählten Tab (Ticket 40)
 
 Eine Gruppe aus zwei Claude-Tabs legst du an wie bei Ticket 36. Wie Symbol und Punkt am Pfeil sich verhalten, steht im [Handbuch](handbuch.md#gruppen).
