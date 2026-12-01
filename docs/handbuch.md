@@ -292,6 +292,37 @@ Die Tabelle entspricht `SHORTCUTS` in [src/renderer/shortcuts.ts](../src/rendere
 - Solange ein Menü, ein Dialog oder die Befehlspalette offen ist oder ein Tab umbenannt wird, ruhen die Kürzel.
 - Mit der Maus: Doppelklick auf einen Tab benennt ihn um, die mittlere Maustaste schliesst ihn, Rechtsklick öffnet sein Menü; Rechtsklick ins Terminal kopiert bzw. fügt ein, `Ctrl` + Klick auf einen Link öffnet ihn im Browser. Hat das Programm im Terminal die Maus eingeschaltet (Claude im Vollbild), gehören ihm Rechtsklick und `Ctrl` + Klick; mit zusätzlich `Shift` handelt THub.
 
+## Aufgaben
+
+THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den Installer testen“, „Für die Post sollte ich noch das Formular ausfüllen“. Du erfasst sie in normaler Sprache in jeder Claude-Session in THub, ohne etwas einzurichten. Die Aufgaben liegen nur auf diesem Rechner im Datenordner von THub. Eine Übersicht in THub selbst kommt noch; bis dahin fragst du Claude.
+
+### Erfassen und abfragen über Claude
+
+- **Erfassen:** Formuliere etwas als künftige Aufgabe für dich, etwa „Bis Freitag muss ich noch das Zertifikat erneuern“, „Ich sollte noch die Doku lesen“ oder „Merk dir, dass ich morgen den Installer teste“. Claude legt die Aufgabe an und bestätigt sie in einer Zeile mit Liste und genauem Datum samt Wochentag, etwa „Erfasst in Allgemein: Zertifikat erneuern, Frist Fr 04.12.2026“. So siehst du ein falsch verstandenes Datum sofort.
+- **Keine Aufgabe** entsteht bei Arbeitsaufträgen an Claude („Pass die Tests an“) und nie von Claude aus, etwa aus Kommentaren im Code. Ist unklar, ob du eine Aufgabe für dich oder einen Auftrag an Claude meinst (mitten in der Arbeit „Bis Montag muss ich noch die Tests anpassen“), fragt Claude kurz nach.
+- **Termin und Frist:** Der Termin sagt, wann du an die Aufgabe denken willst („Erinnere mich am Donnerstag an …“), die Frist, bis wann sie erledigt sein muss („Bis Freitag muss ich …“). Beides ist freiwillig und geht mit oder ohne Uhrzeit. Relative Angaben wie „morgen“, „nächsten Freitag“, „in 2 Stunden“ oder „Ende Monat“ rechnet Claude selbst um; die aktuelle Zeit nennt THub ihm bei jeder Antwort.
+- **Notiz:** Eine Aufgabe kann einen Text mitbekommen, etwa „Frist laut Mail vom Kunden, Formular liegt im Download-Ordner“.
+- **Listen:** Ohne Angabe kommt eine Aufgabe in die Liste „Allgemein“. Nennst du eine Liste („Für die Post: …“, „für thub: …“), kommt sie dorthin; gibt es die Liste noch nicht, entsteht sie. Gross- und Kleinschreibung zählen nicht: „Für die post“ landet in „Post“. Jede Liste bekommt automatisch eine eigene Farbe für die spätere Übersicht. Dass eine Aufgabe aus einem Projekt-Tab von selbst in die Liste des Projekts kommt, folgt noch.
+- **Abfragen:** „Was steht an?“ zeigt die offenen Aufgaben, gruppiert in Überfällig, Heute, Morgen, Diese Woche, Später und Ohne Termin; „Was steht diese Woche an?“ nur die bis Sonntag. Überfällig ist eine Aufgabe, deren Frist vorbei ist: mit Uhrzeit ab dieser Minute, ohne Uhrzeit ab dem Tag danach. Eingeordnet wird nach dem früheren von Termin und Frist; eine Frist heute steht also unter „Heute“, auch wenn der Termin erst morgen ist. Termine und Fristen ohne Uhrzeit zählen dabei um 09:00. Auf Wunsch nennt Claude auch die erledigten.
+- **Ändern und abhaken:** „Schieb den Installer-Test auf Freitag“, „Die Frist für das Formular fällt weg“, „Das Zertifikat ist erledigt“ und „Das Zertifikat ist doch noch offen“ tun, was sie sagen. Erledigte Aufgaben bleiben gespeichert.
+- **Löschen kann Claude nicht,** damit durch ein Missverständnis nichts verloren geht. Bittest du darum, verweist Claude auf die Übersicht in THub.
+
+### Wo die Werkzeuge gelten
+
+- **Nur in Claude-Sessions in THub:** Der [Starter](#wie-thub-claude-erkennt) gibt Claude bei jedem Start und Fortsetzen die Datei `claude-mcp.json` mit (`--mcp-config`). Sie nennt den MCP-Server `thub` auf der lokalen Schnittstelle von THub mit fünf Werkzeugen. Claude in einem anderen Terminal, ohne Starter (etwa bei einer blockierenden Gruppenrichtlinie, mit vollem Pfad oder per `npx`) und in WSL hat die Werkzeuge nicht. Eine Session, die schon vor dem Update lief, bekommt sie erst nach einem neuen Start oder Fortsetzen. `/mcp` in Claude zeigt „thub · 5 tools“.
+- **Ohne Rückfrage:** Die Hook-Datei gibt die Werkzeuge frei (`permissions.allow: ["mcp__thub"]`), auch im Modus mit Rückfragen. Startest du Claude mit einem eigenen `--settings`, fehlt diese Freigabe, und Claude fragt vor jedem Aufruf um Erlaubnis; die Werkzeuge funktionieren trotzdem.
+- **Eigener Server `thub`:** Nennt ein eigenes `--mcp-config` einen Server namens `thub`, ersetzt er den von THub, weil Claude bei gleichem Namen die spätere Angabe nimmt und der Starter seine vorne ergänzt.
+- **Verwaltete Einstellungen** deiner Firma können die Werkzeuge sperren oder die Freigabe aufheben:
+  - Liegt `C:\Program Files\ClaudeCode\managed-mcp.json` vor, gibt THub Claude keine MCP-Konfiguration mit, weil Claude sonst gar nicht startet. Es gibt dann keine Werkzeuge.
+  - Eine Liste erlaubter MCP-Server (`allowedMcpServers`) ohne passenden Eintrag oder ein Eintrag in `deniedMcpServers` sperrt den Server still, ohne Hinweis. Ein passender Eintrag wäre etwa `"serverUrl": "http://127.0.0.1:*/*"`.
+  - Mit `allowManagedPermissionRulesOnly` gilt die Freigabe aus der Hook-Datei nicht; Claude fragt vor jedem Aufruf.
+
+### Wo die Aufgaben liegen
+
+- In `aufgaben.json` im Datenordner von THub, getrennt vom Zustand der Tabs. Was Claude bestätigt hat, ist schon gespeichert, auch wenn THub danach abstürzt oder hart beendet wird.
+- Ist die Datei beim Start unlesbar, legt THub sie als `aufgaben.json.corrupt-<Zeit>` beiseite, beginnt mit leeren Aufgaben und zeigt unten rechts einen rot markierten Hinweis „Aufgaben nicht lesbar“ mit dem Pfad. So lassen sich die Aufgaben notfalls retten. Der Hinweis gehört zu keinem Tab, erscheint auch, wenn „Hinweise im Fenster“ aus ist, und bleibt stehen, bis du ihn anklickst oder mit `×` schliesst.
+- Der Ordner `aufgaben` im Datenordner ist der Ordner der Liste „Allgemein“.
+
 ## Claude Code in THub
 
 Claude startest du wie gewohnt mit `claude`, ohne Knopf und ohne Einrichtung. THub erkennt den Start, zeigt den Status am Tab und setzt die Session nach einem Neustart fort.
@@ -304,12 +335,12 @@ Der Starter
 
 1. **findet das echte `claude`** im PATH, ohne den eigenen Ordner: pro Ordner `claude.exe` vor `claude.cmd`, nie `claude.ps1`. Findet er keines, schreibt er „claude wurde nicht gefunden“ und endet mit Exit-Code 1.
 2. **reicht Hilfsaufrufe unverändert durch,** ohne THub zu fragen: Unterbefehle (etwa `claude mcp list`, `claude update`), `-p`/`--print`, `-v`/`--version`, `-h`/`--help`, `--bg`/`--background`, `--desktop` und `--cloud`. Sie machen den Tab nicht zum Claude-Tab.
-3. **fragt sonst THub** über die [lokale Schnittstelle](entwicklung.md#lokale-schnittstelle-und-hooks) (ohne Proxy, etwa 1 Sekunde Zeitlimit) und ergänzt `--settings <Hook-Datei>`; bei einer neuen Session dazu `--session-id <Kennung von THub>` und `-n <Tab-Name>`, damit die Session in Claudes `/resume`-Liste wie der Tab heisst. Eigene Angaben gelten: Mit `-n` kommt kein zweites `-n`, mit `--resume`, `--continue` oder `--session-id` keine neue Kennung, mit eigenem `--settings` kein zweites (dann laufen keine THub-Hooks).
+3. **fragt sonst THub** über die [lokale Schnittstelle](entwicklung.md#lokale-schnittstelle-und-hooks) (ohne Proxy, etwa 1 Sekunde Zeitlimit) und ergänzt `--mcp-config=<MCP-Konfiguration>` für die [Aufgaben](#aufgaben) und `--settings <Hook-Datei>`; bei einer neuen Session dazu `--session-id <Kennung von THub>` und `-n <Tab-Name>`, damit die Session in Claudes `/resume`-Liste wie der Tab heisst. Eigene Angaben gelten: Mit `-n` kommt kein zweites `-n`, mit `--resume`, `--continue` oder `--session-id` keine neue Kennung, mit eigenem `--settings` kein zweites (dann laufen keine THub-Hooks). `--mcp-config` kommt immer dazu, auch neben einem eigenen; mit `=`, damit Claude einen Prompt dahinter (`claude "Was steht an?"`) als Prompt liest.
 4. **meldet** die Prozess-ID von Claude und am Ende Kennung und Exit-Code, auch nach `Ctrl+C`.
 
 Ist THub nicht erreichbar, startet `claude` unverändert. In cmd fragt `Ctrl+C` nicht „Batchvorgang abbrechen?“, weil das Makro `powershell.exe` direkt aufruft.
 
-**`~/.claude/settings.json` bleibt unberührt.** Die Hooks stehen in einer eigenen Datei `claude-hooks.json` im Datenordner von THub, die THub bei jedem Start neu schreibt und die der Starter mit `--settings` mitgibt. Claude führt sie zusätzlich zu deinen eigenen Hooks aus, und nur in Sessions, die in einem THub-Tab gestartet wurden. Sessions ausserhalb von THub merken davon nichts.
+**`~/.claude/settings.json` bleibt unberührt.** Die Hooks stehen in einer eigenen Datei `claude-hooks.json` im Datenordner von THub, die THub bei jedem Start neu schreibt und die der Starter mit `--settings` mitgibt. Ebenso liegt der MCP-Server für die Aufgaben in einer eigenen Datei `claude-mcp.json` daneben; Adresse und Tab setzt Claude aus der Umgebung des Terminals ein, das Token steht nicht darin. Claude führt sie zusätzlich zu deinen eigenen Hooks aus, und nur in Sessions, die in einem THub-Tab gestartet wurden. Sessions ausserhalb von THub merken davon nichts.
 
 **Claude zeigt in THub keine eigene Statuszeile.** Die Hook-Datei setzt dafür eine eigene Statuszeile, die ihre Angaben an THub weitergibt und nichts anzeigt; THub zeigt Modell, Verbrauch und Kosten stattdessen im [Verbrauchsbalken](#verbrauchsbalken) unter dem Terminal. So steht nichts doppelt, und das Terminal hat die Zeilen deiner Statuszeile mehr. Ausserhalb von THub zeigt Claude deine Statuszeile wie bisher. Ist der Balken in den Einstellungen aus, setzt THub keine Statuszeile, und Claude zeigt nach dem nächsten Start wieder deine (siehe [Verbrauch und Statuszeile](#verbrauch-und-statuszeile)).
 
@@ -374,7 +405,7 @@ THub funktioniert als normales Terminal-Fenster, ohne Fehlermeldung beim Start. 
 
 ### Hooks gesperrt, Proxy
 
-- Ist `"disableAllHooks": true` gesetzt oder gibst du ein eigenes `--settings` an, laufen keine THub-Hooks: Der Status fehlt, das Fortsetzen funktioniert über das Sicherheitsnetz trotzdem. Ob von Administratoren verwaltete Einstellungen mit `allowManagedHooksOnly` auch Hooks aus `--settings` sperren, ist nicht dokumentiert; das Sicherheitsnetz deckt das Fortsetzen ab.
+- Ist `"disableAllHooks": true` gesetzt oder gibst du ein eigenes `--settings` an, laufen keine THub-Hooks: Der Status fehlt, das Fortsetzen funktioniert über das Sicherheitsnetz trotzdem. Mit eigenem `--settings` fragt Claude ausserdem vor jedem Aufgaben-Werkzeug um Erlaubnis. Ob von Administratoren verwaltete Einstellungen mit `allowManagedHooksOnly` auch Hooks aus `--settings` sperren, ist nicht dokumentiert; das Sicherheitsnetz deckt das Fortsetzen ab.
 - `NO_PROXY` wird in jedem Terminal um `127.0.0.1,localhost` ergänzt, damit Claudes HTTP-Hooks nicht über einen Firmen-Proxy laufen; Starter und `curl.exe` fragen THub ohnehin ohne Proxy.
 
 ## Bekannte Grenzen und bewusst weggelassen

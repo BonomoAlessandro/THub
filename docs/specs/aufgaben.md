@@ -260,6 +260,13 @@ Regeln, in dieser Reihenfolge:
   - Claude lädt die Werkzeuge verzögert, bei Haiku und beim Standardmodell (Opus). Das Modell kennt aber ihre Namen und holte bei „Merk dir, dass ich morgen …“ das Schema gezielt über die Werkzeugsuche. Deshalb nennt die Anweisung die Namen; das ist die einzige Rückfallebene, die greift.
   - Neu dazu kamen `server/discover` (siehe „Weg“) und die verwaltete `managed-mcp.json` (siehe „MCP-Konfiguration“).
 
+- **Umsetzung (Ticket 42):**
+  - **Kennungen** sind kurz und fortlaufend („t1“, „l1“), damit Claude sie leicht nennt.
+  - **Antworten** stehen Feld für Feld in Zeilen: „Erfasst: Installer testen“, „Kennung: t1“, „Liste: Allgemein (neue Liste)“, „Termin: Do 03.12.2026 09:00“ bzw. „keiner“, „Frist: …“ bzw. „keine“, gegebenenfalls „Notiz: …“. Beim Auflisten steht pro Aufgabe eine Zeile „- t1 · Titel · Liste … · Termin … · Frist …“ unter der Überschrift ihrer Gruppe.
+  - **`bis`** gilt nur für die offenen Aufgaben; die Gruppe „Erledigt“ zeigt alle erledigten.
+  - **Ähnliche Namen und `neueListe`** kommen mit Ticket 43; bis dahin gibt es den Parameter nicht, und die Anleitung erwähnt die Rückfrage dazu nicht.
+  - Der **Fehler-Hinweis** zur unlesbaren Datei heisst „Aufgaben nicht lesbar“, darunter „Die Aufgaben konnten nicht gelesen werden; die Datei liegt unter …“ und „THub hat mit leeren Aufgaben begonnen.“
+
 ### Erinnerungen
 
 - **Zeitpunkt** eines Werts: mit Uhrzeit genau diese; ohne Uhrzeit `reminderTime` (Standard 09:00) an diesem Tag.

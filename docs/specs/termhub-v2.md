@@ -257,8 +257,9 @@ Der Starter arbeitet in diesen Schritten:
      - **mit Kennung:** `--resume <Kennung>` / `-r <Kennung>` oder `--session-id <Kennung>`; ein eigenes `--session-id` bestimmt die Kennung, auch zusammen mit `--resume` und `--fork-session`;
      - **ohne Kennung:** `--continue`/`-c`, `--resume` ohne Wert (Claudes Auswahlliste), `--from-pr`, `--teleport` sowie `--fork-session` zusammen mit `--resume` ohne eigenes `--session-id` (die neue Session bekommt eine eigene Kennung).
      - `--remote-control` ändert den Fall nicht.
-3. **Startparameter holen:** Anfrage an THub mit Tab-Kennung, Fall, angegebener Kennung und aktuellem Ordner, ohne Proxy und mit etwa 1 Sekunde Zeitlimit. Antwort: aktueller Tab-Name, im Fall „neu“ eine neue Session-Kennung, Pfad zur Hook-Datei. Ist THub nicht erreichbar, startet `claude` unverändert.
+3. **Startparameter holen:** Anfrage an THub mit Tab-Kennung, Fall, angegebener Kennung und aktuellem Ordner, ohne Proxy und mit etwa 1 Sekunde Zeitlimit. Antwort: aktueller Tab-Name, im Fall „neu“ eine neue Session-Kennung, Pfad zur Hook-Datei und seit Ticket 42 der Pfad zur MCP-Konfiguration der Aufgaben (fehlt neben einer verwalteten `managed-mcp.json`). Ist THub nicht erreichbar, startet `claude` unverändert.
 4. **Optionen ergänzen:**
+   - `--mcp-config=<MCP-Konfiguration>` (Ticket 42, Spezifikation [„Aufgaben“](aufgaben.md)), sofern THub einen Pfad nennt, bei jedem Start und Fortsetzen, auch neben einem eigenen `--settings` oder `--mcp-config`. Mit `=`, weil die Option beliebig viele Werte nimmt und einen folgenden Prompt sonst als weitere Konfiguration läse.
    - `--settings <Hook-Datei>`, ausser der Nutzer gibt selbst `--settings` an; dann laufen keine THub-Hooks, das Sicherheitsnetz gilt aber weiter.
    - Im Fall „neu“ `--session-id <neue Kennung>`, auch wenn der Nutzer `-n` oder ein eigenes `--settings` angibt (sonst fehlte das Sicherheitsnetz).
    - Im Fall „neu“ ohne eigenes `-n`/`--name` auch `-n <Tab-Name>`.
@@ -362,17 +363,19 @@ Der Starter arbeitet in diesen Schritten:
 
 | Endpunkt | Von | Inhalt | Antwort |
 |---|---|---|---|
-| `POST /claude/launch` | Starter, vor dem Start | Tab-Kennung, Fall, angegebene Kennung, aktueller Ordner | Tab-Name, neue Session-Kennung (nur Fall „neu“), Pfad zur Hook-Datei (seit Ticket 38 mit oder ohne `statusLine`, je nach Einstellung „Verbrauchsbalken anzeigen“) |
+| `POST /claude/launch` | Starter, vor dem Start | Tab-Kennung, Fall, angegebene Kennung, aktueller Ordner | Tab-Name, neue Session-Kennung (nur Fall „neu“), Pfad zur Hook-Datei (seit Ticket 38 mit oder ohne `statusLine`, je nach Einstellung „Verbrauchsbalken anzeigen“), seit Ticket 42 Pfad zur MCP-Konfiguration (ausser neben einer verwalteten `managed-mcp.json`) |
 | `POST /claude/started` | Starter, direkt nach dem Start | Tab-Kennung, Prozess-ID von Claude | leer |
 | `POST /claude/exit` | Starter, nach dem Ende | Tab-Kennung, Session-Kennung, Exit-Code | leer |
 | `POST /hooks/<Ereignis>` | Claude Code (HTTP-Hooks; `SessionStart` über `curl.exe`, siehe unten) | Hook-Nutzdaten | immer sofort leerer Erfolg mit leerem Inhalt; einzige Ausnahme `SessionStart` mit der Anweisung für offene Punkte (siehe „Offene Punkte aus Claudes Antworten“) |
 | `POST /claude/statusline` | Claude Code, Befehl `statusLine` der Hook-Datei über `curl.exe` (Ticket 38), Tab in `X-THub-Tab` | JSON der Statuszeile | immer sofort leerer Erfolg mit leerem Inhalt, auch bei unbrauchbarem Inhalt oder unbekanntem Tab; Claude zeigt deshalb keine Statuszeile |
+| `POST /mcp` | Claude Code, MCP-Server `thub` aus `claude-mcp.json` (Ticket 42), Tab in `X-THub-Tab` | JSON-RPC (MCP über HTTP, zustandslos) | Aufgaben-Werkzeuge; Einzelheiten in der Spezifikation [„Aufgaben“](aufgaben.md), „Claude-Werkzeuge über die lokale Schnittstelle“ |
 
 - Die **Hook-Datei** erzeugt THub bei jedem Start neu im eigenen Datenordner:
   - Hooks vom Typ `http` auf `/hooks/<Ereignis>`, mit den Kopfzeilen `X-THub-Tab: $THUB_TAB_ID` und `X-THub-Token: $THUB_TOKEN`. Beide Variablen stehen in `allowedEnvVars`. Timeout 2 Sekunden.
   - Registrierte Ereignisse per HTTP: `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `Stop`, `StopFailure`, `Notification`, seit Ticket 37 auch `SubagentStart` und `SubagentStop`.
   - **`SessionStart` unterstützt keine HTTP-Hooks** (Claude überspringt sie still). Dafür gibt es einen Befehls-Hook ohne Shell (Exec-Form), der die Nutzdaten mit dem `curl.exe` von Windows an `/hooks/SessionStart` weiterleitet. curl liest Tab-Kennung und Token selbst aus der Umgebung (`--variable %VAR` mit `--expand-header`), mit `--connect-timeout 1 -m 2` und Hook-Timeout 3 Sekunden. Die Ausgabe dieses Hooks liest Claude (curl gibt die Antwort unverändert aus); deshalb ist die Antwort leer, ausser THub gibt Claude bei eingeschalteter Einstellung die Anweisung für offene Punkte als JSON mit `additionalContext` mit. Fehlt `curl.exe`, entfällt der Eintrag; die Zuordnung läuft dann über die Ersatzregel „neue Kennung in einem anderen Ereignis“ (siehe Zustandsautomat).
   - **Statuszeile** (Ticket 38): ein Eintrag `statusLine`, der das JSON der Statuszeile mit `curl.exe` an `/claude/statusline` weiterleitet und nichts ausgibt. Claude kennt dafür keine Exec-Form und führt die Zeichenkette mit Git Bash aus, ohne Git Bash mit PowerShell; Einzelheiten unter „Verbrauchsbalken (Ticket 38)“. Ohne `curl.exe` und bei ausgeschaltetem Verbrauchsbalken gibt es keinen Eintrag. Die Hook-Datei gibt es deshalb zweimal, mit und ohne `statusLine`.
+  - **Freigabe der Aufgaben-Werkzeuge** (Ticket 42): `permissions.allow: ["mcp__thub"]` in beiden Hook-Dateien.
   - Eine geprüfte Vorlage liegt in `spikes/claude-hooks/empfohlene-hook-datei.json`.
 - Relevante Felder der Nutzdaten:
   - alle Ereignisse: `session_id`, `cwd` (kann ein 8.3-Kurzpfad sein, wird normalisiert), `transcript_path`;
