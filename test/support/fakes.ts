@@ -12,10 +12,13 @@ import type {
   StartOrder,
   StateStorage,
   TabHistory,
+  TaskFileLoad,
+  TaskStorage,
   TerminalBackend,
   TerminalListener,
 } from '../../src/main/workspace/ports';
 import type { PersistedState } from '../../src/main/workspace/schema';
+import type { TaskFile } from '../../src/main/workspace/taskSchema';
 
 // ---------- Terminal-Backend ----------
 
@@ -148,6 +151,36 @@ export class MemoryStorage implements StateStorage {
   }
 }
 
+// ---------- Aufgaben-Speicher ----------
+
+/**
+ * Aufgaben-Speicher im Arbeitsspeicher (Ticket 42). `stored` ist der rohe Inhalt von `aufgaben.json`, so wie er „auf der
+ * Platte“ liegt; `null` heisst: keine Datei. Gespeichert wird sofort, `flushes` zählt das sofortige Schreiben.
+ */
+export class MemoryTaskStorage implements TaskStorage {
+  stored: unknown;
+  saves = 0;
+  flushes = 0;
+
+  /** @param initial roher Inhalt der Datei vor dem ersten Start; ohne Angabe gibt es keine Datei */
+  constructor(initial: unknown = null) {
+    this.stored = structuredClone(initial);
+  }
+
+  load(): TaskFileLoad {
+    return this.stored === null ? { kind: 'missing' } : { kind: 'loaded', content: structuredClone(this.stored) };
+  }
+
+  save(file: TaskFile): void {
+    this.stored = structuredClone(file);
+    this.saves++;
+  }
+
+  flush(): void {
+    this.flushes++;
+  }
+}
+
 // ---------- Uhr ----------
 
 /** Steuerbare Uhr: Die Zeit läuft nur mit `advance`. */
@@ -266,6 +299,8 @@ export interface FakeSystemOptions {
   displays?: DisplayInfo[];
   /** 8.3-Kurzpfade und ihre Langform, z.B. `{ 'C:\\Users\\ANNA~1': 'C:\\Users\\anna.mueller' }`. */
   shortPaths?: Record<string, string>;
+  /** Vorhandene Dateien (Ticket 42), etwa eine verwaltete `managed-mcp.json`. */
+  files?: string[];
 }
 
 export const PRIMARY_DISPLAY: DisplayInfo = {
@@ -281,6 +316,7 @@ export class FakeSystem implements HostSystem {
   private readonly dirs = new Set<string>();
   private screens: DisplayInfo[];
   private readonly shortPaths: Record<string, string>;
+  private readonly files = new Set<string>();
 
   constructor(options: FakeSystemOptions = {}) {
     this.home = options.homeDir ?? 'C:\\Users\\tester';
@@ -289,6 +325,19 @@ export class FakeSystem implements HostSystem {
     this.shortPaths = options.shortPaths ?? {};
     this.addDirectory(this.home);
     for (const dir of options.directories ?? []) this.addDirectory(dir);
+    for (const file of options.files ?? []) this.addFile(file);
+  }
+
+  addFile(file: string): void {
+    this.files.add(dirKey(file));
+  }
+
+  removeFile(file: string): void {
+    this.files.delete(dirKey(file));
+  }
+
+  fileExists(file: string): boolean {
+    return this.files.has(dirKey(file));
   }
 
   addDirectory(dir: string): void {

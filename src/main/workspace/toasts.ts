@@ -1,7 +1,7 @@
 // Hinweise unten rechts im Fenster (Tickets 14 und 22): welche gerade stehen, höchstens einer je Platz und Tab, und der
 // Countdown der Hinweise, die von selbst verschwinden; er läuft, solange das Fenster sichtbar ist (Ticket 33). Dazu der
-// Fehler beim Wachhalten (Ticket 31), der zu keinem Tab gehört. Wann ein Hinweis kommt und wann er geht, entscheidet
-// der Workspace-Kern.
+// Fehler beim Wachhalten (Ticket 31) und die unlesbare Aufgaben-Datei (Ticket 42), die zu keinem Tab gehören. Wann ein
+// Hinweis kommt und wann er geht, entscheidet der Workspace-Kern.
 
 import type { KeepAwakeFailure, ToastKind, ToastSnapshot } from '../../shared/types';
 import type { CancelTimer, Clock } from './ports';
@@ -24,6 +24,7 @@ const REPLACES: Record<ToastKind, readonly ToastKind[]> = {
   finished: STATUS_TOASTS,
   openPoints: ['openPoints', 'finished'],
   keepAwakeError: ['keepAwakeError'],
+  tasksLoadError: ['tasksLoadError'],
 };
 
 interface Toast {
@@ -35,6 +36,8 @@ interface Toast {
   points?: string[];
   /** Nur beim Fehler des Wachhaltens. */
   failure?: KeepAwakeFailure;
+  /** Nur bei der unlesbaren Aufgaben-Datei: wo sie jetzt liegt. */
+  backup?: string;
   /** Nur bei Hinweisen, die von selbst verschwinden. */
   countdown?: Countdown;
 }
@@ -97,6 +100,16 @@ export class ToastBoard {
     this.changed();
   }
 
+  /**
+   * Zeigt, dass die Aufgaben-Datei unlesbar war und beiseiteliegt (Ticket 42). Wie der Fehler beim Wachhalten: ohne Tab,
+   * ohne Countdown, höchstens einmal.
+   */
+  showTasksLoadError(backup: string): void {
+    this.drop((t) => t.kind === 'tasksLoadError');
+    this.toasts.push({ id: `toast-${this.nextId++}`, kind: 'tasksLoadError', backup });
+    this.changed();
+  }
+
   /** Nimmt die Hinweise des Tabs weg; mit `kinds` nur die dieser Arten. */
   dismissTab(tabId: string, kinds?: readonly ToastKind[]): void {
     if (this.drop((t) => t.tabId === tabId && (kinds === undefined || kinds.includes(t.kind)))) this.changed();
@@ -145,8 +158,9 @@ export class ToastBoard {
 
   snapshot(): ToastSnapshot[] {
     const now = this.clock.now();
-    return this.toasts.map(({ id, tabId = '', kind, points, failure, countdown }): ToastSnapshot => {
+    return this.toasts.map(({ id, tabId = '', kind, points, failure, backup, countdown }): ToastSnapshot => {
       if (kind === 'keepAwakeError') return { id, kind, failure: { ...(failure ?? { action: 'on', reason: 'other' }) } };
+      if (kind === 'tasksLoadError') return { id, kind, backup: backup ?? '' };
       if (kind === 'openPoints') return { id, tabId, kind, points: [...(points ?? [])] };
       if (kind === 'waiting' || !countdown) return { id, tabId, kind: 'waiting' };
       const remaining = countdown.running

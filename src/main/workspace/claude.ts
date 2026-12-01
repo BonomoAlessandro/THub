@@ -5,6 +5,7 @@
 
 import * as path from 'node:path';
 import type { PersistedClaudeLink } from './schema';
+import type { ToolResult } from './taskTools';
 
 /**
  * Die drei Fälle eines interaktiven Aufrufs, wie sie der Starter einordnet:
@@ -33,6 +34,11 @@ export interface ClaudeLaunchResponse {
   sessionId?: string;
   /** Pfad zur Hook-Datei, für `--settings`. */
   hookFile: string;
+  /**
+   * Pfad zur MCP-Konfiguration mit dem Server `thub` (Ticket 42), für `--mcp-config=<Pfad>`. Fehlt, wenn eine verwaltete
+   * `managed-mcp.json` vorliegt: Claude bräche mit `--mcp-config` sonst beim Start ab.
+   */
+  mcpConfig?: string;
 }
 
 /**
@@ -60,6 +66,12 @@ export interface ClaudeReceiver {
    * bekommt darauf immer eine leere Antwort und zeigt deshalb keine eigene Statuszeile.
    */
   claudeStatusLine(tabId: string, payload: unknown): void;
+  /**
+   * Aufruf eines Aufgaben-Werkzeugs über `POST /mcp` (Ticket 42), Tab aus `X-THub-Tab`, falls Claude ihn mitschickt.
+   * Liefert den Text für das Modell, bei einem Fehler mit `isError`. Eine Änderung ist gespeichert, bevor die Antwort an
+   * Claude geht.
+   */
+  claudeToolCall(tabId: string | undefined, name: string, args: unknown): ToolResult;
 }
 
 /** Die laufende lokale Schnittstelle, wie der Kern sie an Terminals und Starter weitergibt. */
@@ -75,6 +87,8 @@ export interface LocalApiInfo {
   hookFile: string;
   /** Dieselbe Hook-Datei ohne `statusLine`, für Starts bei ausgeschaltetem Verbrauchsbalken (Ticket 38). */
   hookFileWithoutStatusLine: string;
+  /** Die bei diesem Start geschriebene MCP-Konfiguration `claude-mcp.json` mit dem Server `thub` (Ticket 42). */
+  mcpConfig: string;
 }
 
 /** Was an einem Hook-Ereignis für die Zuordnung zählt. */

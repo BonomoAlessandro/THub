@@ -8,11 +8,13 @@ import { afterEach } from 'vitest';
 import { writeHookFiles } from '../../src/main/hookFile';
 import { LocalApiServer } from '../../src/main/localApi';
 import type { LocalApiInfo } from '../../src/main/workspace/claude';
-import type { ProcessInfo, ShellInfo, StateStorage, TabHistory } from '../../src/main/workspace/ports';
+import type { ProcessInfo, ShellInfo, StateStorage, TabHistory, TaskStorage } from '../../src/main/workspace/ports';
 import type { PersistedState, PersistedTab } from '../../src/main/workspace/schema';
+import type { TaskFile } from '../../src/main/workspace/taskSchema';
 import { createWorkspace, type Workspace } from '../../src/main/workspace/workspace';
 import type { TabSnapshot, WorkspaceEvent, WorkspaceSnapshot } from '../../src/shared/types';
 import { ApiClient } from './apiClient';
+import { McpClient } from './mcpClient';
 import {
   FakeClock,
   FakeKeepAwake,
@@ -21,6 +23,7 @@ import {
   FakeSystem,
   FakeTerminalBackend,
   MemoryStorage,
+  MemoryTaskStorage,
   type FakeSystemOptions,
 } from './fakes';
 import { makeTempDir } from './tempDir';
@@ -66,11 +69,20 @@ export const TEST_SHELLS: ShellInfo[] = [
   { id: 'cmd', name: 'cmd', file: 'cmd.exe', args: [], capturesClaude: true, integration: 'cmd' },
 ];
 
+/** Wo eine verwaltete MCP-Konfiguration von Claude Code läge; das nachgemachte System kennt sie nur mit `files`. */
+export const MANAGED_MCP_CONFIG = 'C:\\Program Files\\ClaudeCode\\managed-mcp.json';
+
 export interface TestWorkspaceOptions extends FakeSystemOptions {
   /** Roher gespeicherter Zustand vor dem ersten Start, z.B. eine Datei der Version 1. */
   state?: unknown;
   /** Eigener Speicher, z.B. der echte StateStore in einem Temp-Ordner; ersetzt `state`. */
   storage?: StateStorage;
+  /** Roher Inhalt von `aufgaben.json` vor dem ersten Start (Ticket 42); ohne Angabe gibt es keine Datei. */
+  tasks?: unknown;
+  /** Eigener Aufgaben-Speicher, z.B. der echte in einem Temp-Ordner; ersetzt `tasks`. */
+  taskStorage?: TaskStorage;
+  /** Startzeit der steuerbaren Uhr in Millisekunden; ohne Angabe 19.11.2026, 08:00 UTC. */
+  now?: number;
   shells?: ShellInfo[];
   /** Ab dem ersten Start scheitert der Port Wachhalten nach dieser Regel (Ticket 31), auch nach jedem Neustart. */
   keepAwakeFail?: KeepAwakeFailRule;
@@ -119,9 +131,16 @@ interface Instance {
 
 export class TestWorkspace {
   readonly storage: StateStorage;
-  readonly clock = new FakeClock();
+  /** Der Aufgaben-Speicher (Ticket 42), über Neustarts derselbe. */
+  readonly taskStorage: TaskStorage;
+  readonly clock: FakeClock;
   readonly processes = new FakeProcessProbe();
   readonly system: FakeSystem;
+  /**
+   * Der Aufgaben-Ordner, wie ihn der Hauptprozess beim Start anlegt und dem Kern mitgibt (Ticket 42): unter dem
+   * Datenordner im Benutzerordner. Das nachgemachte System führt ihn als vorhandenen Ordner.
+   */
+  readonly tasksFolder: string;
   private shells: ShellInfo[];
   private current: Instance;
   /** Regel, nach der der Port Wachhalten scheitert; gilt für den laufenden Kern und jeden Neustart. */
@@ -130,7 +149,11 @@ export class TestWorkspace {
   /** @param api bereits laufende lokale Schnittstelle; ohne sie läuft der Kern wie ohne Server */
   constructor(options: TestWorkspaceOptions = {}, api: RunningApi | null = null) {
     this.storage = options.storage ?? new MemoryStorage(options.state ?? null);
+    this.taskStorage = options.taskStorage ?? new MemoryTaskStorage(options.tasks ?? null);
+    this.clock = new FakeClock(options.now);
     this.system = new FakeSystem(options);
+    this.tasksFolder = `${this.system.homeDir()}\\AppData\\Roaming\\THub\\aufgaben`;
+    this.system.addDirectory(this.tasksFolder);
     this.shells = options.shells ?? TEST_SHELLS;
     this.keepAwakeFailRule = options.keepAwakeFail ?? null;
     this.current = this.boot(api);
@@ -179,6 +202,14 @@ export class TestWorkspace {
   /** Schickt echte HTTP-Anfragen mit dem gültigen Token an die lokale Schnittstelle. */
   get api(): ApiClient {
     return new ApiClient(this.localApi.url, this.localApi.token);
+  }
+
+  /**
+   * MCP-Aufrufe an `/mcp` wie von Claude Code (Ticket 42): echte HTTP-Anfragen mit Token und, falls angegeben, Tab in
+   * `X-THub-Tab`.
+   */
+  mcp(tabId?: string): McpClient {
+    return new McpClient(this.api, tabId);
   }
 
   /**
@@ -248,6 +279,12 @@ export class TestWorkspace {
     return structuredClone(this.storage.stored) as PersistedState;
   }
 
+  /** Was in `aufgaben.json` „auf der Platte“ liegt (Ticket 42); nur mit dem Aufgaben-Speicher im Arbeitsspeicher. */
+  storedTasks(): TaskFile {
+    if (!(this.taskStorage instanceof MemoryTaskStorage)) throw new Error('storedTasks braucht den MemoryTaskStorage');
+    return structuredClone(this.taskStorage.stored) as TaskFile;
+  }
+
   /** Ein Tab, wie er gespeichert ist, mit seiner Claude-Zuordnung. */
   storedTab(tabId: string): PersistedTab | undefined {
     return this.storedState().tabs.find((t) => t.id === tabId);
@@ -258,8 +295,16 @@ export class TestWorkspace {
     const keepAwake = new FakeKeepAwake(this.keepAwakeFailRule);
     const events: WorkspaceEvent[] = [];
     const workspace = createWorkspace(
-      { terminal, storage: this.storage, clock: this.clock, processes: this.processes, system: this.system, keepAwake },
-      { shells: this.shells, localApi: api?.info },
+      {
+        terminal,
+        storage: this.storage,
+        tasks: this.taskStorage,
+        clock: this.clock,
+        processes: this.processes,
+        system: this.system,
+        keepAwake,
+      },
+      { shells: this.shells, localApi: api?.info, tasksFolder: this.tasksFolder, managedMcpConfig: MANAGED_MCP_CONFIG },
     );
     api?.server.connect(workspace);
     const renderer = new TestRenderer(workspace);

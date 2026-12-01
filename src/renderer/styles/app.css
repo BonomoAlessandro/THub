@@ -1361,6 +1361,10 @@ kbd {
 .toast.error:hover {
   border-color: var(--danger);
 }
+/* Ein langer Pfad (unlesbare Aufgaben-Datei, Ticket 42) bricht um, statt über den Rand zu laufen. */
+.toast.error .t-msg {
+  overflow-wrap: anywhere;
+}
 .t-err {
   display: grid;
   place-items: center;

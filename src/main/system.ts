@@ -22,6 +22,14 @@ export const hostSystem: HostSystem = {
       return false;
     }
   },
+  fileExists(file) {
+    if (!file) return false;
+    try {
+      return fs.statSync(file).isFile();
+    } catch {
+      return false;
+    }
+  },
   homeDir: () => os.homedir(),
   userName() {
     try {

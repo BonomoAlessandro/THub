@@ -38,7 +38,7 @@ import type {
 } from '../../src/main/workspace/ports';
 import type { PersistedClaudeLink, PersistedState } from '../../src/main/workspace/schema';
 import { createWorkspace as createCore, type Workspace as Core } from '../../src/main/workspace/workspace';
-import { MemoryStorage } from '../support/fakes';
+import { MemoryStorage, MemoryTaskStorage } from '../support/fakes';
 
 export const REPO = path.resolve(__dirname, '..', '..');
 export const SYSTEM_ROOT = process.env.SystemRoot ?? 'C:\\Windows';
@@ -722,6 +722,13 @@ function testSystem(home: string): HostSystem {
         return false;
       }
     },
+    fileExists(file) {
+      try {
+        return statSync(file).isFile();
+      } catch {
+        return false;
+      }
+    },
     homeDir: () => home,
     userName: () => 'tester',
     displays: () => [
@@ -874,13 +881,20 @@ export class CoreShell {
       {
         terminal: recording,
         storage: recordingStorage,
+        // Aufgaben (Ticket 42) im Arbeitsspeicher; die Shell-Tests erfassen keine.
+        tasks: new MemoryTaskStorage(),
         clock: realClock,
         processes,
         system: testSystem(ws.root),
         // Die Shell-Tests halten den Rechner nie wach.
         keepAwake: { set: () => Promise.resolve() },
       },
-      { shells: [shell], localApi: api?.info, resumeLaunchGraceMs: extra.resumeLaunchGraceMs },
+      {
+        shells: [shell],
+        localApi: api?.info,
+        resumeLaunchGraceMs: extra.resumeLaunchGraceMs,
+        tasksFolder: path.join(ws.root, 'Daten äöü', 'aufgaben'),
+      },
     );
     const s = new CoreShell(def, ws, storage, core, orders, savedLinks, api);
     // Wie main.ts: Erst wenn der Kern laeuft, gehen die Anfragen an ihn.

@@ -13,12 +13,18 @@
 // - /claude/statusline JSON der Statuszeile, Tab in `X-THub-Tab` → immer sofort 200 leer (Ticket 38): Claude zeigt
 //   die Ausgabe des Befehls als Statuszeile, eine leere Antwort also keine. Auch ein unbrauchbarer Inhalt oder ein
 //   unbekannter Tab bekommen dieselbe Antwort; was zählt, entscheidet der Kern.
+// - /mcp             MCP der Aufgaben-Werkzeuge (Ticket 42), Tab in `X-THub-Tab`: Streamable HTTP, zustandslos, Antworten
+//   als JSON; Benachrichtigungen 202 ohne Inhalt; GET wie überall 405. Das Protokoll steht in `workspace/mcp.ts`, die
+//   Werkzeuge in `workspace/taskTools.ts`; den Aufruf eines Werkzeugs entscheidet der Kern.
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { STATUS_LINE_PATH } from './hookFile';
+import { MCP_PATH, STATUS_LINE_PATH } from './hookFile';
 import { LAUNCH_CASES, type ClaudeReceiver, type LaunchCase } from './workspace/claude';
+import { mcpReply } from './workspace/mcp';
+import { TASK_INSTRUCTIONS } from './workspace/taskInstructions';
+import { TASK_TOOLS } from './workspace/taskTools';
 
 const HOST = '127.0.0.1';
 const TOKEN_HEADER = 'x-thub-token';
@@ -28,6 +34,8 @@ const MAX_BODY_BYTES = 8 * 1024 * 1024;
 /** Eine Anfrage, die so lange nicht vollständig ankommt, wird abgebrochen; Claude wartet ohnehin nur 2 s. */
 const REQUEST_TIMEOUT_MS = 10_000;
 const STARTER_PATHS = new Set(['/claude/launch', '/claude/started', '/claude/exit']);
+/** Name, Titel und Version des MCP-Servers der Aufgaben, wie `initialize` sie nennt. */
+const MCP_SERVER = { name: 'thub', title: 'THub-Aufgaben', version: '1.0.0' };
 
 interface Reply {
   status: number;
@@ -89,6 +97,7 @@ export class LocalApiServer {
     const hook = /^\/hooks\/([A-Za-z]+)$/.exec(pathname);
     if (hook) return this.onHook(req, res, hook[1]);
     if (pathname === STATUS_LINE_PATH) return this.onStatusLine(req, res);
+    if (pathname === MCP_PATH) return this.onMcp(req, res);
     if (!STARTER_PATHS.has(pathname)) return reply(res, { status: 404 });
     void readBody(req).then((text) => {
       if (text === null) return;
@@ -142,6 +151,32 @@ export class LocalApiServer {
           console.error('Lokale Schnittstelle: Statuszeile konnte nicht verarbeitet werden:', err);
         }
       });
+  }
+
+  /**
+   * MCP der Aufgaben-Werkzeuge (Ticket 42): Protokoll nach `mcpReply`, Werkzeuge über den Kern. Anders als bei den Hooks
+   * wartet die Antwort auf den Kern: Claude bekommt das Ergebnis des Werkzeugs, und eine Änderung ist dann gespeichert.
+   */
+  private onMcp(req: http.IncomingMessage, res: http.ServerResponse): void {
+    const tabId = headerValue(req, TAB_HEADER);
+    void readBody(req).then((text) => {
+      if (text === null) return;
+      const receiver = this.receiver;
+      if (!receiver) return reply(res, { status: 503 });
+      let result: Reply;
+      try {
+        result = mcpReply(parseJson(text), {
+          ...MCP_SERVER,
+          instructions: TASK_INSTRUCTIONS,
+          tools: TASK_TOOLS,
+          callTool: (name, args) => receiver.claudeToolCall(tabId, name, args),
+        });
+      } catch (err) {
+        console.error('Lokale Schnittstelle: MCP-Anfrage konnte nicht verarbeitet werden:', err);
+        result = { status: 500 };
+      }
+      reply(res, result);
+    });
   }
 
   /** Antwort auf ein Hook-Ereignis: leer, ausser der Kern gibt Claude etwas mit (siehe `claudeHookReply`). */
