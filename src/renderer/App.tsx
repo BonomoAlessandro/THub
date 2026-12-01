@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_REMINDER_TIME } from '../shared/taskDates';
 import { timeline } from '../shared/timeline';
-import { openTasks, runShortcut, setTaskDone, takesSharedKey } from './commands';
+import { openTasks, runShortcut, takesSharedKey, taskActions } from './commands';
 import { WheelSteps } from './fontSize';
 import { Palette } from './palette/Palette';
 import type { PaletteContext } from './palette/paletteEntries';
@@ -12,6 +12,7 @@ import { resolveShortcut, resolveWheel, type ShortcutAction } from './shortcuts'
 import { CloseDialog } from './tabs/CloseDialog';
 import { TabBar, type RenameTarget } from './tabs/TabBar';
 import { tasksDue } from './tasks/tasksOverview';
+import { useTasksOverview } from './tasks/useTasksOverview';
 import { TerminalArea } from './terminal/TerminalArea';
 import { Toasts } from './toasts/Toasts';
 import { UsageBar } from './usage/UsageBar';
@@ -110,7 +111,7 @@ export function App() {
   // schickt `^C` bzw. `^V` ans Programm (Ticket 34).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || isPopupOpen()) return;
+      if (isTextField(e.target) || isPopupOpen()) return;
       const view = viewRef.current;
       const action = view ? resolveShortcut(e, (shared) => takesSharedKey(shared, view)) : null;
       if (!action) return;
@@ -166,11 +167,16 @@ export function App() {
   const minute = useMinuteClock();
   const taskItems = view?.tasks.tasks;
   const reminderTime = view?.tasks.reminderTime ?? DEFAULT_REMINDER_TIME;
-  const tasksTimeline = useMemo(
-    () => timeline(taskItems ?? [], reminderTime, Date.now()),
+  const { tasksTimeline, tasksNow } = useMemo(
+    () => {
+      const now = Date.now();
+      return { tasksTimeline: timeline(taskItems ?? [], reminderTime, now), tasksNow: now };
+    },
     // `minute` löst nur das Neurechnen aus.
     [taskItems, reminderTime, minute],
   );
+  // Aufgeklappte Aufgabe und Scroll-Lage der Übersicht überstehen einen Tab-Wechsel (Ticket 46).
+  const tasksOverview = useTasksOverview();
 
   if (!view) return null;
 
@@ -218,8 +224,12 @@ export function App() {
                 view: view.tasks.view,
                 onChange: changeTasksView,
                 timeline: tasksTimeline,
+                now: tasksNow,
                 lists: view.tasks.lists,
-                onSetDone: setTaskDone,
+                tasks: view.tasks.tasks,
+                generalListId: view.tasks.generalListId,
+                actions: taskActions,
+                overview: tasksOverview,
               }
             : null
         }
@@ -241,4 +251,14 @@ export function App() {
       {closeQuestion && <CloseDialog question={closeQuestion} onAnswer={answerClose} />}
     </>
   );
+}
+
+/**
+ * Ein Eingabefeld der Oberfläche (Umbenennen, Suche, die Felder der aufgeklappten Aufgabe; Ticket 46): Seine Tasten
+ * gehören ihm, auch Ctrl+C und Ctrl+V. Das Terminal nimmt Tasten über eine versteckte Textarea von xterm.js an; sie
+ * zählt nicht, sonst gingen dort keine Tastenkürzel mehr.
+ */
+function isTextField(target: EventTarget | null): boolean {
+  if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) return true;
+  return target instanceof HTMLTextAreaElement && !target.classList.contains('xterm-helper-textarea');
 }

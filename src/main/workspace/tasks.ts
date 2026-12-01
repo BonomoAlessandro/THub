@@ -1,13 +1,21 @@
 // Aufgaben-Kern (Ticket 42, Spezifikation „Aufgaben“): Listen und einmalige Aufgaben. Ein eigenes Modul neben dem
 // Workspace-Kern, ohne Electron; der Workspace-Kern besitzt es und reicht Aufrufe der Claude-Werkzeuge weiter
-// (`taskTools.ts`). Er lädt und speichert über den Port Aufgaben-Speicher. In welche Liste eine Aufgabe kommt, sagen die
-// Regeln in `taskLists.ts`. Werte prüft der Aufrufer; ungültige Werte sind ein Programmfehler und werfen.
+// (`taskTools.ts`) und die Befehle der Übersicht (Tickets 45 und 46). Er lädt und speichert über den Port
+// Aufgaben-Speicher. In welche Liste eine Aufgabe kommt, sagen die Regeln in `taskLists.ts`. Werte prüft der Aufrufer;
+// ungültige Werte sind ein Programmfehler und werfen.
 
 import { isTaskDate } from '../../shared/taskDates';
-import type { Task, TaskList } from '../../shared/tasks';
+import {
+  LIST_COLORS,
+  listRenameProblem,
+  type ListColor,
+  type ListRenameProblem,
+  type Task,
+  type TaskList,
+} from '../../shared/tasks';
 import type { Clock, TaskStorage } from './ports';
-import { resolveList, type ListTarget } from './taskLists';
-import { readTaskFile, type TaskFile } from './taskSchema';
+import { findListByFolder, resolveList, type ListTarget } from './taskLists';
+import { idNumber, readTaskFile, type TaskFile } from './taskSchema';
 
 /** Eine neue Aufgabe. */
 export interface NewTask {
@@ -18,13 +26,18 @@ export interface NewTask {
   list: ListTarget;
 }
 
-/** Was sich an einer Aufgabe ändern soll; fehlende Felder bleiben. `null` bei Termin oder Frist entfernt den Wert. */
+/**
+ * Was sich an einer Aufgabe ändern soll; fehlende Felder bleiben. `null` bei Termin oder Frist entfernt den Wert. Die
+ * Liste nach den Regeln der Listen-Zuordnung (`list`, Claude) oder eine bestehende nach ihrer Kennung (`listId`, von
+ * Hand in der Übersicht, Ticket 46).
+ */
 export interface TaskChange {
   title?: string;
   note?: string;
   termin?: string | null;
   frist?: string | null;
   list?: ListTarget;
+  listId?: string;
 }
 
 /** Eine Aufgabe mit ihrer Liste, nach dem Erfassen oder Ändern. */
@@ -80,12 +93,17 @@ export class TaskCore {
     return list && structuredClone(list);
   }
 
+  /** Die Liste „Allgemein“: die mit dem Aufgaben-Ordner als Ordner, auch wenn sie umbenannt ist (Ticket 46). */
+  generalListId(): string | null {
+    return findListByFolder(this.file.lists, this.tasksFolder)?.id ?? null;
+  }
+
   /** Legt eine offene Aufgabe an, in der Liste nach `input.list`; die Liste entsteht bei Bedarf. */
   add(input: NewTask): PlacedTask {
     assertValues(input);
     const placed = this.place(input.list);
     const task: Task = {
-      id: nextId('t', this.file.tasks),
+      id: this.newId('task'),
       listId: placed.list.id,
       title: input.title.trim(),
       note: input.note,
@@ -100,18 +118,26 @@ export class TaskCore {
     return { task: structuredClone(task), list: structuredClone(placed.list), listCreated: placed.created };
   }
 
-  /** Ändert die genannten Felder; `undefined` für eine unbekannte Kennung. */
+  /**
+   * Ändert die genannten Felder; `undefined` für eine unbekannte Kennung. Gespeichert und gemeldet wird nur, was sich
+   * ändert. `acknowledged` bleibt: Passt es nach einem neuen Termin nicht mehr zum Wert, ist die Erinnerung wieder scharf.
+   */
   update(id: string, change: TaskChange): PlacedTask | undefined {
     const task = this.file.tasks.find((t) => t.id === id);
     if (!task) return undefined;
     assertValues(change);
+    if (change.listId !== undefined && !this.file.lists.some((l) => l.id === change.listId)) {
+      throw new Error(`Unbekannte Liste: ${change.listId}`);
+    }
+    const before = JSON.stringify(task);
     const placed = change.list ? this.place(change.list) : undefined;
     if (placed) task.listId = placed.list.id;
+    if (change.listId !== undefined) task.listId = change.listId;
     if (change.title !== undefined) task.title = change.title.trim();
     if (change.note !== undefined) task.note = change.note;
     if (change.termin !== undefined) task.termin = change.termin;
     if (change.frist !== undefined) task.frist = change.frist;
-    this.save();
+    if (placed?.created || JSON.stringify(task) !== before) this.save();
     return {
       task: structuredClone(task),
       list: structuredClone(placed?.list ?? this.listOf(task)),
@@ -134,6 +160,76 @@ export class TaskCore {
     return structuredClone(task);
   }
 
+  /**
+   * Löscht eine Aufgabe (Ticket 46) und liefert ihren ganzen Stand, mit dem `restore` sie zurückholt; `undefined` für
+   * eine unbekannte Kennung. Ihre Kennung kommt nie wieder.
+   */
+  delete(id: string): Task | undefined {
+    const task = this.file.tasks.find((t) => t.id === id);
+    if (!task) return undefined;
+    this.file.tasks = this.file.tasks.filter((t) => t !== task);
+    this.save();
+    return structuredClone(task);
+  }
+
+  /**
+   * Holt eine gelöschte Aufgabe mit ihrer Kennung und ihrem ganzen Stand zurück („Rückgängig“, Ticket 46), auch mit
+   * `acknowledged`. Sie steht danach wieder an ihrem Platz in der Reihenfolge der Erfassung. Ist ihre Liste inzwischen
+   * gelöscht, kommt sie nach „Allgemein“. `undefined`, wenn es die Kennung schon gibt.
+   */
+  restore(deleted: Task): Task | undefined {
+    if (this.file.tasks.some((t) => t.id === deleted.id)) return undefined;
+    assertValues(deleted);
+    const task = structuredClone(deleted);
+    if (!this.file.lists.some((l) => l.id === task.listId)) task.listId = this.place({ kind: 'general' }).list.id;
+    const number = idNumber('t', task.id);
+    const at = this.file.tasks.findIndex(
+      (t) => t.createdAt > task.createdAt || (t.createdAt === task.createdAt && idNumber('t', t.id) > number),
+    );
+    this.file.tasks.splice(at === -1 ? this.file.tasks.length : at, 0, task);
+    this.file.lastIds.task = Math.max(this.file.lastIds.task, number);
+    this.save();
+    return structuredClone(task);
+  }
+
+  /**
+   * Gibt einer Liste von Hand einen neuen Namen (Ticket 46): ohne Leerzeichen am Rand, nicht leer und nicht der Name
+   * einer anderen Liste (ohne Gross/Klein); ähnliche Namen sind erlaubt. Der Ordner bleibt. Liefert, warum es nicht geht,
+   * sonst `null` (auch für eine unbekannte Liste oder denselben Namen, die nichts ändern).
+   */
+  renameList(id: string, name: string): ListRenameProblem | null {
+    const problem = listRenameProblem(this.file.lists, id, name);
+    if (problem) return problem;
+    const list = this.file.lists.find((l) => l.id === id);
+    const trimmed = name.trim();
+    if (list && list.name !== trimmed) {
+      list.name = trimmed;
+      this.save();
+    }
+    return null;
+  }
+
+  /** Gibt einer Liste eine der acht Listenfarben (Ticket 46); eine unbekannte Liste oder Farbe ändert nichts. */
+  recolorList(id: string, color: ListColor): void {
+    if (!LIST_COLORS.includes(color)) throw new Error(`Unbekannte Farbe: ${String(color)}`);
+    const list = this.file.lists.find((l) => l.id === id);
+    if (!list || list.color === color) return;
+    list.color = color;
+    this.save();
+  }
+
+  /**
+   * Löscht eine Liste samt allen ihren Aufgaben, offenen und erledigten (Ticket 46). Eine Projekt-Liste oder „Allgemein“
+   * entsteht beim nächsten Erfassen dort neu, mit neuer Kennung. Liefert, ob es die Liste gab.
+   */
+  deleteList(id: string): boolean {
+    if (!this.file.lists.some((l) => l.id === id)) return false;
+    this.file.lists = this.file.lists.filter((l) => l.id !== id);
+    this.file.tasks = this.file.tasks.filter((t) => t.listId !== id);
+    this.save();
+    return true;
+  }
+
   /** Schreibt vorgemerkte Änderungen sofort, etwa bevor die Antwort an Claude geht und beim Beenden. */
   flush(): void {
     this.storage.flush();
@@ -151,10 +247,19 @@ export class TaskCore {
     const resolved = resolveList(this.file.lists, target, {
       tasksFolder: this.tasksFolder,
       now: this.clock.now(),
-      newId: () => nextId('l', this.file.lists),
+      newId: () => this.newId('list'),
     });
     this.file.lists = resolved.lists;
     return { list: resolved.list, created: resolved.created };
+  }
+
+  /**
+   * Eine neue Kennung: eins mehr als die höchste je vergebene Nummer („t1“, „t2“ …; „l1“ …). Der Zähler steht in der
+   * Datei, damit die Kennung einer gelöschten Aufgabe oder Liste nie wiederkommt, auch nicht nach einem Neustart.
+   */
+  private newId(kind: keyof TaskFile['lastIds']): string {
+    this.file.lastIds[kind] += 1;
+    return `${kind === 'task' ? 't' : 'l'}${this.file.lastIds[kind]}`;
   }
 
   /**
@@ -174,16 +279,6 @@ export class TaskCore {
     this.storage.save(structuredClone(this.file));
     this.changed();
   }
-}
-
-/** Die nächste freie Kennung mit diesem Buchstaben: eins mehr als die höchste Nummer („t1“, „t2“ …). */
-function nextId(prefix: string, items: readonly { id: string }[]): string {
-  let max = 0;
-  for (const { id } of items) {
-    const m = new RegExp(`^${prefix}(\\d+)$`).exec(id);
-    if (m) max = Math.max(max, Number(m[1]));
-  }
-  return `${prefix}${max + 1}`;
 }
 
 function assertValues(values: { title?: string; termin?: string | null; frist?: string | null }): void {

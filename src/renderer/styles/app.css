@@ -633,14 +633,18 @@ svg.i {
   border: 1px solid var(--term-border);
   border-radius: var(--r-term);
   overflow: hidden;
+  container-type: inline-size;
 }
+/* Kopfzeile: „Aufgaben“, Filter, Ansicht und „Erledigte“ (Ticket 46), rechts der Knopf zum Ein- und Aufklappen. Ist die
+   Übersicht schmal, rücken Filter, Ansicht und „Erledigte“ in eine zweite Zeile. */
 .tasks-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   flex: none;
-  height: 46px;
-  padding: 0 8px 0 18px;
+  min-height: 46px;
+  padding: 7px 8px 7px 18px;
   border-bottom: 1px solid var(--border);
 }
 .tasks-head h2 {
@@ -651,6 +655,84 @@ svg.i {
   font-size: 15px;
   font-weight: 600;
   color: var(--text);
+}
+.tasks-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+@container (max-width: 600px) {
+  .tasks-tools {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+/* Filter „Liste: alle ▾“: wie ein unauffälliges Auswahlfeld; ein langer Listenname endet mit „…“. */
+.tasks-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 16em;
+  height: 26px;
+  padding: 0 7px 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  font-size: 12.5px;
+  color: var(--text-muted);
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
+}
+.tasks-filter:hover,
+.tasks-filter[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+.tasks-filter-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tasks-filter svg.i {
+  width: 13px;
+  height: 13px;
+}
+.tasks-head .seg button {
+  height: 22px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.tasks-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: var(--r-sm);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.tasks-done:hover,
+.tasks-done[aria-checked='true'] {
+  color: var(--text);
+}
+/* Kleiner Schalter für „Erledigte“, gleich gebaut wie der in den Einstellungen. */
+.switch.sm {
+  display: inline-block;
+  flex: none;
+  width: 26px;
+  height: 15px;
+}
+.switch.sm::after {
+  width: 11px;
+  height: 11px;
+}
+.switch.sm.on::after {
+  transform: translateX(11px);
 }
 
 /* ---------- Übersicht im Aufgaben-Tab (Ticket 45) ----------
@@ -785,6 +867,208 @@ svg.i {
   color: var(--task-today);
   font-weight: 600;
 }
+
+/* ---------- Bearbeiten von Hand und Listen (Ticket 46) ----------
+ * Ein Klick auf die Zeile klappt sie auf; der Titel ist dafür ein Knopf (auch mit der Tastatur). Aufgeklappt liegt die
+ * Zeile als Karte da, und unter ihr stehen die Angaben in einer eigenen Zeile über alle Spalten ab dem Titel
+ * (`grid-column: 2 / -1`); die Spalten der übrigen Zeilen bleiben, wo sie sind. */
+button.task-title {
+  min-width: 0;
+  text-align: left;
+  line-height: inherit;
+}
+.task-row.expanded,
+.task-row.expanded:hover {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+/* Erledigt: Haken im Kreis, durchgestrichen, gedämpft, mit dem Tag der Erledigung. */
+.task-row.done .task-title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-faint);
+}
+.task-row.done .task-check path {
+  opacity: 1;
+}
+.task-done-day {
+  color: var(--text-faint);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.task-details {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  max-width: 600px;
+  margin: 8px 0 2px;
+}
+.task-field-label {
+  align-self: start;
+  font-size: 12px;
+  line-height: 28px;
+  color: var(--text-muted);
+}
+.task-field {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.task-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  font: 13px var(--font-ui);
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.task-input:focus-visible {
+  outline-offset: -1px;
+}
+.task-input:disabled {
+  opacity: 0.45;
+}
+/* Notiz: mehrzeilig, wächst mit dem Text bis zu einer Höhe, dann scrollt sie. */
+.task-note {
+  height: auto;
+  min-height: 52px;
+  max-height: 220px;
+  padding: 5px 8px;
+  line-height: 1.4;
+  resize: vertical;
+  field-sizing: content;
+}
+.task-date .task-input {
+  flex: none;
+}
+.task-date input[type='date'] {
+  width: 9.5em;
+}
+.task-date input[type='time'] {
+  width: 6.5em;
+}
+.task-remove {
+  padding: 2px 4px;
+  border-radius: var(--r-xs);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.task-remove:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.task-details .select {
+  height: 28px;
+  max-width: 100%;
+}
+.task-details-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font-size: 12px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.task-delete {
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+}
+.task-details .task-delete:hover {
+  color: var(--danger);
+}
+
+/* Nach Liste: der Kopf jeder Liste mit Punkt, Name, Zahl der offenen Aufgaben und dem Knopf für ihr Menü; darunter die
+   Zeilen wie in der Zeitleiste, eine leere Liste mit kurzem Hinweis, Erledigte am Ende. */
+.list-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin: 14px 8px 2px;
+}
+.list-group:first-child .list-head {
+  margin-top: 8px;
+}
+.list-head .task-dot {
+  width: 9px;
+  height: 9px;
+}
+.list-name {
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-count {
+  font-size: 12px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.list-menu-btn {
+  width: 26px;
+  height: 26px;
+  color: var(--text-faint);
+}
+.list-rename {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 0 1 18em;
+  min-width: 0;
+}
+/* Beim Umbenennen steht die Meldung unter dem Feld; der Punkt bleibt auf der Höhe des Felds. */
+.list-head:has(.list-rename) {
+  align-items: flex-start;
+}
+.list-head:has(.list-rename) .task-dot {
+  margin-top: 9px;
+}
+.list-name-input {
+  height: 26px;
+  font-weight: 600;
+}
+.list-name-input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.list-name-error {
+  font-size: 11.5px;
+  color: var(--danger);
+}
+.list-empty {
+  grid-column: 2 / -1;
+  margin: 2px 8px 6px;
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+.task-done-title {
+  grid-column: 2 / -1;
+  margin: 8px 8px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+/* Der farbige Punkt als Symbol in den Menüs (Filter, Farbe einer Liste). */
+.mi-ic .task-dot {
+  width: 10px;
+  height: 10px;
+}
+
 @container (max-width: 520px) {
   .task-timeline {
     grid-template-columns: 22px minmax(0, 1fr);
@@ -811,6 +1095,18 @@ svg.i {
   }
   .task-list {
     margin-left: 0;
+  }
+  /* Aufgeklappt in der schmalen Übersicht: Beschriftung über dem Feld. */
+  .task-details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .task-field-label {
+    line-height: 1.4;
+    margin-top: 6px;
+  }
+  .task-details-foot {
+    margin-top: 6px;
   }
 }
 
@@ -1818,6 +2114,52 @@ kbd {
   transform-origin: left;
   transform: scaleX(var(--p, 1));
   animation: toast-countdown var(--d, 6s) linear forwards;
+}
+/*
+ * Gelöschte Aufgabe (Ticket 46): Papierkorb, Titel und der Knopf „Rückgängig“, Countdown neutral. Die Karte selbst ist
+ * nicht anklickbar (nur Knopf und ×); beim Überfahren hält der Countdown an, sie rückt aber nicht wie die übrigen.
+ */
+.toast.deleted {
+  cursor: default;
+}
+.toast.deleted:hover {
+  transform: none;
+}
+/* Ein langer Titel bricht auf höchstens zwei Zeilen um, damit „gelöscht“ meist noch zu sehen ist. */
+.toast.deleted .t-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.t-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-top: 1px;
+  color: var(--text-muted);
+}
+.t-ic svg.i {
+  width: 18px;
+  height: 18px;
+}
+.t-action {
+  margin-top: 8px;
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--btn-bg);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+}
+.t-action:hover {
+  background: var(--btn-hover);
+}
+.toast.deleted .t-progress {
+  background: var(--text-muted);
 }
 
 /* ---------- Tooltip ---------- */

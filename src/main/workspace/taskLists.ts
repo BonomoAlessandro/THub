@@ -4,7 +4,14 @@
 // (Regel 2) und die ähnlichen Namen; den Projektordner eines Tabs bestimmt `projectFolder.ts`.
 
 import * as path from 'node:path';
-import { GENERAL_LIST_NAME, LIST_COLORS, type ListColor, type TaskList } from '../../shared/tasks';
+import {
+  GENERAL_LIST_NAME,
+  LIST_COLORS,
+  listNameKey,
+  sameListName,
+  type ListColor,
+  type TaskList,
+} from '../../shared/tasks';
 import { samePath, uniqueName } from './folders';
 
 /**
@@ -67,10 +74,11 @@ export function findListByFolder(lists: readonly TaskList[], folder: string): Ta
   return lists.find((l) => l.folder !== undefined && samePath(l.folder, folder));
 }
 
-/** Gleiche Listennamen: ohne Gross- und Kleinschreibung, ohne Leerzeichen am Rand. */
-export function sameListName(a: string, b: string): boolean {
-  return listKey(a) === listKey(b);
-}
+/**
+ * Gleiche Listennamen: ohne Gross- und Kleinschreibung, ohne Leerzeichen am Rand. Die Regel steht in
+ * `src/shared/tasks.ts`, damit die Übersicht beim Umbenennen gleich prüft (Ticket 46).
+ */
+export { sameListName };
 
 /**
  * Ähnliche Listennamen, die vermutlich dieselbe Liste meinen (ein Tippfehler, „Admins“ statt „Admin“). Nach
@@ -82,8 +90,8 @@ export function sameListName(a: string, b: string): boolean {
  * Gleiche Namen sind nicht ähnlich, sondern dieselbe Liste.
  */
 export function similarListName(a: string, b: string): boolean {
-  const x = [...listKey(a)];
-  const y = [...listKey(b)];
+  const x = [...listNameKey(a)];
+  const y = [...listNameKey(b)];
   if (x.join('') === y.join('')) return false;
   const [shorter, longer] = x.length <= y.length ? [x, y] : [y, x];
   if (shorter.length >= 3 && shorter.every((char, i) => longer[i] === char)) return true;
@@ -100,7 +108,7 @@ export function similarLists(lists: readonly TaskList[], name: string): TaskList
  * Zahl von Einfügungen, Löschungen, Ersetzungen und Vertauschungen benachbarter Zeichen.
  */
 export function listNameDistance(a: string, b: string): number {
-  return damerauLevenshtein([...listKey(a)], [...listKey(b)]);
+  return damerauLevenshtein([...listNameKey(a)], [...listNameKey(b)]);
 }
 
 /** Die Farbe für eine neue Liste: die am wenigsten benutzte, bei Gleichstand die erste in `LIST_COLORS`. */
@@ -141,11 +149,6 @@ function addList(lists: readonly TaskList[], { name, folder }: { name: string; f
 /** Name eines Ordners als Listenname: der letzte Teil des Pfads, bei einer Laufwerkswurzel das Laufwerk (`D:`). */
 function folderLabel(dir: string): string {
   return path.win32.basename(dir) || dir.replace(/[\\/]+$/, '');
-}
-
-/** Ein Listenname zum Vergleichen: ohne Leerzeichen am Rand, klein geschrieben. */
-function listKey(name: string): string {
-  return name.trim().normalize('NFC').toLocaleLowerCase('de');
 }
 
 /**

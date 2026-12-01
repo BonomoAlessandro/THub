@@ -2,7 +2,8 @@
 // Kern, Kopieren und Einfügen ans Terminal; was die Oberfläche selbst zeigt (Umbenennen, Palette), meldet sie über
 // `UiActions`.
 
-import { FONT_SIZE, type KeepAwakeMode, type WorkspaceSnapshot } from '../shared/types';
+import type { ListColor } from '../shared/tasks';
+import { FONT_SIZE, type KeepAwakeMode, type TaskEdit, type WorkspaceSnapshot } from '../shared/types';
 import type { ShortcutAction } from './shortcuts';
 import { versionLabel } from './version';
 import { runningShellId } from './terminal/clipboardKeys';
@@ -97,6 +98,32 @@ export function openTasks(): void {
 export function setTaskDone(taskId: string, done: boolean): void {
   api.send({ type: 'taskSetDone', taskId, done });
 }
+
+/**
+ * Was die Übersicht im Aufgaben-Tab an den Kern schickt (Tickets 45 und 46). Der Kern prüft jeden Wert und meldet den
+ * neuen Stand mit `tasks`; neue Aufgaben und Listen entstehen nur über Claude.
+ */
+export interface TaskActions {
+  /** Abhaken (`done`) oder wieder öffnen. */
+  setDone(taskId: string, done: boolean): void;
+  /** Titel, Notiz, Termin, Frist oder Liste von Hand ändern. */
+  update(taskId: string, change: TaskEdit): void;
+  /** Ohne Rückfrage löschen; der Kern zeigt den Hinweis mit „Rückgängig“. */
+  delete(taskId: string): void;
+  renameList(listId: string, name: string): void;
+  recolorList(listId: string, color: ListColor): void;
+  /** Liste samt Aufgaben löschen; die Rückfrage hat die Übersicht schon gestellt. */
+  deleteList(listId: string): void;
+}
+
+export const taskActions: TaskActions = {
+  setDone: setTaskDone,
+  update: (taskId, change) => api.send({ type: 'taskUpdate', taskId, change }),
+  delete: (taskId) => api.send({ type: 'taskDelete', taskId }),
+  renameList: (listId, name) => api.send({ type: 'listRename', listId, name }),
+  recolorList: (listId, color) => api.send({ type: 'listRecolor', listId, color }),
+  deleteList: (listId) => api.send({ type: 'listDelete', listId }),
+};
 
 /** Neues Terminal im Standardordner mit der Standard-Shell (`+`, Ctrl+Shift+T). */
 export function newTab(): void {

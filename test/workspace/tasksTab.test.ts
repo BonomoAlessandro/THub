@@ -392,6 +392,8 @@ describe('Aufgaben-Tab', () => {
       expect(h.snapshot().tasks).toEqual({
         lists: [expect.objectContaining({ name: 'Post' })],
         tasks: [expect.objectContaining({ title: 'Formular ausfüllen' })],
+        // „Allgemein“ gibt es noch nicht (Ticket 46).
+        generalListId: null,
         reminderTime: '09:00',
         view: { groupBy: 'time', filter: null, showDone: false, claudeWidth: 0.4, claudeCollapsed: false },
       });
