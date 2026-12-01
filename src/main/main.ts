@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, Notification, shell } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { IPC, type DirectoryPurpose, type WorkspaceCommand } from '../shared/types';
@@ -15,6 +15,7 @@ import { STATE_FILE_NAME, StateStore } from './store';
 import { TASKS_FILE_NAME, TASKS_FOLDER_NAME, TaskFileStore } from './taskStore';
 import { createProcessProbe } from './processProbe';
 import { createKeepAwake } from './keepAwake';
+import { createNotifications, setAppId } from './notifications';
 import { hostSystem, systemClock } from './system';
 import { DEV_MENU } from './devMenu';
 import type { LocalApiInfo } from './workspace/claude';
@@ -30,6 +31,9 @@ import { createWorkspace, type Workspace } from './workspace/workspace';
 const appDataRoot = process.env.THUB_TEST_DATA_DIR || app.getPath('appData');
 const folders = dataFolders(appDataRoot, app.isPackaged);
 app.setPath('userData', folders.current);
+// App-Kennung, unter der Windows die Benachrichtigungen der Erinnerungen THub zuordnet (Ticket 47): installiert die des
+// Installers, im Entwicklungsstart eine eigene, damit die Entwicklung die installierte THub nicht berührt.
+setAppId(app);
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -98,6 +102,10 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
         testMode: TEST_HIDDEN,
         failInTestMode: process.env.THUB_TEST_KEEPAWAKE_FAIL === '1',
       }),
+      // Windows-Benachrichtigungen der Erinnerungen (Ticket 47); im Testmodus nur eine Zeile in der Ausgabe.
+      notifications: createNotifications({ testMode: TEST_HIDDEN, Notification }),
+      // Ein Klick auf eine Windows-Benachrichtigung holt das Fenster nach vorne (Ticket 47).
+      window: { bringToFront: bringWindowToFront },
     },
     {
       shells,
@@ -166,9 +174,16 @@ async function startLocalApi(): Promise<{ server: LocalApiServer; info: LocalApi
   }
 }
 
-/** Ein zweiter Start: Das bestehende Fenster kommt nach vorne, auch aus minimiertem Zustand. */
+/**
+ * Ein zweiter Start oder ein Klick auf eine Windows-Benachrichtigung (Ticket 47): Das bestehende Fenster kommt nach vorne,
+ * auch aus minimiertem Zustand. Im Testmodus nimmt es niemandem den Fokus; das steht nur in der Ausgabe.
+ */
 function bringWindowToFront(): void {
-  if (!mainWindow || mainWindow.isDestroyed() || TEST_HIDDEN) return;
+  if (TEST_HIDDEN) {
+    console.log('Testmodus: Das Fenster käme jetzt nach vorne.');
+    return;
+  }
+  if (!mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
@@ -321,6 +336,10 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
       return;
     case 'listDelete':
       ws.listDelete(command.listId);
+      return;
+    case 'reminderAction':
+      // Der Kern übergeht unbrauchbare Werte.
+      ws.reminderAction(command.toastId, command.action, command.later);
       return;
   }
 }

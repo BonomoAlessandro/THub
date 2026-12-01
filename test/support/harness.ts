@@ -18,7 +18,9 @@ import { McpClient } from './mcpClient';
 import {
   FakeClock,
   FakeKeepAwake,
+  FakeNotifications,
   FakeProcessProbe,
+  FakeWindow,
   type KeepAwakeFailRule,
   FakeSystem,
   FakeTerminalBackend,
@@ -124,6 +126,8 @@ interface Instance {
   workspace: Workspace;
   terminal: FakeTerminalBackend;
   keepAwake: FakeKeepAwake;
+  notifications: FakeNotifications;
+  window: FakeWindow;
   renderer: TestRenderer;
   events: WorkspaceEvent[];
   api: RunningApi | null;
@@ -174,6 +178,19 @@ export class TestWorkspace {
     return this.current.keepAwake;
   }
 
+  /**
+   * Windows-Benachrichtigungen des laufenden Kerns (Ticket 47); nach einem Neustart ein neuer Port, wie bei einem neuen
+   * Prozess, der die Benachrichtigungen des alten nicht mehr schliessen kann.
+   */
+  get notifications(): FakeNotifications {
+    return this.current.notifications;
+  }
+
+  /** Port „Fenster nach vorne“ des laufenden Kerns (Ticket 47). */
+  get window(): FakeWindow {
+    return this.current.window;
+  }
+
   /** Lässt den Port Wachhalten ab jetzt nach dieser Regel scheitern (`null`: nie), auch nach einem Neustart. */
   set keepAwakeFail(rule: KeepAwakeFailRule | null) {
     this.keepAwakeFailRule = rule;
@@ -217,11 +234,13 @@ export class TestWorkspace {
    * Kern auf demselben gespeicherten Zustand, mit frischem Terminal-Backend und, falls vorhanden,
    * neuer lokaler Schnittstelle samt neu geschriebener Hook-Datei.
    * @param options.shells die Shells, die die Erkennung beim neuen Start findet (etwa nach einer Deinstallation)
+   * @param options.downtimeMs so lange war THub geschlossen (Ticket 47: verpasste Erinnerungen); die Uhr springt vor
    */
-  async restart(options: { shells?: ShellInfo[] } = {}): Promise<void> {
+  async restart(options: { shells?: ShellInfo[]; downtimeMs?: number } = {}): Promise<void> {
     if (options.shells) this.shells = options.shells;
     const { workspace, api } = this.current;
     await workspace.shutdown();
+    if (options.downtimeMs) this.clock.jump(options.downtimeMs);
     let nextApi: RunningApi | null = null;
     if (api) {
       await stopApi(api);
@@ -293,6 +312,8 @@ export class TestWorkspace {
   private boot(api: RunningApi | null): Instance {
     const terminal = new FakeTerminalBackend();
     const keepAwake = new FakeKeepAwake(this.keepAwakeFailRule);
+    const notifications = new FakeNotifications();
+    const window = new FakeWindow();
     const events: WorkspaceEvent[] = [];
     const workspace = createWorkspace(
       {
@@ -303,6 +324,8 @@ export class TestWorkspace {
         processes: this.processes,
         system: this.system,
         keepAwake,
+        notifications,
+        window,
       },
       { shells: this.shells, localApi: api?.info, tasksFolder: this.tasksFolder, managedMcpConfig: MANAGED_MCP_CONFIG },
     );
@@ -312,7 +335,7 @@ export class TestWorkspace {
       events.push(event);
       renderer.handle(event);
     });
-    return { workspace, terminal, keepAwake, renderer, events, api };
+    return { workspace, terminal, keepAwake, notifications, window, renderer, events, api };
   }
 }
 

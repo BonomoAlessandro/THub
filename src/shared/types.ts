@@ -2,6 +2,7 @@
 // Der Kern im Hauptprozess ist die einzige Quelle der Wahrheit: Der Renderer bekommt einen
 // Schnappschuss und danach Änderungsereignisse und schickt nur Befehle.
 
+import type { LaterChoice, ReminderKind } from './reminders';
 import type { ListColor, Task, TaskList } from './tasks';
 
 export type Theme = 'system' | 'light' | 'dark';
@@ -258,10 +259,20 @@ export interface ClosedTabInfo {
  * - `tasksLoadError`: Die Aufgaben-Datei war unlesbar und liegt beiseite (Ticket 42); gehört zu keinem Tab.
  * - `taskDeleted`: Eine Aufgabe wurde in der Übersicht gelöscht (Ticket 46); mit „Rückgängig“, solange er steht
  *   (8 Sekunden mit sichtbarem Fenster). Gehört zu keinem Tab und kommt unabhängig von „Hinweise im Fenster“.
+ * - `reminder`, `reminderBatch`: Erinnerung an eine Aufgabe bzw. Sammelhinweis mehrerer Erinnerungen (Ticket 47). Ohne
+ *   Tab, ohne Countdown und unabhängig von „Hinweise im Fenster“; sie stehen, bis der Nutzer reagiert.
  *
  * „Wartet“ und „fertig“ teilen sich einen Platz pro Tab, offene Punkte haben einen eigenen und ersetzen dazu „fertig“.
  */
-export type ToastKind = 'waiting' | 'finished' | 'openPoints' | 'keepAwakeError' | 'tasksLoadError' | 'taskDeleted';
+export type ToastKind =
+  | 'waiting'
+  | 'finished'
+  | 'openPoints'
+  | 'keepAwakeError'
+  | 'tasksLoadError'
+  | 'taskDeleted'
+  | 'reminder'
+  | 'reminderBatch';
 
 /**
  * Countdown eines Hinweises, der von selbst verschwindet („fertig“, gelöschte Aufgabe). Er läuft nur, solange das Fenster
@@ -322,7 +333,46 @@ export type ToastSnapshot =
       /** Ihr Titel, für den Text des Hinweises. */
       title: string;
       countdown: ToastCountdown;
+    }
+  /**
+   * Erinnerung an eine offene Aufgabe (Ticket 47): zum Termin („Aufgabe fällig“) oder, orange, zur Frist („Frist
+   * erreicht“), mit „Erledigt“, „Später ▾“, „Öffnen“ und `×` (`reminderAction`). Gehört zu keinem Tab, hat keinen Countdown
+   * und kommt unabhängig von „Hinweise im Fenster“; sie steht, bis der Nutzer reagiert.
+   */
+  | {
+      id: string;
+      kind: 'reminder';
+      tabId?: undefined;
+      taskId: string;
+      /** Titel der Aufgabe. */
+      title: string;
+      /** Ihre Liste mit Namen und Farbe. */
+      list: { name: string; color: ListColor };
+      /** Zum Termin oder zur Frist. */
+      reminder: ReminderKind;
+    }
+  /**
+   * Sammelhinweis (Ticket 47): ab vier Erinnerungen aus derselben Prüfung („5 Aufgaben fällig“), beim Start ab zwei
+   * verpassten („3 verpasste Erinnerungen“). Mit „Übersicht öffnen“ und `×`; beides quittiert alle darin. Kommen weitere
+   * dazu, zählt er hoch.
+   */
+  | {
+      id: string;
+      kind: 'reminderBatch';
+      tabId?: undefined;
+      /** Wie viele Erinnerungen darin stehen; eine pro Aufgabe. */
+      count: number;
+      /** Die Titel ihrer Aufgaben, in der Reihenfolge der Erinnerungen; die Oberfläche zeigt die ersten. */
+      titles: string[];
+      /** Alle darin waren beim Start schon fällig, weil THub geschlossen war. */
+      missed: boolean;
     };
+
+/**
+ * Reaktion auf eine Erinnerung (Ticket 47): „Erledigt“, „Später“ (mit einer Zeit), „Öffnen“ bzw. „Übersicht öffnen“ und
+ * Schliessen (`×`). Jede quittiert die Erinnerung.
+ */
+export type ReminderAction = 'done' | 'later' | 'open' | 'dismiss';
 
 /** Eine erkannte Shell, wie sie das Pfeil-Menü und die Einstellungen anbieten. */
 export interface ShellOption {
@@ -435,6 +485,11 @@ export type WorkspaceEvent =
    * auch durch Claude: der ganze neue Stand.
    */
   | { type: 'tasks'; tasks: TasksSnapshot }
+  /**
+   * „Aufgabe zeigen“ (Ticket 47): Nach „Öffnen“ an einer Erinnerung oder einem Klick auf ihre Windows-Benachrichtigung
+   * zeigt der Kern den Aufgaben-Tab; die Übersicht klappt diese Aufgabe auf und bringt sie in den sichtbaren Bereich.
+   */
+  | { type: 'showTask'; taskId: string }
   /** Die Einstellungen haben sich geändert; dazu die daraus folgende Standard-Shell (siehe `WorkspaceSnapshot`). */
   | { type: 'settings'; settings: Settings; defaultShellId: string }
   /** Rohe Ausgabe der Shell eines Tabs. */
@@ -568,6 +623,11 @@ export type WorkspaceCommand =
   | { type: 'listRecolor'; listId: string; color: ListColor }
   /** Liste samt allen Aufgaben löschen (Ticket 46), ohne Rückgängig; die Rückfrage stellt die Oberfläche. */
   | { type: 'listDelete'; listId: string }
+  /**
+   * Reaktion auf den Hinweis einer Erinnerung (Ticket 47): `done`, `later` mit der Zeit in `later`, `open`, `dismiss`.
+   * Ein Sammelhinweis kennt nur `open` („Übersicht öffnen“) und `dismiss`.
+   */
+  | { type: 'reminderAction'; toastId: string; action: ReminderAction; later?: LaterChoice }
   /**
    * Schriftgrösse einen Schritt grösser (1) oder kleiner (-1). Der Kern rechnet vom eigenen Stand aus,
    * damit bei schnellen Schritten (Mausrad, gehaltene Taste) keiner verloren geht.

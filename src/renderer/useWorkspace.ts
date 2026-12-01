@@ -49,8 +49,12 @@ export interface CloseQuestion {
  * fordert der Kern den Verlauf an, antworten sie mit ihrem serialisierten Inhalt.
  * Liefert `null`, solange der Schnappschuss noch nicht da ist.
  * @param onGroupCreated über „Neue Gruppe“ ist diese Gruppe entstanden (Ticket 36); sie geht ins Umbenennen
+ * @param onShowTask „Aufgabe zeigen“ (Ticket 47): Die Übersicht klappt diese Aufgabe auf und zeigt sie
  */
-export function useWorkspace(onGroupCreated: (groupId: string) => void): {
+export function useWorkspace(
+  onGroupCreated: (groupId: string) => void,
+  onShowTask: (taskId: string) => void,
+): {
   view: WorkspaceView | null;
   /** Benennt einen Tab um und zeigt den neuen Namen sofort; der Kern bestätigt mit dem nächsten Ereignis. */
   renameTab(tabId: string, name: string): void;
@@ -70,6 +74,8 @@ export function useWorkspace(onGroupCreated: (groupId: string) => void): {
   const [closeQuestion, setCloseQuestion] = useState<CloseQuestion | null>(null);
   const groupCreated = useRef(onGroupCreated);
   groupCreated.current = onGroupCreated;
+  const showTask = useRef(onShowTask);
+  showTask.current = onShowTask;
 
   useEffect(() => {
     /** Erst nach dem Schnappschuss werden Ereignisse angewendet; frühere stecken schon darin. */
@@ -101,6 +107,9 @@ export function useWorkspace(onGroupCreated: (groupId: string) => void): {
         }
         case 'groupCreated':
           groupCreated.current(event.groupId);
+          return;
+        case 'showTask':
+          showTask.current(event.taskId);
           return;
         case 'toasts':
           setView((current) => current && { ...current, toasts: event.toasts });

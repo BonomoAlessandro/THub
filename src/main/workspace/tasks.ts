@@ -11,6 +11,7 @@ import {
   type ListColor,
   type ListRenameProblem,
   type Task,
+  type TaskAcknowledged,
   type TaskList,
 } from '../../shared/tasks';
 import type { Clock, TaskStorage } from './ports';
@@ -158,6 +159,24 @@ export class TaskCore {
       this.save();
     }
     return structuredClone(task);
+  }
+
+  /**
+   * Quittiert eine Erinnerung (Ticket 47): `acknowledged` hält danach je genannter Art diesen Wert, den Wert, zu dem die
+   * Erinnerung gehörte, auch wenn die Aufgabe inzwischen einen anderen hat; der neue ist damit wieder scharf. Gespeichert
+   * und gemeldet wird nur, was sich ändert; eine unbekannte Kennung ändert nichts.
+   */
+  acknowledge(id: string, values: Partial<TaskAcknowledged>): void {
+    const task = this.file.tasks.find((t) => t.id === id);
+    if (!task) return;
+    let changed = false;
+    for (const kind of ['termin', 'frist'] as const) {
+      const value = values[kind];
+      if (value === undefined || task.acknowledged[kind] === value) continue;
+      task.acknowledged[kind] = value;
+      changed = true;
+    }
+    if (changed) this.save();
   }
 
   /**

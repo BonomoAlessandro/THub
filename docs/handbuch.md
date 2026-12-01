@@ -189,7 +189,8 @@ Wartet Claude in einem Tab, den du gerade nicht siehst, auf dich oder wird dort 
 - Wird ein Tab angezeigt, auf welchem Weg auch immer (Klick auf Hinweis oder Tab, Tastenkürzel, Schliessen des Nachbarn, Fenster kommt mit ihm nach vorne), verschwinden seine Hinweise „wartet“ und „fertig“.
 - **„Fertig“** verschwindet nach 6 Sekunden; die Zeit läuft, solange THub sichtbar auf dem Bildschirm ist und die Maus nicht auf der Karte steht, auch wenn du gerade in einem anderen Programm arbeitest. Ist THub minimiert, von anderen Fenstern ganz verdeckt oder der Bildschirm gesperrt oder aus, hält sie an und läuft danach mit der übrigen Zeit weiter. Ein nur teilweise verdecktes THub gilt als sichtbar, auch wenn gerade die Ecke mit den Hinweisen verdeckt ist. Die Linie am unteren Rand zeigt die übrige Zeit und steht still, solange die Zeit nicht läuft.
 - **„Wartet“** bleibt, bis der Tab angezeigt wird oder Claude dort nicht mehr wartet.
-- Abschaltbar in den Einstellungen („Hinweise im Fenster“); dann gibt es keine, auch die stehenden verschwinden. Die Status-Symbole bleiben. Windows-Benachrichtigungen und Blinken in der Taskleiste gibt es nie.
+- Abschaltbar in den Einstellungen („Hinweise im Fenster“); dann gibt es keine, auch die stehenden verschwinden. Die Status-Symbole bleiben. [Erinnerungen](#erinnerungen) an Aufgaben kommen trotzdem.
+- Für den Claude-Status gibt es keine Windows-Benachrichtigungen und kein Blinken in der Taskleiste. Windows-Benachrichtigungen kommen nur zu [Erinnerungen](#erinnerungen) an Aufgaben.
 
 ### Offene Punkte aus Claudes Antworten
 
@@ -301,7 +302,7 @@ Die Tabelle entspricht `SHORTCUTS` in [src/renderer/shortcuts.ts](../src/rendere
 
 ## Aufgaben
 
-THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den Installer testen“, „Für die Post sollte ich noch das Formular ausfüllen“. Du erfasst sie in normaler Sprache in jeder Claude-Session in THub, ohne etwas einzurichten, oder direkt im [Aufgaben-Tab](#aufgaben-tab). Dort siehst du sie links in der [Übersicht](#übersicht-und-zahl-am-knopf), änderst und löschst sie von Hand ([Bearbeiten und löschen](#bearbeiten-und-löschen)) und räumst die [Listen](#listen-verwalten) auf; die Zahl am Knopf „Aufgaben“ zeigt jederzeit, was ansteht. Neue Aufgaben und Listen entstehen nur über Claude. Die Aufgaben liegen nur auf diesem Rechner im Datenordner von THub.
+THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den Installer testen“, „Für die Post sollte ich noch das Formular ausfüllen“. Du erfasst sie in normaler Sprache in jeder Claude-Session in THub, ohne etwas einzurichten, oder direkt im [Aufgaben-Tab](#aufgaben-tab). Dort siehst du sie links in der [Übersicht](#übersicht-und-zahl-am-knopf), änderst und löschst sie von Hand ([Bearbeiten und löschen](#bearbeiten-und-löschen)) und räumst die [Listen](#listen-verwalten) auf; die Zahl am Knopf „Aufgaben“ zeigt jederzeit, was ansteht. Zum Termin und zur Frist [erinnert](#erinnerungen) THub dich mit einem Hinweis und einer Windows-Benachrichtigung. Neue Aufgaben und Listen entstehen nur über Claude. Die Aufgaben liegen nur auf diesem Rechner im Datenordner von THub.
 
 ### Aufgaben-Tab
 
@@ -341,6 +342,23 @@ THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den In
 - **Liste:** Die Auswahl nennt die bestehenden Listen; eine neue Liste entsteht nur über Claude.
 - **Löschen:** Der Papierkorb löscht die Aufgabe ohne Rückfrage. Unten rechts erscheint „‚Installer testen‘ gelöscht“ mit „Rückgängig“. Rund 8 Sekunden lang (gezählt nur, solange THub sichtbar ist; mit der Maus auf dem Hinweis hält die Zeit an) holt „Rückgängig“ die Aufgabe genau so zurück, wie sie war, mit derselben Kennung. Danach oder nach `×` ist sie endgültig weg. Der Hinweis kommt auch, wenn „Hinweise im Fenster“ aus ist. Ist ihre Liste inzwischen gelöscht, kommt sie nach „Allgemein“.
 - **Kennungen** gelöschter Aufgaben und Listen vergibt THub nie wieder, damit Claude mit „t5“ nie eine andere Aufgabe meint.
+
+### Erinnerungen
+
+- **Wann:** zum Termin einer offenen Aufgabe und, zusätzlich und orange, zu ihrer Frist („Frist erreicht“). Ein Termin oder eine Frist ohne Uhrzeit erinnert um 09:00 an diesem Tag. Fallen Termin und Frist auf denselben Zeitpunkt oder werden sie zugleich fällig (etwa nach einem Neustart), kommt nur die Erinnerung zur Frist. Erledigte Aufgaben erinnern nie. Ein Termin, der beim Erfassen schon vorbei ist, erinnert sofort.
+- **Hinweis:** Unten rechts erscheint „Aufgabe fällig · Liste“ bzw. „Frist erreicht · Liste“ mit dem Titel der Aufgabe und den Knöpfen „Erledigt“, „Später ▾“ und „Öffnen“. Er bleibt stehen, bis du reagierst, ohne Countdown, und kommt auch, wenn „Hinweise im Fenster“ aus ist. Er gehört zu keinem Tab und weicht der Eingabe aus wie die übrigen Hinweise; die Karte selbst ist nicht anklickbar, nur ihre Knöpfe.
+  - **Erledigt** hakt die Aufgabe ab.
+  - **Später ▾** bietet „In 1 Stunde“, „In 3 Stunden“ (ab jetzt, auf die Minute), „Morgen früh“ (morgen um 09:00) und „Nächsten Montag früh“ (an einem Montag eine Woche später); rechts steht jeweils der neue Termin. Die Wahl setzt den Termin mit Uhrzeit, die Frist bleibt, auch bei „Frist erreicht“. Zum neuen Termin erinnert THub wieder.
+  - **Öffnen** zeigt den Aufgaben-Tab mit der aufgeklappten Aufgabe; ein Filter, der sie verbergen würde, wird aufgehoben.
+  - **`×`** schliesst nur; an der Aufgabe ändert sich nichts.
+- **Quittiert** ist eine Erinnerung, sobald du reagierst: mit einem der Knöpfe, mit `×`, mit einem Klick auf die Windows-Benachrichtigung oder indem du die Aufgabe anders abhakst, löschst oder ihren Termin bzw. ihre Frist änderst, in der Übersicht oder über Claude. Eine quittierte Erinnerung kommt nicht wieder, auch nicht nach „Rückgängig“ beim Löschen; ein neuer Termin erinnert zu seiner Zeit. Eine Erinnerung ohne Reaktion kommt nach einem Neustart von THub wieder.
+- **Viele auf einmal:** Bis zu drei Erinnerungen zur selben Zeit kommen einzeln, ab vier als Sammelhinweis „5 Aufgaben fällig“ mit den ersten Titeln und „Übersicht öffnen“. Kommen weitere dazu, zählt er hoch. „Übersicht öffnen“ öffnet den Aufgaben-Tab; es und `×` quittieren alle Erinnerungen darin.
+- **Verpasst:** Erinnert wird nur, solange THub läuft. Was fällig wurde, während THub geschlossen war, erscheint beim nächsten Start: eine einzelne Erinnerung wie gewohnt, mehrere als Sammelhinweis „3 verpasste Erinnerungen“. Nach einem Ruhezustand des Rechners kommt eine fällige Erinnerung spätestens eine Minute nach dem Aufwachen.
+- **Windows-Benachrichtigung:** Zu jeder Erinnerung kommt immer auch eine, selbst wenn THub im Vordergrund ist: Titel „Aufgabe fällig“, „Frist erreicht“ bzw. „5 Aufgaben fällig“, darunter „Installer testen · THub“ (Titel und Liste), ohne Knöpfe; mehrere werden gebündelt wie die Hinweise, und eine neue Sammel-Benachrichtigung ersetzt die alte.
+  - Ein **Klick** darauf holt THub nach vorne, auch aus dem minimierten Zustand, und zeigt die Aufgabe aufgeklappt im Aufgaben-Tab; bei der Sammel-Benachrichtigung nur die Übersicht.
+  - Reagierst du in THub, verschwindet sie auch aus dem Infocenter von Windows. Beendest du THub, schliesst es die noch offenen; was nicht quittiert ist, kommt beim nächsten Start wieder.
+  - Unterdrückt Windows die Benachrichtigung, etwa mit „Nicht stören“, bleibt der Hinweis in THub.
+  - **Grenze:** THub kann nur die Benachrichtigungen schliessen, die es seit seinem Start gezeigt hat. Benachrichtigungen aus einem früheren Lauf, etwa nach einem Absturz, bleiben im Infocenter, bis du oder Windows sie entfernst.
 
 ### Listen verwalten
 
@@ -501,7 +519,7 @@ Ausführlich in der Spezifikation unter [„Shell-Integration“ → „Bekannte
 - eigene Startbefehle pro Tab (etwa `npm run dev` nach einem Neustart);
 - geteilte Ansicht und mehrere Fenster, Abgleich von Tabs zwischen Rechnern;
 - ein globaler Hook in `~/.claude/settings.json`;
-- Windows-Benachrichtigungen und Blinken in der Taskleiste;
+- Windows-Benachrichtigungen und Blinken in der Taskleiste für den Claude-Status (Windows-Benachrichtigungen gibt es nur zu [Erinnerungen](#erinnerungen) an Aufgaben);
 - weitere Einstellungen wie die Terminal-Schriftart, eine Akzentfarbe;
 - Auto-Update, Autostart und Code-Signing;
 - beim Wachhalten: simulierte Eingaben gegen Sperre oder „Abwesend“-Status, eine Zeitbegrenzung („für 2 Stunden“) und ein automatisches Wachhalten nur, solange Claude arbeitet;

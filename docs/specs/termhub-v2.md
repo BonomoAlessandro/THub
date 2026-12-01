@@ -107,7 +107,7 @@ THub wird zu einem modernen Terminal-Fenster mit Tabs, das Claude-Code-Sessions 
 52. Als Nutzer möchte ich, dass „Wartet auf dich“-Hinweise stehen bleiben, bis ich den Tab öffne oder Claude dort wieder arbeitet, damit eine offene Frage nicht untergeht.
 53. Als Nutzer möchte ich, dass sich mehrere Hinweise stapeln, damit ich alle sehe.
 54. Als Nutzer möchte ich die Hinweise in den Einstellungen abschalten können, damit mich THub nicht stört, wenn ich das nicht will.
-55. Als Nutzer möchte ich keine Windows-Benachrichtigungen und kein Blinken in der Taskleiste, damit THub mein System nicht zumüllt.
+55. Als Nutzer möchte ich keine Windows-Benachrichtigungen und kein Blinken in der Taskleiste, damit THub mein System nicht zumüllt. (Seit Ticket 47 gilt das für den Claude-Status; Erinnerungen an Aufgaben kommen zusätzlich als Windows-Benachrichtigung, siehe [Aufgaben](aufgaben.md#erinnerungen).)
 95. Als Nutzer möchte ich, dass die Hinweise nie verdecken, was ich gerade tippe, auch wenn mein Text bis nach rechts reicht oder über mehrere Zeilen geht, damit ich ihn lesen kann, während die Hinweise sichtbar bleiben.
 
 ### Wiederherstellen nach einem Neustart
@@ -1016,7 +1016,7 @@ Umsetzung: Ticket 30.
 - Eigene Startbefehle pro Tab (etwa `npm run dev` automatisch nach einem Neustart).
 - Fortsetzen laufender Programme ausser Claude.
 - Zusätzliche Claude-Startoptionen oder Claude-Profile.
-- Windows-Benachrichtigungen und Blinken in der Taskleiste.
+- Windows-Benachrichtigungen und Blinken in der Taskleiste für den Claude-Status. Erinnerungen an Aufgaben kommen seit Ticket 47 als Windows-Benachrichtigung (Spezifikation [Aufgaben](aufgaben.md#erinnerungen)).
 - Geteilte Ansicht (mehrere Terminals nebeneinander) und mehrere Fenster.
 - Bei Tab-Gruppen: Gruppen in Gruppen, Farben für Gruppen und automatische Gruppen nach Ordner (Ticket 36).
 - Abgleich von Tabs zwischen Rechnern.

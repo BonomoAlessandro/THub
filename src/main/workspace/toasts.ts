@@ -1,8 +1,8 @@
 // Hinweise unten rechts im Fenster (Tickets 14 und 22): welche gerade stehen, höchstens einer je Platz und Tab, und der
 // Countdown der Hinweise, die von selbst verschwinden; er läuft, solange das Fenster sichtbar ist (Ticket 33). Dazu der
-// Fehler beim Wachhalten (Ticket 31), die unlesbare Aufgaben-Datei (Ticket 42) und die gelöschte Aufgabe mit
-// „Rückgängig“ (Ticket 46), die zu keinem Tab gehören. Wann ein Hinweis kommt und wann er geht, entscheidet der
-// Workspace-Kern.
+// Fehler beim Wachhalten (Ticket 31), die unlesbare Aufgaben-Datei (Ticket 42), die gelöschte Aufgabe mit
+// „Rückgängig“ (Ticket 46) und die Erinnerungen (Ticket 47), die zu keinem Tab gehören. Wann ein Hinweis kommt und wann
+// er geht, entscheidet der Workspace-Kern, bei den Erinnerungen deren Teil des Aufgaben-Kerns (`taskReminders.ts`).
 
 import type { Task } from '../../shared/tasks';
 import type { KeepAwakeFailure, ToastCountdown, ToastKind, ToastSnapshot } from '../../shared/types';
@@ -35,7 +35,15 @@ const REPLACES: Record<ToastKind, readonly ToastKind[]> = {
   tasksLoadError: ['tasksLoadError'],
   // Jede gelöschte Aufgabe hat ihren eigenen Hinweis (`showTaskDeleted`).
   taskDeleted: [],
+  // Welche Erinnerungen stehen, führt der Aufgaben-Kern selbst (`showReminder`, `updateReminder`).
+  reminder: [],
+  reminderBatch: [],
 };
+
+/** Was ein Hinweis zu Erinnerungen zeigt (Ticket 47): eine einzelne oder ein Sammelhinweis, ohne Kennung. */
+export type ReminderToastContent =
+  | Omit<Extract<ToastSnapshot, { kind: 'reminder' }>, 'id' | 'tabId'>
+  | Omit<Extract<ToastSnapshot, { kind: 'reminderBatch' }>, 'id' | 'tabId'>;
 
 interface Toast {
   id: string;
@@ -50,6 +58,8 @@ interface Toast {
   backup?: string;
   /** Nur bei der gelöschten Aufgabe: ihr ganzer Stand, mit dem „Rückgängig“ sie zurückholt, solange der Hinweis steht. */
   task?: Task;
+  /** Nur bei Erinnerungen: was der Hinweis zeigt. */
+  reminder?: ReminderToastContent;
   /** Nur bei Hinweisen, die von selbst verschwinden. */
   countdown?: Countdown;
 }
@@ -141,6 +151,28 @@ export class ToastBoard {
   }
 
   /**
+   * Zeigt eine Erinnerung oder einen Sammelhinweis (Ticket 47): ohne Tab, ohne Countdown, bis der Aufgaben-Kern ihn
+   * wegnimmt (`dismiss`). Liefert die Kennung des Hinweises.
+   */
+  showReminder(content: ReminderToastContent): string {
+    const id = `toast-${this.nextId++}`;
+    this.toasts.push({ id, kind: content.kind, reminder: structuredClone(content) });
+    this.changed();
+    return id;
+  }
+
+  /**
+   * Ändert, was ein stehender Hinweis zu Erinnerungen zeigt, an seinem Platz und mit derselben Kennung: Ein Sammelhinweis
+   * zählt hoch, ein geänderter Titel erscheint. Meldet nur eine Änderung.
+   */
+  updateReminder(toastId: string, content: ReminderToastContent): void {
+    const toast = this.toasts.find((t) => t.id === toastId && t.kind === content.kind);
+    if (!toast || JSON.stringify(toast.reminder) === JSON.stringify(content)) return;
+    toast.reminder = structuredClone(content);
+    this.changed();
+  }
+
+  /**
    * Der Stand der gelöschten Aufgabe mit dieser Kennung, solange ihr Hinweis steht; der Hinweis verschwindet dabei.
    * Nichts, wenn er nicht mehr steht (Countdown abgelaufen, mit × geschlossen).
    */
@@ -200,7 +232,8 @@ export class ToastBoard {
 
   snapshot(): ToastSnapshot[] {
     const now = this.clock.now();
-    return this.toasts.map(({ id, tabId = '', kind, points, failure, backup, task, countdown }): ToastSnapshot => {
+    return this.toasts.map(({ id, tabId = '', kind, points, failure, backup, task, reminder, countdown }): ToastSnapshot => {
+      if (kind === 'reminder' || kind === 'reminderBatch') return { id, ...structuredClone(reminder as ReminderToastContent) };
       if (kind === 'keepAwakeError') return { id, kind, failure: { ...(failure ?? { action: 'on', reason: 'other' }) } };
       if (kind === 'tasksLoadError') return { id, kind, backup: backup ?? '' };
       if (kind === 'openPoints') return { id, tabId, kind, points: [...(points ?? [])] };

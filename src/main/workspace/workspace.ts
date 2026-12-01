@@ -4,14 +4,16 @@
 
 import { randomUUID } from 'node:crypto';
 import { barEntries, entryTabs, type BarEntry } from '../../shared/barEntries';
+import type { LaterChoice } from '../../shared/reminders';
 import { isTaskDate } from '../../shared/taskDates';
-import { LIST_COLORS, type ListColor } from '../../shared/tasks';
+import { isOpen, LIST_COLORS, type ListColor } from '../../shared/tasks';
 import type {
   BusyReason,
   BusyTab,
   ClosedTabInfo,
   GroupSnapshot,
   RecentDir,
+  ReminderAction,
   Settings,
   TabProcessState,
   TabSnapshot,
@@ -78,6 +80,7 @@ import {
   statusAfterHook,
   type ClaudeStatus,
 } from './tabStatus';
+import { TaskReminders } from './taskReminders';
 import { TaskCore, type TaskChange } from './tasks';
 import { callTaskTool, type ToolResult } from './taskTools';
 import { STATUS_TOASTS, ToastBoard } from './toasts';
@@ -265,6 +268,14 @@ export interface Workspace extends ClaudeReceiver {
    * auf diese Liste fällt auf „alle“ zurück. Eine Projekt-Liste oder „Allgemein“ entsteht beim nächsten Erfassen neu.
    */
   listDelete(listId: string): void;
+  /**
+   * Reaktion auf den Hinweis einer Erinnerung (Ticket 47). „Erledigt“ hakt die Aufgabe ab, „Später“ setzt ihren Termin
+   * mit Uhrzeit auf die gewählte Zeit (die Frist bleibt), „Öffnen“ zeigt den Aufgaben-Tab und darin die Aufgabe
+   * (Ereignis `showTask`; beim Sammelhinweis nur die Übersicht), `dismiss` schliesst nur. Jede Reaktion quittiert: Danach
+   * hält `acknowledged` die Werte, zu denen die Erinnerung gehörte, es ist sofort gespeichert, und Hinweis und
+   * Windows-Benachrichtigung sind weg. Ein Hinweis, der nicht mehr steht, und unbrauchbare Werte ändern nichts.
+   */
+  reminderAction(toastId: string, action: ReminderAction, later?: LaterChoice): void;
 
   /**
    * „Neue Gruppe“ (Ticket 36): Eine Gruppe mit diesem einzelnen Tab entsteht an seiner Stelle. Sie heisst wie der
@@ -403,13 +414,13 @@ export interface Workspace extends ClaudeReceiver {
 
   /**
    * Klick auf einen Hinweis: zeigt seinen Tab an wie `activateTab`. Ein Hinweis mit offenen Punkten verschwindet dabei,
-   * auch aus dem gespeicherten Zustand; „wartet“ und „fertig“ verschwinden wie bei jedem Anzeigen des Tabs. Ein Hinweis,
-   * der nicht mehr steht, ändert nichts.
+   * auch aus dem gespeicherten Zustand; „wartet“ und „fertig“ verschwinden wie bei jedem Anzeigen des Tabs. Bei einer
+   * Erinnerung wie „Öffnen“ (`reminderAction`). Ein Hinweis, der nicht mehr steht, ändert nichts.
    */
   openToast(toastId: string): void;
   /**
    * Nimmt einen Hinweis weg (× am Hinweis), ohne den Tab anzuzeigen; offene Punkte sind damit auch im gespeicherten
-   * Zustand weg.
+   * Zustand weg, eine Erinnerung ist quittiert.
    */
   dismissToast(toastId: string): void;
   /** Die Maus steht auf dem Hinweis bzw. nicht mehr: Solange hält sein Countdown an. */
@@ -578,6 +589,8 @@ class WorkspaceCore implements Workspace {
   private keepAwakeLevel: KeepAwakeLevel | null = null;
   /** Der Aufgaben-Kern (Ticket 42): Listen und Aufgaben, eigene Datei `aufgaben.json`. */
   private readonly tasks: TaskCore;
+  /** Seine Erinnerungen (Ticket 47): Uhr, Hinweise und Windows-Benachrichtigungen. */
+  private readonly reminders: TaskReminders;
 
   constructor(
     private readonly ports: WorkspacePorts,
@@ -597,8 +610,12 @@ class WorkspaceCore implements Workspace {
     this.toasts = new ToastBoard(ports.clock, () => this.emit({ type: 'toasts', toasts: this.toasts.snapshot() }));
     // Eine unlesbare Aufgaben-Datei liegt beiseite; THub beginnt mit leeren Aufgaben und sagt, wo sie liegt. Jede
     // Änderung, auch durch Claude, geht als ganzer Stand an die Oberfläche (Ticket 44).
-    this.tasks = new TaskCore(ports.tasks, ports.clock, tasksFolder, () => this.emitTasks());
+    this.tasks = new TaskCore(ports.tasks, ports.clock, tasksFolder, () => this.tasksChanged());
     if (this.tasks.loadError) this.toasts.showTasksLoadError(this.tasks.loadError);
+    this.reminders = new TaskReminders(this.tasks, this.toasts, ports, {
+      reminderTime: () => this.state.settings.reminderTime,
+      reveal: (taskId) => this.revealTask(taskId),
+    });
 
     const loaded = readPersistedState(ports.storage.loadState(), {
       homeDir: ports.system.homeDir(),
@@ -618,6 +635,9 @@ class WorkspaceCore implements Workspace {
     // Wie bisher: Ohne gespeicherte Tabs startet THub mit einem neuen Terminal.
     if (this.state.tabs.length === 0) this.createTab();
     else if (loaded.migrated || restoredChanged) this.save();
+
+    // Was schon fällig ist, hat THub verpasst; danach läuft die Uhr der Erinnerungen (Ticket 47).
+    this.reminders.start();
 
     this.scheduleHistorySave();
     this.scheduleProbe();
@@ -805,6 +825,8 @@ class WorkspaceCore implements Workspace {
 
   taskDelete(taskId: string): void {
     if (this.stopping || typeof taskId !== 'string') return;
+    // Löschen quittiert ihre Erinnerungen; `acknowledged` steht damit im gelöschten Stand, den „Rückgängig“ zurückholt.
+    this.reminders.taskDeleting(taskId);
     const deleted = this.tasks.delete(taskId);
     if (deleted) this.toasts.showTaskDeleted(deleted);
   }
@@ -833,6 +855,27 @@ class WorkspaceCore implements Workspace {
       this.save();
     }
     this.tasks.deleteList(listId);
+  }
+
+  reminderAction(toastId: string, action: ReminderAction, later?: LaterChoice): void {
+    if (this.stopping || typeof toastId !== 'string' || typeof action !== 'string') return;
+    this.reminders.act(toastId, action, later);
+  }
+
+  /**
+   * „Aufgabe zeigen“ (Ticket 47): öffnet den Aufgaben-Tab oder springt zu ihm. Mit einer Aufgabe hebt es einen Filter auf,
+   * der sie verbirgt, blendet eine erledigte mit „Erledigte“ ein und meldet `showTask`; die Übersicht klappt sie auf.
+   */
+  private revealTask(taskId: string | null): void {
+    this.openTasks();
+    const task = taskId === null ? undefined : this.tasks.task(taskId);
+    if (!task) return;
+    const { filter, showDone } = this.state.tasksView;
+    const patch: Partial<TasksView> = {};
+    if (filter !== null && filter !== task.listId) patch.filter = null;
+    if (!isOpen(task) && !showDone) patch.showDone = true;
+    if (Object.keys(patch).length > 0) this.tasksViewChange(patch);
+    this.emit({ type: 'showTask', taskId: task.id });
   }
 
   /**
@@ -919,6 +962,15 @@ class WorkspaceCore implements Workspace {
 
   private emitTasks(): void {
     this.emit({ type: 'tasks', tasks: this.tasksSnapshot() });
+  }
+
+  /**
+   * Der Aufgaben-Kern hat gespeichert (auch für Claude): Erinnerungen zu erledigten, gelöschten oder geänderten Aufgaben
+   * gelten als quittiert, neue Werte können fällig sein (Ticket 47). Danach geht der ganze Stand an die Oberfläche.
+   */
+  private tasksChanged(): void {
+    this.reminders.tasksChanged();
+    this.emitTasks();
   }
 
   // ---------- Gruppen ----------
@@ -1779,8 +1831,12 @@ class WorkspaceCore implements Workspace {
     if (!next.notifications) this.toasts.clear(STATUS_TOASTS);
     if (!next.openPoints) this.toasts.clear(['openPoints']);
     this.reportKeepAwake();
-    // Die Uhrzeit für Termine ohne Uhrzeit gehört zum Stand der Aufgaben (Ticket 44).
-    if (reminderTimeChanged) this.emitTasks();
+    // Die Uhrzeit für Termine ohne Uhrzeit gehört zum Stand der Aufgaben (Ticket 44); mit ihr ändern sich die Zeitpunkte
+    // der Erinnerungen (Ticket 47).
+    if (reminderTimeChanged) {
+      this.reminders.reminderTimeChanged();
+      this.emitTasks();
+    }
   }
 
   /**
@@ -1868,6 +1924,11 @@ class WorkspaceCore implements Workspace {
     if (this.stopping || typeof toastId !== 'string') return;
     const toast = this.toasts.find(toastId);
     if (!toast) return;
+    // Eine Erinnerung öffnet die Aufgabe, ein Sammelhinweis die Übersicht (Ticket 47).
+    if (this.reminders.owns(toastId)) {
+      this.reminders.act(toastId, 'open');
+      return;
+    }
     // Der Fehler beim Wachhalten gehört zu keinem Tab: Ein Klick schliesst ihn nur (Ticket 31).
     if (toast.tabId === undefined) {
       this.dismissToast(toastId);
@@ -1880,6 +1941,11 @@ class WorkspaceCore implements Workspace {
 
   dismissToast(toastId: string): void {
     if (this.stopping || typeof toastId !== 'string') return;
+    // Schliessen quittiert eine Erinnerung (Ticket 47).
+    if (this.reminders.owns(toastId)) {
+      this.reminders.act(toastId, 'dismiss');
+      return;
+    }
     const dismissed = this.toasts.dismiss(toastId);
     const tab = dismissed?.kind === 'openPoints' && dismissed.tabId ? this.findTab(dismissed.tabId) : undefined;
     if (tab?.openPoints) {
@@ -2471,6 +2537,8 @@ class WorkspaceCore implements Workspace {
       this.cancelProbeTimer?.();
       this.cancelProbeTimer = null;
       for (const runtime of this.runtimes.values()) this.cancelClaudeTimers(runtime);
+      // Unquittierte Erinnerungen kommen beim nächsten Start wieder; ihre Windows-Benachrichtigungen gehen jetzt.
+      this.reminders.stop();
       this.toasts.clear();
       // Sofort einfrieren: Ab jetzt ändern Meldungen von Starter und Claude die Zuordnungen nicht mehr.
       this.frozen = true;
