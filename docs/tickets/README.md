@@ -1,6 +1,6 @@
 # Tickets für THub 2
 
-Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, die sich einzeln umsetzen lassen. Jedes Ticket ist ein durchgehender Schnitt (Kern, Oberfläche, Tests) und lässt sich für sich prüfen.
+Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, die sich einzeln umsetzen lassen. Die Tickets 41 bis 48 setzen die eigene Spezifikation der [Aufgaben](../specs/aufgaben.md) um (siehe [unten](#aufgaben)). Jedes Ticket ist ein durchgehender Schnitt (Kern, Oberfläche, Tests) und lässt sich für sich prüfen.
 
 ## Spielregeln
 
@@ -62,6 +62,7 @@ Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, 
 | 38 | [Balken mit Modell, Verbrauch und Limits](38-verbrauchsbalken.md) | AFK | – | erledigt |
 | 39 | [Menüs schliessen auch bei einem Klick auf die Titelleiste](39-menue-schliesst-bei-klick-auf-titelleiste.md) | AFK | – | erledigt |
 | 40 | [Gruppen-Tab zeigt den Status des gewählten Tabs](40-gruppenstatus-gewaehlter-tab.md) | AFK | 37 | erledigt |
+| 49 | [API-Fehler von Claude als Fehler-Hinweis](49-api-fehler-als-hinweis.md) | AFK | – | offen |
 
 ```mermaid
 flowchart LR
@@ -104,3 +105,50 @@ flowchart LR
 - 14 neben 15, danach 16 und 17
 
 Tickets, die gleichzeitig am Workspace-Kern arbeiten, sollten nacheinander zusammengeführt werden.
+
+## Aufgaben
+
+Die Tickets 41 bis 48 setzen die [Spezifikation der Aufgaben](../specs/aufgaben.md) um: Aufgaben über Claude erfassen, an sie erinnern und sie im Aufgaben-Tab überblicken. Begriffe wie „Aufgaben-Kern“, „Aufgaben-Tab“, „Aufgaben-Ordner“, „Termin“, „Frist“, „Ordnungswert“, „Projektordner“ und „quittieren“ erklärt diese Spezifikation. Die Spielregeln oben gelten unverändert, dazu:
+
+- **Keine echten Benachrichtigungen, kein echter Autostart:** Agenten erzeugen nie eine echte Windows-Benachrichtigung und nie einen echten Eintrag „Mit Windows starten“. Im Testmodus schreiben beide Ports nur eine Zeile in die Ausgabe.
+- **Aufgaben-Tab in der Test-App:** Er startet Claude von selbst. Für Prüfungen der Test-App deshalb den Ordner von `claude.exe` aus dem PATH nehmen oder das nachgemachte `claude` aus `test/shells/stub/` vorne in den PATH stellen, ausser ein Ticket verlangt ausdrücklich echtes Claude.
+- **Echtes Claude mit Verbindung zur API** (Tickets 42 und 43). Der Aufbau aus Ticket 35 in `docs/entwicklung.md` hat keine Verbindung zur API und taugt dafür nicht. Stattdessen:
+  - **Start:** Test-App im Testmodus mit eigenem Datenordner und einem cmd-Tab (`window.thub.send({ type: 'createTab', shellId: 'cmd' })`). Darin ein Startskript (`.cmd`) im Temp-Ordner aufrufen, das:
+    - die geerbten `CLAUDE*`-Variablen leert;
+    - den Ordner von `claude.exe` hinten an den PATH hängt;
+    - in den Arbeitsordner im Temp-Ordner wechselt (für Ticket 43 ein Git-Repository dort);
+    - Claude über den Starter startet: `powershell.exe -NoProfile -NoLogo -ExecutionPolicy Bypass -File "%THUB_STARTER%" --model haiku`.
+  - **Konfiguration:** Claude läuft mit der Konfiguration des Nutzers, also ohne eigenes `CLAUDE_CONFIG_DIR`, ohne Platzhalter-Schlüssel und ohne umgeleitetes `ANTHROPIC_BASE_URL`. `THUB_*` im Tab stammen von der Test-App, nicht von der echten THub.
+  - **Eingaben:** Prompts über `window.thub.send({ type: 'writeToTab', … })` auf der eigenen Seite, hier ausdrücklich mit Enter. Den Vertrauensdialog im Temp-Ordner bestätigen. Keine Rückfrage bestätigen, die ausserhalb des Temp-Ordners schreibt.
+  - **Grenzen:** nur so viele Prompts, wie das Ticket nennt; harte Zeitgrenze für jeden Start; Ende mit `/exit`, danach den eigenen Prozessbaum der App beenden.
+  - **Ablesen** über CDP (`window.thub.loadSnapshot()`) und die `aufgaben.json` im Test-Datenordner.
+
+| Nr. | Ticket | Typ | Blockiert durch | Stand |
+|---|---|---|---|---|
+| 41 | [Vorprüfung: Aufgaben-Werkzeuge mit echtem Claude Code](41-vorpruefung-aufgaben-werkzeuge.md) | AFK | – | offen |
+| 42 | [Aufgaben über Claude erfassen und abfragen](42-aufgaben-ueber-claude-erfassen.md) | AFK | 41 | offen |
+| 43 | [Aufgaben landen in der Liste des Projekts](43-projekt-listen.md) | AFK | 42 | offen |
+| 44 | [Aufgaben-Tab mit Claude](44-aufgaben-tab.md) | AFK | 42 | offen |
+| 45 | [Übersicht mit Zeitleiste und Zahl am Knopf](45-uebersicht-und-zahl.md) | AFK | 44 | offen |
+| 46 | [Aufgaben von Hand bearbeiten und Listen verwalten](46-bearbeiten-und-listen-verwalten.md) | AFK | 43, 45 | offen |
+| 47 | [Erinnerungen mit Hinweis und Windows-Benachrichtigung](47-erinnerungen.md) | AFK | 46 | offen |
+| 48 | [Einstellungen für Aufgaben und Start mit Windows](48-einstellungen-und-autostart.md) | AFK | 47 | offen |
+
+```mermaid
+flowchart LR
+  T41[41 Vorprüfung] --> T42[42 Erfassen über Claude]
+  T42 --> T43[43 Projekt-Listen]
+  T42 --> T44[44 Aufgaben-Tab mit Claude]
+  T44 --> T45[45 Übersicht + Zahl]
+  T43 --> T46[46 Bearbeiten + Listen]
+  T45 --> T46
+  T46 --> T47[47 Erinnerungen]
+  T47 --> T48[48 Einstellungen + Autostart]
+```
+
+- **Parallel möglich:** 43 neben 44 und 45. Alle arbeiten am Workspace-Kern; nacheinander zusammenführen.
+- **Ticket 49** (API-Fehler) ist unabhängig von den Aufgaben. Es berührt Hinweise und Status im Kern; neben 47 nacheinander zusammenführen.
+- **Ab Ticket 42** lässt sich über Claude erfassen und abfragen, **ab 45** gibt es die Übersicht, **ab 47** die Erinnerungen.
+- **Abweichungen von der Reihenfolge der Spezifikation:**
+  - Die gemeinsame Zeitleiste kommt schon mit Ticket 42, weil die Werkzeuge nach ihr gruppieren.
+  - Der Aufgaben-Tab mit Claude (44) kommt vor der Übersicht (45), damit es nie einen Aufgaben-Tab ohne Shell gibt.

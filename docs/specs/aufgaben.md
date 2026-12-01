@@ -1,0 +1,495 @@
+# THub: Aufgaben erfassen, erinnern und überblicken
+
+> Status: `ready-for-agent`
+> Entstanden aus einer Befragung am 2026-12-01 (vier Runden). Baut auf THub 2 auf ([termhub-v2.md](termhub-v2.md)): Begriffe wie „Workspace-Kern“, „Port“, „Starter“, „Hook-Datei“, „lokale Schnittstelle“, „Hinweis“ und „Claude-Tab“ haben dort ihre Bedeutung. Umsetzung in den Tickets 41 bis 48 ([docs/tickets](../tickets/README.md#aufgaben)).
+
+## Problemstellung
+
+Ich arbeite den ganzen Tag in THub, meist mit Claude in mehreren Projekten. Nebenbei fallen laufend Dinge an, die ich mir merken muss: „Bis Montag muss ich noch den Installer testen“, „Für die Post sollte ich noch das Formular ausfüllen“, „Das Zertifikat läuft Ende nächster Woche ab“. Heute landen solche Dinge in einem Notizzettel, in einer Mail an mich selbst oder nirgends.
+
+- Ich muss dafür THub verlassen und ein anderes Werkzeug öffnen, mitten in der Arbeit mit Claude.
+- Die Aufgaben sind nicht dem Projekt zugeordnet, in dem sie entstanden sind.
+- Niemand erinnert mich zum richtigen Zeitpunkt, und eine Frist verstreicht unbemerkt.
+- Es gibt keinen Ort, an dem ich auf einen Blick sehe, was überfällig ist, was heute ansteht und was noch offen ist.
+
+## Lösung
+
+THub bekommt eine eigene Aufgabenverwaltung für **einmalige Aufgaben**.
+
+- **Erfassen über Claude:** Jede Claude-Session in THub bekommt ohne Einrichtung Werkzeuge für Aufgaben. Sage ich „Bis Montag muss ich noch …“, legt Claude die Aufgabe an und bestätigt sie mit dem genauen Datum. In einem Projekt-Tab kommt sie automatisch in die Liste des Projekts; nenne ich eine Liste („Für die Post: …“), kommt sie dorthin, und die Liste entsteht, falls es sie noch nicht gibt.
+- **Termin und Frist:** Der Termin sagt, wann ich an die Aufgabe denken will, die Frist, bis wann sie erledigt sein muss.
+- **Erinnern:** Zum Termin und beim Erreichen der Frist erinnert THub mit einem Hinweis, der stehen bleibt, bis ich reagiere („Erledigt“, „Später“, „Öffnen“), und zusätzlich immer mit einer Windows-Benachrichtigung. Was THub verpasst hat, weil es geschlossen war, zeigt es beim nächsten Start gesammelt.
+- **Übersicht:** Ein Knopf „Aufgaben“ in der Titelleiste mit der Zahl der fälligen Aufgaben öffnet einen eigenen Tab. Links steht eine Zeitleiste (Überfällig, Heute, Morgen, Diese Woche, Später, Ohne Termin), umschaltbar auf Gruppen nach Liste; rechts ein Claude-Fenster zum direkten Erfassen. Von Hand kann ich dort abhaken, verschieben, umbenennen, die Notiz und die Liste ändern, löschen und die Listen verwalten.
+- Alles liegt nur auf diesem Rechner im Datenordner von THub.
+
+## User Stories
+
+### Erfassen über Claude
+
+1. Als Nutzer möchte ich in jeder Claude-Session in THub Aufgaben in normaler Sprache erfassen können, ohne vorher etwas einzurichten, damit das Merken keinen Umweg kostet.
+2. Als Nutzer möchte ich, dass Claude eine Aufgabe anlegt, wenn ich etwas als künftige Aufgabe für mich formuliere („Bis Montag muss ich noch …“, „Ich sollte noch …“, „Merk dir …“), damit ich keine bestimmten Befehlswörter lernen muss.
+3. Als Nutzer möchte ich, dass Claude bei Arbeitsaufträgen an sich selbst („Pass die Tests an“) keine Aufgabe anlegt, damit meine Liste nicht mit Dingen vollläuft, die Claude gerade erledigt.
+4. Als Nutzer möchte ich, dass Claude in unklaren Fällen kurz nachfragt, ob es eine Aufgabe für mich anlegen oder die Sache gleich erledigen soll, damit es nicht falsch rät.
+5. Als Nutzer möchte ich, dass Claude Aufgaben nie von sich aus anlegt, etwa aus Kommentaren im Code oder aus eigenen Ideen, damit nur in der Liste steht, was ich selbst wollte.
+6. Als Nutzer möchte ich, dass Claude nach jeder Änderung in einer Zeile bestätigt, was es erfasst hat, mit Liste und genauem Datum samt Wochentag („Erfasst in thub: Installer testen, Termin Do 03.12. 09:00“), damit ich ein falsch verstandenes Datum sofort sehe.
+7. Als Nutzer möchte ich relative Angaben wie „morgen“, „nächsten Freitag“, „in 2 Stunden“ oder „Ende Monat“ verwenden, damit ich kein Datum ausrechnen muss.
+8. Als Nutzer möchte ich einer Aufgabe eine Notiz mitgeben („Frist laut Mail vom Kunden, Formular liegt im Download-Ordner“), damit ich später weiss, worum es ging.
+9. Als Nutzer möchte ich Claude fragen können „Was steht an?“ oder „Was steht diese Woche an?“, damit ich die Übersicht nicht öffnen muss.
+10. Als Nutzer möchte ich, dass Claude in einem Projekt-Tab bei „Was steht an?“ zuerst die Aufgaben dieses Projekts nennt und auf Wunsch alle, damit ich nicht durch fremde Projekte lesen muss.
+11. Als Nutzer möchte ich Claude bitten können, eine Aufgabe zu ändern, zu verschieben oder als erledigt zu markieren („Das Zertifikat ist erledigt“, „Schieb den Installer-Test auf Freitag“), damit ich das nicht von Hand suchen muss.
+12. Als Nutzer möchte ich, dass Claude Aufgaben ohne Rückfrage nach Erlaubnis anlegen, ändern und abhaken darf, damit kein Freigabe-Dialog den Arbeitsfluss unterbricht.
+13. Als Nutzer möchte ich, dass Claude keine Aufgaben löschen kann, damit nichts durch ein Missverständnis verloren geht; bitte ich darum, verweist Claude auf die Übersicht.
+14. Als Nutzer möchte ich wissen, dass Claude-Sessions ausserhalb von THub diese Werkzeuge nicht haben, damit ich nicht erwarte, aus einem anderen Terminal zu erfassen.
+
+### Listen
+
+15. Als Nutzer möchte ich, dass eine Aufgabe aus einem Projekt-Tab ohne weitere Angabe in die Liste dieses Projekts kommt, damit sie dort zugeordnet ist, wo sie entstanden ist.
+16. Als Nutzer möchte ich, dass das Projekt das Git-Repository ist, in dem der Tab arbeitet, und ohne Repository der Ordner des Tabs, damit alle Tabs im selben Repository dieselbe Liste füllen, auch aus einem Unterordner.
+17. Als Nutzer möchte ich, dass eine neue Projekt-Liste zuerst wie der Ordner heisst, damit ich sie ohne Nachdenken wiedererkenne.
+18. Als Nutzer möchte ich eine Projekt-Liste umbenennen können, ohne dass die Verbindung zum Ordner verloren geht, damit „termhub“ in der Übersicht „THub“ heissen kann.
+19. Als Nutzer möchte ich in jedem Tab eine Liste beim Namen nennen können („Für thub: …“, „Für die Post: …“), damit eine Aufgabe auch aus einem anderen Projekt oder aus der Übersicht in die richtige Liste kommt.
+20. Als Nutzer möchte ich, dass eine genannte Liste, die es noch nicht gibt, angelegt wird, damit ich für Themen wie „Post“, „Admin“ oder „Weiterbildung“ nichts vorbereiten muss.
+21. Als Nutzer möchte ich, dass Claude nachfragt, wenn ein neuer Name einer bestehenden Liste ähnelt („Admn“, „Admins“), damit kein Tippfehler eine zweite Liste erzeugt.
+22. Als Nutzer möchte ich, dass eine Liste, die ich vorher ohne Ordner angelegt habe („für web: …“), automatisch zum gleichnamigen Projektordner gehört, sobald ich dort eine Aufgabe erfasse, damit es keine zwei Listen „web“ gibt.
+23. Als Nutzer möchte ich, dass Aufgaben, die ich im Claude der Übersicht ohne Liste erfasse, in die Liste „Allgemein“ kommen, damit nichts ohne Zuordnung herumliegt.
+24. Als Nutzer möchte ich, dass ein Tab in meinem Benutzerordner oder auf einem Laufwerk ohne Projekt ebenfalls nach „Allgemein“ erfasst, damit keine Liste mit meinem Benutzernamen entsteht.
+25. Als Nutzer möchte ich, dass jede Liste automatisch eine eigene Farbe bekommt, damit ich die Listen in der Zeitleiste auseinanderhalte.
+
+### Termin und Frist
+
+26. Als Nutzer möchte ich einer Aufgabe einen Termin geben können, also wann ich an sie denken will, damit sie mir dann gezeigt wird.
+27. Als Nutzer möchte ich einer Aufgabe unabhängig davon eine Frist geben können, also bis wann sie erledigt sein muss, damit ich „erinnere mich Donnerstag, abgeben bis Freitag“ ausdrücken kann.
+28. Als Nutzer möchte ich Termin und Frist als Datum mit oder ohne Uhrzeit angeben können, damit ich nicht für jede Kleinigkeit eine Uhrzeit erfinden muss.
+29. Als Nutzer möchte ich Aufgaben ganz ohne Termin und Frist erfassen können, damit auch „irgendwann“ Platz hat.
+
+### Erinnerungen
+
+30. Als Nutzer möchte ich zum Termin einer offenen Aufgabe erinnert werden, damit ich sie nicht vergesse.
+31. Als Nutzer möchte ich eine zweite, orange Erinnerung, wenn die Frist erreicht ist und die Aufgabe noch offen ist, damit ich eine verstreichende Frist bemerke.
+32. Als Nutzer möchte ich, dass ein Termin oder eine Frist ohne Uhrzeit um 09:00 an diesem Tag erinnert, damit ich morgens beim Arbeitsbeginn daran denke.
+33. Als Nutzer möchte ich diese Uhrzeit in den Einstellungen ändern können, damit sie zu meinem Arbeitsbeginn passt.
+34. Als Nutzer möchte ich, dass die Erinnerung in THub als Hinweis unten rechts erscheint, der stehen bleibt, bis ich reagiere, damit ich sie nicht verpasse, weil ein Countdown abgelaufen ist.
+35. Als Nutzer möchte ich im Hinweis „Erledigt“ drücken können, damit ich eine schon erledigte Aufgabe mit einem Klick abschliesse.
+36. Als Nutzer möchte ich im Hinweis „Später“ wählen können (in 1 Stunde, in 3 Stunden, morgen früh, nächsten Montag früh), damit ich eine Aufgabe ohne Tippen verschiebe.
+37. Als Nutzer möchte ich, dass „Später“ den Termin der Aufgabe verschiebt und die Frist stehen lässt, damit die Übersicht immer zeigt, wann die nächste Erinnerung kommt.
+38. Als Nutzer möchte ich im Hinweis „Öffnen“ drücken können, damit ich die Aufgabe mit Notiz in der Übersicht sehe.
+39. Als Nutzer möchte ich einen Erinnerungs-Hinweis auch einfach schliessen können, damit er verschwindet, ohne dass sich an der Aufgabe etwas ändert.
+40. Als Nutzer möchte ich zu jeder Erinnerung immer auch eine Windows-Benachrichtigung bekommen, damit ich sie sehe, auch wenn THub hinter anderen Fenstern liegt oder minimiert ist.
+41. Als Nutzer möchte ich, dass ein Klick auf die Windows-Benachrichtigung THub nach vorne holt und die Aufgabe in der Übersicht zeigt, damit ich direkt bei ihr bin.
+42. Als Nutzer möchte ich, dass die Windows-Benachrichtigung verschwindet, sobald ich die Erinnerung in THub erledigt, verschoben oder geschlossen habe, damit im Infocenter von Windows nichts Veraltetes liegen bleibt.
+43. Als Nutzer möchte ich, dass bei bis zu drei gleichzeitigen Erinnerungen jede einzeln erscheint und ab vier ein Sammelhinweis („5 Aufgaben fällig“) mit Link zur Übersicht, damit mich um 09:00 keine Wand aus Hinweisen erschlägt.
+44. Als Nutzer möchte ich, dass THub Erinnerungen, die es verpasst hat, weil es geschlossen war, beim nächsten Start gesammelt zeigt, und eine einzelne verpasste Erinnerung einzeln, damit nichts verloren geht.
+45. Als Nutzer möchte ich, dass eine Erinnerung, auf die ich vor einem Neustart nicht reagiert habe, nach dem Neustart wiederkommt, damit ein Absturz oder Neustart sie nicht verschluckt.
+46. Als Nutzer möchte ich, dass Erinnerungen auch dann erscheinen, wenn „Hinweise im Fenster“ ausgeschaltet ist, damit das Ausschalten der Claude-Hinweise nicht meine Termine stummschaltet.
+47. Als Nutzer möchte ich, dass eine Aufgabe, deren Termin ich ändere, zum neuen Termin wieder erinnert, damit Verschieben wirklich Verschieben ist.
+48. Als Nutzer möchte ich, dass erledigte Aufgaben nie erinnern, damit nichts nervt, was schon getan ist.
+
+### Start mit Windows
+
+49. Als Nutzer möchte ich in den Einstellungen „Mit Windows starten“ einschalten können, damit THub nach dem Anmelden läuft und mich erinnern kann.
+50. Als Nutzer möchte ich, dass die Option standardmässig aus ist, damit THub nichts am Autostart ändert, ohne dass ich es will.
+51. Als Nutzer möchte ich, dass THub beim Start mit Windows mit sichtbarem Fenster startet, wie bei einem Start von Hand.
+
+### Übersicht
+
+52. Als Nutzer möchte ich in der Titelleiste neben dem Zahnrad einen Knopf „Aufgaben“ mit der Zahl der überfälligen und heute fälligen Aufgaben, damit ich jederzeit sehe, ob etwas ansteht.
+53. Als Nutzer möchte ich, dass die Zahl rot ist, wenn eine Frist überschritten ist, und fehlt, wenn nichts ansteht, damit sie nur auffällt, wenn es nötig ist.
+54. Als Nutzer möchte ich, dass der Knopf die Übersicht als eigenen Tab öffnet oder zu ihm springt, damit es sie nur einmal gibt.
+55. Als Nutzer möchte ich die Übersicht auch mit `Ctrl+Shift+A` und über „Aufgaben öffnen“ in der Befehlspalette öffnen können, damit ich die Hände auf der Tastatur lasse.
+56. Als Nutzer möchte ich in der Übersicht eine Zeitleiste mit den Gruppen Überfällig, Heute, Morgen, Diese Woche, Später und Ohne Termin, damit ich sehe, was wann ansteht.
+57. Als Nutzer möchte ich, dass die Zeitleiste nach dem früheren von Termin und Frist ordnet, damit eine Aufgabe mit Frist nicht unter „Ohne Termin“ verschwindet und eine Frist heute auch dann unter „Heute“ steht, wenn ich die Erinnerung auf morgen verschoben habe.
+58. Als Nutzer möchte ich, dass „Überfällig“ nur Aufgaben mit verstrichener Frist enthält und rot ganz oben steht, damit klar ist, was wirklich zu spät ist.
+59. Als Nutzer möchte ich, dass eine Aufgabe, deren Termin vorbei ist, deren Frist aber nicht, unter „Heute“ steht und ihr altes Datum zeigt, damit Liegengebliebenes nicht in der Vergangenheit verschwindet.
+60. Als Nutzer möchte ich in jeder Zeile Titel, Liste in ihrer Farbe, Termin und Frist („bis Fr 04.12.“) sehen, damit ich ohne Aufklappen das Wichtigste weiss.
+61. Als Nutzer möchte ich die Übersicht nach Liste gruppieren können statt nach Zeit, damit ich alles zu einem Projekt oder Thema beisammen sehe.
+62. Als Nutzer möchte ich die Übersicht auf eine Liste filtern können, damit ich mich auf ein Projekt konzentrieren kann.
+63. Als Nutzer möchte ich erledigte Aufgaben einblenden können, durchgestrichen mit dem Tag der Erledigung, damit ich sehe, was ich geschafft habe.
+64. Als Nutzer möchte ich, dass die Übersicht sich sofort aktualisiert, wenn Claude eine Aufgabe anlegt oder ändert, damit ich rechts erfasse und links das Ergebnis sehe.
+65. Als Nutzer möchte ich, dass die Übersicht mit der Uhr mitgeht (eine Aufgabe rutscht um Mitternacht von „Morgen“ nach „Heute“, eine Frist wird um 14:01 überfällig), damit sie nie veraltet ist.
+66. Als Nutzer möchte ich, dass Ansicht, Filter, „Erledigte“ und die Breite des Claude-Fensters einen Neustart überstehen, damit ich die Übersicht nicht jedes Mal neu einrichte.
+67. Als Nutzer möchte ich bei einer leeren Übersicht einen kurzen Hinweis sehen, wie ich Aufgaben erfasse, damit ich beim ersten Mal weiss, was zu tun ist.
+
+### Aufgaben-Tab und Claude darin
+
+68. Als Nutzer möchte ich rechts in der Übersicht ein Claude-Fenster, damit ich Aufgaben direkt dort erfassen kann, ohne in einen Projekt-Tab zu wechseln.
+69. Als Nutzer möchte ich die Trennlinie zwischen Zeitleiste und Claude ziehen und das Claude-Fenster einklappen können, damit ich den Platz nach Bedarf verteile.
+70. Als Nutzer möchte ich, dass das Claude der Übersicht seine Session nach einem Neustart von THub und nach dem Schliessen und Wiederöffnen des Aufgaben-Tabs fortsetzt, damit der Verlauf meiner Erfassungen erhalten bleibt.
+71. Als Nutzer möchte ich, dass der Aufgaben-Tab den Status von Claude zeigt wie jeder Claude-Tab, damit ich sehe, ob Claude dort noch arbeitet.
+72. Als Nutzer möchte ich den Aufgaben-Tab schliessen können, ohne Rückfrage, damit er nicht im Weg ist, wenn ich ihn nicht brauche.
+73. Als Nutzer möchte ich, dass der Aufgaben-Tab einen festen Namen und ein eigenes Symbol hat und nicht in eine Gruppe kommt, damit ich ihn immer wiederfinde.
+74. Als Nutzer möchte ich, dass ein offener Aufgaben-Tab nach einem Neustart wieder da ist, damit ich ihn nicht neu öffnen muss.
+
+### Bearbeiten von Hand
+
+75. Als Nutzer möchte ich eine Aufgabe in der Übersicht mit einem Klick auf den Kreis abhaken und wieder öffnen können, damit das Erledigen keinen Umweg über Claude braucht.
+76. Als Nutzer möchte ich eine Aufgabe aufklappen und Notiz, Termin, Frist, Liste, Erfassungs- und Erledigungsdatum sehen, damit ich alle Angaben an einem Ort habe.
+77. Als Nutzer möchte ich im aufgeklappten Zustand Titel, Notiz, Termin, Frist und Liste von Hand ändern können, damit kleine Korrekturen schnell gehen.
+78. Als Nutzer möchte ich Termin und Frist von Hand entfernen können, damit eine Aufgabe zurück nach „Ohne Termin“ kann.
+79. Als Nutzer möchte ich eine Aufgabe über ein Symbol ohne Rückfrage löschen und das einige Sekunden lang rückgängig machen können, damit Löschen schnell geht und trotzdem sicher ist.
+80. Als Nutzer möchte ich neue Aufgaben nur über Claude anlegen, damit es keinen zweiten, doppelten Weg gibt.
+
+### Listen verwalten
+
+81. Als Nutzer möchte ich eine Liste in der Übersicht umbenennen können, damit Namen aus Ordnern lesbar werden.
+82. Als Nutzer möchte ich, dass zwei Listen nicht denselben Namen haben können, damit „Für Post“ immer eindeutig ist.
+83. Als Nutzer möchte ich die Farbe einer Liste ändern können, damit wichtige Listen auffallen.
+84. Als Nutzer möchte ich eine Liste nach einer Rückfrage mit der Zahl ihrer Aufgaben samt Aufgaben löschen können, damit ich ein abgeschlossenes Thema aufräume.
+85. Als Nutzer möchte ich, dass eine gelöschte Projekt-Liste beim nächsten Erfassen im Projekt neu entsteht, damit Löschen kein Projekt dauerhaft sperrt.
+
+### Daten
+
+86. Als Nutzer möchte ich, dass meine Aufgaben nur auf diesem Rechner im Datenordner von THub liegen, damit nichts ungefragt in eine Cloud geht.
+87. Als Nutzer möchte ich, dass erledigte Aufgaben bleiben, bis ich sie lösche, damit ich später nachsehen kann, was ich wann erledigt habe.
+88. Als Nutzer möchte ich, dass eine beschädigte Aufgaben-Datei nicht stillschweigend überschrieben wird, sondern beiseitegelegt und gemeldet, damit ich meine Aufgaben notfalls retten kann.
+89. Als Nutzer möchte ich, dass Aufgaben und Erinnerungen einen Absturz oder ein hartes Beenden von THub überstehen, damit nichts von dem verloren geht, was Claude bestätigt hat.
+
+## Implementierungsentscheidungen
+
+### Überblick
+
+- Die Aufgaben sind ein **eigenes tiefes Modul im Hauptprozess** („Aufgaben-Kern“), ohne Electron und neben dem Workspace-Kern. Der Workspace-Kern besitzt es, reicht Befehle der Oberfläche und Aufrufe der lokalen Schnittstelle weiter und meldet seine Änderungen wie alle anderen über `WorkspaceEvent`. Der Aufgaben-Kern kennt Listen, Aufgaben, die Zuordnung zu Listen, die Erinnerungen und die Einstellungen dazu.
+- Reine Regeln liegen in eigenen Modulen ohne Electron:
+  - **Zeitleiste:** Gruppe, Reihenfolge, Zahl am Knopf, Datumstexte. Sie ist gemeinsamer Code von Kern und Oberfläche, wie die Einträge der Tab-Leiste.
+  - **Listen-Zuordnung:** Projektordner, Name, ähnliche Namen, „Allgemein“.
+  - **Erinnerungen:** Zeitpunkte, Fälligkeit, Quittieren, Bündeln, „Später“.
+- Neue **Ports**, im Betrieb echt und in Tests nachgemacht:
+  - **Aufgaben-Speicher:** lädt und speichert die Aufgaben-Datei entprellt und atomar wie `state.json`; eine unlesbare Datei legt er beiseite.
+  - **Benachrichtigungen:** Windows-Benachrichtigung zeigen und schliessen, Klick melden. Im Betrieb `Notification` von Electron. Damit Windows sie THub zuordnet, setzt der Hauptprozess die App-Kennung (`setAppUserModelId`): in der installierten THub die Kennung des Installers, im Entwicklungsstart eine eigene (`ch.custom.thub.dev`), damit die Entwicklung die installierte THub nicht berührt.
+- **Fenster:** Ein Klick auf eine Windows-Benachrichtigung holt das Fenster nach vorne. Dafür bekommt der Kern einen Port mit einer Methode „Fenster nach vorne“, im Betrieb über den Hauptprozess, in Tests aufzeichnend.
+  - **Autostart:** „Mit Windows starten“ setzen. Im Betrieb über die Anmelde-Einstellungen von Electron (Eintrag unter `Run` des Benutzers) mit dem festen Namen „THub“, sonst nichts. Im Entwicklungsstart tut er nichts, sonst zeigte der Eintrag auf Electron ohne die App.
+  - Der **System-Port** bekommt eine Abfrage, ob in einem Ordner `.git` liegt (Ordner oder Datei), für die Suche nach dem Git-Repository.
+- Der **Aufgaben-Ordner** (`<Datenordner>\aufgaben`) ist der Arbeitsordner des Claude im Aufgaben-Tab und der Ordner der Liste „Allgemein“. Der Hauptprozess legt ihn beim Start an und gibt dem Kern den Pfad beim Erzeugen mit, wie die Angaben der lokalen Schnittstelle.
+- **Testmodus** (`THUB_TEST_HIDDEN=1`): Benachrichtigungen und Autostart tun nichts am System, sie schreiben nur eine Zeile in die Ausgabe („Testmodus: Windows-Benachrichtigung …“, „Testmodus: Mit Windows starten → an“). Wie beim Wachhalten dürfen Agenten nie echte Benachrichtigungen oder einen echten Autostart-Eintrag erzeugen.
+- Die Ausschlüsse „Windows-Benachrichtigungen“ und „Autostart“ aus THub 2 entfallen nur für diese Funktion. Für Claude-Status gibt es weiterhin keine Windows-Benachrichtigungen.
+
+### Datenmodell und Aufgaben-Datei
+
+- Eigene Datei `aufgaben.json` im Datenordner, getrennt von `state.json`. Damit betrifft ein Problem mit dem Fenster- und Tab-Zustand nie die Aufgaben und umgekehrt. Sie hat eine eigene Schema-Version, beginnend bei 1, und wird tolerant gelesen.
+- Gespeichert wird entprellt und atomar, sofort bei jeder Änderung durch Claude (bevor die Antwort an Claude geht), beim Beenden und beim Quittieren einer Erinnerung. Was Claude bestätigt hat, steht damit auf der Platte.
+- Unlesbare Datei: Sie wird als `aufgaben.json.corrupt-<Zeit>` beiseitegelegt. THub startet mit leeren Aufgaben und zeigt einen Fehler-Hinweis ohne Tab („Die Aufgaben konnten nicht gelesen werden; die Datei liegt unter …“), der wie der Fehler-Hinweis des Wachhaltens stehen bleibt.
+- Form (Zeiten der Erfassung und Erledigung in Millisekunden seit 1970; Termin und Frist als **lokale** Angaben, damit „ohne Uhrzeit“ erhalten bleibt):
+
+```json
+{
+  "version": 1,
+  "lists": [
+    { "id": "l1", "name": "THub", "folder": "C:\\…\\termhub", "color": "blue", "createdAt": 1796112000000 },
+    { "id": "l2", "name": "Post", "color": "amber", "createdAt": 1796115600000 },
+    { "id": "l3", "name": "Allgemein", "folder": "<Datenordner>\\aufgaben", "color": "slate", "createdAt": 1796119200000 }
+  ],
+  "tasks": [
+    { "id": "t1", "listId": "l1", "title": "Installer testen", "note": "",
+      "termin": "2026-12-03T09:00", "frist": "2026-12-04",
+      "createdAt": 1796122800000, "doneAt": null,
+      "acknowledged": { "termin": null, "frist": null } }
+  ]
+}
+```
+
+- `termin` und `frist` sind `"JJJJ-MM-TT"` oder `"JJJJ-MM-TTTHH:MM"` in der Zeit dieses Rechners, oder `null`.
+- `acknowledged` hält pro Art den Wert von Termin bzw. Frist, für den die Erinnerung quittiert ist. Ändert sich der Wert, ist die Erinnerung wieder scharf (Story 47), ohne dass jemand „zurücksetzen“ muss.
+- `folder` fehlt bei freien Listen. Pfade werden ohne Unterschied von Gross- und Kleinschreibung verglichen, mit Windows-Trennern und ohne abschliessenden Trenner.
+- **Farben:** acht feste Listenfarben als Design-Variablen, hell und dunkel. Eine neue Liste bekommt die am wenigsten benutzte, bei Gleichstand die erste.
+- **Zusätzlich in `state.json`**, ohne neue Schema-Version und tolerant gelesen wie die Gruppen:
+  - `settings.reminderTime` (`"09:00"`) und `settings.openAtLogin` (`false`);
+  - `tasksView` mit Ansicht (`time` / `list`), Filter (Listen-Kennung oder keiner), „Erledigte“, Breite des Claude-Fensters (Anteil, Standard 0,4), ob es eingeklappt ist, und der gemerkten Claude-Session des Aufgaben-Tabs (`claude`: Kennung, ob sie einen Prompt hatte, ob Claude sie bestätigt hat);
+  - der Aufgaben-Tab als Eintrag in `tabs` mit dem Merkmal `"special": "tasks"`, mit seiner Claude-Zuordnung wie jeder Claude-Tab. Eine ältere THub übergeht das Merkmal und zeigt einen gewöhnlichen Claude-Tab im Aufgaben-Ordner. Das prüft der bestehende Test mit dem Leser einer älteren Version.
+
+### Listen-Zuordnung
+
+Regeln, in dieser Reihenfolge:
+
+1. **Liste genannt** (Parameter `liste`): Ein gleicher Name (ohne Gross/Klein, Leerzeichen am Rand entfernt) ist diese Liste, egal in welchem Tab. Ähnelt der Name einer bestehenden Liste, lehnt das Werkzeug ab und nennt die ähnliche Liste; Claude fragt nach und ruft mit `neueListe: true` erneut auf, wenn du die neue Liste willst. Sonst entsteht eine freie Liste ohne Ordner.
+   - **Ähnlich** heisst: nach Kleinschreibung ein Bearbeitungsabstand (Damerau-Levenshtein) von höchstens 1 bei Namen bis 5 Zeichen, höchstens 2 bei längeren, oder ein Name ist der Anfang des anderen, ab 3 Zeichen.
+2. **Keine Liste genannt:** Massgebend ist der Ordner des Tabs, aus dem der Aufruf kommt (Kopfzeile `X-THub-Tab`), und zwar der Ordner der Claude-Session (`claude.cwd`), sonst der letzte Ordner des Tabs.
+   - Unbekannter Tab, Aufgaben-Tab, Aufgaben-Ordner, Benutzerordner und Laufwerkswurzel → **„Allgemein“**.
+   - Sonst wird vom Ordner aus nach oben das nächste Git-Repository gesucht (ein Ordner mit `.git`, auch als Datei bei Worktrees). Ohne Repository gilt der Ordner selbst. Das ist der **Projektordner**.
+   - Die Suche endet am Benutzerordner. Ist der Projektordner der Benutzerordner (etwa ein Repository für Einstellungsdateien), eine Laufwerkswurzel oder der Aufgaben-Ordner, gilt ebenfalls „Allgemein“.
+   - Eine Liste mit diesem `folder` → diese Liste.
+   - Sonst eine freie Liste mit dem Namen des Projektordners → sie bekommt den `folder` und wird verwendet (Story 22).
+   - Sonst entsteht eine neue Liste mit dem Ordnernamen und dem `folder`. Ist der Name schon von einer Liste mit anderem Ordner belegt, heisst die neue „<Name> (<Name des übergeordneten Ordners>)“.
+3. **„Allgemein“** ist eine gewöhnliche Liste, deren `folder` der Aufgaben-Ordner ist. Sie entsteht beim ersten Bedarf und nach dem Löschen wieder neu. Gibt es dann schon eine freie Liste „Allgemein“ (etwa aus „Für Allgemein: …“), bekommt sie den Ordner, wie bei Projekt-Listen.
+4. Beim Umbenennen von Hand ist ein Name, den eine andere Liste schon trägt, nicht erlaubt (Story 82). Ähnliche Namen sind von Hand erlaubt.
+
+### Claude-Werkzeuge über die lokale Schnittstelle
+
+- **Weg:** Die bestehende lokale Schnittstelle bekommt einen MCP-Endpunkt `POST /mcp` (Streamable HTTP, zustandslos, Antworten als JSON, kein SSE). Er beherrscht `initialize`, `notifications/initialized`, `ping`, `tools/list` und `tools/call`. Benachrichtigungen (Nachrichten ohne `id`, auch unbekannte wie `notifications/cancelled`) beantwortet er mit 202 ohne Inhalt, Anfragen mit einer unbekannten Methode mit dem JSON-RPC-Fehler `-32601`, `GET` mit 405. Ohne gültiges `X-THub-Token` gibt es wie überall 403. Den Tab kennt er aus `X-THub-Tab`.
+- **MCP-Konfiguration:** Beim Start schreibt THub neben die Hook-Dateien eine Datei `claude-mcp.json` mit einem Server `thub`:
+  - Typ `http`, die Adresse fest eingetragen wie in der Hook-Datei (`<Adresse der Schnittstelle>/mcp`);
+  - Kopfzeilen `X-THub-Token: ${THUB_TOKEN}` und `X-THub-Tab: ${THUB_TAB_ID}`.
+
+  Token und Tab kommen aus der Umgebung des Terminals, das Token liegt damit nicht auf der Platte. `/claude/launch` nennt den Pfad zusätzlich zur Hook-Datei. Der Starter ergänzt `--mcp-config=<Pfad>` bei jedem Start und jedem Fortsetzen (mit `=`, weil `--mcp-config` sonst auch die folgenden Argumente, etwa einen Prompt, als weitere Konfigurationen liest), auch wenn du ein eigenes `--settings` oder `--mcp-config` angibst; Claude nimmt mehrere `--mcp-config` zusammen. Ohne Starter (etwa bei einer blockierenden Gruppenrichtlinie) gibt es keine Werkzeuge, wie es dann auch keinen Status gibt.
+- **Freigabe:** Beide Hook-Dateien bekommen `permissions.allow: ["mcp__thub"]`. Damit fragt Claude vor keinem THub-Werkzeug um Erlaubnis. Gibst du ein eigenes `--settings` an, fehlt die Freigabe, und Claude fragt; das ist in Ordnung und gehört ins Handbuch.
+- **Werkzeuge:** Die Namen sind ASCII. Termin und Frist sind `JJJJ-MM-TT` oder `JJJJ-MM-TTTHH:MM` in lokaler Zeit; `null` entfernt einen Wert.
+
+| Werkzeug | Parameter | Wirkung und Antwort |
+|---|---|---|
+| `aufgabe_erfassen` | `titel`, optional `liste`, `notiz`, `termin`, `frist`, `neueListe` | Legt an nach den Regeln der Listen-Zuordnung. Antwort: Kennung, Liste, Termin und Frist als Text mit Wochentag („Do 03.12.2026 09:00“), ob die Liste neu ist |
+| `aufgaben_auflisten` | optional `liste`, `alle` (alle Listen), `stand` (`offen` Standard, `erledigt`, `alle`), `bis` (Datum) | Ohne `liste` und `alle`: im Projekt-Tab die Liste des Projekts, sonst alle. Antwort gruppiert wie die Zeitleiste, mit Kennungen |
+| `aufgabe_aendern` | `id`, optional `titel`, `notiz`, `termin`, `frist`, `liste`, `neueListe` | Ändert die genannten Felder. Antwort wie beim Erfassen |
+| `aufgabe_erledigen` | `id`, optional `erledigt` (Standard `true`; `false` öffnet wieder) | Antwort mit Titel und Stand |
+| `listen_auflisten` | – | Namen, Ordner (falls vorhanden), Zahl der offenen Aufgaben |
+
+- Es gibt **kein Werkzeug zum Löschen**.
+- **Jede Antwort beginnt mit der aktuellen Zeit** von THub („Jetzt: Di 01.12.2026 10:15“). So kann Claude relative Angaben wie „in 2 Stunden“ auflösen; dazu genügt ein vorheriges `aufgaben_auflisten`.
+- **`bis`** schliesst den genannten Tag ein und vergleicht den Ordnungswert der Zeitleiste mit dem Ende dieses Tages. Überfälliges gehört immer dazu, „Ohne Termin“ nie. Bei `stand: erledigt` oder `alle` stehen Erledigte in einer eigenen Gruppe, die neuesten zuerst.
+- Fehler (unbekannte Kennung, ungültiges Datum, ähnliche Liste) kommen als Werkzeug-Ergebnis mit `isError: true` und einem deutschen Satz, der sagt, was zu tun ist, damit das Modell ihn sieht.
+- **Anweisung an Claude** (Feld `instructions` der MCP-Antwort auf `initialize`), sinngemäss:
+  - Lege eine Aufgabe nur an, wenn der Nutzer etwas als künftige Aufgabe für sich formuliert („Bis Montag muss ich noch …“, „Ich sollte noch …“, „Merk dir …“), nie bei Arbeitsaufträgen an dich und nie von dir aus. Ist unklar, ob er eine Aufgabe für sich oder einen Auftrag an dich meint, frage kurz nach.
+  - Nennt er eine Liste oder ein Projekt („für die Post“, „für thub“), gib nur den Namen als `liste` mit, ohne Artikel und Präposition („Post“, nicht „die Post“), sonst nichts.
+  - Lehnt das Werkzeug wegen einer ähnlichen Liste ab, frage nach.
+  - Bestätige jede Änderung in einer Zeile mit Liste und Datum samt Wochentag aus der Antwort.
+  - Termin heisst „daran denken“, Frist heisst „erledigt sein bis“. Löse relative Angaben gegen die Zeit in der letzten Antwort auf. Kennst du die aktuelle Zeit nicht aus einer Antwort dieser Session, rufe zuerst `aufgaben_auflisten` auf; Claude Code nennt dir nur das Datum, und nach einem Fortsetzen kann es veraltet sein.
+  - Löschen kannst du nicht; verweise auf die Übersicht in THub (`Ctrl+Shift+A`).
+  - Die Anweisung geht immer mit, unabhängig von der Einstellung „Offene Punkte“.
+- **Vorprüfung (Spike, erstes Ticket)** mit echtem Claude Code im Testmodus, Befunde in den Spike-Notizen zu den Hooks:
+  - Ersetzt Claude `${…}` in Adresse und Kopfzeilen einer Datei aus `--mcp-config`?
+  - Fragt Claude bei einem Server aus `--mcp-config` nicht nach einer Freigabe des Servers?
+  - Greift `permissions.allow` aus `--settings` für MCP-Werkzeuge?
+  - Bekommt das Modell `instructions` zu sehen?
+  - Bleibt alles beim Fortsetzen mit `--resume` erhalten?
+  - Wie verhält sich Claude, wenn verwaltete Einstellungen MCP-Server einschränken?
+  - Nimmt Claude `--mcp-config=<Pfad>` mit `=` an?
+  - Lädt Claude die Werkzeuge verzögert (nur Namen, das Schema erst über eine Werkzeugsuche), beim Standardmodell des Nutzers und bei Haiku? Erreicht „Merk dir …“ dann trotzdem verlässlich das Werkzeug?
+  - **Rückfallebenen:** Ohne Ersetzung schreibt `/claude/launch` pro Tab eine Datei mit den Werten; dann liegt das Token auf der Platte, und THub räumt die Datei beim Schliessen des Tabs ab. Ohne `instructions` kommt die Anweisung über den `SessionStart`-Hook, neben der Anweisung für offene Punkte, aber unabhängig von deren Einstellung. Lädt Claude die Werkzeuge verzögert, nennt die Anweisung ihre Namen.
+
+### Erinnerungen
+
+- **Zeitpunkt** eines Werts: mit Uhrzeit genau diese; ohne Uhrzeit `reminderTime` (Standard 09:00) an diesem Tag.
+- **Fällig** ist eine Erinnerung, wenn die Aufgabe offen ist, der Wert gesetzt ist, sein Zeitpunkt erreicht ist und `acknowledged` für diese Art nicht genau diesen Wert enthält.
+  - Art `termin`: normale Erinnerung.
+  - Art `frist`: orange, „Frist erreicht“.
+  - Fallen beide auf denselben Zeitpunkt, gibt es nur die Frist-Erinnerung.
+- **Uhr:** Der Aufgaben-Kern plant über den Port Uhr den nächsten Zeitpunkt, höchstens bis zur nächsten Minutenprüfung (ein Zeitgeber von Node über rund 24,8 Tage liefe sofort ab), und prüft zusätzlich einmal pro Minute. Bei jedem Auslösen bewertet er neu mit der aktuellen Zeit. Nach Ruhezustand oder Zeitumstellung holt er so spätestens nach einer Minute nach. Neu geprüft wird auch bei jeder Änderung an Aufgaben oder an `reminderTime`.
+- **Quittieren:** Eine Erinnerung gilt als quittiert, sobald du reagierst:
+  - „Erledigt“, „Später“, „Öffnen“ oder Schliessen des Hinweises;
+  - ein Klick auf die Windows-Benachrichtigung;
+  - oder wenn die Aufgabe anders erledigt, gelöscht oder ihr Wert geändert wird.
+
+  Erst dann wird `acknowledged` gesetzt und gespeichert, und zwar mit dem Wert, zu dem die Erinnerung gehörte. Ändert sich der Wert, ist der neue damit wieder scharf (Story 47); es schliessen nur Hinweis und Benachrichtigung der alten Erinnerung. Unquittierte Erinnerungen kommen nach einem Neustart wieder (Story 45).
+- **Bündeln:** Was in derselben Prüfung fällig wird, ergibt bis zu drei einzelne Hinweise, ab vier einen Sammelhinweis („5 Aufgaben fällig“) mit „Übersicht öffnen“. Gilt gleich für die Windows-Benachrichtigungen. Kommen zu einem stehenden Sammelhinweis weitere dazu, zählt er hoch, und eine neue Sammel-Benachrichtigung ersetzt die alte. „Übersicht öffnen“ oder Schliessen des Sammelhinweises quittiert alle darin.
+- **Beim Start:** Alles, was beim Laden schon fällig ist, gilt als verpasst. Eine einzelne verpasste Erinnerung erscheint einzeln, mehrere als Sammelhinweis „N verpasste Erinnerungen“, mit einer Windows-Benachrichtigung desselben Titels.
+- **„Später“** quittiert die Erinnerung und setzt den **Termin** mit Uhrzeit auf eine dieser Zeiten:
+  - in 1 Stunde oder in 3 Stunden (ab jetzt, auf die Minute);
+  - morgen früh (morgen um `reminderTime`);
+  - nächsten Montag früh (der nächste Montag nach heute um `reminderTime`).
+
+  Die Frist bleibt. Das gilt auch bei einer Frist-Erinnerung.
+- **Hinweise:** Neue Arten im bestehenden Stapel unten rechts:
+  - `reminder` (Aufgabe, Art, Knöpfe „Erledigt“, „Später ▾“, „Öffnen“, Schliessen);
+  - `reminderBatch` (Zahl, Aufgaben, verpasst ja/nein);
+  - `taskDeleted` (mit „Rückgängig“ und dem bestehenden Countdown, 8 Sekunden);
+  - `tasksLoadError`.
+
+  Erinnerungen haben keinen Countdown, gehören zu keinem Tab und erscheinen unabhängig von „Hinweise im Fenster“.
+- **Windows-Benachrichtigung:** Titel „Aufgabe fällig“ bzw. „Frist erreicht“ (Sammel: „5 Aufgaben fällig“), Text „<Titel> · <Liste>“, ohne Knöpfe.
+  - Ein Klick holt das Fenster nach vorne (auch aus dem minimierten Zustand), öffnet den Aufgaben-Tab und klappt die Aufgabe auf; bei der Sammel-Benachrichtigung nur die Übersicht.
+  - Beim Quittieren schliesst der Kern die zugehörige Benachrichtigung.
+  - Sie kommt immer, auch wenn THub im Vordergrund ist.
+  - Unterdrückt Windows sie (etwa „Nicht stören“), bleibt der Hinweis in THub.
+  - Benachrichtigungen aus einem früheren Lauf von THub kann es nicht schliessen; sie bleiben im Infocenter, bis Windows oder der Nutzer sie entfernt. Das steht im Handbuch.
+
+### Oberfläche
+
+- **Knopf „Aufgaben“** in der Titelleiste links neben dem Zahnrad:
+  - Symbol mit Zahl (Überfällig + Heute). Die Zahl ist rot bei mindestens einer überfälligen Aufgabe, sonst neutral, und fehlt bei 0.
+  - Tooltip „Aufgaben – 1 überfällig, 2 heute“.
+  - Ein Klick öffnet den Aufgaben-Tab oder springt zu ihm.
+  - `Ctrl+Shift+A` steht in der Tabelle der Tastenkürzel und in der Übersicht der Kürzel. In der Befehlspalette heisst der Eintrag „Aufgaben öffnen“.
+- **Aufgaben-Tab** (Merkmal `special: "tasks"`):
+  - Es gibt ihn höchstens einmal. Er heisst fest „Aufgaben“ und trägt ein eigenes Symbol (Haken im Kreis), bei laufendem Claude mit dem Status wie ein Claude-Tab.
+  - Beim ersten Öffnen kommt er ans Ende der Leiste und lässt sich wie jeder Tab verschieben.
+  - Nicht umbenennbar, nicht gruppierbar, nicht duplizierbar: Der Kern lehnt Umbenennen und Gruppieren für ihn ab. Die Einträge dazu fehlen im Rechtsklick-Menü und in der Befehlspalette, F2 und Doppelklick benennen nicht um, Ziehen auf einen Gruppen-Tab ist nicht möglich.
+  - Schliessen ohne Rückfrage. Der Tab kommt nicht in „Zuletzt geschlossen“ (`Ctrl+Shift+Z`), weil Knopf und Kürzel ihn wieder öffnen.
+- **Claude im Aufgaben-Tab:**
+  - Der Tab besitzt eine Shell wie jeder Tab, mit der Standard-Shell, im Aufgaben-Ordner (`<Datenordner>\aufgaben`, wird bei Bedarf angelegt) und mit dem Startbefehl für Claude über den Starter.
+  - THub merkt sich die Claude-Session des Tabs in `tasksView.claude`, auch nach dem Schliessen des Tabs und nachdem Claude darin beendet wurde.
+  - Beim Öffnen, Wiederöffnen und nach jedem Neustart startet der Tab Claude: Er setzt die gemerkte Session fort, wenn sie sich nach den bestehenden Regeln fortsetzen lässt, sonst beginnt er eine neue. Dafür gibt es neben dem Startbefehl zum Fortsetzen einen Startbefehl für eine neue Session (der Starter ohne Argumente), pro Shell.
+  - Nach einem Neustart ist der Tab pausiert wie andere Claude-Tabs und startet, sobald er angezeigt wird.
+  - Beendest du Claude darin, bleibt die Shell. Claude startest du dann mit `claude` neu wie in jedem Tab; THub merkt sich danach die neue Session.
+  - Beim allerersten Start fragt Claude, ob es dem Ordner vertraut; das gehört in die Abnahme.
+  - Der Verbrauchsbalken erscheint unter dem Aufgaben-Tab wie unter jedem Claude-Tab.
+- **Aufbau:**
+  - Links die Übersicht, rechts das Terminal mit Claude (Anteil aus `tasksView`, Standard 40 %), getrennt durch eine ziehbare Linie. Eingeklappt bleibt rechts ein schmaler Streifen zum Aufklappen.
+  - Das Terminal ist dieselbe xterm.js-Ansicht wie in jedem Tab und bleibt im gemeinsamen Stapel der Terminal-Ansichten; für den Aufgaben-Tab ist sie nur schmaler, mit der Übersicht daneben. Beim Ziehen und Einklappen meldet sie ihre Grösse neu.
+- **Übersicht:**
+  - **Kopfzeile:** „Aufgaben“, Filter „Liste: alle ▾“, Umschalter „Nach Zeit | Nach Liste“, Schalter „Erledigte“.
+  - **Zeitleiste:** die Gruppen, wie sie die gemeinsame Funktion liefert, ohne leere Gruppen.
+  - **Zeile:** Kreis zum Abhaken, Titel, Liste als farbiger Punkt mit Name, Termin, Frist („bis Fr 04.12.“, rot wenn überfällig, orange wenn heute).
+  - **Aufgeklappt** (Klick auf die Zeile):
+    - Titel (zum Bearbeiten);
+    - Notiz (mehrzeilig, reiner Text, gespeichert beim Verlassen des Felds);
+    - Termin und Frist je als Datum mit optionaler Uhrzeit und „Entfernen“;
+    - Liste (Auswahl der bestehenden Listen; neue Listen entstehen nur über Claude);
+    - „Erfasst am“ und gegebenenfalls „Erledigt am“;
+    - Symbol zum Löschen.
+  - **Nach Liste:**
+    - Jede Liste ist eine Gruppe mit ihrer Farbe, alphabetisch, „Allgemein“ zuerst.
+    - Darin die offenen Aufgaben in der Reihenfolge der Zeitleiste. Auch Listen ohne offene Aufgaben stehen da, damit man sie verwalten kann.
+    - Am Kopf jeder Liste ein Menü: „Umbenennen“ (im Kopf selbst), „Farbe“ (die acht Farben) und „Löschen…“. Die Rückfrage lautet „Liste ‚Post‘ mit 4 Aufgaben löschen?“, bei einer leeren Liste gibt es keine.
+  - **Erledigte** stehen eingeblendet in einer Gruppe „Erledigt“ am Ende (nach Zeit) bzw. am Ende jeder Liste, durchgestrichen und mit dem Tag der Erledigung, die neuesten zuerst.
+  - **Leer:** „Noch keine Aufgaben. Erfasse sie rechts mit Claude, etwa: ‚Bis Freitag muss ich noch …‘“
+- **Uhr der Oberfläche:** Zeitleiste und Zahl werden im Minutentakt neu berechnet, wie die Uhrzeiten im Verbrauchsbalken. Dafür gibt es keine Meldungen des Kerns.
+- **Einstellungen:** neuer Abschnitt „Aufgaben“ mit „Erinnern ohne Uhrzeit um“ (Uhrzeit, Standard 09:00) und „Mit Windows starten“ (aus). THub startet auch beim Start mit Windows mit sichtbarem Fenster wie sonst.
+
+### Gemeinsame Regel: Zeitleiste
+
+Eine reine Funktion bekommt Aufgaben, `reminderTime` und „jetzt“. Sie liefert die Gruppen, die Reihenfolge darin, die Zahl für den Knopf und die Texte für Termin und Frist:
+
+- **Ordnungswert:** der frühere Zeitpunkt von Termin und Frist (ohne Uhrzeit zählt `reminderTime`); ist nur einer gesetzt, dieser. Ohne beides gehört die Aufgabe zu „Ohne Termin“. Eine Frist heute zieht die Aufgabe also nach „Heute“, auch wenn „Später“ den Termin auf morgen gesetzt hat (Entscheidung des Nutzers vom 2026-12-01).
+- **Überfällig:** Die Frist ist vorbei. Mit Uhrzeit heisst das ab diesem Zeitpunkt, ohne Uhrzeit ab dem Tag nach der Frist.
+- **Heute:** nicht überfällig, und der Ordnungswert liegt heute oder früher.
+- **Morgen:** Der Ordnungswert ist morgen.
+- **Diese Woche:** nach morgen bis einschliesslich Sonntag dieser Woche (Woche Montag bis Sonntag).
+- **Später:** danach.
+- **Reihenfolge:** nach dem Ordnungswert, dann nach Erfassung.
+- **Texte:**
+  - Je Wert: Liegt er heute, steht nur die Uhrzeit da; ohne Uhrzeit beim Termin nichts, bei der Frist „bis heute“.
+  - Liegt er an einem anderen Tag, auch an einem früheren, stehen Wochentag und Datum da („Mo 30.11.“, „Mi 02.12.“), mit Uhrzeit, falls gesetzt. So zeigt ein liegengebliebener Termin unter „Heute“ sein altes Datum.
+  - In einem anderen Jahr mit Jahr („Mi 02.12.2027“).
+- **Zahl** = Überfällig + Heute.
+
+### IPC
+
+- `WorkspaceSnapshot` bekommt die Aufgaben (Listen, Aufgaben, `reminderTime`, `tasksView`). Ein neues `WorkspaceEvent` `tasks` meldet jede Änderung als neuen Stand. Die Mengen sind klein, ein ganzer Stand ist einfacher als Einzelmeldungen.
+- Neue `WorkspaceCommand`:
+  - `openTasks`;
+  - `taskUpdate` (Titel, Notiz, Termin, Frist, Liste);
+  - `taskSetDone`;
+  - `taskDelete` und `taskRestore` (Rückgängig mit dem gelöschten Stand);
+  - `listRename`, `listRecolor` und `listDelete`;
+  - `reminderAction` (`done`, `later` mit Wahl, `open`, `dismiss`);
+  - `tasksViewChange`.
+- Den Klick auf eine Windows-Benachrichtigung meldet der Port Benachrichtigungen an den Kern. Der Kern holt das Fenster über den Port „Fenster nach vorne“ und schickt der Oberfläche ein Ereignis „Aufgabe zeigen“.
+
+## Testentscheidungen
+
+### Was einen guten Test ausmacht
+
+Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen, nicht der innere Aufbau.
+
+- Ein Test schickt Befehle oder HTTP-Anfragen hinein, stellt die Uhr und prüft, was herauskommt: Antworten, Ereignisse, Hinweise, Benachrichtigungen, gespeicherter Stand.
+- Kein Test greift auf innere Felder des Aufgaben-Kerns zu.
+- Ein Neustart ist ein neuer Kern auf denselben gespeicherten Daten.
+
+### Teststelle 1: Workspace-Kern mit der echten lokalen Schnittstelle
+
+`test/workspace/`, mit den nachgemachten Ports aus `test/support/`. Dazu kommen ein Aufgaben-Speicher im Arbeitsspeicher, ein aufzeichnender Port Benachrichtigungen (gezeigte und geschlossene Benachrichtigungen, Klick einspeisbar) und ein aufzeichnender Port Autostart. Die MCP-Aufrufe gehen als echte HTTP-Anfragen an `/mcp`, mit Token und Tab, wie die Hook-Tests.
+
+- **Protokoll:**
+  - `initialize` mit `instructions`, `tools/list` ohne Löschen;
+  - Fehler für unbekannte Methoden, 403 ohne Token, 405 für `GET`.
+- **Erfassen und Listen-Zuordnung:**
+  - Tab im Repository und im Unterordner davon, Tab ohne Repository;
+  - Worktree mit `.git`-Datei;
+  - Benutzerordner, Laufwerkswurzel, Aufgaben-Tab und unbekannter Tab → „Allgemein“;
+  - genannte Liste, neue freie Liste, ähnlicher Name mit Ablehnung und `neueListe`;
+  - freie Liste, die später einen Ordner bekommt;
+  - gleicher Ordnername in zwei Repositories;
+  - gelöschte Projekt-Liste entsteht neu.
+- **Werkzeuge:**
+  - Ändern, Entfernen von Termin und Frist, Erledigen und Wiederöffnen;
+  - Auflisten im Projekt-Tab und mit `alle`;
+  - ungültige Daten;
+  - die Zeile „Jetzt:“ in jeder Antwort;
+  - Texte mit Wochentag.
+- **Erinnerungen mit steuerbarer Uhr:**
+  - Termin mit und ohne Uhrzeit (09:00 und eine geänderte `reminderTime`);
+  - Frist-Erinnerung zusätzlich, nur eine bei gleichem Zeitpunkt;
+  - keine für Erledigtes;
+  - neuer Termin macht die Erinnerung wieder scharf;
+  - Quittieren über jede Reaktion samt Schliessen der Benachrichtigung;
+  - „Später“ mit allen vier Zeiten (auch an einem Montag und über einen Monatswechsel);
+  - drei einzeln, vier gebündelt, Sammelhinweis zählt hoch;
+  - verpasste nach einem Neustart einzeln und gesammelt, unquittierte kommen nach einem Neustart wieder;
+  - Erinnerungen bei ausgeschalteten „Hinweisen im Fenster“;
+  - Uhr springt vorwärts (Ruhezustand).
+- **Befehle der Oberfläche:**
+  - von Hand ändern, abhaken, löschen und Rückgängig (gleiche Kennung, gleicher Zustand der Erinnerung);
+  - Liste umbenennen (doppelter Name abgelehnt), umfärben, löschen samt Aufgaben.
+- **Aufgaben-Tab:**
+  - höchstens einer, Start im Aufgaben-Ordner mit Claude über den Starter;
+  - Fortsetzen nach Schliessen und Neustart;
+  - nicht in „Zuletzt geschlossen“, nicht gruppierbar, Schliessen ohne Rückfrage.
+- **Speichern:**
+  - eigene Datei, sofortiges Speichern bei Änderungen durch Claude;
+  - beschädigte Datei beiseitegelegt samt Fehler-Hinweis;
+  - `state.json` mit den neuen Feldern auch für den Leser der älteren Version.
+- **Einstellungen:** `reminderTime`, `openAtLogin` an den Port Autostart.
+- **Hook-Dateien und Starter-Vertrag:**
+  - `permissions.allow` in beiden Hook-Dateien;
+  - `claude-mcp.json` mit den Platzhaltern;
+  - `/claude/launch` nennt deren Pfad.
+
+**Vorbild:** die Tests der Hooks und des Verbrauchsbalkens (echte HTTP-Anfragen, Uhr, Neustart, Leser der älteren Version).
+
+### Teststelle 1: reine Logik der Oberfläche
+
+`test/renderer/`, ohne DOM, wie `usageItems.test.ts`.
+
+- **Zeitleiste:**
+  - jede Gruppe, die Grenzen Mitternacht und Sonntag;
+  - Frist mit und ohne Uhrzeit (überfällig ab wann);
+  - vergangener Termin unter „Heute“ mit altem Datum;
+  - Reihenfolge mit `reminderTime`;
+  - Jahreswechsel, Texte, Zahl und rote Zahl.
+- Gruppen nach Liste, Filter und Erledigte.
+- Einträge von Palette und Tastenkürzel (`Ctrl+Shift+A` auch auf der Schweizer Tastatur), Rechtsklick-Menü des Aufgaben-Tabs ohne Gruppen-Einträge.
+- Knopf und Zeilen mit `renderToStaticMarkup`, wie bei Gruppen-Tab und Verbrauchsbalken.
+
+### Teststelle 2: echte Shells
+
+`npm run test:shells`:
+
+- Der Starter ergänzt `--mcp-config` in allen Fällen (neu, mit Kennung, Fortsetzen), auch neben einem eigenen `--settings` und `--mcp-config` des Nutzers.
+- Er reicht alles andere unverändert durch. Ohne THub ergänzt er nichts.
+
+### Teststelle 1, Hauptprozess
+
+`test/main/`: Port Benachrichtigungen und Port Autostart mit nachgemachtem Electron. Geprüft werden Testmodus (nur Ausgabe), Schliessen und Klick-Meldung sowie `setAppUserModelId`.
+
+### Nicht automatisch getestet
+
+- Ob Claude die Regel „künftige Aufgabe ja, Arbeitsauftrag nein“ im Alltag gut einhält und relative Daten richtig auflöst: Vorprüfung mit echtem Claude im Spike, danach Abnahme von Hand.
+- Aussehen und Klick der echten Windows-Benachrichtigung, Verhalten bei „Nicht stören“, der echte Autostart nach einer Anmeldung: Abnahme von Hand (Agenten erzeugen beides nie, siehe Testmodus).
+- Die Rückfrage von Claude zum Vertrauen in den Aufgaben-Ordner beim allerersten Start.
+- Ziehen der Trennlinie und Bedienung der Übersicht mit der Maus: Prüfung der echten App über CDP im Testmodus, Rest in der Abnahme.
+
+## Ausserhalb des Umfangs
+
+- Wiederkehrende Aufgaben.
+- Priorität, Unteraufgaben, Fortschritt, Anhänge.
+- Neue Aufgaben oder Listen von Hand anlegen; das geht nur über Claude.
+- Löschen durch Claude.
+- Knöpfe in der Windows-Benachrichtigung.
+- Ein Knopf „Als Aufgabe merken“ an den Hinweisen mit offenen Punkten; beide Funktionen bleiben getrennt.
+- Weiterlaufen im Infobereich nach dem Schliessen; Erinnerungen gibt es nur, solange THub läuft, Verpasstes beim nächsten Start.
+- Kalender- oder Kanban-Ansicht.
+- Anbindung an Jira, Outlook, Microsoft To Do oder andere Werkzeuge, Abgleich zwischen Rechnern, Export und Import.
+- Werkzeuge für Claude-Sessions ausserhalb von THub.
+- Teilen von Aufgaben mit anderen Personen.
+
+## Weitere Hinweise
+
+- **Reihenfolge der Umsetzung:**
+  1. Vorprüfung (Spike) mit echtem Claude.
+  2. Aufgaben-Kern mit Speicher und MCP-Werkzeugen. Ab hier lässt sich über Claude erfassen und abfragen.
+  3. Übersicht im Aufgaben-Tab mit Knopf, Kürzel und Bearbeiten von Hand.
+  4. Claude-Fenster im Aufgaben-Tab.
+  5. Erinnerungen mit Hinweisen und Windows-Benachrichtigung.
+  6. Einstellungen und Autostart.
+
+  Die Tickets 41 bis 48 schneiden daraus durchgehende Abschnitte (Kern, Oberfläche, Tests). Abweichend von dieser Reihenfolge kommt die gemeinsame Zeitleiste schon mit dem Aufgaben-Kern (Ticket 42), weil die Werkzeuge nach ihr gruppieren. Der Aufgaben-Tab mit Claude (Ticket 44) kommt vor der Übersicht (Ticket 45), damit es nie einen Aufgaben-Tab ohne Shell gibt. Die Zuordnung zu Projekt-Listen ist ein eigenes Ticket (43).
+- **Handbuch und Spezifikation von THub 2 anpassen**, sobald die Funktion umgesetzt ist:
+  - Das Handbuch sagt heute „Windows-Benachrichtigungen und Blinken in der Taskleiste gibt es nie“ (Abschnitt „Hinweise im Fenster“), und THub 2 schliesst Windows-Benachrichtigungen und Autostart aus. Beides gilt künftig nur noch für den Claude-Status.
+  - Neu im Handbuch: die Aufgaben samt dem Hinweis, dass ein eigenes `--settings` die Freigabe der Werkzeuge aufhebt.
+- **Datum und Zeit:** Alles rechnet in der Zeit dieses Rechners. Ändert sich die Zeitzone, bleiben Termine bei ihrer Uhrzeit (09:00 bleibt 09:00).
+- **Deinstallation:** Ein Eintrag „Mit Windows starten“ sollte bei der Deinstallation verschwinden. Ob der Installer das schon tut, klärt das Ticket zu den Einstellungen; sonst bekommt der Deinstaller einen Schritt dafür. Er darf nur bei einer echten Deinstallation wirken, nicht bei einem Update, bei dem electron-builder den alten Deinstaller ebenfalls aufruft.
+- **Abnahme von Hand** (Sammlung für die Prüflisten der Tickets):
+  - Erfassen aus einem Projekt-Tab, aus der Übersicht und mit genannter Liste;
+  - die Rückfrage bei „Bis Montag muss ich noch die Tests anpassen“ mitten in der Arbeit;
+  - eine Erinnerung zur vollen Minute mit Windows-Benachrichtigung, Klick darauf bei minimierter THub;
+  - „Später → morgen früh“;
+  - THub über einen Termin hinweg geschlossen und wieder gestartet;
+  - „Mit Windows starten“ nach einer Anmeldung;
+  - Erstes Öffnen des Aufgaben-Tabs mit der Vertrauensfrage von Claude.
