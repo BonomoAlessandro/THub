@@ -1,12 +1,16 @@
 // Nachgemachte Ports für die Kern-Tests. Nachgemacht wird nur an den Systemgrenzen, nie im Kern.
 
 import type {
+  AppWindow,
   CancelTimer,
   Clock,
+  CloseNotification,
   DisplayInfo,
   HostSystem,
   KeepAwake,
   KeepAwakeLevel,
+  NotificationContent,
+  Notifications,
   ProcessInfo,
   ProcessProbe,
   StartOrder,
@@ -183,7 +187,7 @@ export class MemoryTaskStorage implements TaskStorage {
 
 // ---------- Uhr ----------
 
-/** Steuerbare Uhr: Die Zeit läuft nur mit `advance`. */
+/** Steuerbare Uhr: Die Zeit läuft nur mit `advance` und `jump`. */
 export class FakeClock implements Clock {
   private time: number;
   private seq = 0;
@@ -220,8 +224,72 @@ export class FakeClock implements Clock {
     this.time = target;
   }
 
+  /**
+   * Stellt die Uhr vor, ohne Zeitgeber auszulösen, wie ein Ruhezustand oder eine Zeitumstellung (Ticket 47): Wartende
+   * Zeitgeber behalten ihre restliche Wartezeit und laufen erst mit `advance` ab, so wie der Zeitgeber von Node, der die
+   * Zeit im Ruhezustand nicht mitzählt. `advance` dagegen löst alle aus, die dazwischen fällig werden.
+   */
+  jump(ms: number): void {
+    this.time += ms;
+    for (const timer of this.timers) timer.due += ms;
+  }
+
   pendingTimers(): number {
     return this.timers.length;
+  }
+
+  /** Die restlichen Wartezeiten der wartenden Zeitgeber in ms (Ticket 47: keiner plant über die Minutenprüfung hinaus). */
+  pendingDelays(): number[] {
+    return this.timers.map((t) => t.due - this.time);
+  }
+}
+
+// ---------- Benachrichtigungen ----------
+
+/** Eine Windows-Benachrichtigung, wie sie der nachgemachte Port aufzeichnet. */
+export interface RecordedNotification extends NotificationContent {
+  /** Der Kern hat sie geschlossen. */
+  closed: boolean;
+  /** Ein Klick des Nutzers auf die Benachrichtigung. Nach dem Schliessen kommt keiner mehr an. */
+  click(): void;
+}
+
+/**
+ * Zeichnet die Windows-Benachrichtigungen auf (Ticket 47): gezeigte, mit ihrem Titel und Text, und ob der Kern sie
+ * geschlossen hat; ein Klick lässt sich einspeisen.
+ */
+export class FakeNotifications implements Notifications {
+  readonly shown: RecordedNotification[] = [];
+
+  show(content: NotificationContent, clicked: () => void): CloseNotification {
+    const notification: RecordedNotification = {
+      title: content.title,
+      body: content.body,
+      closed: false,
+      click: () => {
+        if (!notification.closed) clicked();
+      },
+    };
+    this.shown.push(notification);
+    return () => {
+      notification.closed = true;
+    };
+  }
+
+  /** Die gezeigten, die noch nicht geschlossen sind. */
+  open(): RecordedNotification[] {
+    return this.shown.filter((n) => !n.closed);
+  }
+}
+
+// ---------- Fenster ----------
+
+/** Zählt, wie oft der Kern das Fenster nach vorne holt (Ticket 47). */
+export class FakeWindow implements AppWindow {
+  fronts = 0;
+
+  bringToFront(): void {
+    this.fronts++;
   }
 }
 

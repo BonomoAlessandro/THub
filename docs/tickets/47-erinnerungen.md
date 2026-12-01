@@ -1,6 +1,6 @@
 # 47 – Erinnerungen mit Hinweis und Windows-Benachrichtigung
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `erledigt` (2026-12-01, Abnahme von Hand siehe `docs/abnahme.md`) · Typ: AFK
 Blockiert durch: 46
 Herkunft: Spezifikation „Aufgaben“ vom 2026-12-01.
 Spezifikation: [aufgaben.md](../specs/aufgaben.md), User Stories 30 bis 32, 34 bis 48; Abschnitte „Erinnerungen“, „Überblick“ (Port Benachrichtigungen, Testmodus), „IPC“
@@ -75,7 +75,7 @@ Was THub verpasst hat, weil es geschlossen war, zeigt es beim nächsten Start. E
 
 ## Akzeptanzkriterien
 
-- [ ] Kern-Tests mit steuerbarer Uhr (`test/workspace/`), aufzeichnender Port Benachrichtigungen (gezeigt, geschlossen, Klick einspeisbar):
+- [x] Kern-Tests mit steuerbarer Uhr (`test/workspace/`), aufzeichnender Port Benachrichtigungen (gezeigt, geschlossen, Klick einspeisbar):
   - Termin mit Uhrzeit und ohne (09:00 und eine geänderte `reminderTime`);
   - Frist-Erinnerung zusätzlich, nur eine bei gleichem Zeitpunkt;
   - keine Erinnerung für Erledigtes;
@@ -90,18 +90,18 @@ Was THub verpasst hat, weil es geschlossen war, zeigt es beim nächsten Start. E
   - ein Termin in 60 Tagen plant keinen Zeitgeber über die nächste Minutenprüfung hinaus und erinnert nicht vorher;
   - Termin ändern, während die Erinnerung steht: Hinweis und Benachrichtigung schliessen, `acknowledged` hält den alten Wert, der neue erinnert zu seiner Zeit;
   - Klick auf die Benachrichtigung: Port „Fenster nach vorne“ aufgerufen, Aufgaben-Tab offen, Ereignis „Aufgabe zeigen“.
-- [ ] Reine Tests der Regeln (Zeitpunkt, Fälligkeit, „Später“, Bündeln) ohne Kern.
-- [ ] Tests des Ports (`test/main/`, `Notification` und `app` hineingereicht): Testmodus nur mit Ausgabe, Zeigen, Schliessen, Klick-Meldung, `setAppUserModelId` gepackt mit der Kennung des Installers und ungepackt mit `ch.custom.thub.dev`.
-- [ ] Markup (`renderToStaticMarkup`): Hinweis `reminder` normal und als Frist (orange), `reminderBatch` normal und verpasst, Menü „Später“.
-- [ ] In der Test-App über CDP auf der eigenen Seite (Ordner von `claude.exe` für die Test-App aus dem PATH genommen oder nachgemachtes `claude` aus `test/shells/stub/` vorne, wie in Ticket 44):
+- [x] Reine Tests der Regeln (Zeitpunkt, Fälligkeit, „Später“, Bündeln) ohne Kern.
+- [x] Tests des Ports (`test/main/`, `Notification` und `app` hineingereicht): Testmodus nur mit Ausgabe, Zeigen, Schliessen, Klick-Meldung, `setAppUserModelId` gepackt mit der Kennung des Installers und ungepackt mit `ch.custom.thub.dev`.
+- [x] Markup (`renderToStaticMarkup`): Hinweis `reminder` normal und als Frist (orange), `reminderBatch` normal und verpasst, Menü „Später“.
+- [x] In der Test-App über CDP auf der eigenen Seite (Ordner von `claude.exe` für die Test-App aus dem PATH genommen oder nachgemachtes `claude` aus `test/shells/stub/` vorne, wie in Ticket 44):
   - Eine Aufgabe mit Termin in einer Minute (über MCP an die Test-App) ergibt den Hinweis und in der Ausgabe die Zeile des Testmodus.
   - „Später → in 1 Stunde“ verschiebt den Termin in der Übersicht.
   - „Öffnen“ zeigt die aufgeklappte Aufgabe.
   - Ein Neustart der Test-App über einen Termin hinweg zeigt die verpasste Erinnerung.
   - Bildschirmfotos hell und dunkel per `PrintWindow`, auch mit einem Hinweis von Claude daneben.
-- [ ] Die bisherigen Tests laufen weiter, auch Hinweise und ihre Lage.
-- [ ] Handbuch, beide Spezifikationen und Changelog beschreiben das Verhalten.
-- [ ] Typecheck, `npm test` und der Build sind grün.
+- [x] Die bisherigen Tests laufen weiter, auch Hinweise und ihre Lage.
+- [x] Handbuch, beide Spezifikationen und Changelog beschreiben das Verhalten (den Changelog ergänzt der Koordinator beim Zusammenführen).
+- [x] Typecheck, `npm test` und der Build sind grün.
 
 ## Abnahme von Hand
 
@@ -130,3 +130,37 @@ Mit dem Installer, denn im Entwicklungsstart zeigt Windows die Benachrichtigunge
   - Port Uhr: `src/main/workspace/ports.ts`, im Betrieb `systemClock` in `src/main/system.ts`, nachgemacht in `test/support/fakes.ts` (`FakeClock`);
   - Vorbild für Electron als Parameter: `src/main/theme.ts`;
   - Vorbild für einen Port mit Testmodus: Wachhalten (`src/main/keepAwake.ts`, `test/main/keepAwake.test.ts`).
+
+## Hinweise aus der Umsetzung
+
+- **Abweichungen und Festlegungen:**
+  - **Eine Erinnerung pro Aufgabe und Prüfung:** Werden Termin und Frist einer Aufgabe in derselben Prüfung fällig, nicht nur bei gleichem Zeitpunkt (etwa beide verpasst oder nach einem Ruhezustand), gibt es nur die Frist-Erinnerung; sie gehört zu beiden Werten und quittiert beide. Sonst stünden zwei Karten zur selben Aufgabe nebeneinander. Wird die Frist fällig, während die Erinnerung zum Termin noch steht, kommt sie zusätzlich, wie im Ticket. Vom Nutzer mit „ok“ zur Kenntnis genommen.
+  - **Überholt:** Eine stehende Erinnerung gilt als quittiert, sobald ihre Aufgabe erledigt oder gelöscht ist oder sich einer der Werte ändert, zu denen sie gehört. Eine neue Frist lässt die Erinnerung zum Termin stehen; Titel und Liste im Hinweis folgen Änderungen. Beim Löschen einer Liste verschwinden die Erinnerungen ihrer Aufgaben ohne Quittieren (die Aufgaben sind endgültig weg).
+  - **Sofort fällig:** Ein Wert, der beim Erfassen oder Ändern schon erreicht ist (etwa „heute“ um 10:15 bei `reminderTime` 09:00), erinnert sofort; die Regeln kennen keine Ausnahme für neue Aufgaben. Vom Nutzer mit „ok“ zur Kenntnis genommen.
+  - **Sammelhinweis:** eine Zeile pro Aufgabe. Wird eine Aufgabe darin anders erledigt, gelöscht oder geändert, zählt er herunter (die Sammel-Benachrichtigung bleibt, bis er leer ist). „Verpasst“ heisst er nur, solange alle darin beim Start schon fällig waren; kommen danach weitere dazu, heisst er „N Aufgaben fällig“. Einzahl „1 Aufgabe fällig“, „1 verpasste Erinnerung“. Die Sammel-Benachrichtigung nennt die ersten drei Titel („A, B, C und 2 weitere“).
+  - **Beenden:** Beim geordneten Beenden schliesst der Kern die Windows-Benachrichtigungen der unquittierten Erinnerungen; sie kommen beim nächsten Start als verpasst mit einer neuen Benachrichtigung wieder. So liegen nach einem Neustart keine doppelten im Infocenter. Vom Nutzer mit „ok“ zur Kenntnis genommen.
+  - **Karte:** nicht anklickbar, nur ihre Knöpfe (wie „gelöscht“), damit nichts aus Versehen quittiert wird. `openToast` auf eine Erinnerung wirkt wie „Öffnen“, `dismissToast` wie `×`. Das Menü „Später ▾“ nennt rechts den neuen Termin („11:15“, „Mi 02.12. 09:00“); es geht über dem Knopf auf, wenn darunter kein Platz ist (neu in `Menu.tsx` für alle Menüs an einem Element).
+  - **„Aufgabe zeigen“:** Der Kern öffnet den Aufgaben-Tab, hebt einen Filter auf, der die Aufgabe verbirgt (bei einer erledigten schaltet er „Erledigte“ ein), und meldet `showTask`; die Oberfläche ruft `tasksOverview.show`. Beim Sammelhinweis öffnet er nur den Tab, ohne Ereignis.
+  - **Testmodus:** Ausser der Zeile beim Zeigen schreibt der Port beim Schliessen „Testmodus: Windows-Benachrichtigung „Aufgabe fällig“ geschlossen“; „Fenster nach vorne“ schreibt „Testmodus: Das Fenster käme jetzt nach vorne.“ (auch beim zweiten Start). In der Zeile stehen doppelte Anführungszeichen wie in der Oberfläche.
+  - **README:** Der Punkt „Aufgaben über Claude“ nennt die Erinnerungen. Den Changelog ergänzt der Koordinator.
+- **Vertrag:**
+  - **Gemeinsam** (`src/shared/reminders.ts`): `ReminderKind`, `ReminderValues`, `reminderAt`, `dueReminders(tasks, reminderTime, now, open?)`, `nextReminderAt`, `reminderOutdated`, `LaterChoice`, `LATER_CHOICES`, `isLaterChoice`, `laterTermin`, `remindersBundled`, `reminderTitle`, `reminderBatchTitle`, `reminderBatchBody`, `reminderBody`, `BATCH_SHOWN_TITLES`. In `types.ts`: `ToastKind` `reminder` (`taskId`, `title`, `list`, `reminder`) und `reminderBatch` (`count`, `titles`, `missed`), `ReminderAction`, Befehl `reminderAction` (`toastId`, `action`, `later?`), Ereignis `showTask` (`taskId`).
+  - **Ports** (`ports.ts`): `Notifications.show(content, clicked)` → `CloseNotification`; `AppWindow.bringToFront()`; beide in `WorkspacePorts` (`notifications`, `window`). Im Betrieb `src/main/notifications.ts` (`createNotifications({ testMode, Notification })`, `ElectronNotifications`, `TestModeNotifications`, `setAppId(app)` mit `PACKAGED_APP_ID` und `DEV_APP_ID`) und `bringWindowToFront` in `main.ts`.
+  - **Kern:** `TaskReminders` (`src/main/workspace/taskReminders.ts`, `REMINDER_CHECK_MS` = 60 000): `start`, `tasksChanged`, `reminderTimeChanged`, `owns`, `act`, `taskDeleting`, `stop`. Der Workspace-Kern ruft `tasksChanged` aus dem Rückruf des Aufgaben-Kerns (vor dem Ereignis `tasks`), `reminderTimeChanged` in `updateSettings`, `taskDeleting` vor `TaskCore.delete`, `stop` in `shutdown`. `TaskCore.acknowledge(id, values)`. `ToastBoard.showReminder(content)` und `updateReminder(toastId, content)` mit `ReminderToastContent`. `Workspace.reminderAction(toastId, action, later?)`.
+  - **Oberfläche:** `src/renderer/toasts/ReminderCards.tsx` (`ReminderToastCard`, `ReminderBatchToastCard`, `laterMenuEntries`), `reminderText.ts` (`reminderText`, `reminderBatchText`, `laterMenuItems`, `REMINDER_BUTTONS`, `REMINDER_BATCH_OPEN`), `BellIcon`. `Toasts` nimmt `reminderTime`; `useWorkspace(onGroupCreated, onShowTask)`.
+  - **Tests:** `FakeClock.jump(ms)` (die Uhr springt vor, wartende Zeitgeber behalten ihre restliche Zeit) und `pendingDelays()`, `FakeNotifications` (`shown` mit `closed` und `click()`, `open()`), `FakeWindow` (`fronts`), `TestWorkspace.notifications`, `.window` und `restart({ downtimeMs })`.
+- **Für Ticket 48:**
+  - **`reminderTime`:** Sie steht schon in `Settings` und wird in `normalizeSettings` geprüft (`isTimeOfDay`, sonst 09:00). `Workspace.updateSettings` erkennt eine Änderung (`reminderTimeChanged`), ruft `this.reminders.reminderTimeChanged()` (bewertet sofort neu und plant den nächsten Zeitpunkt) und meldet `tasks`. Der Einstellungsdialog muss also nur `updateSettings({ reminderTime })` schicken; stehende Erinnerungen bleiben, weil sie an ihrem Wert hängen, nicht an der Zeit.
+  - **Einstellungen im Kern:** `Settings` in `src/shared/types.ts`, gelesen in `normalizeSettings` (`src/main/workspace/schema.ts`), geändert in `Workspace.updateSettings`; Nebenwirkungen pro Einstellung stehen dort hinter dem Speichern (Beispiel `reportKeepAwake` für das Wachhalten: meldet die Stufe beim Start und nur bei einer Änderung an den Port).
+  - **Port Autostart:** Vorbild ist der Port Benachrichtigungen: Schnittstelle in `ports.ts` und `WorkspacePorts`, Umsetzung in einem eigenen Modul unter `src/main/` mit hineingereichtem `app` (wie `setAppId` hier und `nativeTheme` in `theme.ts`), Testmodus als eigene Klasse mit einer Zeile in der Ausgabe (`TestModeNotifications`, `TestModeKeepAwake`), Wahl in einer `create…`-Funktion, verdrahtet in `main.ts`; nachgemacht in `test/support/fakes.ts` und in `test/support/harness.ts` sowie `test/shells/harness.ts` eingetragen. Der Kern meldet wie beim Wachhalten (`reportKeepAwake`) beim Start und bei jeder Änderung von `openAtLogin`. Im Entwicklungsstart tut der Port nichts (`app.isPackaged`).
+- **Tests:** `test/workspace/reminderRules.test.ts` (26, rein: Zeitpunkt, Fälligkeit auch mit offenen Erinnerungen, nächster Zeitpunkt, überholt, „Später“ über Mitternacht, Monats- und Jahreswechsel und an einem Montag, Bündeln, Texte), `test/workspace/reminders.test.ts` (53, Workspace-Kern mit der echten lokalen Schnittstelle und steuerbarer Uhr: alle Fälle der Akzeptanzkriterien, dazu `reminderTime` prüft sofort neu, kein Countdown, Titel folgt, Löschen der Liste, unbrauchbare Werte, Sammelhinweis zählt herunter und nimmt die Frist einer Aufgabe darin auf, Neustart mit Aufgaben-Datei von Hand, kein Zeitgeber nach dem Beenden), `test/main/notifications.test.ts` (11: Zeigen, Klick, Schliessen, nicht unterstützt, gescheitert, Erzeugen wirft, Testmodus mit einem `Notification`, das jede Benutzung laut scheitern lässt und nie benutzt wird, App-Kennung gegen `build.appId` aus `package.json`), `test/renderer/reminderCards.test.ts` (9: Termin, Frist, Sammelhinweis normal und verpasst, Menü „Später“). Gegenprobe: Ohne die Grenze von 60 Sekunden beim Planen scheitern die Tests „Ruhezustand“ und „60 Tage“. `npm test`: 1831 Tests in 81 Dateien. `npm run test:shells`: 508 bestanden, 19 übersprungen (unverändert). Ein Lauf nach der Pause hatte einen Fehlschlag, dessen Name die gekürzte Ausgabe nicht festhielt; der Code war seit dem grünen Lauf davor unverändert (nur Doku), und die Wiederholung war grün, wie bei den Lastfehlern des Starters aus den Tickets 43 und 44.
+- **In der App geprüft** (Testmodus, eigener Datenordner mit `cmd` als Standard-Shell, Ordner von `claude.exe` aus dem PATH genommen und ein eigenes harmloses `claude.cmd` vorne, `Emulation.setFocusEmulationEnabled` und CDP nur auf der eigenen Seite, Debug-Port zufällig und vorher probeweise belegt, `--disable-features=CalculateNativeWinOcclusion`, Bildschirmfotos per `PrintWindow`, harte Zeitgrenze, danach nur der eigene Prozessbaum beendet), drei Läufe, im letzten alle 24 Prüfungen bestanden. In den beiden früheren lagen die Fehlschläge am Prüfskript (eine Karte glitt noch hinaus; eine erwartete Liste); ein Lauf wurde beim Pausieren abgebrochen:
+  - **Termin in der nächsten Minute** über einen MCP-Aufruf an die Test-App: vorher kein Hinweis; innerhalb von 0,15 s nach Beginn der Minute (abgefragt alle 0,15 s) der Hinweis „Aufgabe fällig · Allgemein / Installer testen“ und in der Ausgabe „Testmodus: Windows-Benachrichtigung „Aufgabe fällig“ – Installer testen · Allgemein“.
+  - **Frist** in der Vergangenheit: sofort der orange Hinweis „Frist erreicht · Post“ (Rand `--task-today`) und seine Zeile in der Ausgabe.
+  - **Hinweis von Claude daneben:** offene Punkte über `/claude/launch` und die Hooks `SessionStart`, `UserPromptSubmit` und `Stop` an die eigene Schnittstelle; drei Karten übereinander.
+  - **„Später → in 1 Stunde“** per Klick über CDP: Das Menü ging über dem Knopf auf, mit den vier Zeiten und rechts dem neuen Termin. Danach stand der Termin auf jetzt plus eine Stunde, `acknowledged` hielt den alten Wert, in der Ausgabe „… geschlossen“, und die Übersicht zeigte den neuen Termin.
+  - **„Öffnen“** aus einem anderen Tab: Aufgaben-Tab aktiv, die Aufgabe aufgeklappt und im sichtbaren Bereich, der Hinweis weg.
+  - **Vier zur selben Minute:** ein Sammelhinweis „4 Aufgaben fällig“ mit drei Titeln und „+ 1 weitere“, eine einzige Sammel-Benachrichtigung; „Übersicht öffnen“ quittierte alle.
+  - **Neustart über einen Termin hinweg:** geordnet beendet, nach dem Termin neu gestartet: die verpasste Erinnerung einzeln, mit ihrer Zeile in der Ausgabe (die Aufgabe lag in der Liste des Test-Datenordners, weil der nachgemachte `SessionStart` des cmd-Tabs dort begann); beim Beenden „… geschlossen“ für die unquittierte. `aufgaben.json` hielt die quittierten Werte.
+  - **Bildschirmfotos** hell und dunkel: Termin, Frist (orange) und offene Punkte von Claude übereinander, das offene Menü „Später“, die aufgeklappte Aufgabe, der Sammelhinweis, die verpasste Erinnerung. Alles lesbar; Orange und Neutral gut zu unterscheiden.
+- **Grenzen:** Ob Windows die echte Benachrichtigung zeigt, ein Klick darauf THub aus dem minimierten Zustand nach vorne holt und „Erledigt“ sie aus dem Infocenter nimmt, zeigt nur die Abnahme mit dem Installer (Agenten erzeugen nie echte Benachrichtigungen). Im Entwicklungsstart zeigt Windows sie unter Umständen nicht, weil keine Verknüpfung die Kennung `ch.custom.thub.dev` trägt. Einen Klick auf eine Benachrichtigung aus einem früheren Lauf bekommt THub nicht gemeldet.

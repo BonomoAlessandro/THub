@@ -28,9 +28,13 @@ import { useWorkspace } from './useWorkspace';
 export function App() {
   /** Was gerade umbenannt wird: ein Tab oder eine Gruppe (Ticket 36). */
   const [renaming, setRenaming] = useState<RenameTarget | null>(null);
-  // Eine über „Neue Gruppe“ entstandene Gruppe geht sofort ins Umbenennen.
+  // Aufgeklappte Aufgabe und Scroll-Lage der Übersicht überstehen einen Tab-Wechsel (Ticket 46).
+  const tasksOverview = useTasksOverview();
+  // Eine über „Neue Gruppe“ entstandene Gruppe geht sofort ins Umbenennen. „Aufgabe zeigen“ aus einer Erinnerung (Ticket
+  // 47) klappt die Aufgabe in der Übersicht auf, sobald der Aufgaben-Tab sie zeigt.
   const { view, renameTab, renameGroup, changeTasksView, closeQuestion, answerCloseQuestion } = useWorkspace(
     (groupId) => setRenaming({ kind: 'group', id: groupId }),
+    tasksOverview.show,
   );
   // Für die Handler ausserhalb von React (Tastenkürzel): immer der zuletzt angezeigte Zustand.
   const viewRef = useRef(view);
@@ -175,9 +179,6 @@ export function App() {
     // `minute` löst nur das Neurechnen aus.
     [taskItems, reminderTime, minute],
   );
-  // Aufgeklappte Aufgabe und Scroll-Lage der Übersicht überstehen einen Tab-Wechsel (Ticket 46).
-  const tasksOverview = useTasksOverview();
-
   if (!view) return null;
 
   // Ein inzwischen geschlossener Tab, eine verschwundene Gruppe wird nicht mehr umbenannt.
@@ -235,7 +236,13 @@ export function App() {
         }
       />
       {usageBarTab && <UsageBar usage={view.usage} tab={usageBarTab} tabs={view.tabs} />}
-      <Toasts toasts={view.toasts} tabs={view.tabs} groups={view.groups} activeTabId={view.activeTabId} />
+      <Toasts
+        toasts={view.toasts}
+        tabs={view.tabs}
+        groups={view.groups}
+        activeTabId={view.activeTabId}
+        reminderTime={reminderTime}
+      />
       {settingsOpen && (
         <SettingsDialog
           settings={view.settings}

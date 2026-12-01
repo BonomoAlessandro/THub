@@ -5,6 +5,7 @@ import { TabIcon } from '../tabs/TabIcon';
 import { tabLabel } from '../tabs/tabLabel';
 import { focusTerminal } from '../terminal/terminalViews';
 import { keepAwakeErrorText } from './keepAwakeErrorText';
+import { ReminderBatchToastCard, ReminderToastCard } from './ReminderCards';
 import { taskDeletedText } from './taskDeletedText';
 import { tasksLoadErrorText } from './tasksLoadErrorText';
 import { useStackPlacement } from './useStackPlacement';
@@ -18,6 +19,8 @@ interface ToastsProps {
   /** Die Gruppen (Ticket 36): Ein Hinweis nennt einen Tab in einer Gruppe „Gruppenname › Tabname“. */
   groups: GroupSnapshot[];
   activeTabId: string | null;
+  /** Uhrzeit für Termine ohne Uhrzeit, für die Zeiten im Menü „Später“ einer Erinnerung (Ticket 47). */
+  reminderTime: string;
 }
 
 /**
@@ -27,7 +30,7 @@ interface ToastsProps {
  * Tab aus und steht dann über ihr (Ticket 32, `useStackPlacement`). Ein Klick zeigt den Tab an, auch einen Tab in einer
  * Gruppe, der dabei ihr gewählter Tab wird (Ticket 36).
  */
-export function Toasts({ toasts, tabs, groups, activeTabId }: ToastsProps) {
+export function Toasts({ toasts, tabs, groups, activeTabId, reminderTime }: ToastsProps) {
   const [shown, forget] = useShownToasts(toasts);
   const stack = useStackPlacement(activeTabId);
 
@@ -56,6 +59,14 @@ export function Toasts({ toasts, tabs, groups, activeTabId }: ToastsProps) {
           }
           if (toast.kind === 'taskDeleted') {
             return <TaskDeletedToastCard key={toast.id} toast={toast} leaving={leaving} onLeft={forget} />;
+          }
+          if (toast.kind === 'reminder') {
+            return (
+              <ReminderToastCard key={toast.id} toast={toast} leaving={leaving} onLeft={forget} reminderTime={reminderTime} />
+            );
+          }
+          if (toast.kind === 'reminderBatch') {
+            return <ReminderBatchToastCard key={toast.id} toast={toast} leaving={leaving} onLeft={forget} />;
           }
           const tab = tabs.find((t) => t.id === toast.tabId);
           if (!tab) return null;
@@ -119,7 +130,8 @@ function mergeToasts(shown: ShownToast[], next: ToastSnapshot[]): ShownToast[] {
 
 type ErrorToast = Extract<ToastSnapshot, { kind: 'keepAwakeError' | 'tasksLoadError' }>;
 type TaskDeletedToast = Extract<ToastSnapshot, { kind: 'taskDeleted' }>;
-type TabToast = Exclude<ToastSnapshot, ErrorToast | TaskDeletedToast>;
+type ReminderToasts = Extract<ToastSnapshot, { kind: 'reminder' | 'reminderBatch' }>;
+type TabToast = Exclude<ToastSnapshot, ErrorToast | TaskDeletedToast | ReminderToasts>;
 
 /**
  * Fehler beim Wachhalten (Ticket 31) oder unlesbare Aufgaben-Datei (Ticket 42), als Fehler markiert: Fehlersymbol und

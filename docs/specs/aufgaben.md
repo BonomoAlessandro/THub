@@ -159,7 +159,7 @@ THub bekommt eine eigene Aufgabenverwaltung für **einmalige Aufgaben**.
   - **Autostart:** „Mit Windows starten“ setzen. Im Betrieb über die Anmelde-Einstellungen von Electron (Eintrag unter `Run` des Benutzers) mit dem festen Namen „THub“, sonst nichts. Im Entwicklungsstart tut er nichts, sonst zeigte der Eintrag auf Electron ohne die App.
   - Der **System-Port** bekommt eine Abfrage, ob in einem Ordner `.git` liegt (Ordner oder Datei), für die Suche nach dem Git-Repository, und eine Abfrage, ob eine Datei existiert, für die verwaltete `managed-mcp.json` (siehe „Claude-Werkzeuge über die lokale Schnittstelle“).
 - Der **Aufgaben-Ordner** (`<Datenordner>\aufgaben`) ist der Arbeitsordner des Claude im Aufgaben-Tab und der Ordner der Liste „Allgemein“. Der Hauptprozess legt ihn beim Start an und gibt dem Kern den Pfad beim Erzeugen mit, wie die Angaben der lokalen Schnittstelle.
-- **Testmodus** (`THUB_TEST_HIDDEN=1`): Benachrichtigungen und Autostart tun nichts am System, sie schreiben nur eine Zeile in die Ausgabe („Testmodus: Windows-Benachrichtigung …“, „Testmodus: Mit Windows starten → an“). Wie beim Wachhalten dürfen Agenten nie echte Benachrichtigungen oder einen echten Autostart-Eintrag erzeugen.
+- **Testmodus** (`THUB_TEST_HIDDEN=1`): Benachrichtigungen und Autostart tun nichts am System, sie schreiben nur eine Zeile in die Ausgabe („Testmodus: Windows-Benachrichtigung …“, „Testmodus: Mit Windows starten → an“). Ticket 47: Zeigen ergibt „Testmodus: Windows-Benachrichtigung „Aufgabe fällig“ – Installer testen · THub“, Schliessen „… „Aufgabe fällig“ geschlossen“; „Fenster nach vorne“ schreibt „Testmodus: Das Fenster käme jetzt nach vorne.“ Wie beim Wachhalten dürfen Agenten nie echte Benachrichtigungen oder einen echten Autostart-Eintrag erzeugen.
 - Die Ausschlüsse „Windows-Benachrichtigungen“ und „Autostart“ aus THub 2 entfallen nur für diese Funktion. Für Claude-Status gibt es weiterhin keine Windows-Benachrichtigungen.
 
 ### Datenmodell und Aufgaben-Datei
@@ -313,6 +313,16 @@ Regeln, in dieser Reihenfolge:
   - Sie kommt immer, auch wenn THub im Vordergrund ist.
   - Unterdrückt Windows sie (etwa „Nicht stören“), bleibt der Hinweis in THub.
   - Benachrichtigungen aus einem früheren Lauf von THub kann es nicht schliessen; sie bleiben im Infocenter, bis Windows oder der Nutzer sie entfernt. Das steht im Handbuch.
+- **Umsetzung (Ticket 47):**
+  - **Module:** Die reinen Regeln (Zeitpunkt, Fälligkeit, wann eine Erinnerung überholt ist, „Später“, Bündeln, Texte von Hinweis und Benachrichtigung) stehen in `src/shared/reminders.ts`, weil die Oberfläche die Zeiten von „Später“ für ihr Menü braucht. Uhr, stehende Erinnerungen, Hinweise, Windows-Benachrichtigungen und Reaktionen gehören dem Teil des Aufgaben-Kerns in `src/main/workspace/taskReminders.ts`; der Workspace-Kern besitzt ihn neben `TaskCore` und meldet ihm jede Änderung der Aufgaben.
+  - **Eine pro Aufgabe und Prüfung:** Werden Termin und Frist einer Aufgabe in derselben Prüfung fällig, nicht nur bei gleichem Zeitpunkt (etwa verpasst oder nach einem Ruhezustand), gibt es nur die Frist-Erinnerung; sie gehört zu beiden Werten und quittiert beide. Wird die Frist fällig, während die Erinnerung zum Termin noch steht, kommt sie zusätzlich.
+  - **Überholt:** Eine stehende Erinnerung gilt als quittiert, sobald ihre Aufgabe erledigt oder gelöscht ist oder sich einer der Werte ändert, zu denen sie gehört; eine neue Frist lässt die Erinnerung zum Termin stehen. Titel und Liste im Hinweis folgen Änderungen. Beim Löschen quittiert der Kern vor dem Löschen, damit `acknowledged` im gelöschten Stand steht und „Rückgängig“ sie nicht wieder auslöst; beim Löschen einer Liste verschwinden die Erinnerungen ihrer Aufgaben ohne Quittieren.
+  - **Sofort fällig:** Ein Wert, der beim Erfassen oder Ändern schon erreicht ist (etwa „heute“ um 10:15 mit `reminderTime` 09:00), erinnert sofort.
+  - **Sammelhinweis:** eine Zeile pro Aufgabe; kommt eine Erinnerung zu einer Aufgabe darin dazu, gehört sie zu deren Zeile. Wird eine Aufgabe darin anders erledigt, gelöscht oder geändert, zählt er herunter, und die Sammel-Benachrichtigung bleibt. „Verpasst“ heisst er nur, solange alle darin beim Start schon fällig waren; kommen danach weitere dazu, heisst er „N Aufgaben fällig“. Einzahl: „1 Aufgabe fällig“, „1 verpasste Erinnerung“. Die Benachrichtigung nennt die ersten drei Titel („A, B, C und 2 weitere“).
+  - **Beenden:** Beim geordneten Beenden schliesst der Kern die Windows-Benachrichtigungen der unquittierten Erinnerungen; sie kommen beim nächsten Start als verpasst wieder.
+  - **Uhr:** ein einziger Zeitgeber, zum nächsten Zeitpunkt, höchstens 60 Sekunden; bei jedem Auslösen und nach jeder Änderung wird mit der Zeit von jetzt neu bewertet.
+  - **Hinweis:** Die Karte ist nicht anklickbar, nur ihre Knöpfe; das Menü „Später ▾“ nennt rechts den neuen Termin („11:15“, „Mi 02.12. 09:00“) und geht über dem Knopf auf, wenn darunter kein Platz ist. Ein Klick auf eine Karte über `openToast` wirkt wie „Öffnen“, `dismissToast` wie Schliessen.
+  - **„Aufgabe zeigen“:** Der Kern öffnet den Aufgaben-Tab, hebt einen Filter auf, der die Aufgabe verbirgt (bei einer erledigten schaltet er „Erledigte“ ein), und meldet `showTask`; die Oberfläche klappt sie auf (`useTasksOverview.show`).
 
 ### Oberfläche
 
@@ -407,6 +417,11 @@ Eine reine Funktion bekommt Aufgaben, `reminderTime` und „jetzt“. Sie liefer
   - `reminderAction` (`done`, `later` mit Wahl, `open`, `dismiss`);
   - `tasksViewChange` mit einem Teil der Ansicht (`patch`); der Kern übernimmt nur brauchbare Felder und begrenzt die Breite.
 - Den Klick auf eine Windows-Benachrichtigung meldet der Port Benachrichtigungen an den Kern. Der Kern holt das Fenster über den Port „Fenster nach vorne“ und schickt der Oberfläche ein Ereignis „Aufgabe zeigen“.
+- **Umsetzung (Ticket 47):**
+  - `ToastKind` `reminder` (`taskId`, `title`, `list` mit `name` und `color`, `reminder`: `termin` oder `frist`) und `reminderBatch` (`count`, `titles`, `missed`), beide ohne Tab und ohne Countdown.
+  - `reminderAction` trägt `toastId`, `action` (`done`, `later`, `open`, `dismiss`) und bei `later` die Zeit in `later` (`hour`, `threeHours`, `tomorrow`, `monday`). Ein Sammelhinweis kennt nur `open` und `dismiss`; unbrauchbare Werte und ein Hinweis, der nicht mehr steht, ändern nichts.
+  - „Aufgabe zeigen“ ist das Ereignis `{ type: 'showTask', taskId }`; beim Sammelhinweis kommt es nicht, dann öffnet der Kern nur den Aufgaben-Tab.
+  - Ports: `Notifications.show(content, clicked)` liefert eine Funktion zum Schliessen; `AppWindow.bringToFront()`. Im Betrieb `src/main/notifications.ts` (Electron `Notification` hineingereicht, App-Kennung über `setAppId`) und `bringWindowToFront` in `main.ts`.
 - **Umsetzung (Ticket 46):**
   - `TasksSnapshot` hat zusätzlich `generalListId`: die Liste mit dem Aufgaben-Ordner („Allgemein“, auch umbenannt) oder `null`.
   - `taskUpdate` trägt `taskId` und `change` (`TaskEdit`: `title`, `note`, `termin`, `frist`, `listId`, jedes Feld freiwillig). Ist ein Wert unbrauchbar (leerer Titel, ungültiges Datum, unbekannte Liste), ändert sich gar nichts. `acknowledged` bleibt unverändert.

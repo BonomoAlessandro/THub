@@ -93,6 +93,12 @@ export function Menu({ label, entries, anchor, highlightFirst = false, onClose }
     const el = ref.current;
     if (!el) return;
     const corner = preferredCorner(anchor);
+    // Reicht der Platz unter dem Element nicht, geht es darüber auf, etwa „Später ▾“ an einer Erinnerung unten rechts
+    // (Ticket 47); sonst läge es auf dem Element.
+    if (anchor instanceof HTMLElement && corner.y + el.offsetHeight + MARGIN > window.innerHeight) {
+      const above = anchor.getBoundingClientRect().top - GAP - el.offsetHeight;
+      if (above >= MARGIN) corner.y = above;
+    }
     const top = clamp(corner.y, MARGIN, window.innerHeight - el.offsetHeight - MARGIN);
     el.style.left = `${clamp(corner.x, MARGIN, rightLimit(top) - el.offsetWidth)}px`;
     el.style.top = `${top}px`;

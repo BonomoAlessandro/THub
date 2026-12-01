@@ -2161,6 +2161,77 @@ kbd {
 .toast.deleted .t-progress {
   background: var(--text-muted);
 }
+/*
+ * Erinnerung (Ticket 47): Glocke, „Aufgabe fällig · Liste“, der Titel und die Knöpfe „Erledigt“, „Später ▾“ und
+ * „Öffnen“. Wie die gelöschte Aufgabe ist die Karte selbst nicht anklickbar und rückt beim Überfahren nicht. Zur Frist
+ * orange (--task-today, wie die Frist heute in der Übersicht): Rand, Glocke und „Frist erreicht“.
+ */
+.toast.reminder {
+  cursor: default;
+}
+.toast.reminder:hover {
+  transform: none;
+}
+.toast.reminder .t-ic {
+  color: var(--text);
+}
+.toast.reminder.frist,
+.toast.reminder.frist:hover {
+  border-color: var(--task-today);
+}
+.toast.reminder.frist .t-ic,
+.toast.reminder.frist .t-kind-label {
+  color: var(--task-today);
+}
+.t-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 3px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.t-kind-label {
+  flex: none;
+  font-weight: 600;
+}
+.t-list {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Ein langer Titel bricht auf höchstens zwei Zeilen um. */
+.toast.reminder .t-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.t-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.t-actions .t-action {
+  margin-top: 0;
+}
+.t-later {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+}
+.t-later svg.i {
+  width: 13px;
+  height: 13px;
+}
+.t-later[aria-expanded='true'] {
+  background: var(--btn-hover);
+}
 
 /* ---------- Tooltip ---------- */
 .tip {

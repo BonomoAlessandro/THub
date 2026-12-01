@@ -247,6 +247,35 @@ export class KeepAwakeError extends Error {
   }
 }
 
+// ---------- Benachrichtigungen ----------
+
+/** Was eine Windows-Benachrichtigung zeigt (Ticket 47): Titel und eine Zeile Text, ohne Knöpfe. */
+export interface NotificationContent {
+  title: string;
+  body: string;
+}
+
+/** Schliesst eine gezeigte Windows-Benachrichtigung, auch im Infocenter; danach meldet sie keinen Klick mehr. */
+export type CloseNotification = () => void;
+
+/**
+ * Windows-Benachrichtigungen der Erinnerungen (Ticket 47). Im Betrieb `Notification` von Electron, im Testmodus nur eine
+ * Zeile in der Ausgabe. Unterdrückt Windows eine Benachrichtigung (etwa „Nicht stören“) oder scheitert sie, meldet der
+ * Port keinen Fehler; der Hinweis in THub bleibt.
+ */
+export interface Notifications {
+  /** Zeigt eine Benachrichtigung, auch wenn THub im Vordergrund ist; `clicked` meldet einen Klick darauf. */
+  show(content: NotificationContent, clicked: () => void): CloseNotification;
+}
+
+// ---------- Fenster ----------
+
+/** Der Weg des Kerns zum Fenster (Ticket 47): bisher gab es keinen. */
+export interface AppWindow {
+  /** Holt das Fenster nach vorne, auch aus dem minimierten Zustand (Klick auf eine Windows-Benachrichtigung). */
+  bringToFront(): void;
+}
+
 /** Alle Ports zusammen, wie sie der Kern beim Erzeugen bekommt. */
 export interface WorkspacePorts {
   terminal: TerminalBackend;
@@ -257,4 +286,8 @@ export interface WorkspacePorts {
   processes: ProcessProbe;
   system: HostSystem;
   keepAwake: KeepAwake;
+  /** Windows-Benachrichtigungen der Erinnerungen (Ticket 47). */
+  notifications: Notifications;
+  /** Fenster nach vorne (Ticket 47). */
+  window: AppWindow;
 }

@@ -901,8 +901,10 @@ export class CoreShell {
         clock: realClock,
         processes,
         system: testSystem(ws.root),
-        // Die Shell-Tests halten den Rechner nie wach.
+        // Die Shell-Tests halten den Rechner nie wach, zeigen keine Windows-Benachrichtigung und kein Fenster.
         keepAwake: { set: () => Promise.resolve() },
+        notifications: { show: () => () => {} },
+        window: { bringToFront: () => {} },
       },
       {
         shells: [shell],
