@@ -3,11 +3,13 @@
 // als Text gebaut; was eine Aufgabe ist und in welche Liste sie kommt, entscheidet der Aufgaben-Kern (`tasks.ts`).
 // Jede Antwort beginnt mit der aktuellen Zeit („Jetzt: Di 01.12.2026 10:15“). Fehler sind Ergebnisse mit `isError` und
 // einem deutschen Satz, der sagt, was zu tun ist; so sieht das Modell sie. Ein Werkzeug zum Löschen gibt es nicht.
+// Ticket 43: Ohne genannte Liste zählt das Projekt des aufrufenden Tabs, und eine genannte Liste, deren Name einer
+// bestehenden ähnelt, lehnt das Werkzeug ab, bis Claude nachgefragt hat (`neueListe`).
 
 import { addDays, formatMoment, formatTaskDate, parseTaskDate, taskDateDay } from '../../shared/taskDates';
-import { isOpen, type Task } from '../../shared/tasks';
+import { isOpen, type Task, type TaskList } from '../../shared/tasks';
 import { timeline } from '../../shared/timeline';
-import { findListByName, type ListTarget } from './taskLists';
+import { findListByFolder, findListByName, similarLists, type ListTarget } from './taskLists';
 import type { PlacedTask, TaskChange, TaskCore } from './tasks';
 
 /** Ein Werkzeug, wie `tools/list` es beschreibt. */
@@ -29,6 +31,12 @@ export interface ToolContext {
   now: number;
   /** Uhrzeit für Termine und Fristen ohne Uhrzeit, `HH:MM`. */
   reminderTime: string;
+  /**
+   * Projektordner des Tabs, aus dem der Aufruf kommt (Ticket 43, `projectFolder`); `null` ausserhalb eines Projekts.
+   * Ohne genannte Liste kommt eine Aufgabe in die Liste des Projekts, sonst nach „Allgemein“, und das Auflisten zeigt im
+   * Projekt zuerst dessen Liste.
+   */
+  project: string | null;
 }
 
 export const TASK_TOOL_NAMES = [
@@ -43,19 +51,22 @@ type ToolName = (typeof TASK_TOOL_NAMES)[number];
 
 const DATE_FORM = 'JJJJ-MM-TT oder JJJJ-MM-TTTHH:MM in lokaler Zeit';
 const LIST_DESCRIPTION =
-  'Name der Liste, nur wenn der Nutzer eine nennt, ohne Artikel und Präposition („Post“, nicht „die Post“). Gibt es sie noch nicht, entsteht sie.';
+  'Name der Liste, nur wenn der Nutzer eine nennt, ohne Artikel und Präposition („Post“, nicht „die Post“). Gibt es sie noch nicht, entsteht sie; ähnelt der Name einer bestehenden Liste, lehnt das Werkzeug ab.';
+const NEW_LIST_DESCRIPTION =
+  'Nur nach Rückfrage beim Nutzer: true legt die genannte liste neu an, auch wenn ihr Name einer bestehenden Liste ähnelt.';
 
 export const TASK_TOOLS: ToolDefinition[] = [
   {
     name: 'aufgabe_erfassen',
     title: 'Aufgabe erfassen',
     description:
-      'Legt eine Aufgabe für den Nutzer an, nur wenn er etwas als künftige Aufgabe für sich formuliert. Ohne liste kommt sie nach „Allgemein“. Antwort: Kennung, Liste (und ob sie neu ist), Termin und Frist mit Wochentag.',
+      'Legt eine Aufgabe für den Nutzer an, nur wenn er etwas als künftige Aufgabe für sich formuliert. Ohne liste kommt sie in die Liste des Projekts, in dem dieser Tab arbeitet (Git-Repository, sonst Ordner), ausserhalb eines Projekts nach „Allgemein“. Antwort: Kennung, Liste (und ob sie neu ist), Termin und Frist mit Wochentag.',
     inputSchema: {
       type: 'object',
       properties: {
         titel: { type: 'string', description: 'Kurzer Titel, etwa „Installer testen“' },
         liste: { type: 'string', description: LIST_DESCRIPTION },
+        neueListe: { type: 'boolean', description: NEW_LIST_DESCRIPTION },
         notiz: { type: 'string', description: 'Notiz zur Aufgabe, reiner Text' },
         termin: { type: 'string', description: `Wann der Nutzer daran denken will: ${DATE_FORM}` },
         frist: { type: 'string', description: `Bis wann sie erledigt sein muss: ${DATE_FORM}` },
@@ -67,12 +78,12 @@ export const TASK_TOOLS: ToolDefinition[] = [
     name: 'aufgaben_auflisten',
     title: 'Aufgaben auflisten',
     description:
-      'Listet Aufgaben mit ihren Kennungen, gruppiert wie die Zeitleiste in THub: Überfällig, Heute, Morgen, Diese Woche, Später, Ohne Termin, dazu auf Wunsch Erledigt. Ohne liste alle Listen. Die erste Zeile nennt die aktuelle Zeit.',
+      'Listet Aufgaben mit ihren Kennungen, gruppiert wie die Zeitleiste in THub: Überfällig, Heute, Morgen, Diese Woche, Später, Ohne Termin, dazu auf Wunsch Erledigt. Ohne liste und alle: in einem Projekt die Liste des Projekts, sonst alle Listen. Die erste Zeile nennt die aktuelle Zeit.',
     inputSchema: {
       type: 'object',
       properties: {
         liste: { type: 'string', description: 'Nur die Aufgaben dieser Liste' },
-        alle: { type: 'boolean', description: 'true: die Aufgaben aller Listen' },
+        alle: { type: 'boolean', description: 'true: die Aufgaben aller Listen, auch in einem Projekt' },
         stand: {
           type: 'string',
           enum: ['offen', 'erledigt', 'alle'],
@@ -100,6 +111,7 @@ export const TASK_TOOLS: ToolDefinition[] = [
         termin: { type: ['string', 'null'], description: `Neuer Termin: ${DATE_FORM}; null entfernt ihn` },
         frist: { type: ['string', 'null'], description: `Neue Frist: ${DATE_FORM}; null entfernt sie` },
         liste: { type: 'string', description: `In diese Liste verschieben. ${LIST_DESCRIPTION}` },
+        neueListe: { type: 'boolean', description: NEW_LIST_DESCRIPTION },
       },
       required: ['id'],
     },
@@ -155,13 +167,15 @@ export function callTaskTool(tasks: TaskCore, name: string, args: unknown, ctx: 
 
 // ---------- Werkzeuge ----------
 
-function addTask(tasks: TaskCore, args: Args): string {
+function addTask(tasks: TaskCore, args: Args, ctx: ToolContext): string {
   const title = readTitle(args.titel);
   const note = readNote(args.notiz) ?? '';
   const termin = readDate(args.termin, 'Der Termin') ?? null;
   const frist = readDate(args.frist, 'Die Frist') ?? null;
   const listName = readListName(args.liste);
-  const placed = tasks.add({ title, note, termin, frist, list: listTarget(listName) });
+  const newList = readFlag(args.neueListe, 'neueListe', 'neue Liste');
+  const list = listName === undefined ? defaultTarget(ctx) : namedTarget(tasks, listName, newList);
+  const placed = tasks.add({ title, note, termin, frist, list });
   return describePlaced('Erfasst', placed);
 }
 
@@ -176,7 +190,8 @@ function changeTask(tasks: TaskCore, args: Args): string {
   const frist = readDate(args.frist, 'Die Frist');
   if (frist !== undefined) change.frist = frist;
   const listName = readListName(args.liste);
-  if (listName !== undefined) change.list = listTarget(listName);
+  const newList = readFlag(args.neueListe, 'neueListe', 'neue Liste');
+  if (listName !== undefined) change.list = namedTarget(tasks, listName, newList);
   if (Object.keys(change).length === 0) {
     throw new ToolError('Es ist nichts zu ändern. Gib mindestens eines der Felder titel, notiz, termin, frist oder liste an.');
   }
@@ -200,7 +215,11 @@ function listTasks(tasks: TaskCore, args: Args, ctx: ToolContext): string {
   const lists = tasks.lists();
   let scope = 'in allen Listen';
   let all = tasks.tasks();
+  /** Satz vor der Überschrift bzw. nach den Aufgaben, je nachdem, ob das Projekt des Tabs eine Liste hat. */
+  let before = '';
+  let after = '';
   const listName = readListName(args.liste);
+  const allLists = readFlag(args.alle, 'alle', 'alle Listen');
   if (listName !== undefined) {
     const list = findListByName(lists, listName);
     if (!list) {
@@ -209,6 +228,16 @@ function listTasks(tasks: TaskCore, args: Args, ctx: ToolContext): string {
     }
     scope = `in der Liste ${list.name}`;
     all = all.filter((t) => t.listId === list.id);
+  } else if (!allLists && ctx.project !== null) {
+    // Im Projekt zuerst seine Liste; hat es noch keine, alle (Ticket 43).
+    const list = findListByFolder(lists, ctx.project);
+    if (list) {
+      scope = `in der Liste ${list.name} (Projekt dieses Tabs)`;
+      all = all.filter((t) => t.listId === list.id);
+      after = 'Die Aufgaben aller Listen zeigt aufgaben_auflisten mit alle: true.';
+    } else {
+      before = `Das Projekt dieses Tabs (${ctx.project}) hat noch keine Liste; deshalb folgen die Aufgaben aller Listen.\n`;
+    }
   }
   const stand = args.stand ?? 'offen';
   if (stand !== 'offen' && stand !== 'erledigt' && stand !== 'alle') {
@@ -242,8 +271,9 @@ function listTasks(tasks: TaskCore, args: Args, ctx: ToolContext): string {
   }
 
   const what = { offen: 'Offene Aufgaben', erledigt: 'Erledigte Aufgaben', alle: 'Offene und erledigte Aufgaben' }[stand];
-  const heading = `${what} ${scope}${stand === 'erledigt' ? '' : untilText}`;
-  return sections.length > 0 ? `${heading}:\n\n${sections.join('\n\n')}` : `${heading}: keine.`;
+  const heading = `${before}${what} ${scope}${stand === 'erledigt' ? '' : untilText}`;
+  if (sections.length === 0) return after ? `${heading}: keine.\n${after}` : `${heading}: keine.`;
+  return [`${heading}:`, ...sections, ...(after ? [after] : [])].join('\n\n');
 }
 
 function listLists(tasks: TaskCore): string {
@@ -296,8 +326,40 @@ function dateText(value: string | null): string | null {
 
 // ---------- Argumente ----------
 
-function listTarget(name: string | undefined): ListTarget {
-  return name === undefined ? { kind: 'general' } : { kind: 'named', name };
+/** Ohne genannte Liste: die Liste des Projekts, in dem der Tab arbeitet, sonst „Allgemein“ (Ticket 43). */
+function defaultTarget(ctx: ToolContext): ListTarget {
+  return ctx.project === null ? { kind: 'general' } : { kind: 'project', folder: ctx.project };
+}
+
+/**
+ * Eine genannte Liste. Gibt es sie noch nicht und ähnelt ihr Name einer bestehenden Liste, lehnt das Werkzeug ab, damit
+ * kein Tippfehler eine zweite Liste erzeugt; mit `neueListe: true` entsteht sie trotzdem (Ticket 43).
+ */
+function namedTarget(tasks: TaskCore, name: string, newList: boolean): ListTarget {
+  const lists = tasks.lists();
+  if (!newList && !findListByName(lists, name)) {
+    const similar = similarLists(lists, name);
+    if (similar.length > 0) throw new ToolError(similarListMessage(name, similar));
+  }
+  return { kind: 'named', name };
+}
+
+/** „Es gibt schon die Liste „Admin“. Meinst du diese? …“ mit dem Weg zur bestehenden und zur neuen Liste. */
+function similarListMessage(name: string, similar: readonly TaskList[]): string {
+  const quoted = similar.map((l) => `„${l.name}“`);
+  const listed = quoted.length === 1 ? quoted[0] : `${quoted.slice(0, -1).join(', ')} und ${quoted.at(-1)}`;
+  const known =
+    similar.length === 1
+      ? `Es gibt schon die Liste ${listed}. Meinst du diese? Noch ist nichts gespeichert. Frag den Nutzer; meint er ${listed}, rufe erneut mit liste ${listed} auf`
+      : `Es gibt schon die Listen ${listed}. Meinst du eine davon? Noch ist nichts gespeichert. Frag den Nutzer; meint er eine davon, rufe erneut mit ihrem Namen als liste auf`;
+  return `${known}, für eine neue Liste „${name}“ erneut mit neueListe: true.`;
+}
+
+/** Ein Schalter wie `neueListe` oder `alle`: fehlt er, `false`. `meaning` sagt im Fehler, wofür `true` steht. */
+function readFlag(value: unknown, name: string, meaning: string): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== 'boolean') throw new ToolError(`${name} muss true (${meaning}) oder false sein.`);
+  return value;
 }
 
 function readTitle(value: unknown): string {

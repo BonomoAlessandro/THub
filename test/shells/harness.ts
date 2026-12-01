@@ -736,6 +736,14 @@ function testSystem(home: string): HostSystem {
         return false;
       }
     },
+    hasDotGit(dir) {
+      try {
+        statSync(path.join(dir, '.git'));
+        return true;
+      } catch {
+        return false;
+      }
+    },
     homeDir: () => home,
     userName: () => 'tester',
     displays: () => [

@@ -48,6 +48,7 @@ import {
   type WorkspacePorts,
 } from './ports';
 import { ProcessTracker, shellProcesses, type ProcessTab, type ShellRoot, type ShellTree } from './processRules';
+import { projectFolder } from './projectFolder';
 import { newSessionCommand, resumeCommand, sessionToResume } from './resume';
 import { shellLabel, wslDistribution } from './shellIds';
 import {
@@ -536,8 +537,6 @@ class WorkspaceCore implements Workspace {
   private keepAwakeLevel: KeepAwakeLevel | null = null;
   /** Der Aufgaben-Kern (Ticket 42): Listen und Aufgaben, eigene Datei `aufgaben.json`. */
   private readonly tasks: TaskCore;
-  /** Der Aufgaben-Ordner: Ordner der Liste „Allgemein“ und Arbeitsordner des Aufgaben-Tabs (Ticket 44). */
-  private readonly tasksFolder: string;
 
   constructor(
     private readonly ports: WorkspacePorts,
@@ -545,13 +544,16 @@ class WorkspaceCore implements Workspace {
     private readonly localApi: LocalApiInfo | undefined,
     /** Frist für die Start-Meldung nach einem Fortsetzen (`RESUME_LAUNCH_GRACE_MS`). */
     private readonly resumeLaunchGraceMs: number,
-    tasksFolder: string,
+    /**
+     * Der Aufgaben-Ordner, Ordner der Liste „Allgemein“ und Arbeitsordner des Aufgaben-Tabs (Ticket 44); legt der
+     * Hauptprozess beim Start an.
+     */
+    private readonly tasksFolder: string,
     /** Pfad einer verwalteten `managed-mcp.json` (`WorkspaceOptions.managedMcpConfig`). */
     private readonly managedMcpConfig: string | undefined,
   ) {
     if (shells.length === 0) throw new Error('Der Workspace-Kern braucht mindestens eine Shell.');
     this.toasts = new ToastBoard(ports.clock, () => this.emit({ type: 'toasts', toasts: this.toasts.snapshot() }));
-    this.tasksFolder = tasksFolder;
     // Eine unlesbare Aufgaben-Datei liegt beiseite; THub beginnt mit leeren Aufgaben und sagt, wo sie liegt. Jede
     // Änderung, auch durch Claude, geht als ganzer Stand an die Oberfläche (Ticket 44).
     this.tasks = new TaskCore(ports.tasks, ports.clock, tasksFolder, () => this.emitTasks());
@@ -784,17 +786,6 @@ class WorkspaceCore implements Workspace {
 
   private emitTasks(): void {
     this.emit({ type: 'tasks', tasks: this.tasksSnapshot() });
-  }
-
-  /**
-   * Der Tab, nach dessen Ordner die Listen-Zuordnung eine Aufgabe ohne genannte Liste einordnet (Spezifikation
-   * „Listen-Zuordnung“, Regel 2; die Projekt-Listen bringt Ticket 43). Der Aufgaben-Tab zählt dabei wie ein unbekannter
-   * Tab (Ticket 44): Aufgaben aus seinem Claude kommen immer nach „Allgemein“, auch wenn Claude dort in einem anderen
-   * Ordner läuft.
-   */
-  private listOriginTab(tabId: string | undefined): PersistedTab | undefined {
-    const tab = tabId === undefined ? undefined : this.findTab(tabId);
-    return tab?.special === 'tasks' ? undefined : tab;
   }
 
   // ---------- Gruppen ----------
@@ -1986,14 +1977,15 @@ class WorkspaceCore implements Workspace {
   }
 
   /**
-   * Aufgaben-Werkzeug aus einer Claude-Session (Ticket 42). Die Liste hängt in diesem Ticket noch nicht vom Tab ab; ohne
-   * genannte Liste kommt eine Aufgabe nach „Allgemein“ (Projekt-Listen: Ticket 43). Eine Änderung steht auf der Platte,
-   * bevor die Antwort an Claude geht; scheitert das Schreiben, erfährt Claude es.
+   * Aufgaben-Werkzeug aus einer Claude-Session (Ticket 42). Ohne genannte Liste kommt eine Aufgabe in die Liste des
+   * Projekts, in dem der Tab arbeitet, sonst nach „Allgemein“ (Ticket 43). Eine Änderung steht auf der Platte, bevor die
+   * Antwort an Claude geht; scheitert das Schreiben, erfährt Claude es.
    */
-  claudeToolCall(_tabId: string | undefined, name: string, args: unknown): ToolResult {
+  claudeToolCall(tabId: string | undefined, name: string, args: unknown): ToolResult {
     const result = callTaskTool(this.tasks, name, args, {
       now: this.ports.clock.now(),
       reminderTime: this.state.settings.reminderTime,
+      project: this.taskProject(tabId),
     });
     try {
       this.tasks.flush();
@@ -2003,6 +1995,15 @@ class WorkspaceCore implements Workspace {
       return { text: `${firstLine}\nDie Aufgaben konnten nicht gespeichert werden. Versuche es noch einmal.`, isError: true };
     }
     return result;
+  }
+
+  /** Der Projektordner des Tabs, aus dem ein Aufgaben-Werkzeug kommt (Ticket 43); `null` heisst „Allgemein“. */
+  private taskProject(tabId: string | undefined): string | null {
+    return projectFolder(tabId === undefined ? undefined : this.findTab(tabId), {
+      homeDir: this.ports.system.homeDir(),
+      tasksFolder: this.tasksFolder,
+      hasDotGit: (dir) => this.ports.system.hasDotGit(dir),
+    });
   }
 
   /** Die Angaben für den Verbrauchsbalken: Modell und Kosten der Claude-Tabs, die schon gemeldet haben, und die Limits. */
