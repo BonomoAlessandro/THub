@@ -30,6 +30,15 @@ export const hostSystem: HostSystem = {
       return false;
     }
   },
+  hasDotGit(dir) {
+    if (!dir) return false;
+    try {
+      fs.statSync(path.join(dir, '.git'));
+      return true;
+    } catch {
+      return false;
+    }
+  },
   homeDir: () => os.homedir(),
   userName() {
     try {

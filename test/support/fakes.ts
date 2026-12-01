@@ -340,6 +340,12 @@ export class FakeSystem implements HostSystem {
     return this.files.has(dirKey(file));
   }
 
+  /** `.git` als Ordner (`directories`) oder als Datei (`files`), wie bei einem Worktree (Ticket 43). */
+  hasDotGit(dir: string): boolean {
+    const dotGit = `${dir.replace(/[\\/]+$/, '')}\\.git`;
+    return this.directoryExists(dotGit) || this.fileExists(dotGit);
+  }
+
   addDirectory(dir: string): void {
     this.dirs.add(dirKey(dir));
   }

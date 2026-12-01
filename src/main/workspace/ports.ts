@@ -179,6 +179,11 @@ export interface HostSystem {
   directoryExists(path: string): boolean;
   /** Ob es diese Datei gibt (Ticket 42: die verwaltete `managed-mcp.json` von Claude Code). */
   fileExists(path: string): boolean;
+  /**
+   * Ob in diesem Ordner `.git` liegt, als Ordner oder (bei Worktrees) als Datei (Ticket 43): Hier beginnt ein
+   * Git-Repository, das Projekt eines Tabs für die Aufgaben.
+   */
+  hasDotGit(dir: string): boolean;
   homeDir(): string;
   userName(): string;
   displays(): DisplayInfo[];
