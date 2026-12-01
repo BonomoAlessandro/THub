@@ -302,6 +302,17 @@ Mit echtem Claude Code in der installierten THub, nach einem neuen Start von Cla
 - [ ] **[Claude]** „Lösch die Aufgabe …“: Claude verweist auf die Übersicht. (T42)
 - [ ] **[Claude]** „Was steht an?“, „Das Zertifikat ist erledigt“, „Schieb den Installer-Test auf Freitag“ tun, was sie sagen. (T42)
 
+## Aufgaben-Tab mit Claude (Ticket 44)
+
+Mit echtem Claude Code in der installierten THub. Der Knopf „Aufgaben“ (Haken im Kreis) steht links neben dem Zahnrad. Links im Tab steht bis Ticket 45 nur die Kopfzeile „Aufgaben“. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#aufgaben-tab).
+
+- [ ] **[Claude]** Erstes Öffnen des Aufgaben-Tabs: Claude fragt, ob es dem Aufgaben-Ordner vertraut. Danach lässt sich rechts erfassen. (T44)
+- [ ] **[Claude]** Trennlinie ziehen, Claude einklappen und aufklappen. Nach einem Neustart von THub ist alles wie vorher, und Claude setzt die Session fort. (T44)
+- [ ] **[Claude]** Aufgaben-Tab schliessen und mit `Ctrl+Shift+A` wieder öffnen: dieselbe Claude-Session. (T44)
+- [ ] **[Claude]** In Claude `/exit`, Tab schliessen, wieder öffnen: Claude setzt die letzte Session fort. (T44)
+- [ ] Der Aufgaben-Tab lässt sich verschieben, aber nicht umbenennen, nicht duplizieren und nicht in eine Gruppe ziehen. (T44)
+- [ ] Aussehen hell und dunkel. (T44)
+
 ## Gruppen-Tab zeigt den gewählten Tab (Ticket 40)
 
 Eine Gruppe aus zwei Claude-Tabs legst du an wie bei Ticket 36. Wie Symbol und Punkt am Pfeil sich verhalten, steht im [Handbuch](handbuch.md#gruppen).

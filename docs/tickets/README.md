@@ -128,7 +128,7 @@ Die Tickets 41 bis 48 setzen die [Spezifikation der Aufgaben](../specs/aufgaben.
 | 41 | [Vorprüfung: Aufgaben-Werkzeuge mit echtem Claude Code](41-vorpruefung-aufgaben-werkzeuge.md) | AFK | – | erledigt |
 | 42 | [Aufgaben über Claude erfassen und abfragen](42-aufgaben-ueber-claude-erfassen.md) | AFK | 41 | erledigt |
 | 43 | [Aufgaben landen in der Liste des Projekts](43-projekt-listen.md) | AFK | 42 | offen |
-| 44 | [Aufgaben-Tab mit Claude](44-aufgaben-tab.md) | AFK | 42 | offen |
+| 44 | [Aufgaben-Tab mit Claude](44-aufgaben-tab.md) | AFK | 42 | erledigt |
 | 45 | [Übersicht mit Zeitleiste und Zahl am Knopf](45-uebersicht-und-zahl.md) | AFK | 44 | offen |
 | 46 | [Aufgaben von Hand bearbeiten und Listen verwalten](46-bearbeiten-und-listen-verwalten.md) | AFK | 43, 45 | offen |
 | 47 | [Erinnerungen mit Hinweis und Windows-Benachrichtigung](47-erinnerungen.md) | AFK | 46 | offen |
