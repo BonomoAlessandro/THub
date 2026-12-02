@@ -361,6 +361,18 @@ Mit dem Installer, denn im Entwicklungsstart zeigt Windows die Benachrichtigunge
 - [ ] „Nicht stören“ in Windows an: Der Hinweis in THub erscheint trotzdem. (T47)
 - [ ] Aussehen hell und dunkel, auch neben einem Hinweis von Claude; der Hinweis weicht der Eingabe aus wie die übrigen. (T47)
 
+## Kurzmeldung „Aufgabe erfasst“ (Ticket 50)
+
+Mit einem Projekt-Tab, in dem Claude läuft, und dem Aufgaben-Tab. Wie die Kurzmeldung sich verhalten soll, steht im [Handbuch](handbuch.md#kurzmeldung-aufgabe-erfasst).
+
+- [ ] **[Claude]** In einem Projekt-Tab „Bis Freitag muss ich noch …“: Oben rechts unter der Titelleiste erscheint „Aufgabe erfasst · <Projekt>“ mit Titel und Datum und verschwindet nach rund 5 Sekunden. Mit der Maus darauf bleibt sie stehen. (T50)
+- [ ] **[Claude]** Ein Klick auf die Kurzmeldung öffnet den Aufgaben-Tab mit der aufgeklappten Aufgabe. (T50)
+- [ ] **[Claude]** „Rückgängig“ löscht die Aufgabe; der Hinweis unten rechts holt sie mit seinem „Rückgängig“ zurück, ohne neue Kurzmeldung. (T50)
+- [ ] **[Claude]** Mehrere Aufgaben in einer Antwort von Claude: Die Kurzmeldungen stapeln sich, ab vier mit „+1 weitere Aufgabe erfasst“, und verdecken nichts Wichtiges (Knöpfe der Titelleiste, Menüs aus der Tab-Leiste, Eingabe von Claude). (T50)
+- [ ] **[Claude]** Beim Tippen in Claude verliert das Terminal den Fokus nicht, auch nicht nach einem Klick auf „Rückgängig“ oder `×`. (T50)
+- [ ] **[Claude]** Auch im Aufgaben-Tab selbst erscheint die Kurzmeldung. Ändert oder erledigt Claude eine Aufgabe, kommt keine. (T50)
+- [ ] Aussehen hell und dunkel, mit einer und mit vier Kurzmeldungen. (T50)
+
 ## Gruppen-Tab zeigt den gewählten Tab (Ticket 40)
 
 Eine Gruppe aus zwei Claude-Tabs legst du an wie bei Ticket 36. Wie Symbol und Punkt am Pfeil sich verhalten, steht im [Handbuch](handbuch.md#gruppen).

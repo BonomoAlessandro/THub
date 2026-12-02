@@ -19,6 +19,7 @@ import type {
   TabSnapshot,
   TabStatus,
   TabUsage,
+  TaskCapture,
   TaskEdit,
   TasksSnapshot,
   TasksView,
@@ -81,7 +82,7 @@ import {
   type ClaudeStatus,
 } from './tabStatus';
 import { TaskReminders } from './taskReminders';
-import { TaskCore, type TaskChange } from './tasks';
+import { TaskCore, type PlacedTask, type TaskChange } from './tasks';
 import { callTaskTool, type ToolResult } from './taskTools';
 import { STATUS_TOASTS, ToastBoard } from './toasts';
 import { mergeLimits, nextTabUsage, readStatusLine } from './usage';
@@ -276,6 +277,12 @@ export interface Workspace extends ClaudeReceiver {
    * Windows-Benachrichtigung sind weg. Ein Hinweis, der nicht mehr steht, und unbrauchbare Werte ändern nichts.
    */
   reminderAction(toastId: string, action: ReminderAction, later?: LaterChoice): void;
+  /**
+   * Klick auf die Kurzmeldung „Aufgabe erfasst“ (Ticket 50): zeigt die Aufgabe wie „Öffnen“ an einer Erinnerung. Öffnet
+   * den Aufgaben-Tab oder springt zu ihm, hebt einen Filter auf, der sie verbirgt (eine erledigte blendet „Erledigte“
+   * ein), und meldet `showTask`. Für eine Aufgabe, die es nicht mehr gibt, nur den Aufgaben-Tab.
+   */
+  showTask(taskId: string): void;
 
   /**
    * „Neue Gruppe“ (Ticket 36): Eine Gruppe mit diesem einzelnen Tab entsteht an seiner Stelle. Sie heisst wie der
@@ -860,6 +867,11 @@ class WorkspaceCore implements Workspace {
   reminderAction(toastId: string, action: ReminderAction, later?: LaterChoice): void {
     if (this.stopping || typeof toastId !== 'string' || typeof action !== 'string') return;
     this.reminders.act(toastId, action, later);
+  }
+
+  showTask(taskId: string): void {
+    if (this.stopping || typeof taskId !== 'string') return;
+    this.revealTask(taskId);
   }
 
   /**
@@ -2178,14 +2190,17 @@ class WorkspaceCore implements Workspace {
   /**
    * Aufgaben-Werkzeug aus einer Claude-Session (Ticket 42). Ohne genannte Liste kommt eine Aufgabe in die Liste des
    * Projekts, in dem der Tab arbeitet, sonst nach „Allgemein“ (Ticket 43). Eine Änderung steht auf der Platte, bevor die
-   * Antwort an Claude geht; scheitert das Schreiben, erfährt Claude es.
+   * Antwort an Claude geht; scheitert das Schreiben, erfährt Claude es. Eine neu erfasste Aufgabe meldet der Kern
+   * zusätzlich mit `taskCaptured` für die Kurzmeldung (Ticket 50), nach dem Ereignis `tasks` mit ihr.
    */
   claudeToolCall(tabId: string | undefined, name: string, args: unknown): ToolResult {
-    const result = callTaskTool(this.tasks, name, args, {
+    const { captured, ...result } = callTaskTool(this.tasks, name, args, {
       now: this.ports.clock.now(),
       reminderTime: this.state.settings.reminderTime,
       project: this.taskProject(tabId),
     });
+    // Die Aufgabe steht in der Übersicht, auch wenn das Schreiben gleich scheitert; die Kurzmeldung sagt es.
+    if (captured) this.emit({ type: 'taskCaptured', capture: taskCapture(captured) });
     try {
       this.tasks.flush();
     } catch (err) {
@@ -2682,6 +2697,18 @@ function shellRoot(runtime: TabRuntime): ShellRoot | undefined {
 function shellTree(shell: ShellInfo): ShellTree {
   if (wslDistribution(shell.id)) return 'wsl';
   return shell.id === 'gitbash' ? 'gitbash' : 'direct';
+}
+
+/** Was die Kurzmeldung „Aufgabe erfasst“ von einer eben erfassten Aufgabe zeigt (Ticket 50). */
+function taskCapture({ task, list, listCreated }: PlacedTask): TaskCapture {
+  return {
+    taskId: task.id,
+    title: task.title,
+    list: { name: list.name, color: list.color },
+    listCreated,
+    termin: task.termin,
+    frist: task.frist,
+  };
 }
 
 function isValidSize(cols: number, rows: number): boolean {

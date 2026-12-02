@@ -116,6 +116,24 @@ export function timeline(tasks: readonly Task[], reminderTime: string, now: numb
   };
 }
 
+/**
+ * Die Texte für Termin und Frist einer Aufgabe zum Zeitpunkt `now`, dieselben wie in der Zeitleiste (`terminText`,
+ * `fristText`); auch für die Kurzmeldung „Aufgabe erfasst“ (Ticket 50).
+ */
+export function taskDateTexts(
+  task: Pick<Task, 'termin' | 'frist'>,
+  now: number,
+): { terminText: string | null; fristText: string | null } {
+  const today = startOfDay(now);
+  const year = new Date(now).getFullYear();
+  const termin = parseTaskDate(task.termin);
+  const frist = parseTaskDate(task.frist);
+  return {
+    terminText: termin && dateText(termin, today, year, false),
+    fristText: frist && dateText(frist, today, year, true),
+  };
+}
+
 function groupOf(entry: TimelineEntry, tomorrow: number, dayAfterTomorrow: number, nextMonday: number): TimelineGroupId {
   if (entry.overdue) return 'overdue';
   if (entry.orderAt === null) return 'noDate';
