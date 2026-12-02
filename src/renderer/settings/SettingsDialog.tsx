@@ -3,6 +3,7 @@ import { FONT_SIZE, type Settings, type ShellOption, type Theme } from '../../sh
 import { copyVersion, pickDefaultFolder } from '../commands';
 import { Dialog } from '../popup/Dialog';
 import { versionLabel } from '../version';
+import { TaskSettings } from './TaskSettings';
 
 const api = window.thub;
 
@@ -28,8 +29,8 @@ interface SettingsDialogProps {
 
 /**
  * Einstellungen, geöffnet über das Zahnrad: Standardordner, Standard-Shell, Design, Schriftgrösse, Verbrauchsbalken
- * (Ticket 38), Hinweise im Fenster und offene Punkte aus Claudes Antworten; weitere Felder kommen mit späteren Tickets
- * dazu, je als eigene Zeile in ihrem Abschnitt.
+ * (Ticket 38), Hinweise im Fenster, offene Punkte aus Claudes Antworten und der Abschnitt „Aufgaben“ (Ticket 48); weitere
+ * Felder kommen mit späteren Tickets dazu, je als eigene Zeile in ihrem Abschnitt.
  * Jede Änderung geht sofort an den Kern und wirkt ohne „Fertig“; der Dialog zeigt, was der Kern meldet.
  */
 export function SettingsDialog({ settings, homeDir, shells, defaultShellId, onClose, onShowShortcuts }: SettingsDialogProps) {
@@ -232,6 +233,8 @@ export function SettingsDialog({ settings, homeDir, shells, defaultShellId, onCl
           </div>
         </div>
       </section>
+
+      <TaskSettings reminderTime={settings.reminderTime} openAtLogin={settings.openAtLogin} onChange={update} />
       {version && (
         <div className="set-version">
           <button

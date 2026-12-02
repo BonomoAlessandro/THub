@@ -8,7 +8,7 @@ import { afterEach } from 'vitest';
 import { writeHookFiles } from '../../src/main/hookFile';
 import { LocalApiServer } from '../../src/main/localApi';
 import type { LocalApiInfo } from '../../src/main/workspace/claude';
-import type { ProcessInfo, ShellInfo, StateStorage, TabHistory, TaskStorage } from '../../src/main/workspace/ports';
+import type { LoginItem, ProcessInfo, ShellInfo, StateStorage, TabHistory, TaskStorage } from '../../src/main/workspace/ports';
 import type { PersistedState, PersistedTab } from '../../src/main/workspace/schema';
 import type { TaskFile } from '../../src/main/workspace/taskSchema';
 import { createWorkspace, type Workspace } from '../../src/main/workspace/workspace';
@@ -16,6 +16,7 @@ import type { TabSnapshot, WorkspaceEvent, WorkspaceSnapshot } from '../../src/s
 import { ApiClient } from './apiClient';
 import { McpClient } from './mcpClient';
 import {
+  FakeAutostart,
   FakeClock,
   FakeKeepAwake,
   FakeNotifications,
@@ -88,6 +89,8 @@ export interface TestWorkspaceOptions extends FakeSystemOptions {
   shells?: ShellInfo[];
   /** Ab dem ersten Start scheitert der Port Wachhalten nach dieser Regel (Ticket 31), auch nach jedem Neustart. */
   keepAwakeFail?: KeepAwakeFailRule;
+  /** Der Eintrag „Mit Windows starten“ vor dem ersten Start (Ticket 48); ohne Angabe gibt es keinen. */
+  autostart?: LoginItem | null;
 }
 
 /**
@@ -140,6 +143,8 @@ export class TestWorkspace {
   readonly clock: FakeClock;
   readonly processes = new FakeProcessProbe();
   readonly system: FakeSystem;
+  /** Der Eintrag „Mit Windows starten“ (Ticket 48): wie die Registry über Neustarts derselbe. */
+  readonly autostart: FakeAutostart;
   /**
    * Der Aufgaben-Ordner, wie ihn der Hauptprozess beim Start anlegt und dem Kern mitgibt (Ticket 42): unter dem
    * Datenordner im Benutzerordner. Das nachgemachte System führt ihn als vorhandenen Ordner.
@@ -156,6 +161,7 @@ export class TestWorkspace {
     this.taskStorage = options.taskStorage ?? new MemoryTaskStorage(options.tasks ?? null);
     this.clock = new FakeClock(options.now);
     this.system = new FakeSystem(options);
+    this.autostart = new FakeAutostart(options.autostart ?? null);
     this.tasksFolder = `${this.system.homeDir()}\\AppData\\Roaming\\THub\\aufgaben`;
     this.system.addDirectory(this.tasksFolder);
     this.shells = options.shells ?? TEST_SHELLS;
@@ -326,6 +332,7 @@ export class TestWorkspace {
         keepAwake,
         notifications,
         window,
+        autostart: this.autostart,
       },
       { shells: this.shells, localApi: api?.info, tasksFolder: this.tasksFolder, managedMcpConfig: MANAGED_MCP_CONFIG },
     );

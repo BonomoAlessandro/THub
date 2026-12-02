@@ -43,7 +43,8 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "perMachine": false
+      "perMachine": false,
+      "include": "resources/installer/installer.nsh"
     }
   },
   "dependencies": {

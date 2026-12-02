@@ -203,9 +203,23 @@ export function normalizeSettings(raw: unknown): Settings {
     usageBar: typeof s.usageBar === 'boolean' ? s.usageBar : true,
     // Fehlt die Angabe (Zustand von vor Ticket 42), gilt 09:00, ohne neue Schema-Version.
     reminderTime: isTimeOfDay(s.reminderTime) ? s.reminderTime : DEFAULT_REMINDER_TIME,
+    // Fehlt die Angabe (Zustand von vor Ticket 48), ist „Mit Windows starten“ aus, ohne neue Schema-Version.
+    openAtLogin: typeof s.openAtLogin === 'boolean' ? s.openAtLogin : false,
   };
   if (isNonEmptyString(s.defaultShellId)) settings.defaultShellId = s.defaultShellId;
   return settings;
+}
+
+/**
+ * Eine Änderung der Einstellungen aus der Oberfläche (Ticket 48): Eine ungültige Uhrzeit für „Erinnern ohne Uhrzeit um“
+ * und ein „Mit Windows starten“, das weder an noch aus ist, fallen weg, statt die Einstellung auf den Standard zu setzen.
+ */
+export function usableSettingsPatch(patch: unknown): Partial<Settings> {
+  if (!isRecord(patch)) return {};
+  const usable: Record<string, unknown> = { ...patch };
+  if ('reminderTime' in usable && !isTimeOfDay(usable.reminderTime)) delete usable.reminderTime;
+  if ('openAtLogin' in usable && typeof usable.openAtLogin !== 'boolean') delete usable.openAtLogin;
+  return usable as Partial<Settings>;
 }
 
 // ---------- Übernahme aus Version 1 ----------

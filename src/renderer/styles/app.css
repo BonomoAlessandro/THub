@@ -1575,6 +1575,24 @@ kbd {
   flex: 0 1 auto;
   max-width: none;
 }
+/* Ist das Fenster zu niedrig für alle Einstellungen (seit Ticket 48 mit dem Abschnitt „Aufgaben“), scrollt ihr Inhalt;
+   Titel und „Fertig“ bleiben sichtbar. Die Übersicht der Tastenkürzel scrollt in ihrer eigenen Liste. */
+.dlg-body:has(> .set-section) {
+  max-height: calc(89vh - 130px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+/* Uhrzeit „Erinnern ohne Uhrzeit um“ (Ticket 48), so hoch und umrandet wie die Auswahl der Standard-Shell. */
+.set-time {
+  width: 6.5em;
+  height: 30px;
+  padding: 0 8px;
+  font: 13px var(--font-ui);
+  color: var(--text);
+  background: linear-gradient(var(--btn-bg), var(--btn-bg)), var(--dialog-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+}
 
 /* Ordnerpfad zum Ansehen; ohne Standardordner steht gedämpft „Benutzerordner“ darin. Er schrumpft als Einziges. */
 .path-box {

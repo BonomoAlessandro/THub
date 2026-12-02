@@ -70,9 +70,14 @@ export interface Settings {
   usageBar: boolean;
   /**
    * Aufgaben (Ticket 42): Termine und Fristen ohne Uhrzeit gelten zu dieser Uhrzeit, `HH:MM`, Standard `09:00`. Bestimmt
-   * den Ordnungswert der Zeitleiste und später die Erinnerungen; einstellbar erst mit Ticket 48.
+   * den Ordnungswert der Zeitleiste und die Erinnerungen; einstellbar seit Ticket 48 („Erinnern ohne Uhrzeit um“).
    */
   reminderTime: string;
+  /**
+   * „Mit Windows starten“ (Ticket 48), Standard aus: THub startet nach der Anmeldung bei Windows, damit Erinnerungen auch
+   * nach einem Neustart des Rechners kommen. Die Einstellung gilt; den Eintrag unter `Run` gleicht THub beim Start ab.
+   */
+  openAtLogin: boolean;
 }
 
 /**

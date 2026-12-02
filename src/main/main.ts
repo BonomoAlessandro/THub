@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, Noti
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { IPC, type DirectoryPurpose, type WorkspaceCommand } from '../shared/types';
+import { createAutostart } from './autostart';
 import { dataFolders, takeOverLegacyData, type DataFolders } from './dataFolder';
 import { checkExecutionPolicy, type ExecutionPolicyCheck } from './executionPolicy';
 import { writeHookFiles } from './hookFile';
@@ -106,6 +107,8 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
       notifications: createNotifications({ testMode: TEST_HIDDEN, Notification }),
       // Ein Klick auf eine Windows-Benachrichtigung holt das Fenster nach vorne (Ticket 47).
       window: { bringToFront: bringWindowToFront },
+      // „Mit Windows starten“ (Ticket 48); im Testmodus und im Entwicklungsstart nur eine Zeile in der Ausgabe.
+      autostart: createAutostart({ testMode: TEST_HIDDEN, app }),
     },
     {
       shells,

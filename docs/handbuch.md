@@ -234,7 +234,7 @@ Links neben dem Zahnrad sitzt ein Schalter mit einem Pfeil daneben. Eingeschalte
 - **Ein- und ausschalten:** Klick auf den Schalter (Symbol und kleiner Schalter), mit der gewählten Stufe. Per Tastatur mit `Tab` hingehen, dann Leertaste oder Enter. Ausgeschaltet ist das Symbol gedämpft, eingeschaltet in voller Textfarbe. Der Tooltip nennt Zustand und Stufe.
 - **Stufe wählen:** Der Pfeil öffnet ein Menü mit beiden Stufen; die gewählte hat ein Häkchen. Eine Wahl setzt die Stufe und schaltet ein; die schon laufende Stufe noch einmal zu wählen, ändert nichts.
 - **Befehlspalette:** „Rechner wach halten“, „Rechner und Bildschirm wach halten“ und, solange es läuft, „Wachhalten beenden“. Ein Tastenkürzel gibt es nicht.
-- **Bleibt eingeschaltet:** Nach einem Neustart von THub hält es den Rechner mit derselben Stufe von selbst wieder wach. Ein Neustart des Rechners startet THub nicht; das Wachhalten beginnt mit dem nächsten Start von THub.
+- **Bleibt eingeschaltet:** Nach einem Neustart von THub hält es den Rechner mit derselben Stufe von selbst wieder wach. Ein Neustart des Rechners startet THub nur mit [Mit Windows starten](#mit-windows-starten); sonst beginnt das Wachhalten mit dem nächsten Start von THub.
 - **Sauber:** THub ändert keine Energieeinstellungen und startet kein Skript. Es stellt bei Windows eine Anforderung, die endet, sobald du ausschaltest oder THub endet, auch nach einem Absturz. In einer Administrator-PowerShell zeigt `powercfg /requests` sie unter `SYSTEM` (in der zweiten Stufe auch unter `DISPLAY`) mit dem Grund „THub hält den Rechner wach“.
 - **Wenn es scheitert:** Lehnt Windows die Anforderung ab (oder lässt sich die Verbindung zu Windows nicht herstellen), schaltet THub das Wachhalten sofort wieder aus, auch beim Start mit gespeichertem „an“, und zeigt unten rechts einen rot markierten Fehler-Hinweis: Fehlersymbol und roter Rand, Titel „Rechner wach halten ausgeschaltet“, darunter der Grund, etwa „Windows hat die Anforderung abgelehnt (Fehler 5).“ Der Schalter steht dann auf „aus“, damit du dich nicht auf ein Wachhalten verlässt, das nicht läuft. Erneut versuchen: den Schalter wieder einschalten. Scheitert umgekehrt das Ausschalten, heisst der Hinweis „Wachhalten liess sich nicht beenden“; Windows hält dann womöglich weiter wach, bis THub beendet wird.
 - Der Fehler-Hinweis gehört zu keinem Tab. Er bleibt stehen, bis du ihn anklickst oder mit `×` schliesst, erscheint auch, wenn „Hinweise im Fenster“ aus ist, und steht höchstens einmal da.
@@ -248,7 +248,7 @@ Links neben dem Zahnrad sitzt ein Schalter mit einem Pfeil daneben. Eingeschalte
 
 ### Einstellungen
 
-Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Jede Änderung wirkt sofort. Escape, ein Klick daneben oder „Fertig“ schliesst den Dialog, der Fokus geht zurück ins Terminal.
+Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Jede Änderung wirkt sofort. Escape, ein Klick daneben oder „Fertig“ schliesst den Dialog, der Fokus geht zurück ins Terminal. Ist das Fenster zu niedrig für alle Einstellungen, scrollt ihr Inhalt; Titel und „Fertig“ bleiben sichtbar.
 
 | Abschnitt | Einstellung | Standard |
 |---|---|---|
@@ -259,6 +259,8 @@ Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Jede Änderung 
 | Darstellung | **Verbrauchsbalken anzeigen:** in Claude-Tabs unten Modell, Verbrauch und Limits; dafür entfällt Claudes eigene Statuszeile, ab dem nächsten Start von Claude | an |
 | Hinweise | **Hinweise im Fenster** | an |
 | Hinweise | **Offene Punkte aus Claudes Antworten anzeigen** | an |
+| Aufgaben | **Erinnern ohne Uhrzeit um:** Uhrzeit für Termine und Fristen ohne Uhrzeit und für „Morgen früh“ (siehe [Erinnerungen](#erinnerungen)) | 09:00 |
+| Aufgaben | **Mit Windows starten:** THub startet nach der Anmeldung bei Windows (siehe [Mit Windows starten](#mit-windows-starten)) | aus |
 
 „Alle Tastenkürzel …“ unten links öffnet die Übersicht der Tastenkürzel; deren „Fertig“ führt zurück in die Einstellungen.
 
@@ -345,20 +347,34 @@ THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den In
 
 ### Erinnerungen
 
-- **Wann:** zum Termin einer offenen Aufgabe und, zusätzlich und orange, zu ihrer Frist („Frist erreicht“). Ein Termin oder eine Frist ohne Uhrzeit erinnert um 09:00 an diesem Tag. Fallen Termin und Frist auf denselben Zeitpunkt oder werden sie zugleich fällig (etwa nach einem Neustart), kommt nur die Erinnerung zur Frist. Erledigte Aufgaben erinnern nie. Ein Termin, der beim Erfassen schon vorbei ist, erinnert sofort.
+- **Wann:** zum Termin einer offenen Aufgabe und, zusätzlich und orange, zu ihrer Frist („Frist erreicht“). Ein Termin oder eine Frist ohne Uhrzeit erinnert an diesem Tag um die Uhrzeit aus „Erinnern ohne Uhrzeit um“ in den [Einstellungen](#einstellungen), anfangs 09:00. Fallen Termin und Frist auf denselben Zeitpunkt oder werden sie zugleich fällig (etwa nach einem Neustart), kommt nur die Erinnerung zur Frist. Erledigte Aufgaben erinnern nie. Ein Termin, der beim Erfassen schon vorbei ist, erinnert sofort.
 - **Hinweis:** Unten rechts erscheint „Aufgabe fällig · Liste“ bzw. „Frist erreicht · Liste“ mit dem Titel der Aufgabe und den Knöpfen „Erledigt“, „Später ▾“ und „Öffnen“. Er bleibt stehen, bis du reagierst, ohne Countdown, und kommt auch, wenn „Hinweise im Fenster“ aus ist. Er gehört zu keinem Tab und weicht der Eingabe aus wie die übrigen Hinweise; die Karte selbst ist nicht anklickbar, nur ihre Knöpfe.
   - **Erledigt** hakt die Aufgabe ab.
-  - **Später ▾** bietet „In 1 Stunde“, „In 3 Stunden“ (ab jetzt, auf die Minute), „Morgen früh“ (morgen um 09:00) und „Nächsten Montag früh“ (an einem Montag eine Woche später); rechts steht jeweils der neue Termin. Die Wahl setzt den Termin mit Uhrzeit, die Frist bleibt, auch bei „Frist erreicht“. Zum neuen Termin erinnert THub wieder.
+  - **Später ▾** bietet „In 1 Stunde“, „In 3 Stunden“ (ab jetzt, auf die Minute), „Morgen früh“ (morgen um die Uhrzeit aus „Erinnern ohne Uhrzeit um“, anfangs 09:00) und „Nächsten Montag früh“ (zur selben Uhrzeit, an einem Montag eine Woche später); rechts steht jeweils der neue Termin. Die Wahl setzt den Termin mit Uhrzeit, die Frist bleibt, auch bei „Frist erreicht“. Zum neuen Termin erinnert THub wieder.
   - **Öffnen** zeigt den Aufgaben-Tab mit der aufgeklappten Aufgabe; ein Filter, der sie verbergen würde, wird aufgehoben.
   - **`×`** schliesst nur; an der Aufgabe ändert sich nichts.
 - **Quittiert** ist eine Erinnerung, sobald du reagierst: mit einem der Knöpfe, mit `×`, mit einem Klick auf die Windows-Benachrichtigung oder indem du die Aufgabe anders abhakst, löschst oder ihren Termin bzw. ihre Frist änderst, in der Übersicht oder über Claude. Eine quittierte Erinnerung kommt nicht wieder, auch nicht nach „Rückgängig“ beim Löschen; ein neuer Termin erinnert zu seiner Zeit. Eine Erinnerung ohne Reaktion kommt nach einem Neustart von THub wieder.
 - **Viele auf einmal:** Bis zu drei Erinnerungen zur selben Zeit kommen einzeln, ab vier als Sammelhinweis „5 Aufgaben fällig“ mit den ersten Titeln und „Übersicht öffnen“. Kommen weitere dazu, zählt er hoch. „Übersicht öffnen“ öffnet den Aufgaben-Tab; es und `×` quittieren alle Erinnerungen darin.
-- **Verpasst:** Erinnert wird nur, solange THub läuft. Was fällig wurde, während THub geschlossen war, erscheint beim nächsten Start: eine einzelne Erinnerung wie gewohnt, mehrere als Sammelhinweis „3 verpasste Erinnerungen“. Nach einem Ruhezustand des Rechners kommt eine fällige Erinnerung spätestens eine Minute nach dem Aufwachen.
+- **Uhrzeit ändern:** Eine neue Uhrzeit unter „Erinnern ohne Uhrzeit um“ gilt, sobald du das Feld verlässt oder Enter drückst, nicht schon beim Tippen; auch „Fertig“ oder ein Klick neben den Dialog übernimmt sie. Escape schliesst den Dialog und nimmt eine angefangene Eingabe zurück. Sie wirkt sofort auf die Zeitleiste und auf alle Termine und Fristen ohne Uhrzeit: Was durch die neue Zeit schon fällig ist, erinnert gleich, das Übrige zur neuen Zeit. Eine unvollständige oder ungültige Eingabe gilt nicht; dann steht wieder die bisherige Zeit da.
+- **Verpasst:** Erinnert wird nur, solange THub läuft. Was fällig wurde, während THub geschlossen war, erscheint beim nächsten Start: eine einzelne Erinnerung wie gewohnt, mehrere als Sammelhinweis „3 verpasste Erinnerungen“. Nach einem Ruhezustand des Rechners kommt eine fällige Erinnerung spätestens eine Minute nach dem Aufwachen. Damit THub auch nach einem Neustart des Rechners läuft, ohne dass du es von Hand öffnest, schalte [Mit Windows starten](#mit-windows-starten) ein.
 - **Windows-Benachrichtigung:** Zu jeder Erinnerung kommt immer auch eine, selbst wenn THub im Vordergrund ist: Titel „Aufgabe fällig“, „Frist erreicht“ bzw. „5 Aufgaben fällig“, darunter „Installer testen · THub“ (Titel und Liste), ohne Knöpfe; mehrere werden gebündelt wie die Hinweise, und eine neue Sammel-Benachrichtigung ersetzt die alte.
   - Ein **Klick** darauf holt THub nach vorne, auch aus dem minimierten Zustand, und zeigt die Aufgabe aufgeklappt im Aufgaben-Tab; bei der Sammel-Benachrichtigung nur die Übersicht.
   - Reagierst du in THub, verschwindet sie auch aus dem Infocenter von Windows. Beendest du THub, schliesst es die noch offenen; was nicht quittiert ist, kommt beim nächsten Start wieder.
   - Unterdrückt Windows die Benachrichtigung, etwa mit „Nicht stören“, bleibt der Hinweis in THub.
   - **Grenze:** THub kann nur die Benachrichtigungen schliessen, die es seit seinem Start gezeigt hat. Benachrichtigungen aus einem früheren Lauf, etwa nach einem Absturz, bleiben im Infocenter, bis du oder Windows sie entfernst.
+
+### Mit Windows starten
+
+Erinnerungen kommen nur, solange THub läuft. Damit sie auch nach einem Neustart des Rechners kommen, ohne dass du THub von Hand öffnest, schalte in den [Einstellungen](#einstellungen) unter „Aufgaben“ den Schalter **„Mit Windows starten“** ein. Er ist anfangs aus; THub ändert am Autostart nichts, solange du ihn nicht einschaltest.
+
+- **Eingeschaltet** startet THub nach jeder Anmeldung bei Windows, mit sichtbarem Fenster wie bei einem Start von Hand. Was fällig wurde, während der Rechner aus war, erscheint dann als verpasste Erinnerung.
+- **Im Autostart von Windows** steht THub danach unter seinem Namen, im Task-Manager unter „Autostart-Apps“ und in den Einstellungen von Windows unter „Apps“ → „Autostart“.
+- **Ausgeschaltet** entfernt THub den Eintrag wieder.
+- **Im Task-Manager deaktiviert:** Deaktivierst du THub dort, bleibt das so; THub schaltet den Eintrag nie von sich aus wieder ein, auch nicht nach einem Neustart. Der Schalter in THub bleibt dabei an. Erst Aus- und wieder Einschalten in THub aktiviert den Eintrag wieder.
+- **Die Einstellung gilt:** Beim Start prüft THub den Eintrag und schreibt ihn nur, wenn er nicht zur Einstellung passt, etwa wenn er fehlt, obwohl der Schalter an ist, oder noch da ist, obwohl er aus ist.
+- **Update und Deinstallation:** Ein neuer Installer über die installierte THub lässt den Eintrag stehen. Die Deinstallation entfernt ihn.
+- **Neu installiert an einem anderen Ort:** Beim ersten Start trägt THub den neuen Ort ein. Hattest du den Eintrag im Task-Manager deaktiviert, ist er danach wieder aktiviert, weil THub den alten Eintrag nicht lesen kann.
+- **Entwicklungsstart** (`npm start`): Der Schalter setzt keinen Eintrag; das tut nur die installierte THub.
 
 ### Listen verwalten
 
@@ -374,7 +390,7 @@ THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den In
 - **Termin und Frist:** Der Termin sagt, wann du an die Aufgabe denken willst („Erinnere mich am Donnerstag an …“), die Frist, bis wann sie erledigt sein muss („Bis Freitag muss ich …“). Beides ist freiwillig und geht mit oder ohne Uhrzeit. Relative Angaben wie „morgen“, „nächsten Freitag“, „in 2 Stunden“ oder „Ende Monat“ rechnet Claude selbst um; die aktuelle Zeit nennt THub ihm bei jeder Antwort.
 - **Notiz:** Eine Aufgabe kann einen Text mitbekommen, etwa „Frist laut Mail vom Kunden, Formular liegt im Download-Ordner“.
 - **Listen:** Ohne Angabe kommt eine Aufgabe in die Liste des Projekts, in dem du gerade arbeitest, sonst nach „Allgemein“. Nennst du eine Liste („Für die Post: …“, „für thub: …“), kommt sie dorthin. Wie das genau geht, steht unter [Wie eine Aufgabe ihre Liste findet](#wie-eine-aufgabe-ihre-liste-findet).
-- **Abfragen:** „Was steht an?“ zeigt die offenen Aufgaben, gruppiert in Überfällig, Heute, Morgen, Diese Woche, Später und Ohne Termin; „Was steht diese Woche an?“ nur die bis Sonntag. In einem Projekt-Tab nennt Claude nur die Aufgaben des Projekts; „Was steht überall an?“ oder „alle“ zeigt alle Listen. Hat das Projekt noch keine Liste, kommen gleich alle. Überfällig ist eine Aufgabe, deren Frist vorbei ist: mit Uhrzeit ab dieser Minute, ohne Uhrzeit ab dem Tag danach. Eingeordnet wird nach dem früheren von Termin und Frist; eine Frist heute steht also unter „Heute“, auch wenn der Termin erst morgen ist. Termine und Fristen ohne Uhrzeit zählen dabei um 09:00. Auf Wunsch nennt Claude auch die erledigten.
+- **Abfragen:** „Was steht an?“ zeigt die offenen Aufgaben, gruppiert in Überfällig, Heute, Morgen, Diese Woche, Später und Ohne Termin; „Was steht diese Woche an?“ nur die bis Sonntag. In einem Projekt-Tab nennt Claude nur die Aufgaben des Projekts; „Was steht überall an?“ oder „alle“ zeigt alle Listen. Hat das Projekt noch keine Liste, kommen gleich alle. Überfällig ist eine Aufgabe, deren Frist vorbei ist: mit Uhrzeit ab dieser Minute, ohne Uhrzeit ab dem Tag danach. Eingeordnet wird nach dem früheren von Termin und Frist; eine Frist heute steht also unter „Heute“, auch wenn der Termin erst morgen ist. Termine und Fristen ohne Uhrzeit zählen dabei zur Uhrzeit aus „Erinnern ohne Uhrzeit um“ (anfangs 09:00). Auf Wunsch nennt Claude auch die erledigten.
 - **Ändern und abhaken:** „Schieb den Installer-Test auf Freitag“, „Die Frist für das Formular fällt weg“, „Das Zertifikat ist erledigt“ und „Das Zertifikat ist doch noch offen“ tun, was sie sagen. Erledigte Aufgaben bleiben gespeichert.
 - **Löschen kann Claude nicht,** damit durch ein Missverständnis nichts verloren geht. Bittest du darum, verweist Claude auf die Übersicht in THub.
 
@@ -533,6 +549,6 @@ Ausführlich in der Spezifikation unter [„Shell-Integration“ → „Bekannte
 - ein globaler Hook in `~/.claude/settings.json`;
 - Windows-Benachrichtigungen und Blinken in der Taskleiste für den Claude-Status (Windows-Benachrichtigungen gibt es nur zu [Erinnerungen](#erinnerungen) an Aufgaben);
 - weitere Einstellungen wie die Terminal-Schriftart, eine Akzentfarbe;
-- Auto-Update, Autostart und Code-Signing;
+- Auto-Update und Code-Signing;
 - beim Wachhalten: simulierte Eingaben gegen Sperre oder „Abwesend“-Status, eine Zeitbegrenzung („für 2 Stunden“) und ein automatisches Wachhalten nur, solange Claude arbeitet;
 - automatisierte Tests der Oberfläche.

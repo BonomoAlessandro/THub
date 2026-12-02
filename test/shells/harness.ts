@@ -905,6 +905,7 @@ export class CoreShell {
         keepAwake: { set: () => Promise.resolve() },
         notifications: { show: () => () => {} },
         window: { bringToFront: () => {} },
+        autostart: { read: () => null, write: () => {} },
       },
       {
         shells: [shell],
