@@ -1,6 +1,6 @@
 # 51 – Mehrere Termine pro Aufgabe
 
-Status: `in Arbeit` · Typ: AFK
+Status: `erledigt` (2026-12-02, Abnahme von Hand siehe `docs/abnahme.md`) · Typ: AFK
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers am 2026-12-02. Er wollte an zwei Tagen an dieselbe Aufgabe erinnert werden; Claude hat dafür zwei Aufgaben angelegt, weil eine Aufgabe nur einen Termin hat.
 Spezifikation: [aufgaben.md](../specs/aufgaben.md), neue User Stories ab 97; Abschnitte „Datenmodell und Aufgaben-Datei“, „Claude-Werkzeuge über die lokale Schnittstelle“, „Erinnerungen“, „Oberfläche“, „Gemeinsame Regel: Zeitleiste“
@@ -84,30 +84,30 @@ Der Koordinator hat sie beim Schreiben festgelegt, der Nutzer hat sie danach bes
 
 ## Akzeptanzkriterien
 
-- [ ] Tests des Schemas: Version 1 mit und ohne Termin, mit quittiertem und mit überholtem `acknowledged.termin`; Version 2 mit Doppelten, ungültigen Einträgen und falscher Reihenfolge; geschrieben wird Version 2.
-- [ ] Reine Tests der Zeitleiste: massgeblicher Termin (keiner, einer, mehrere, teils und alle quittiert), Ordnungswert mit Frist davor und danach, Gruppenwechsel nach dem Quittieren (Mo/Mi-Beispiel), `moreTermine`, `termineTexts`, Zahl am Knopf.
-- [ ] Reine Tests der Erinnerungen: jeder Termin einzeln fällig; mehrere Termine und Frist in einer Prüfung ergeben eine Erinnerung; „Später“ an Termin- und an Frist-Erinnerung (mit und ohne zugehörige Termine, neuer Wert schon vorhanden).
-- [ ] Kern-Tests mit steuerbarer Uhr (`test/workspace/`), aufzeichnender Port Benachrichtigungen:
+- [x] Tests des Schemas: Version 1 mit und ohne Termin, mit quittiertem und mit überholtem `acknowledged.termin`; Version 2 mit Doppelten, ungültigen Einträgen und falscher Reihenfolge; geschrieben wird Version 2.
+- [x] Reine Tests der Zeitleiste: massgeblicher Termin (keiner, einer, mehrere, teils und alle quittiert), Ordnungswert mit Frist davor und danach, Gruppenwechsel nach dem Quittieren (Mo/Mi-Beispiel), `moreTermine`, `termineTexts`, Zahl am Knopf.
+- [x] Reine Tests der Erinnerungen: jeder Termin einzeln fällig; mehrere Termine und Frist in einer Prüfung ergeben eine Erinnerung; „Später“ an Termin- und an Frist-Erinnerung (mit und ohne zugehörige Termine, neuer Wert schon vorhanden).
+- [x] Kern-Tests mit steuerbarer Uhr (`test/workspace/`), aufzeichnender Port Benachrichtigungen:
   - zwei Termine erinnern zu ihren Zeiten, jede Erinnerung quittiert nur ihren Termin;
   - ein weiterer Termin wird fällig, während die Erinnerung zum früheren steht: keine zweite Karte, Benachrichtigung neu, Quittieren quittiert beide;
   - verpasste Termine nach einem Neustart als eine Erinnerung pro Aufgabe;
   - Entfernen eines Termins schliesst seine stehende Erinnerung; Hinzufügen lässt sie stehen;
   - ein entfernter und wieder gesetzter Termin erinnert erneut;
   - „Erledigt“ schliesst die Aufgabe samt aller Termine.
-- [ ] Tests der Werkzeuge über die echte lokale Schnittstelle (MCP): Erfassen mit `termine` (0, 1, 3, Doppelte, 11 abgelehnt ohne Speichern), das alte `termin` beim Erfassen und Ändern, Ändern mit vollständiger Liste, `[]` und `null`, Antworten und `aufgaben_auflisten` mit allen Terminen samt Wochentag, `bis`-Filter nach dem massgeblichen Termin; die Anleitung bleibt unter 4096 Zeichen.
-- [ ] Markup (`renderToStaticMarkup`): Zeile mit „+N“ und Tooltip; aufgeklappt mit keinem, einem und mehreren Terminen, gedämpftem vergangenen Termin und ohne „+ Termin“ bei 10; Kurzmeldung mit „+N“.
-- [ ] In der Test-App über CDP auf der eigenen Seite (Aufbau wie in Ticket 47, Ordner von `claude.exe` aus dem PATH genommen):
+- [x] Tests der Werkzeuge über die echte lokale Schnittstelle (MCP): Erfassen mit `termine` (0, 1, 3, Doppelte, 11 abgelehnt ohne Speichern), das alte `termin` beim Erfassen und Ändern, Ändern mit vollständiger Liste, `[]` und `null`, Antworten und `aufgaben_auflisten` mit allen Terminen samt Wochentag, `bis`-Filter nach dem massgeblichen Termin; die Anleitung bleibt unter 4096 Zeichen.
+- [x] Markup (`renderToStaticMarkup`): Zeile mit „+N“ und Tooltip; aufgeklappt mit keinem, einem und mehreren Terminen, gedämpftem vergangenen Termin und ohne „+ Termin“ bei 10; Kurzmeldung mit „+N“.
+- [x] In der Test-App über CDP auf der eigenen Seite (Aufbau wie in Ticket 47, Ordner von `claude.exe` aus dem PATH genommen):
   - Eine Aufgabe mit zwei Terminen über MCP ergibt eine Zeile mit „+1“.
   - Aufgeklappt: zwei Zeilen; „+ Termin“ mit Datum ergibt drei (in `aufgaben.json` sortiert), „Entfernen“ wieder zwei.
   - Ein Termin in der nächsten Minute erinnert; nach `×` rückt die Aufgabe zum nächsten Termin.
   - Eine `aufgaben.json` der Version 1 vor dem Start wird übernommen und als Version 2 geschrieben.
   - Bildschirmfotos hell und dunkel, auch in der schmalen Übersicht (unter 520 px).
-- [ ] Mit echtem Claude (Aufbau „Echtes Claude mit Verbindung zur API“ in [README.md](README.md#aufgaben), `--model haiku`, höchstens drei Prompts):
+- [x] Mit echtem Claude (Aufbau „Echtes Claude mit Verbindung zur API“ in [README.md](README.md#aufgaben), `--model haiku`, höchstens drei Prompts):
   - „Erinnere mich am Montag und am Mittwoch an den Bericht“ ergibt eine Aufgabe mit zwei Terminen;
   - „Erinnere mich zusätzlich am Freitag daran“ ergibt dieselbe Aufgabe mit drei Terminen.
-- [ ] Die bisherigen Tests laufen weiter, angepasst auf `termine`.
-- [ ] Spezifikation, Handbuch und `docs/entwicklung.md` beschreiben das Verhalten.
-- [ ] Typecheck, `npm test` und der Build sind grün.
+- [x] Die bisherigen Tests laufen weiter, angepasst auf `termine`.
+- [x] Spezifikation, Handbuch und `docs/entwicklung.md` beschreiben das Verhalten.
+- [x] Typecheck, `npm test` und der Build sind grün.
 
 ## Abnahme von Hand
 
@@ -134,3 +134,36 @@ Mit dem Installer, über die eigene `aufgaben.json` hinweg (Version 1 aus 0.6.0)
   - Werkzeuge und Anleitung: `src/main/workspace/taskTools.ts`, `src/main/workspace/taskInstructions.ts`;
   - Oberfläche: `src/renderer/tasks/TaskDetails.tsx` (`DateField`), `TasksTimeline.tsx`, `TasksByList.tsx`, Kurzmeldung `src/renderer/toasts/taskCaptured.ts`;
   - Tests: `test/workspace/` (Kern, Werkzeuge, Erinnerungen), `test/renderer/`.
+
+## Hinweise aus der Umsetzung
+
+- **Abweichungen und Festlegungen:**
+  - **„Früheste“ nach dem Zeitpunkt:** Der massgebliche Termin ist der früheste bzw. späteste nach seinem Zeitpunkt, ein Termin ohne Uhrzeit also zu `reminderTime`, bei Gleichstand nach der gespeicherten Reihenfolge. Sonst stünde bei „Mo 07.12.“ und „Mo 07.12. 08:00“ der ohne Uhrzeit vorne, obwohl der um 08:00 zuerst erinnert. Deshalb bekommt `taskDateTexts` (Kurzmeldung) `reminderTime` mit, und `TaskCapturedNotes` reicht sie durch. Mit einem einzigen Termin ändert sich nichts.
+  - **Grenze von 10 beim Ändern:** Abgelehnt wird eine Liste mit mehr als 10 verschiedenen Terminen nur, wenn es mehr sind als bisher (`tooManyTermine`), über die Werkzeuge wie von Hand. Sonst liesse sich eine Aufgabe, die über „Später“ an einer Frist-Erinnerung mehr als 10 bekommen hat, in der Übersicht gar nicht mehr ändern, auch kein einzelner Termin. Beim Erfassen gilt die Grenze immer.
+  - **Version 2 beim nächsten Schreiben:** Eine Datei der Version 1 wird beim Lesen übernommen und mit der nächsten Änderung als Version 2 geschrieben, nicht schon beim Start; bis dahin bleibt sie, wie sie ist. In der Test-App stand nach dem ersten Erfassen über MCP Version 2 ohne `termin` auf der Platte.
+  - **Zeile mit „+N“:** Ist der massgebliche Termin heute ohne Uhrzeit, steht wie bisher kein Text da (die Gruppe „Heute“ sagt es), nur „+N“. Die Kurzmeldung sagt dann „heute +1“. Den Tooltip gibt es erst ab zwei Terminen; er nennt auch quittierte, ein Termin heute ohne Uhrzeit heisst darin „heute“. „+N“ ist `--text-faint` in 12 px auf der Grundlinie des Termins (in der Test-App 0,2 px Abstand der Unterkanten), ohne eigenen Versatz wie Kreis und Punkt.
+  - **„+ Termin“** fehlt ohne Termin (die leere Zeile steht schon da) und solange eine leere Zeile offen ist. Mit mehreren Zeilen heissen die Felder „Termin 1, Datum“, „Termin 2, Uhrzeit“ usw.; „Entfernen“ hat `aria-label` „Termin 2 entfernen“. Escape in der neuen Zeile nimmt die Eingabe zurück; die Zeile fällt beim Verlassen weg.
+  - **Fokus nach Enter:** Eine Zeile gilt mit Enter; danach steht der Fokus im Datum der Zeile des neuen Werts, auch wenn sie sich dabei neu einsortiert (die Zeilen hängen am Wert). Beim Verlassen mit Maus oder Tab bleibt er, wo er hingeht.
+  - **Gedämpft** ist ein Termin, der quittiert und vorbei ist, beides geprüft; dafür bekommt `TaskEditing` `now` und `reminderTime` (aus `TasksLayout`).
+  - **Werkzeuge nachsichtig:** `termine` als einzelner Text gilt als Liste mit diesem Wert, ein Text mit einer JSON-Liste als diese Liste; leere Einträge fallen weg. Beim Ändern werden `termin` und `termine` wie beim Erfassen vereinigt. `aufgaben_auflisten` nennt alle Termine, auch quittierte, ohne sie zu kennzeichnen.
+  - **Erinnerungen:** Ein weiterer Termin gehört nur zu einer stehenden **einzelnen** Erinnerung derselben Aufgabe; steht die Aufgabe in einem Sammelhinweis, kommt er wie bisher die Frist zu ihrer Zeile (die Sammel-Benachrichtigung wird ersetzt). Kommen in einer Prüfung ein weiterer Termin und die Frist zugleich, gibt es wie bisher eine zusätzliche Frist-Erinnerung, die auch zu diesem Termin gehört.
+  - **`TaskEdit.termin` entfällt** ersatzlos: Oberfläche und Kern kommen immer zusammen, eine Übergangsform braucht es nur für Claude.
+  - **Echtes Claude:** Haiku 5.5 (Claude Code 2.1.334) fasste „am Mittwoch“ am Mittwoch, dem 02.12., als den Mittwoch der kommenden Woche auf und sagte das in seiner Antwort, „am Freitag“ als den 04.12. Das ist Claudes Auslegung, nicht THub. Im Vertrauensdialog ist in dieser Version „No, exit“ vorgewählt; das steht jetzt in `docs/entwicklung.md` unter „Aufgaben prüfen“.
+  - Den Changelog ergänzt der Koordinator beim Zusammenführen.
+- **Vertrag:**
+  - **Datenmodell** (`src/shared/tasks.ts`): `Task.termine: string[]` statt `termin`, `TaskAcknowledged.termine: string[]` statt `termin`; neu `MAX_TERMINE` (10), `normalizeTermine`, `tooManyTermine(next, before?)`.
+  - **Schema** (`taskSchema.ts`): `TASK_FILE_VERSION` (2), `TaskFile.version: 2`; `readTaskFile` übernimmt Version 1 (`readTermine`, `readAcknowledged(raw, termine)`).
+  - **Zeitleiste** (`src/shared/timeline.ts`): `leadingTermin(task, reminderTime)`, `TaskDates`, `TaskDateTexts` (`terminText`, `moreTermine`, `termineTexts`, `fristText`), `TimelineEntry.termin` (der massgebliche Wert); `taskDateTexts(task, reminderTime, now)` mit neuem zweiten Parameter.
+  - **Erinnerungen** (`src/shared/reminders.ts`): `ReminderValues` ist `{ termine?: string[]; frist?: string }`; `ReminderOpen(taskId, kind, value)` für `dueReminders`; neu `mergeReminderValues`, `reminderKindOf`, `postponed(task, values, termin)`. Im Kern `TaskReminders` mit `extend` (intern); `TaskCore.acknowledge(id, values: ReminderValues)` und neu `TaskCore.postpone(id, values, termin)`.
+  - **Aufgaben-Kern** (`tasks.ts`): `NewTask.termine`, `TaskChange.termine` (vollständige Liste) statt `termin`.
+  - **Werkzeuge** (`taskTools.ts`): Schema `termine` in `aufgabe_erfassen` (`array`) und `aufgabe_aendern` (`["array", "null"]`), ohne `termin`; intern `readTermine`, `readDateList`, `termineLabel`, `termineText`. Anleitung (`taskInstructions.ts`) 3773 Zeichen (vorher 3273).
+  - **IPC** (`types.ts`): `TaskEdit.termine` statt `termin`, `TaskCapture.termine` statt `termin`. Im Workspace-Kern `checkTaskEdit(raw, termine)`.
+  - **Oberfläche:** `TaskEditing.now` und `.reminderTime` (freiwillig), `TasksLayout.reminderTime`; in `TaskDetails.tsx` `TermineField` und `DateField` mit `past`, `autoFocus`, `onLeaveEmpty`; `termineTooltip` in `tasksOverview.ts`; `TaskCapturedNotes.reminderTime`, `TaskCapturedCard.reminderTime`, `taskCapturedText(capture, now, reminderTime?)`. CSS: `.task-more`, `.task-termine`, `.task-add`, `.task-date.past`, Attribut `data-termin` an jeder Zeile.
+- **Tests:** `npm test` 2000 Tests in 86 Dateien, alle grün. Neu oder erweitert: `test/renderer/timeline.test.ts` (8 neue: massgeblicher Termin, Zeitpunkt mit `reminderTime`, Ordnungswert, Mo/Mi-Beispiel, `moreTermine`, `termineTexts`, `taskDateTexts`, Zahl), `test/workspace/reminderRules.test.ts` (10 neue: jeder Termin einzeln, eine Erinnerung für mehrere und Frist, `open` pro Wert, nächster Zeitpunkt, überholt, Zusammenführen, „Später“ an Termin- und Frist-Erinnerung mit und ohne Termine und mit schon vorhandenem Wert), `test/workspace/reminders.test.ts` (9 neue unter „Mehrere Termine“), `test/workspace/taskTools.test.ts` (10 neue), `test/workspace/tasksStorage.test.ts` (Version 1 in fünf Fällen, Version 2 tolerant, als Version 2 geschrieben), `test/workspace/taskEdit.test.ts` (Listen, Ablehnungen, quittierte Termine, Grenze), `test/workspace/tasksMcp.test.ts` (Anleitung, Schema), `test/renderer/tasksEdit.test.ts`, `tasksOverview.test.ts` und `taskCaptured.test.ts` (Markup). Die übrigen Tests der Aufgaben laufen auf `termine` angepasst; einige Aufrufe mit dem alten `termin` bleiben absichtlich, als Prüfung der Rückwärtsverträglichkeit. Typecheck und `node build.mjs` grün.
+- **In der Test-App geprüft** (Testmodus, eigener Datenordner mit `cmd` als Standard-Shell, Ordner von `claude.exe` aus dem PATH genommen und ein eigenes `claude.cmd` vorne, Debug-Port zufällig zwischen 40000 und 60000 und vorher probeweise belegt, `--disable-features=CalculateNativeWinOcclusion`, `Emulation.setFocusEmulationEnabled`, CDP nur auf der eigenen Seite, harte Zeitgrenze, beendet mit `window.close()`, danach kein Electron-Prozess mehr): zwei Läufe, im zweiten alle 30 Prüfungen bestanden; der eine Fehlschlag im ersten lag am Prüfskript (es zählte die Zeile der Frist mit).
+  - **Version 1** vor dem Start (zwei Aufgaben, eine mit quittiertem Termin): übernommen, der quittierte erinnert nicht; nach dem ersten Erfassen stand Version 2 ohne `termin` in `aufgaben.json`.
+  - **Zwei Termine über MCP:** Antwort „Termine: Mo 07.12.2026, Mi 09.12.2026 09:00“, Kurzmeldung „Mo 07.12. +1 · bis Fr 11.12.“, eine Zeile „Mo 07.12. +1“ mit dem Tooltip „Termine: Mo 07.12., Mi 09.12. 09:00“.
+  - **Aufgeklappt:** „Termine“ mit zwei Zeilen; „+ Termin“ setzte den Fokus in „Termin 3, Datum“, Ziffern als Tasten und Enter ergaben drei sortierte Termine in `aufgaben.json`, der Fokus stand danach in der neuen Zeile, die Zeile „Mo 07.12. +2“; „Entfernen“ wieder zwei; eine leere Zeile aus „+ Termin“ fiel beim Klick in die Notiz ohne Änderung weg.
+  - **Erinnerung:** ein Termin in der nächsten Minute und einer übermorgen: der Hinweis „Aufgabe fällig“ und die Zeile des Testmodus; vorher unter „Heute“, nach `×` unter „Diese Woche“ mit „Fr 04.12.“; aufgeklappt war der quittierte Termin gedämpft.
+  - **Bildschirmfotos** hell und dunkel, breit und schmal (451 px): Übersicht, aufgeklappt mit drei Terminen, mit gedämpftem Termin, Kurzmeldung, Erinnerung neben einem orangen Hinweis zur Frist. Alles lesbar, „+N“ ruhig auf der Grundlinie.
+- **Mit echtem Claude** (Aufbau aus dem README, Startskript im cmd-Tab, `--model haiku`, Konfiguration des Nutzers, `THUB_*` von der Test-App): zwei Prompts, Ende mit `/exit`. „Erinnere mich am Montag und am Mittwoch an den Bericht“ ergab eine Aufgabe „Bericht“ mit `["2026-12-07", "2026-12-09"]` und die Antwort „Erfasst: Bericht, Erinnerungen am Mo 07.12.2026 und Mi 09.12.2026 (Kennung t1)“; „Erinnere mich zusätzlich am Freitag daran“ dieselbe Aufgabe t1 mit `["2026-12-04", "2026-12-07", "2026-12-09"]` („Geändert: Bericht (t1). Erinnerungen jetzt am Fr 04.12.2026, Mo 07.12.2026 und Mi 09.12.2026.“). Drei vorherige Starts von Claude endeten ohne Prompt am Prüfskript (Vertrauensdialog mit „No, exit“ vorgewählt, das Enter kam zu früh und blieb wirkungslos; dann die Erkennung der Eingabezeile).
