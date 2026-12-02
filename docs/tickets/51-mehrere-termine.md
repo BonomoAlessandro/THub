@@ -1,6 +1,6 @@
 # 51 – Mehrere Termine pro Aufgabe
 
-Status: `offen` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers am 2026-12-02. Er wollte an zwei Tagen an dieselbe Aufgabe erinnert werden; Claude hat dafür zwei Aufgaben angelegt, weil eine Aufgabe nur einen Termin hat.
 Spezifikation: [aufgaben.md](../specs/aufgaben.md), neue User Stories ab 97; Abschnitte „Datenmodell und Aufgaben-Datei“, „Claude-Werkzeuge über die lokale Schnittstelle“, „Erinnerungen“, „Oberfläche“, „Gemeinsame Regel: Zeitleiste“
@@ -33,9 +33,9 @@ Aufgeklappt:
 - Aufgeklappt gibt es „+ Termin“.
 - Claude versteht „Erinnere mich am Montag und am Mittwoch“ als eine Aufgabe mit zwei Terminen.
 
-## Vorschläge, die der Nutzer noch bestätigen kann
+## Einzelheiten, vom Nutzer ebenfalls bestätigt (2026-12-02)
 
-Einzelheiten, die der Koordinator beim Schreiben festgelegt hat:
+Der Koordinator hat sie beim Schreiben festgelegt, der Nutzer hat sie danach bestätigt:
 
 - **Höchstens 10 Termine** pro Aufgabe beim Erfassen und Ändern (Werkzeuge und „+ Termin“). Das schützt die Übersicht vor einem Aufruf, der Dutzende Termine setzt. „Später“ und das Lesen der Datei kennen keine Grenze.
 - **Vergangene Termine bleiben stehen**, bis der Nutzer sie entfernt, wie heute der eine Termin. Aufgeklappt sind quittierte vergangene Termine gedämpft.
