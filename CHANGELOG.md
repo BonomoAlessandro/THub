@@ -13,10 +13,12 @@ Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in
 - Aufgaben von Hand bearbeiten: Ein Klick auf eine Aufgabe klappt sie auf; Titel, Notiz, Termin, Frist und Liste lassen sich ändern. Löschen geht ohne Rückfrage, mit „Rückgängig“ für 8 Sekunden. Die Übersicht zeigt die Aufgaben nach Zeit oder nach Liste, lässt sich auf eine Liste filtern und blendet auf Wunsch erledigte Aufgaben ein. Listen lassen sich umbenennen, umfärben und samt Aufgaben löschen. (46)
 - Erinnerungen: THub erinnert zum Termin einer offenen Aufgabe und, orange, beim Erreichen ihrer Frist, mit einem Hinweis unten rechts („Erledigt“, „Später“, „Öffnen“) und immer auch mit einer Windows-Benachrichtigung; ein Klick darauf holt THub nach vorne und zeigt die Aufgabe. Termine und Fristen ohne Uhrzeit erinnern um 09:00. Was THub verpasst hat, weil es geschlossen war, erscheint beim nächsten Start; ab vier gleichzeitigen Erinnerungen gibt es einen Sammelhinweis. Erinnerungen kommen auch bei ausgeschalteten „Hinweisen im Fenster“. (47)
 - Kurzmeldung „Aufgabe erfasst“: Legt Claude eine neue Aufgabe an, erscheint oben rechts kurz eine Meldung mit Liste, Titel, Termin und Frist. Ein Klick zeigt die Aufgabe aufgeklappt in der Übersicht, „Rückgängig“ löscht sie wieder. Mehrere stapeln sich (höchstens drei, dazu „+N weitere Aufgaben erfasst“). Die Meldung kommt immer, auch ohne „Hinweise im Fenster“, aber nur für neue Aufgaben. (50)
+- Einstellungen „Aufgaben“: „Erinnern ohne Uhrzeit um“ legt fest, wann Termine und Fristen ohne Uhrzeit erinnern (Standard 09:00). „Mit Windows starten“ (standardmässig aus) startet THub nach dem Anmelden, damit Erinnerungen auch nach einem Neustart des Rechners kommen. Ein im Task-Manager deaktivierter Eintrag bleibt deaktiviert; die Deinstallation entfernt ihn, ein Update lässt ihn stehen. (48)
 
 **Geändert**
 
 - Der Starter gibt Claude zusätzlich die Aufgaben-Werkzeuge von THub mit (`--mcp-config`), und die Hook-Dateien geben sie frei, damit Claude nicht um Erlaubnis fragt. Gibt eine Firma die MCP-Server zentral vor (`managed-mcp.json`), lässt THub das weg. (42)
+- Ist das Fenster zu niedrig, scrollt der Inhalt der Einstellungen; Titel und „Fertig“ bleiben sichtbar. (48)
 
 ## 0.5.1 – 2026-11-30
 
