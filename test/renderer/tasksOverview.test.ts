@@ -4,7 +4,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { TasksButton } from '../../src/renderer/tasks/TasksButton';
 import { TaskRow, TasksTimeline } from '../../src/renderer/tasks/TasksTimeline';
-import { listColorVar, tasksButtonTooltip, tasksDue } from '../../src/renderer/tasks/tasksOverview';
+import {
+  fristTooltip,
+  listColorVar,
+  tasksButtonTooltip,
+  tasksDue,
+  terminTooltip,
+} from '../../src/renderer/tasks/tasksOverview';
 import { LIST_COLORS, type Task, type TaskList } from '../../src/shared/tasks';
 import { timeline, type Timeline, type TimelineEntry } from '../../src/shared/timeline';
 
@@ -58,6 +64,18 @@ function text(html: string): string {
     .trim();
 }
 
+/** Die Pfade von Glocke und Fähnchen (`BellIcon`, `FlagIcon`). */
+const ICON_PATHS = { bell: 'M6 8a6 6 0 0 1 12 0', flag: 'M4 22V4' } as const;
+
+/** Ein Feld für Termin oder Frist: Tooltip, Symbol und Text, wie man ihn liest. */
+function dateCell(html: string, cls: 'task-termin' | 'task-frist') {
+  const start = html.indexOf(`<span class="${cls}"`);
+  const next = html.indexOf(cls === 'task-termin' ? '<span class="task-frist"' : '</li>', start);
+  const cell = html.slice(start, next);
+  const icon = (Object.keys(ICON_PATHS) as (keyof typeof ICON_PATHS)[]).find((k) => cell.includes(ICON_PATHS[k]));
+  return { title: cell.match(/^<span[^>]* title="([^"]*)"/)?.[1], icon, text: text(cell) };
+}
+
 function buttonHtml(overdue: number, today: number, active = false): string {
   return renderToStaticMarkup(
     createElement(TasksButton, { active, due: { overdue, today }, onClick: vi.fn(), onHover: vi.fn() }),
@@ -66,13 +84,13 @@ function buttonHtml(overdue: number, today: number, active = false): string {
 
 function rowHtml(entry: TimelineEntry): string {
   return renderToStaticMarkup(
-    createElement(TaskRow, { entry, list: LISTS.find((l) => l.id === entry.task.listId), onSetDone: vi.fn() }),
+    createElement(TaskRow, { entry, list: LISTS.find((l) => l.id === entry.task.listId), now: NOW, onSetDone: vi.fn() }),
   );
 }
 
 function timelineHtml(tasks: Task[]): string {
   return renderToStaticMarkup(
-    createElement(TasksTimeline, { timeline: timeline(tasks, '09:00', NOW), lists: LISTS, onSetDone: vi.fn() }),
+    createElement(TasksTimeline, { timeline: timeline(tasks, '09:00', NOW), lists: LISTS, now: NOW, onSetDone: vi.fn() }),
   );
 }
 
@@ -136,8 +154,29 @@ describe('Zahl am Knopf „Aufgaben“', () => {
   });
 });
 
+describe('Tooltips von Termin und Frist', () => {
+  it('Termin: „Erinnerung“ mit allen Terminen, heute ohne Datum, in einem anderen Jahr mit Jahr', () => {
+    expect(terminTooltip([], NOW)).toBeUndefined();
+    expect(terminTooltip(['2026-12-04'], NOW)).toBe('Erinnerung am Fr 04.12.');
+    expect(terminTooltip(['2026-12-01'], NOW)).toBe('Erinnerung heute');
+    expect(terminTooltip(['2026-12-01T14:00'], NOW)).toBe('Erinnerung heute um 14:00');
+    expect(terminTooltip(['2026-12-07', '2026-12-09T09:00'], NOW)).toBe(
+      'Erinnerung am Mo 07.12. und am Mi 09.12. um 09:00',
+    );
+    expect(terminTooltip(['2027-01-05'], NOW)).toBe('Erinnerung am Di 05.01.2027');
+  });
+
+  it('Frist: „erledigt sein bis“, überfällig „überschritten“', () => {
+    expect(fristTooltip(null, false, NOW)).toBeUndefined();
+    expect(fristTooltip('2026-12-11', false, NOW)).toBe('Frist: erledigt sein bis Fr 11.12.');
+    expect(fristTooltip('2026-12-11T17:00', false, NOW)).toBe('Frist: erledigt sein bis Fr 11.12. um 17:00');
+    expect(fristTooltip('2026-12-01', false, NOW)).toBe('Frist: erledigt sein bis heute');
+    expect(fristTooltip('2026-11-30', true, NOW)).toBe('Frist überschritten: erledigt sein bis Mo 30.11.');
+  });
+});
+
 describe('Zeile der Zeitleiste', () => {
-  it('Kreis zum Abhaken, Titel, Liste als farbiger Punkt mit Name, Termin und Frist', () => {
+  it('Kreis zum Abhaken, Titel, Liste als farbiger Punkt mit Name, Termin mit Glocke und Frist mit Fähnchen', () => {
     const tl = timeline([task('t4', 'Installer testen', { listId: 'l3', termin: '2026-12-02T09:00', frist: '2026-12-04' })], '09:00', NOW);
     const html = rowHtml(entryOf(tl, 't4'));
 
@@ -147,16 +186,27 @@ describe('Zeile der Zeitleiste', () => {
     expect(html).toContain(
       '<span class="task-list"><span class="task-dot" style="background:var(--list-blue)"></span><span class="task-list-name">THub</span></span>',
     );
-    expect(html).toContain('<span class="task-termin">Mi 02.12. 09:00</span>');
-    expect(html).toContain('<span class="task-frist">bis Fr 04.12.</span>');
+    expect(dateCell(html, 'task-termin')).toEqual({
+      title: 'Erinnerung am Mi 02.12. um 09:00',
+      icon: 'bell',
+      text: 'Mi 02.12. 09:00',
+    });
+    expect(dateCell(html, 'task-frist')).toEqual({
+      title: 'Frist: erledigt sein bis Fr 04.12.',
+      icon: 'flag',
+      text: 'bis Fr 04.12.',
+    });
     expect(text(html)).toBe('Installer testen THub Mi 02.12. 09:00 bis Fr 04.12.');
   });
 
-  it('eine überfällige Frist ist rot markiert', () => {
+  it('eine überfällige Frist ist rot markiert, ihr Tooltip sagt „überschritten“', () => {
     const tl = timeline([task('t1', 'Zertifikat erneuern', { listId: 'l2', frist: '2026-11-30' })], '09:00', NOW);
     const html = rowHtml(entryOf(tl, 't1'));
 
-    expect(html).toContain('<span class="task-frist" data-due="overdue">bis Mo 30.11.</span>');
+    expect(html).toContain(
+      '<span class="task-frist" data-due="overdue" title="Frist überschritten: erledigt sein bis Mo 30.11.">',
+    );
+    expect(dateCell(html, 'task-frist').text).toBe('bis Mo 30.11.');
     expect(html).toContain('style="background:var(--list-amber)"');
   });
 
@@ -164,10 +214,11 @@ describe('Zeile der Zeitleiste', () => {
     const tl = timeline([task('t2', 'Formular ausfüllen', { listId: 'l2', frist: '2026-12-01T14:00' })], '09:00', NOW);
     const html = rowHtml(entryOf(tl, 't2'));
 
-    expect(html).toContain('<span class="task-frist" data-due="today">bis 14:00</span>');
+    expect(html).toContain('<span class="task-frist" data-due="today" title="Frist: erledigt sein bis heute um 14:00">');
+    expect(dateCell(html, 'task-frist').text).toBe('bis 14:00');
   });
 
-  it('ohne Termin und Frist bleiben deren Felder leer', () => {
+  it('ohne Termin und Frist bleiben deren Felder leer, ohne Symbol und Tooltip', () => {
     const tl = timeline([task('t5', 'Doku aufräumen')], '09:00', NOW);
     const html = rowHtml(entryOf(tl, 't5'));
 
@@ -179,7 +230,7 @@ describe('Zeile der Zeitleiste', () => {
     const tl = timeline([task('t3', 'Review lesen', { listId: 'l3', termin: '2026-11-30' })], '09:00', NOW);
     const html = rowHtml(entryOf(tl, 't3'));
 
-    expect(html).toContain('<span class="task-termin">Mo 30.11.</span>');
+    expect(dateCell(html, 'task-termin')).toEqual({ title: 'Erinnerung am Mo 30.11.', icon: 'bell', text: 'Mo 30.11.' });
   });
 
   it('mehrere Termine (Ticket 51): der massgebliche, dahinter gedämpft „+N“; der Tooltip nennt alle', () => {
@@ -187,29 +238,30 @@ describe('Zeile der Zeitleiste', () => {
     const tl = timeline([task('t6', 'Bericht abgeben', { listId: 'l3', termine, frist: '2026-12-11' })], '09:00', NOW);
     const html = rowHtml(entryOf(tl, 't6'));
 
-    expect(html).toContain(
-      '<span class="task-termin" title="Termine: Mo 07.12., Mi 09.12. 09:00, Do 10.12.">Mo 07.12. <span class="task-more">+2</span></span>',
-    );
+    expect(html).toContain('<span>Mo 07.12.<span class="task-more"> +2</span></span>');
+    expect(dateCell(html, 'task-termin').title).toBe('Erinnerung am Mo 07.12., am Mi 09.12. um 09:00 und am Do 10.12.');
     expect(text(html)).toBe('Bericht abgeben THub Mo 07.12. +2 bis Fr 11.12.');
   });
 
-  it('ein quittierter Termin zählt nicht in „+N“, steht aber im Tooltip; ein einziger Termin hat keinen Tooltip', () => {
+  it('ein quittierter Termin zählt nicht in „+N“, steht aber im Tooltip', () => {
     const termine = ['2026-11-30', '2026-12-03'];
-    const acked = timeline([task('t6', 'Bericht abgeben', { termine, acked: ['2026-11-30'] })], '09:00', NOW);
-    const single = timeline([task('t7', 'Review lesen', { termin: '2026-12-03' })], '09:00', NOW);
+    const tl = timeline([task('t6', 'Bericht abgeben', { termine, acked: ['2026-11-30'] })], '09:00', NOW);
 
-    expect(rowHtml(entryOf(acked, 't6'))).toContain(
-      '<span class="task-termin" title="Termine: Mo 30.11., Do 03.12.">Do 03.12.</span>',
-    );
-    expect(rowHtml(entryOf(single, 't7'))).toContain('<span class="task-termin">Do 03.12.</span>');
+    expect(dateCell(rowHtml(entryOf(tl, 't6')), 'task-termin')).toEqual({
+      title: 'Erinnerung am Mo 30.11. und am Do 03.12.',
+      icon: 'bell',
+      text: 'Do 03.12.',
+    });
   });
 
-  it('der massgebliche Termin heute ohne Uhrzeit: nur „+N“', () => {
+  it('der massgebliche Termin heute ohne Uhrzeit: „heute“ neben der Glocke, mit „+N“', () => {
     const tl = timeline([task('t6', 'Bericht abgeben', { termine: ['2026-12-01', '2026-12-03'] })], '09:00', NOW);
 
-    expect(rowHtml(entryOf(tl, 't6'))).toContain(
-      '<span class="task-termin" title="Termine: heute, Do 03.12."><span class="task-more">+1</span></span>',
-    );
+    expect(dateCell(rowHtml(entryOf(tl, 't6')), 'task-termin')).toEqual({
+      title: 'Erinnerung heute und am Do 03.12.',
+      icon: 'bell',
+      text: 'heute +1',
+    });
   });
 
   it('„+N“ und die neuen Zeilen der Termine rücken wie Kreis und Punkt nicht aus der Zeile (CSS)', () => {

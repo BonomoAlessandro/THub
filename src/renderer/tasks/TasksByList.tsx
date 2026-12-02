@@ -101,6 +101,7 @@ export function TasksByList({ groups, lists, tasks, now, onSetDone, manage, ...r
                   entry={entry}
                   // Die Liste steht schon im Kopf; die Zeilen lassen sie weg.
                   list={undefined}
+                  now={now}
                   onSetDone={onSetDone}
                   {...rowState(entry.task, rows)}
                 />

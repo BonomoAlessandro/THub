@@ -2,7 +2,7 @@
 // reine Funktionen ohne DOM. Gruppen, Reihenfolge und Texte für Termin und Frist liefert die gemeinsame Zeitleiste
 // (`src/shared/timeline.ts`). Dazu die Texte zum Bearbeiten und zu den Listen (Ticket 46).
 
-import { formatTaskDateShort, startOfDay } from '../../shared/taskDates';
+import { formatTaskDateShort, formatTime, parseTaskDate, startOfDay, taskDateDay } from '../../shared/taskDates';
 import { listRenameProblem, sameListName, type ListColor, type TaskList } from '../../shared/tasks';
 import type { Timeline } from '../../shared/timeline';
 import { shortcutHint } from '../shortcuts';
@@ -44,11 +44,39 @@ export function tasksButtonTooltip(due: TasksDue): string {
 }
 
 /**
- * Tooltip auf dem Termin einer Zeile (Ticket 51): alle Termine, „Termine: Mo 07.12., Mi 09.12. 09:00“; mit höchstens
- * einem Termin keiner.
+ * Tooltip auf dem Termin einer Zeile (Glocke): wann THub erinnert, mit allen Terminen, etwa „Erinnerung am Mo 07.12. und
+ * am Mi 09.12. um 09:00“ oder „Erinnerung heute um 08:00“. Ohne Termin keiner.
  */
-export function termineTooltip(termineTexts: readonly string[]): string | undefined {
-  return termineTexts.length > 1 ? `Termine: ${termineTexts.join(', ')}` : undefined;
+export function terminTooltip(termine: readonly string[], now: number): string | undefined {
+  const spoken = termine.map((value) => spokenDate(value, now)).filter((t) => t !== null);
+  return spoken.length > 0 ? `Erinnerung ${joinWithUnd(spoken)}` : undefined;
+}
+
+/**
+ * Tooltip auf der Frist einer Zeile (Fähnchen): „Frist: erledigt sein bis Fr 11.12.“, überfällig „Frist überschritten:
+ * erledigt sein bis Di 01.12.“. Ohne Frist keiner.
+ */
+export function fristTooltip(frist: string | null, overdue: boolean, now: number): string | undefined {
+  const spoken = frist === null ? null : spokenDate(frist, now);
+  if (spoken === null) return undefined;
+  const until = `bis ${spoken.replace(/^am /, '')}`;
+  return `${overdue ? 'Frist überschritten' : 'Frist'}: erledigt sein ${until}`;
+}
+
+/** Ein Termin oder eine Frist zum Vorlesen: „heute“, „heute um 08:00“, „am Mo 07.12.“, „am Mi 09.12. um 09:00“. */
+function spokenDate(value: string, now: number): string | null {
+  const parts = parseTaskDate(value);
+  if (!parts) return null;
+  const day =
+    taskDateDay(parts) === startOfDay(now)
+      ? 'heute'
+      : `am ${formatTaskDateShort({ ...parts, time: undefined }, new Date(now).getFullYear())}`;
+  return parts.time ? `${day} um ${formatTime(parts.time)}` : day;
+}
+
+/** „A“, „A und B“, „A, B und C“. */
+function joinWithUnd(items: readonly string[]): string {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} und ${items[items.length - 1]}`;
 }
 
 /** Die Design-Variable einer Listenfarbe, hell und dunkel in `tokens.css`. */

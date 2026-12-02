@@ -22,11 +22,11 @@ export interface TaskCapturedText {
   list: string;
   title: string;
   /**
-   * Termin und Frist mit den Texten der Zeitleiste („Do 03.12. 09:00 · bis Fr 04.12.“), mit mehreren Terminen der
-   * massgebliche und „+N“ für die übrigen wie in der Übersicht („Mo 07.12. +1 · bis Fr 11.12.“, Ticket 51); `null` ohne
-   * Termin und Frist.
+   * Termin und Frist mit den Texten der Zeitleiste (Termin „Do 03.12. 09:00“, Frist „bis Fr 04.12.“), mit mehreren
+   * Terminen der massgebliche und „+N“ für die übrigen wie in der Übersicht („Mo 07.12. +1“, Ticket 51). Die Kurzmeldung
+   * setzt die Glocke vor den Termin und das Fähnchen vor die Frist. `null` ohne Termin und Frist.
    */
-  dates: string | null;
+  dates: { termin: string | null; frist: string | null } | null;
   /** Der Knopf, der die Aufgabe wieder löscht. */
   undo: string;
 }
@@ -40,12 +40,11 @@ export function taskCapturedText(
   // Ein Termin heute ohne Uhrzeit hat in der Zeitleiste keinen Text, dort sagt es die Gruppe „Heute“; hier fehlte er.
   const leading = capture.termine.length > 0 && terminText === null ? 'heute' : terminText;
   const termin = leading !== null && moreTermine > 0 ? `${leading} +${moreTermine}` : leading;
-  const dates = [termin, fristText].filter((t) => t !== null).join(' · ');
   return {
     heading: 'Aufgabe erfasst',
     list: capture.listCreated ? `neue Liste ${capture.list.name}` : capture.list.name,
     title: capture.title,
-    dates: dates === '' ? null : dates,
+    dates: termin === null && fristText === null ? null : { termin, frist: fristText },
     undo: 'Rückgängig',
   };
 }

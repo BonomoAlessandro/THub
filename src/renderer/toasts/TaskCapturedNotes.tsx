@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { Task, TaskList } from '../../shared/tasks';
 import type { TaskCapture, ToastCountdown } from '../../shared/types';
 import { openTasks } from '../commands';
-import { CloseIcon, TasksIcon } from '../icons';
+import { BellIcon, CloseIcon, FlagIcon, TasksIcon } from '../icons';
 import { listColorVar } from '../tasks/tasksOverview';
 import {
   TASK_CAPTURED_MS,
@@ -247,7 +247,22 @@ export function TaskCapturedCard({
         <div className="t-title" title={text.title}>
           {text.title}
         </div>
-        {text.dates && <div className="t-dates">{text.dates}</div>}
+        {text.dates && (
+          <div className="t-dates">
+            {text.dates.termin !== null && (
+              <span className="t-date">
+                <BellIcon />
+                {text.dates.termin}
+              </span>
+            )}
+            {text.dates.frist !== null && (
+              <span className="t-date">
+                <FlagIcon />
+                {text.dates.frist}
+              </span>
+            )}
+          </div>
+        )}
         <button
           type="button"
           className="t-action"

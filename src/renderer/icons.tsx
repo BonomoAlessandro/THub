@@ -345,3 +345,11 @@ export function BellIcon() {
     </svg>
   );
 }
+/** Fähnchen vor der Frist einer Aufgabe; die Glocke steht vor dem Termin. */
+export function FlagIcon() {
+  return (
+    <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 22V4s1-1 4-1 5 2 8 2 4-1 4-1v11s-1 1-4 1-5-2-8-2-4 1-4 1" />
+    </svg>
+  );
+}

@@ -2,6 +2,14 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## Unveröffentlicht
+
+**Geändert**
+
+- Übersicht der Aufgaben: Vor dem Termin steht eine Glocke (dann erinnert THub), vor der Frist ein Fähnchen (bis dann muss es erledigt sein); die Tooltips sagen es in Worten, etwa „Erinnerung am Mo 07.12. und am Mi 09.12. um 09:00“ und „Frist: erledigt sein bis Fr 11.12.“. Ein Termin heute ohne Uhrzeit heisst jetzt „heute“ statt leer zu bleiben. Die Kurzmeldung „Aufgabe erfasst“ zeigt Termin und Frist ebenso.
+- In einer breiten Übersicht rücken Liste, Termin und Frist weiter auseinander; Kreis und Titel bleiben beieinander.
+- Der farbige Punkt der Liste sitzt jetzt bei jeder Schriftgrösse auf der Grundlinie des Namens daneben; in der Kurzmeldung „Aufgabe erfasst“ und in den Erinnerungen hing er etwas zu tief.
+
 ## 0.6.1 – 2026-12-02
 
 **Neu**

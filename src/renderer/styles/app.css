@@ -738,8 +738,9 @@ svg.i {
 /* ---------- Übersicht im Aufgaben-Tab (Ticket 45) ----------
  * Unter der Kopfzeile die Zeitleiste, die allein scrollt. Alle Zeilen teilen sich die Spalten der Zeitleiste
  * (Kreis, Titel, Liste, Termin, Frist) über `subgrid`, damit Listen und Daten untereinander stehen; `.task-meta` fällt
- * dafür weg (`display: contents`). Die Spalten stehen nahe beim längsten Titel, der freie Platz bleibt rechts. In einer
- * schmalen Übersicht rücken Liste, Termin und Frist unter den Titel. */
+ * dafür weg (`display: contents`). Die Spalten stehen nahe beim längsten Titel, der freie Platz bleibt rechts; vor
+ * Liste, Termin und Frist wächst der Abstand mit der Breite (`--task-col-space`). In einer schmalen Übersicht rücken
+ * Liste, Termin und Frist unter den Titel. */
 .tasks-body {
   flex: 1;
   min-height: 0;
@@ -752,6 +753,9 @@ svg.i {
   display: grid;
   grid-template-columns: 22px minmax(10em, max-content) auto auto auto minmax(0, 1fr);
   column-gap: 14px;
+  /* Zusätzlicher Abstand vor Liste, Termin und Frist: wächst mit der Breite der Übersicht (`.tasks-body` ist der
+     Container), damit die Spalten in einer breiten Übersicht mehr Platz einnehmen. Kreis und Titel bleiben beieinander. */
+  --task-col-space: clamp(0px, 3cqi - 14px, 26px);
 }
 .task-group,
 .task-rows {
@@ -796,10 +800,10 @@ svg.i {
 .task-meta {
   display: contents;
 }
-/* Kreis zum Abhaken; beim Überfahren erscheint der Haken. Segoe UI setzt die Schrift tief in die Zeile: Die Mitte der
-   Grossbuchstaben liegt 0,062 em unter der Mitte der Zeile, die der Kleinbuchstaben 0,164 em (unabhängig von der
-   Zeilenhöhe). Mittig zur Zeile wirkt der Kreis darum zu hoch; er rückt auf halbem Weg zwischen die beiden Mitten,
-   etwa auf die Höhe eines Minuszeichens. Der Punkt der Liste (.task-dot) ebenso. */
+/* Kreis zum Abhaken; beim Überfahren erscheint der Haken. Segoe UI Variable setzt die Schrift tief in die Zeile: Die
+   Grundlinie liegt rund 0,38 em unter der Mitte der Zeile (siehe .task-dot), die Mitte der Kleinbuchstaben also rund
+   0,13 em. Mittig zur Zeile wirkt der Kreis darum zu hoch; er rückt um 0,113 em, knapp über die Mitte der
+   Kleinbuchstaben. So wirkte er im Vergleich mehrerer Höhen neben Titeln mit und ohne Grossbuchstaben am ruhigsten. */
 .task-check {
   display: grid;
   place-items: center;
@@ -841,17 +845,25 @@ svg.i {
   gap: 7px;
   min-width: 0;
   max-width: 13em;
-  margin-left: 10px;
+  margin-left: calc(10px + var(--task-col-space));
   color: var(--text-muted);
 }
-/* Der Punkt in der Farbe der Liste steht immer vor einem Namen (Liste, Farbe). Mittig zur Zeile wirkte er zu hoch;
-   er rückt um dasselbe Mass wie der Kreis (siehe .task-check). */
+/* Nach Liste steht die Liste im Kopf; ihre leere Spalte nimmt keinen Platz. */
+.task-lists .task-list {
+  margin-left: 0;
+}
+/* Der Punkt in der Farbe der Liste steht immer vor einem Namen (Liste, Farbe). Er sitzt auf der Grundlinie des Textes
+   daneben. Die liegt bei Segoe UI Variable je nach Schriftgrösse und Zeilenhöhe 0,356 bis 0,402 em unter der Mitte der
+   Zeile (gemessen von 11 bis 14 px; Chromium rundet die Schriftmasse), der Punkt rückt deshalb um 0,38 em minus seinen
+   Radius und liegt überall höchstens 0,3 px neben ihr. Mittig zur Zeile wirkte er zu hoch; ein fester Versatz in em
+   passte nur zu einer Schriftgrösse, weil der Punkt in px gross ist (in der Kurzmeldung hing er unter die Grundlinie). */
 .task-dot {
+  --dot: 8px;
   flex: none;
-  width: 8px;
-  height: 8px;
+  width: var(--dot);
+  height: var(--dot);
   border-radius: 50%;
-  translate: 0 0.113em;
+  translate: 0 calc(0.38em - var(--dot) / 2);
 }
 .task-list-name {
   min-width: 0;
@@ -861,9 +873,26 @@ svg.i {
 }
 .task-termin,
 .task-frist {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: var(--task-col-space);
   color: var(--text-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+/* Glocke vor dem Termin, Fähnchen vor der Frist: gedämpft, bei einer Frist heute oder vorbei in deren Farbe. Wie der
+   Kreis (siehe .task-check) etwas tiefer, etwa auf die Mitte der Ziffern daneben. */
+.task-termin svg.i,
+.task-frist svg.i,
+.t-date svg.i {
+  width: 13px;
+  height: 13px;
+  color: var(--text-faint);
+  translate: 0 0.062em;
+}
+.task-frist[data-due] svg.i {
+  color: inherit;
 }
 /* Weitere offene Termine (Ticket 51): gedämpft hinter dem massgeblichen, auf derselben Grundlinie. */
 .task-more {
@@ -904,6 +933,7 @@ button.task-title {
   opacity: 1;
 }
 .task-done-day {
+  margin-left: var(--task-col-space);
   color: var(--text-faint);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -1029,8 +1059,7 @@ button.task-title {
   margin-top: 8px;
 }
 .list-head .task-dot {
-  width: 9px;
-  height: 9px;
+  --dot: 9px;
 }
 .list-name {
   min-width: 0;
@@ -1094,8 +1123,7 @@ button.task-title {
 }
 /* Der farbige Punkt als Symbol in den Menüs (Filter, Farbe einer Liste). */
 .mi-ic .task-dot {
-  width: 10px;
-  height: 10px;
+  --dot: 10px;
 }
 
 @container (max-width: 520px) {
@@ -1122,7 +1150,10 @@ button.task-title {
   .task-meta > :empty {
     display: none;
   }
-  .task-list {
+  .task-list,
+  .task-termin,
+  .task-frist,
+  .task-done-day {
     margin-left: 0;
   }
   /* Aufgeklappt in der schmalen Übersicht: Beschriftung über dem Feld. */
@@ -2356,6 +2387,19 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Termin mit Glocke und Frist mit Fähnchen wie in der Übersicht. */
+.t-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.t-date + .t-date {
+  margin-left: 12px;
+}
+.t-date svg.i {
+  width: 12px;
+  height: 12px;
 }
 .capture .t-action {
   margin-top: 7px;

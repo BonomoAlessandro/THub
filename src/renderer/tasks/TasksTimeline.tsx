@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react';
 import type { Task, TaskList } from '../../shared/tasks';
 import type { Timeline, TimelineEntry } from '../../shared/timeline';
-import { TasksIcon } from '../icons';
+import { BellIcon, FlagIcon, TasksIcon } from '../icons';
 import { timeView } from './overviewGroups';
 import { TaskDetails, type TaskEditing } from './TaskDetails';
 import {
@@ -10,7 +10,8 @@ import {
   listColorVar,
   TASKS_ALL_DONE,
   TASKS_EMPTY,
-  termineTooltip,
+  fristTooltip,
+  terminTooltip,
   type EmptyOverviewText,
 } from './tasksOverview';
 
@@ -68,6 +69,7 @@ export function TasksTimeline({
               key={entry.task.id}
               entry={entry}
               list={listOf(entry.task)}
+              now={now}
               onSetDone={onSetDone}
               {...rowState(entry.task, rows)}
             />
@@ -128,6 +130,8 @@ interface TaskRowProps {
   entry: TimelineEntry;
   /** Die Liste der Aufgabe; fehlt sie, bleibt das Feld leer. */
   list: TaskList | undefined;
+  /** Jetzt, für die Tooltips von Termin und Frist („heute um 08:00“). */
+  now: number;
   onSetDone(taskId: string, done: boolean): void;
   /** Aufgeklappt mit allen Angaben (Ticket 46). */
   expanded?: boolean;
@@ -140,21 +144,35 @@ interface TaskRowProps {
  * Eine Zeile der Zeitleiste: Kreis zum Abhaken, Titel, Liste als farbiger Punkt mit Name, Termin und Frist. Die Frist ist
  * rot, wenn sie vorbei ist, und orange, wenn sie heute endet. Leere Felder bleiben stehen, damit die Spalten passen.
  * Ein Klick auf die Zeile klappt sie auf (Ticket 46). Mit mehreren Terminen (Ticket 51) steht der massgebliche da,
- * dahinter gedämpft „+N“ für die übrigen offenen; der Tooltip nennt alle.
+ * dahinter gedämpft „+N“ für die übrigen offenen. Vor dem Termin steht eine Glocke, vor der Frist ein Fähnchen; die
+ * Tooltips sagen in Worten, was beide bedeuten, und nennen alle Termine.
  */
-export function TaskRow({ entry, list, onSetDone, expanded = false, onToggle, edit }: TaskRowProps) {
+export function TaskRow({ entry, list, now, onSetDone, expanded = false, onToggle, edit }: TaskRowProps) {
   const { task } = entry;
   const due = entry.overdue ? 'overdue' : entry.dueToday ? 'today' : undefined;
+  // Neben der Glocke braucht auch ein Termin heute ohne Uhrzeit einen Text; die Gruppe „Heute“ allein erklärt ihn nicht.
+  const terminText = entry.terminText ?? (entry.termineTexts.length > 0 ? 'heute' : null);
   return (
     <RowFrame task={task} done={false} expanded={expanded} onToggle={onToggle} edit={edit} onSetDone={onSetDone}>
       <ListCell list={list} />
-      <span className="task-termin" title={termineTooltip(entry.termineTexts)}>
-        {entry.terminText}
-        {entry.terminText !== null && entry.moreTermine > 0 && ' '}
-        {entry.moreTermine > 0 && <span className="task-more">+{entry.moreTermine}</span>}
+      <span className="task-termin" title={terminTooltip(task.termine, now)}>
+        {terminText !== null && (
+          <>
+            <BellIcon />
+            <span>
+              {terminText}
+              {entry.moreTermine > 0 && <span className="task-more"> +{entry.moreTermine}</span>}
+            </span>
+          </>
+        )}
       </span>
-      <span className="task-frist" data-due={due}>
-        {entry.fristText}
+      <span className="task-frist" data-due={due} title={fristTooltip(task.frist, entry.overdue, now)}>
+        {entry.fristText !== null && (
+          <>
+            <FlagIcon />
+            <span>{entry.fristText}</span>
+          </>
+        )}
       </span>
     </RowFrame>
   );

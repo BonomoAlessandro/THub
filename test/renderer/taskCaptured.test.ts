@@ -80,7 +80,7 @@ describe('Wortlaut', () => {
       heading: 'Aufgabe erfasst',
       list: 'THub',
       title: 'Installer testen',
-      dates: 'Do 03.12. 09:00 · bis Fr 04.12.',
+      dates: { termin: 'Do 03.12. 09:00', frist: 'bis Fr 04.12.' },
       undo: 'Rückgängig',
     });
   });
@@ -90,20 +90,30 @@ describe('Wortlaut', () => {
   });
 
   it('nur Termin oder nur Frist', () => {
-    expect(taskCapturedText(capture({ frist: null }), NOW).dates).toBe('Do 03.12. 09:00');
-    expect(taskCapturedText(capture({ termine: [] }), NOW).dates).toBe('bis Fr 04.12.');
+    expect(taskCapturedText(capture({ frist: null }), NOW).dates).toEqual({ termin: 'Do 03.12. 09:00', frist: null });
+    expect(taskCapturedText(capture({ termine: [] }), NOW).dates).toEqual({ termin: null, frist: 'bis Fr 04.12.' });
   });
 
   it('heute: nur die Uhrzeit, ein Termin ohne Uhrzeit „heute“, eine Frist ohne Uhrzeit „bis heute“', () => {
-    expect(taskCapturedText(capture({ termine: ['2026-12-01T14:00'], frist: '2026-12-01T17:00' }), NOW).dates).toBe(
-      '14:00 · bis 17:00',
-    );
-    expect(taskCapturedText(capture({ termine: ['2026-12-01'], frist: null }), NOW).dates).toBe('heute');
-    expect(taskCapturedText(capture({ termine: [], frist: '2026-12-01' }), NOW).dates).toBe('bis heute');
+    expect(taskCapturedText(capture({ termine: ['2026-12-01T14:00'], frist: '2026-12-01T17:00' }), NOW).dates).toEqual({
+      termin: '14:00',
+      frist: 'bis 17:00',
+    });
+    expect(taskCapturedText(capture({ termine: ['2026-12-01'], frist: null }), NOW).dates).toEqual({
+      termin: 'heute',
+      frist: null,
+    });
+    expect(taskCapturedText(capture({ termine: [], frist: '2026-12-01' }), NOW).dates).toEqual({
+      termin: null,
+      frist: 'bis heute',
+    });
   });
 
   it('in einem anderen Jahr mit Jahr', () => {
-    expect(taskCapturedText(capture({ termine: ['2027-01-05'], frist: null }), NOW).dates).toBe('Di 05.01.2027');
+    expect(taskCapturedText(capture({ termine: ['2027-01-05'], frist: null }), NOW).dates).toEqual({
+      termin: 'Di 05.01.2027',
+      frist: null,
+    });
   });
 
   it('mit neuer Liste: „neue Liste Post“', () => {
@@ -120,13 +130,23 @@ describe('Wortlaut', () => {
   it('mehrere Termine (Ticket 51): der massgebliche mit „+N“ wie in der Übersicht', () => {
     const termine = ['2026-12-09T09:00', '2026-12-07'];
 
-    expect(taskCapturedText(capture({ termine, frist: '2026-12-11' }), NOW).dates).toBe('Mo 07.12. +1 · bis Fr 11.12.');
-    expect(taskCapturedText(capture({ termine: [...termine, '2026-12-10'], frist: null }), NOW).dates).toBe('Mo 07.12. +2');
-    expect(taskCapturedText(capture({ termine: ['2026-12-01', '2026-12-03'], frist: null }), NOW).dates).toBe('heute +1');
+    expect(taskCapturedText(capture({ termine, frist: '2026-12-11' }), NOW).dates).toEqual({
+      termin: 'Mo 07.12. +1',
+      frist: 'bis Fr 11.12.',
+    });
+    expect(taskCapturedText(capture({ termine: [...termine, '2026-12-10'], frist: null }), NOW).dates).toEqual({
+      termin: 'Mo 07.12. +2',
+      frist: null,
+    });
+    expect(taskCapturedText(capture({ termine: ['2026-12-01', '2026-12-03'], frist: null }), NOW).dates).toEqual({
+      termin: 'heute +1',
+      frist: null,
+    });
     // Früh nach dem Zeitpunkt: Ohne Uhrzeit zählt `reminderTime`.
-    expect(taskCapturedText(capture({ termine: ['2026-12-07', '2026-12-07T08:00'], frist: null }), NOW, '09:00').dates).toBe(
-      'Mo 07.12. 08:00 +1',
-    );
+    expect(taskCapturedText(capture({ termine: ['2026-12-07', '2026-12-07T08:00'], frist: null }), NOW, '09:00').dates).toEqual({
+      termin: 'Mo 07.12. 08:00 +1',
+      frist: null,
+    });
   });
 });
 
@@ -259,19 +279,21 @@ describe('Markup', () => {
     const html = cardHtml();
 
     expect(html).toMatch(/^<div class="capture" role="button" title="Aufgabe in der Übersicht zeigen" data-task-id="t1"/);
-    expect(text(html)).toBe('Aufgabe erfasst · THub Installer testen Do 03.12. 09:00 · bis Fr 04.12. Rückgängig');
+    expect(text(html)).toBe('Aufgabe erfasst · THub Installer testen Do 03.12. 09:00 bis Fr 04.12. Rückgängig');
     expect(html).toContain('<span class="task-dot" style="background:var(--list-blue)"></span>');
-    expect(html).toContain('<div class="t-dates">Do 03.12. 09:00 · bis Fr 04.12.</div>');
+    // Glocke vor dem Termin, Fähnchen vor der Frist.
+    expect(html).toMatch(/<div class="t-dates"><span class="t-date"><svg[^>]*>.*?<\/svg>Do 03\.12\. 09:00<\/span>/);
+    expect(html).toMatch(/<span class="t-date"><svg[^>]*>.*?<\/svg>bis Fr 04\.12\.<\/span><\/div>/);
     expect(html).toMatch(/<button type="button" class="t-action" tabindex="-1">Rückgängig<\/button>/);
     expect(html).toMatch(/<button type="button" class="t-close" aria-label="Kurzmeldung schliessen" tabindex="-1">/);
     expect(html).toContain('class="t-progress"');
     expect(html).toContain('--d:5000ms');
   });
 
-  it('mehrere Termine (Ticket 51): „Mo 07.12. +1 · bis Fr 11.12.“', () => {
+  it('mehrere Termine (Ticket 51): „Mo 07.12. +1“ und „bis Fr 11.12.“', () => {
     const html = cardHtml(capture({ termine: ['2026-12-07', '2026-12-09T09:00'], frist: '2026-12-11' }));
 
-    expect(html).toContain('<div class="t-dates">Mo 07.12. +1 · bis Fr 11.12.</div>');
+    expect(text(html)).toContain('Mo 07.12. +1 bis Fr 11.12.');
   });
 
   it('ohne Termin und Frist entfällt die Zeile', () => {

@@ -247,6 +247,7 @@ describe('aufgeklappte Aufgabe', () => {
       createElement(TaskRow, {
         entry,
         list: LISTS.find((l) => l.id === entry.task.listId),
+        now: NOW,
         onSetDone: vi.fn(),
         expanded: true,
         onToggle: vi.fn(),
@@ -300,6 +301,7 @@ describe('aufgeklappte Aufgabe', () => {
       createElement(TaskRow, {
         entry: { ...t2, task },
         list: LISTS[0],
+        now: NOW,
         onSetDone: vi.fn(),
         expanded: true,
         onToggle: vi.fn(),
@@ -357,7 +359,7 @@ describe('aufgeklappte Aufgabe', () => {
 
   it('zugeklappt ist der Titel der Knopf zum Aufklappen, ohne Angaben darunter', () => {
     const html = renderToStaticMarkup(
-      createElement(TaskRow, { entry: t2, list: LISTS[0], onSetDone: vi.fn(), expanded: false, onToggle: vi.fn(), edit }),
+      createElement(TaskRow, { entry: t2, list: LISTS[0], now: NOW, onSetDone: vi.fn(), expanded: false, onToggle: vi.fn(), edit }),
     );
 
     expect(html).toMatch(/^<li class="task-row" data-task-id="t2">/);
