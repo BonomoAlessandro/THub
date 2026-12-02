@@ -63,16 +63,32 @@ interface ReminderTimeFieldProps {
   onCommit(value: string): void;
 }
 
-/** Feld für Stunden und Minuten mit eigenem Entwurf: Was der Kern meldet, erscheint, solange man nicht darin tippt. */
+/**
+ * Feld für Stunden und Minuten mit eigenem Entwurf: Was der Kern meldet, erscheint, solange man nicht darin tippt. „Fertig“
+ * und ein Klick neben den Dialog übernehmen die Eingabe, Escape nimmt sie zurück.
+ */
 function ReminderTimeField({ value, onCommit }: ReminderTimeFieldProps) {
   const [draft, setDraft] = useState(value);
   const ref = useRef<HTMLInputElement>(null);
+  /** Escape im Feld: Der Dialog schliesst, und das Feld verliert dabei den Fokus, ohne dass die Eingabe gilt. */
+  const discard = useRef(false);
   useEffect(() => {
     if (document.activeElement !== ref.current) setDraft(value);
   }, [value]);
+  // Escape schliesst den Dialog, bevor das Feld die Taste sieht (der Dialog hört in der Capture-Phase am Fenster), und
+  // beim Schliessen verliert das Feld den Fokus. Dieser Zuhörer kommt vor dem des Dialogs, weil React die Effekte des
+  // Inhalts vor denen des Dialogs ausführt.
+  useEffect(() => {
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape' && document.activeElement === ref.current) discard.current = true;
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
 
   const commit = () => {
-    const next = acceptedReminderTime(draft, value);
+    const next = discard.current ? null : acceptedReminderTime(draft, value);
+    discard.current = false;
     if (next !== null) onCommit(next);
     else setDraft(value);
   };

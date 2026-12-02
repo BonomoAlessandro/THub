@@ -1575,6 +1575,13 @@ kbd {
   flex: 0 1 auto;
   max-width: none;
 }
+/* Ist das Fenster zu niedrig für alle Einstellungen (seit Ticket 48 mit dem Abschnitt „Aufgaben“), scrollt ihr Inhalt;
+   Titel und „Fertig“ bleiben sichtbar. Die Übersicht der Tastenkürzel scrollt in ihrer eigenen Liste. */
+.dlg-body:has(> .set-section) {
+  max-height: calc(89vh - 130px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
 /* Uhrzeit „Erinnern ohne Uhrzeit um“ (Ticket 48), so hoch und umrandet wie die Auswahl der Standard-Shell. */
 .set-time {
   width: 6.5em;

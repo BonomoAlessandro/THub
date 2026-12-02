@@ -361,6 +361,18 @@ Mit dem Installer, denn im Entwicklungsstart zeigt Windows die Benachrichtigunge
 - [ ] „Nicht stören“ in Windows an: Der Hinweis in THub erscheint trotzdem. (T47)
 - [ ] Aussehen hell und dunkel, auch neben einem Hinweis von Claude; der Hinweis weicht der Eingabe aus wie die übrigen. (T47)
 
+## Einstellungen für Aufgaben und Start mit Windows (Ticket 48)
+
+Mit dem Installer, denn im Entwicklungsstart setzt „Mit Windows starten“ keinen Eintrag. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#mit-windows-starten).
+
+- [ ] „Erinnern ohne Uhrzeit um“ auf eine Zeit in zwei Minuten stellen (Feld verlassen oder Enter): Eine Aufgabe mit Termin heute ohne Uhrzeit erinnert dann. (T48)
+- [ ] Das Feld in den Einstellungen hell und dunkel: lesbar, 24-Stunden-Format, unvollständige Eingabe springt beim Verlassen auf die bisherige Zeit zurück. (T48)
+- [ ] „Mit Windows starten“ einschalten, abmelden und wieder anmelden: THub startet mit sichtbarem Fenster, und eine verpasste Erinnerung erscheint. (T48)
+- [ ] Im Task-Manager unter „Autostart-Apps“ steht THub; ausschalten in THub entfernt den Eintrag. (T48)
+- [ ] Ein Update (neuer Installer über die installierte THub): Der Autostart bleibt. (T48)
+- [ ] THub im Task-Manager unter „Autostart-Apps“ deaktivieren, THub neu starten: Der Eintrag bleibt deaktiviert, der Schalter in THub bleibt an. (T48)
+- [ ] Nach einer Deinstallation steht THub nicht mehr im Autostart, auch nicht deaktiviert. (T48)
+
 ## Gruppen-Tab zeigt den gewählten Tab (Ticket 40)
 
 Eine Gruppe aus zwei Claude-Tabs legst du an wie bei Ticket 36. Wie Symbol und Punkt am Pfeil sich verhalten, steht im [Handbuch](handbuch.md#gruppen).

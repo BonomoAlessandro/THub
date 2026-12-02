@@ -639,6 +639,7 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
   - offene Punkte aus Claudes Antworten an/aus
   - Rechner wach halten an/aus und die gewählte Stufe (nur Rechner / Rechner und Bildschirm); fehlen die Angaben, gilt aus und „nur Rechner“, ohne neue Schema-Version (Ticket 28)
   - Verbrauchsbalken an/aus; fehlt die Angabe, ist er an, ohne neue Schema-Version (Ticket 38)
+  - für die Aufgaben die Uhrzeit für Termine ohne Uhrzeit (Ticket 42) und „Mit Windows starten“ an/aus; fehlt die Angabe, gilt 09:00 bzw. aus, ohne neue Schema-Version (Ticket 48, Spezifikation [Aufgaben](aufgaben.md#oberfläche))
 - **Tabs (geordnet):**
   - Kennung, Name, ob der Name von Hand vergeben wurde
   - Shell-Kennung, Startordner, zuletzt aktiver Ordner
@@ -869,7 +870,7 @@ Umsetzung: Ticket 28.
 - **Eingeschaltet bleiben:**
   - An/aus und die Stufe sind Einstellungen (`keepAwake`, Standard aus; `keepAwakeMode` mit `system` oder `display`, Standard `system`) und stehen im gespeicherten Zustand.
   - Beenden von THub, Windows-Abmeldung und Absturz ändern sie nicht. Beim nächsten Start stellt der Kern die Anforderung von selbst wieder, sobald er den Zustand geladen hat.
-  - Ein Neustart des Rechners startet THub nicht (kein Autostart); das Wachhalten beginnt mit dem nächsten Start von THub.
+  - Ein Neustart des Rechners startet THub nicht, solange „Mit Windows starten“ aus ist (Ticket 48, Spezifikation [Aufgaben](aufgaben.md#überblick)); das Wachhalten beginnt dann mit dem nächsten Start von THub.
   - Eine zweite Instanz stellt keine Anforderung.
 - **Kern:**
   - Er besitzt beide Einstellungen und meldet über den Port **Wachhalten** die wirksame Stufe (aus, nur Rechner, Rechner und Bildschirm): einmal beim Start mit dem geladenen Zustand, danach bei jeder Änderung, die die wirksame Stufe ändert.
@@ -1022,7 +1023,8 @@ Umsetzung: Ticket 30.
 - Abgleich von Tabs zwischen Rechnern.
 - Ein globaler Hook in `~/.claude/settings.json`.
 - Weitere Einstellungen wie Terminal-Schriftart. Eine Akzentfarbe gibt es bewusst nicht.
-- Auto-Update, Autostart und Code-Signing.
+- Auto-Update und Code-Signing.
+- Ein Autostart, den THub von sich aus einrichtet. Seit Ticket 48 gibt es nur die Option „Mit Windows starten“ für die Erinnerungen an Aufgaben, standardmässig aus (Spezifikation [Aufgaben](aufgaben.md#überblick)).
 - Beim Wachhalten: simulierte Eingaben (etwa Tastendrücke gegen Sperre oder „Abwesend“-Status), eine Zeitbegrenzung („für 2 Stunden“) und ein automatisches Wachhalten nur, solange Claude arbeitet oder Prozesse laufen.
 - Beim App-Symbol: ein Symbol in der Titelleiste von THub und Status-Overlays am Taskleisten-Symbol.
 - Automatisierte Tests der Oberfläche.
