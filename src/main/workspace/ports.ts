@@ -276,6 +276,33 @@ export interface AppWindow {
   bringToFront(): void;
 }
 
+// ---------- Autostart ----------
+
+/** Der Eintrag „Mit Windows starten“ (Ticket 48), wie ihn der Port unter `Run` des Benutzers gefunden hat. */
+export interface LoginItem {
+  /** Ob er genau diese THub ohne Argumente startet; nach einer Neuinstallation an einem anderen Ort nicht. */
+  current: boolean;
+  /** Ob er im Task-Manager unter „Autostart“ aktiviert ist. */
+  enabled: boolean;
+}
+
+/**
+ * Was der Port an den Eintrag schreibt: ihn auf diese THub setzen, aktiviert oder (wie im Task-Manager) deaktiviert, oder
+ * ihn entfernen.
+ */
+export type LoginItemOrder = { openAtLogin: true; enabled: boolean } | { openAtLogin: false };
+
+/**
+ * „Mit Windows starten“ (Ticket 48). Im Betrieb die Anmelde-Einstellungen von Electron mit dem festen Namen „THub“; im
+ * Testmodus und im Entwicklungsstart tut der Port nichts am System und schreibt nur eine Zeile in die Ausgabe.
+ */
+export interface Autostart {
+  /** Liest den Eintrag „THub“; `null`, wenn es keinen gibt (im Testmodus und im Entwicklungsstart immer). */
+  read(): LoginItem | null;
+  /** Schreibt den Eintrag. */
+  write(order: LoginItemOrder): void;
+}
+
 /** Alle Ports zusammen, wie sie der Kern beim Erzeugen bekommt. */
 export interface WorkspacePorts {
   terminal: TerminalBackend;
@@ -290,4 +317,6 @@ export interface WorkspacePorts {
   notifications: Notifications;
   /** Fenster nach vorne (Ticket 47). */
   window: AppWindow;
+  /** „Mit Windows starten“ (Ticket 48). */
+  autostart: Autostart;
 }

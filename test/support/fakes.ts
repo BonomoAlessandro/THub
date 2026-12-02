@@ -2,6 +2,7 @@
 
 import type {
   AppWindow,
+  Autostart,
   CancelTimer,
   Clock,
   CloseNotification,
@@ -9,6 +10,8 @@ import type {
   HostSystem,
   KeepAwake,
   KeepAwakeLevel,
+  LoginItem,
+  LoginItemOrder,
   NotificationContent,
   Notifications,
   ProcessInfo,
@@ -475,5 +478,33 @@ export class FakeKeepAwake implements KeepAwake {
     this.levels.push(level);
     const err = this.fail?.(level);
     return err ? Promise.reject(err) : Promise.resolve();
+  }
+}
+
+// ---------- Autostart ----------
+
+/**
+ * Der Eintrag „Mit Windows starten“ wie in der Registry (Ticket 48): Er überdauert Neustarts von THub. Der Test setzt ihn
+ * so, wie Windows ihn hat (etwa im Task-Manager deaktiviert oder nach einer Neuinstallation mit anderem Pfad); der Port
+ * zeichnet jedes Schreiben auf und führt den Eintrag danach wie Electron.
+ */
+export class FakeAutostart implements Autostart {
+  readonly writes: LoginItemOrder[] = [];
+  /** Lesen scheitert mit diesem Fehler. */
+  readError: Error | null = null;
+  /** Schreiben scheitert mit diesem Fehler (aufgezeichnet wird es trotzdem). */
+  writeError: Error | null = null;
+
+  constructor(public entry: LoginItem | null = null) {}
+
+  read(): LoginItem | null {
+    if (this.readError) throw this.readError;
+    return this.entry ? { ...this.entry } : null;
+  }
+
+  write(order: LoginItemOrder): void {
+    this.writes.push(order);
+    if (this.writeError) throw this.writeError;
+    this.entry = order.openAtLogin ? { current: true, enabled: order.enabled } : null;
   }
 }

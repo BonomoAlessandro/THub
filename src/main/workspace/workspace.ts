@@ -27,6 +27,7 @@ import type {
   WorkspaceEvent,
   WorkspaceSnapshot,
 } from '../../shared/types';
+import { AutostartSync } from './autostart';
 import {
   linkAfterHook,
   linkAfterLaunch,
@@ -63,6 +64,7 @@ import {
   normalizeWindow,
   readPersistedState,
   TASKS_TAB_NAME,
+  usableSettingsPatch,
   type ClosedTab,
   type PersistedClaudeLink,
   type PersistedGroup,
@@ -591,6 +593,8 @@ class WorkspaceCore implements Workspace {
   private readonly tasks: TaskCore;
   /** Seine Erinnerungen (Ticket 47): Uhr, Hinweise und Windows-Benachrichtigungen. */
   private readonly reminders: TaskReminders;
+  /** „Mit Windows starten“ (Ticket 48): hält den Eintrag bei der Einstellung. */
+  private readonly autostart: AutostartSync;
 
   constructor(
     private readonly ports: WorkspacePorts,
@@ -624,6 +628,9 @@ class WorkspaceCore implements Workspace {
     this.state = loaded.state;
     // Ein eingeschaltetes Wachhalten läuft nach einem Neustart von selbst wieder, mit derselben Stufe.
     this.reportKeepAwake();
+    // „Mit Windows starten“: Die Einstellung gilt; geschrieben wird nur, wenn der Eintrag abweicht (Ticket 48).
+    this.autostart = new AutostartSync(ports.autostart);
+    this.autostart.start(this.state.settings.openAtLogin);
     let restoredChanged = false;
     for (const tab of this.state.tabs) {
       restoredChanged = this.restoreTab(tab, tab.id === this.state.activeTabId) || restoredChanged;
@@ -1819,9 +1826,11 @@ class WorkspaceCore implements Workspace {
 
   updateSettings(patch: Partial<Settings>): void {
     if (this.stopping) return;
-    const next = normalizeSettings({ ...this.state.settings, ...patch });
+    // Eine ungültige Uhrzeit oder ein unbrauchbares „Mit Windows starten“ ändert nichts (Ticket 48).
+    const next = normalizeSettings({ ...this.state.settings, ...usableSettingsPatch(patch) });
     if (JSON.stringify(next) === JSON.stringify(this.state.settings)) return;
     const reminderTimeChanged = next.reminderTime !== this.state.settings.reminderTime;
+    const openAtLoginChanged = next.openAtLogin !== this.state.settings.openAtLogin;
     this.state.settings = next;
     // Offene Punkte ausgeschaltet: Auch die gespeicherten verschwinden; wieder eingeschaltet kommen nur neue.
     if (!next.openPoints) for (const tab of this.state.tabs) delete tab.openPoints;
@@ -1837,6 +1846,7 @@ class WorkspaceCore implements Workspace {
       this.reminders.reminderTimeChanged();
       this.emitTasks();
     }
+    if (openAtLoginChanged) this.autostart.changed(next.openAtLogin);
   }
 
   /**
