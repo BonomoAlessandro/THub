@@ -2,6 +2,12 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## Unveröffentlicht
+
+**Geändert**
+
+- Übersicht der Aufgaben: Der Kreis zum Abhaken und der farbige Punkt der Liste stehen jetzt optisch mittig zum Text daneben; vorher wirkten sie zu hoch. Der Punkt sitzt auch im Listenkopf, im Filter, in den Menüs und in den Hinweisen tiefer.
+
 ## 0.6.0 – 2026-12-02
 
 **Neu**

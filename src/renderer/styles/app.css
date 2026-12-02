@@ -796,7 +796,10 @@ svg.i {
 .task-meta {
   display: contents;
 }
-/* Kreis zum Abhaken; beim Überfahren erscheint der Haken. */
+/* Kreis zum Abhaken; beim Überfahren erscheint der Haken. Segoe UI setzt die Schrift tief in die Zeile: Die Mitte der
+   Grossbuchstaben liegt 0,062 em unter der Mitte der Zeile, die der Kleinbuchstaben 0,164 em (unabhängig von der
+   Zeilenhöhe). Mittig zur Zeile wirkt der Kreis darum zu hoch; er rückt auf halbem Weg zwischen die beiden Mitten,
+   etwa auf die Höhe eines Minuszeichens. Der Punkt der Liste (.task-dot) ebenso. */
 .task-check {
   display: grid;
   place-items: center;
@@ -805,6 +808,7 @@ svg.i {
   border-radius: 50%;
   color: var(--text-faint);
   transition: color var(--dur-fast);
+  translate: 0 0.113em;
 }
 .task-check svg {
   width: 18px;
@@ -840,11 +844,14 @@ svg.i {
   margin-left: 10px;
   color: var(--text-muted);
 }
+/* Der Punkt in der Farbe der Liste steht immer vor einem Namen (Liste, Farbe). Mittig zur Zeile wirkte er zu hoch;
+   er rückt um dasselbe Mass wie der Kreis (siehe .task-check). */
 .task-dot {
   flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  translate: 0 0.113em;
 }
 .task-list-name {
   min-width: 0;
