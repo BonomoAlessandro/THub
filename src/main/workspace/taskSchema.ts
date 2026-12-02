@@ -1,9 +1,23 @@
 // Die Aufgaben-Datei `aufgaben.json` (Ticket 42, Spezifikation „Aufgaben“, „Datenmodell und Aufgaben-Datei“), getrennt
 // von state.json, mit eigener Schema-Version ab 1. Gelesen wird tolerant: Unbrauchbare Felder fallen auf Standardwerte
 // zurück, unbrauchbare Einträge fallen weg, unbekannte Felder werden übergangen. Lädt nie Electron.
+//
+// Version 2 (Ticket 51): Eine Aufgabe hat beliebig viele Termine (`termine`) statt höchstens eines (`termin`), und
+// `acknowledged.termine` nennt die Termine, deren Erinnerung quittiert ist. Eine Datei der Version 1 wird beim Lesen
+// übernommen; geschrieben wird immer Version 2.
 
 import { isTaskDate } from '../../shared/taskDates';
-import { LIST_COLORS, type ListColor, type Task, type TaskAcknowledged, type TaskList } from '../../shared/tasks';
+import {
+  LIST_COLORS,
+  normalizeTermine,
+  type ListColor,
+  type Task,
+  type TaskAcknowledged,
+  type TaskList,
+} from '../../shared/tasks';
+
+/** Die Schema-Version, die THub schreibt. */
+export const TASK_FILE_VERSION = 2;
 
 /**
  * Die höchste je vergebene Nummer der Kennungen von Aufgaben („t5“ → 5) und Listen (Ticket 46). Kennungen gelöschter
@@ -17,7 +31,7 @@ export interface TaskFileIds {
 
 /** Inhalt von `aufgaben.json`. */
 export interface TaskFile {
-  version: 1;
+  version: typeof TASK_FILE_VERSION;
   /**
    * Seit Ticket 46, ohne neue Schema-Version: Fehlt der Zähler (Datei einer älteren THub) oder ist er kleiner als der
    * Bestand, ergibt er sich aus den höchsten Nummern im Bestand.
@@ -28,19 +42,20 @@ export interface TaskFile {
 }
 
 export function emptyTaskFile(): TaskFile {
-  return { version: 1, lastIds: { task: 0, list: 0 }, lists: [], tasks: [] };
+  return { version: TASK_FILE_VERSION, lastIds: { task: 0, list: 0 }, lists: [], tasks: [] };
 }
 
 /**
- * Macht aus dem rohen Inhalt der Aufgaben-Datei einen gültigen Stand. Eine Aufgabe, deren Liste fehlt, bleibt mit ihrer
- * Listen-Kennung erhalten; der Aufgaben-Kern ordnet sie „Allgemein“ zu.
+ * Macht aus dem rohen Inhalt der Aufgaben-Datei einen gültigen Stand der Version 2, auch aus einer Datei der Version 1.
+ * Eine Aufgabe, deren Liste fehlt, bleibt mit ihrer Listen-Kennung erhalten; der Aufgaben-Kern ordnet sie „Allgemein“
+ * zu.
  */
 export function readTaskFile(raw: unknown): TaskFile {
   if (!isRecord(raw)) return emptyTaskFile();
   const { lists, tasks } = readEntries(raw);
   const stored = isRecord(raw.lastIds) ? raw.lastIds : {};
   return {
-    version: 1,
+    version: TASK_FILE_VERSION,
     lastIds: {
       task: Math.max(storedNumber(stored.task), highestIdNumber('t', tasks)),
       list: Math.max(storedNumber(stored.list), highestIdNumber('l', lists)),
@@ -101,23 +116,38 @@ function readList(raw: unknown): TaskList | null {
 
 function readTask(raw: unknown): Task | null {
   if (!isRecord(raw) || !isNonEmptyString(raw.id) || !isNonEmptyString(raw.title)) return null;
+  const termine = readTermine(raw.termine, raw.termin);
   return {
     id: raw.id,
     listId: typeof raw.listId === 'string' ? raw.listId : '',
     title: raw.title.trim(),
     note: typeof raw.note === 'string' ? raw.note : '',
-    termin: isTaskDate(raw.termin) ? raw.termin : null,
+    termine,
     frist: isTaskDate(raw.frist) ? raw.frist : null,
     createdAt: finiteOr(raw.createdAt, 0),
     doneAt: typeof raw.doneAt === 'number' && Number.isFinite(raw.doneAt) ? raw.doneAt : null,
-    acknowledged: readAcknowledged(raw.acknowledged),
+    acknowledged: readAcknowledged(raw.acknowledged, termine),
   };
 }
 
-function readAcknowledged(raw: unknown): TaskAcknowledged {
+/**
+ * Die Termine einer Aufgabe: aus `termine` (Version 2), ungültige Einträge fallen weg, Doppelte werden zusammengefasst
+ * und die Reihenfolge sortiert. Fehlt die Liste, kommt der eine Termin einer Datei der Version 1 (`termin`) hinein.
+ */
+function readTermine(list: unknown, single: unknown): string[] {
+  if (Array.isArray(list)) return normalizeTermine(list.filter(isTaskDate));
+  return isTaskDate(single) ? [single] : [];
+}
+
+/**
+ * Was quittiert ist. Bei den Terminen nur Werte, die die Aufgabe hat; aus Version 1 der quittierte Termin
+ * (`acknowledged.termin`), wenn er noch der Termin ist.
+ */
+function readAcknowledged(raw: unknown, termine: readonly string[]): TaskAcknowledged {
   const a = isRecord(raw) ? raw : {};
+  const acked = readTermine(a.termine, a.termin);
   return {
-    termin: isTaskDate(a.termin) ? a.termin : null,
+    termine: acked.filter((value) => termine.includes(value)),
     frist: isTaskDate(a.frist) ? a.frist : null,
   };
 }

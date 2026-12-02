@@ -27,17 +27,20 @@ const LISTS: TaskList[] = [
 
 let created = 0;
 
-function task(id: string, title: string, values: Partial<Pick<Task, 'listId' | 'termin' | 'frist' | 'doneAt'>> = {}): Task {
+/** Werte im Test; `termin` ist kurz für einen einzigen Termin, `acked` für quittierte Termine (Ticket 51). */
+type Values = Partial<Pick<Task, 'listId' | 'termine' | 'frist' | 'doneAt'>> & { termin?: string; acked?: string[] };
+
+function task(id: string, title: string, values: Values = {}): Task {
   return {
     id,
     listId: values.listId ?? 'l1',
     title,
     note: '',
-    termin: values.termin ?? null,
+    termine: values.termine ?? (values.termin ? [values.termin] : []),
     frist: values.frist ?? null,
     createdAt: ++created,
     doneAt: values.doneAt ?? null,
-    acknowledged: { termin: null, frist: null },
+    acknowledged: { termine: values.acked ?? [], frist: null },
   };
 }
 
@@ -177,6 +180,45 @@ describe('Zeile der Zeitleiste', () => {
     const html = rowHtml(entryOf(tl, 't3'));
 
     expect(html).toContain('<span class="task-termin">Mo 30.11.</span>');
+  });
+
+  it('mehrere Termine (Ticket 51): der massgebliche, dahinter gedämpft „+N“; der Tooltip nennt alle', () => {
+    const termine = ['2026-12-07', '2026-12-09T09:00', '2026-12-10'];
+    const tl = timeline([task('t6', 'Bericht abgeben', { listId: 'l3', termine, frist: '2026-12-11' })], '09:00', NOW);
+    const html = rowHtml(entryOf(tl, 't6'));
+
+    expect(html).toContain(
+      '<span class="task-termin" title="Termine: Mo 07.12., Mi 09.12. 09:00, Do 10.12.">Mo 07.12. <span class="task-more">+2</span></span>',
+    );
+    expect(text(html)).toBe('Bericht abgeben THub Mo 07.12. +2 bis Fr 11.12.');
+  });
+
+  it('ein quittierter Termin zählt nicht in „+N“, steht aber im Tooltip; ein einziger Termin hat keinen Tooltip', () => {
+    const termine = ['2026-11-30', '2026-12-03'];
+    const acked = timeline([task('t6', 'Bericht abgeben', { termine, acked: ['2026-11-30'] })], '09:00', NOW);
+    const single = timeline([task('t7', 'Review lesen', { termin: '2026-12-03' })], '09:00', NOW);
+
+    expect(rowHtml(entryOf(acked, 't6'))).toContain(
+      '<span class="task-termin" title="Termine: Mo 30.11., Do 03.12.">Do 03.12.</span>',
+    );
+    expect(rowHtml(entryOf(single, 't7'))).toContain('<span class="task-termin">Do 03.12.</span>');
+  });
+
+  it('der massgebliche Termin heute ohne Uhrzeit: nur „+N“', () => {
+    const tl = timeline([task('t6', 'Bericht abgeben', { termine: ['2026-12-01', '2026-12-03'] })], '09:00', NOW);
+
+    expect(rowHtml(entryOf(tl, 't6'))).toContain(
+      '<span class="task-termin" title="Termine: heute, Do 03.12."><span class="task-more">+1</span></span>',
+    );
+  });
+
+  it('„+N“ und die neuen Zeilen der Termine rücken wie Kreis und Punkt nicht aus der Zeile (CSS)', () => {
+    const css = readFileSync(new URL('../../src/renderer/styles/app.css', import.meta.url), 'utf8');
+    const more = css.match(/\n\.task-more\s*\{([^}]*)\}/)?.[1] ?? '';
+
+    // „+N“ steht als Text auf der Grundlinie des Termins, ohne eigenen Versatz.
+    expect(more).toMatch(/color:\s*var\(--text-faint\)/);
+    expect(more).not.toMatch(/translate|vertical-align/);
   });
 });
 

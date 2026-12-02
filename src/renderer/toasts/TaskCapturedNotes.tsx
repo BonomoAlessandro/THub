@@ -118,6 +118,8 @@ interface TaskCapturedNotesProps {
   lists: TaskList[];
   /** Zeit für die Texte von Termin und Frist. */
   now: number;
+  /** Uhrzeit für Termine ohne Uhrzeit: Sie bestimmt mit, welcher Termin massgeblich ist (Ticket 51). */
+  reminderTime?: string;
 }
 
 /**
@@ -125,7 +127,7 @@ interface TaskCapturedNotesProps {
  * darunter „+2 weitere Aufgaben erfasst“. Sie nehmen dem Terminal nie den Fokus, auch nicht mit ihren Knöpfen. Eine
  * Aufgabe, die es nicht mehr gibt (gelöscht, mit ihrer Liste weg), nimmt ihre Kurzmeldung mit.
  */
-export function TaskCapturedNotes({ captured, tasks, lists, now }: TaskCapturedNotesProps) {
+export function TaskCapturedNotes({ captured, tasks, lists, now, reminderTime }: TaskCapturedNotesProps) {
   const { removeWhere } = captured;
   const gone = useMemo(() => {
     const ids = new Set(tasks.map((t) => t.id));
@@ -153,6 +155,7 @@ export function TaskCapturedNotes({ captured, tasks, lists, now }: TaskCapturedN
             countdown={{ totalMs: TASK_CAPTURED_MS, remainingMs: note.remainingMs, running: note.since !== null }}
             leaving={note.leaving}
             now={now}
+            reminderTime={reminderTime}
             onShow={() => {
               api.send({ type: 'showTask', taskId });
               captured.remove(taskId);
@@ -189,6 +192,8 @@ interface TaskCapturedCardProps {
   countdown: ToastCountdown;
   leaving: boolean;
   now: number;
+  /** Uhrzeit für Termine ohne Uhrzeit; ohne Angabe 09:00. */
+  reminderTime?: string;
   /** Klick auf die Karte: die Aufgabe in der Übersicht zeigen. */
   onShow(): void;
   /** „Rückgängig“: die Aufgabe löschen. */
@@ -204,8 +209,18 @@ interface TaskCapturedCardProps {
  * und Frist wie in der Zeitleiste, „Rückgängig“ und × (beim Überfahren), unten die Linie des Countdowns wie bei
  * „fertig“. Ein Klick auf die Karte zeigt die Aufgabe in der Übersicht.
  */
-export function TaskCapturedCard({ capture, countdown, leaving, now, onShow, onUndo, onDismiss, onLeft }: TaskCapturedCardProps) {
-  const text = taskCapturedText(capture, now);
+export function TaskCapturedCard({
+  capture,
+  countdown,
+  leaving,
+  now,
+  reminderTime,
+  onShow,
+  onUndo,
+  onDismiss,
+  onLeft,
+}: TaskCapturedCardProps) {
+  const text = taskCapturedText(capture, now, reminderTime);
   return (
     <div
       className={leaving ? 'capture out' : 'capture'}

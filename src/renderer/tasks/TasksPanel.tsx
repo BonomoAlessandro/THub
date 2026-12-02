@@ -23,13 +23,15 @@ interface TasksPanelProps {
  * weil die Übersicht beim Tab-Wechsel verschwindet.
  */
 export function TasksPanel({ layout, claudeCollapsed, onToggleClaude }: TasksPanelProps) {
-  const { view, timeline, now, lists, tasks, generalListId, actions, overview } = layout;
+  const { view, timeline, now, reminderTime, lists, tasks, generalListId, actions, overview } = layout;
   const label = claudeCollapsed ? 'Claude aufklappen' : 'Claude einklappen';
   const bodyRef = useRef<HTMLDivElement>(null);
   const filter = activeFilter(view.filter, lists);
   const sorted = useMemo(() => sortedLists(lists, generalListId), [lists, generalListId]);
   const edit: TaskEditing = {
     lists: sorted,
+    now,
+    reminderTime,
     onUpdate: actions.update,
     onDelete: (taskId) => {
       overview.collapse();

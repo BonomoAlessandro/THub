@@ -7,9 +7,12 @@
 // bestehenden ähnelt, lehnt das Werkzeug ab, bis Claude nachgefragt hat (`neueListe`).
 // Ticket 50: Eine neu erfasste Aufgabe gibt der Aufruf zusätzlich zurück; der Workspace-Kern meldet sie der Oberfläche
 // für die Kurzmeldung „Aufgabe erfasst“.
+// Ticket 51: Eine Aufgabe hat beliebig viele Termine (`termine`, höchstens `MAX_TERMINE` beim Erfassen und Ändern);
+// `aufgabe_aendern` nimmt die ganze neue Liste. Das alte Feld `termin` steht nicht mehr im Schema, wird aber weiter
+// angenommen, für Sessions, die noch die alte Beschreibung kennen.
 
 import { addDays, formatMoment, formatTaskDate, parseTaskDate, taskDateDay } from '../../shared/taskDates';
-import { isOpen, type Task, type TaskList } from '../../shared/tasks';
+import { isOpen, MAX_TERMINE, normalizeTermine, tooManyTermine, type Task, type TaskList } from '../../shared/tasks';
 import { timeline } from '../../shared/timeline';
 import { findListByFolder, findListByName, similarLists, type ListTarget } from './taskLists';
 import type { PlacedTask, TaskChange, TaskCore } from './tasks';
@@ -67,7 +70,7 @@ export const TASK_TOOLS: ToolDefinition[] = [
     name: 'aufgabe_erfassen',
     title: 'Aufgabe erfassen',
     description:
-      'Legt eine Aufgabe für den Nutzer an, nur wenn er etwas als künftige Aufgabe für sich formuliert. Ohne liste kommt sie in die Liste des Projekts, in dem dieser Tab arbeitet (Git-Repository, sonst Ordner), ausserhalb eines Projekts nach „Allgemein“. Antwort: Kennung, Liste (und ob sie neu ist), Termin und Frist mit Wochentag.',
+      'Legt eine Aufgabe für den Nutzer an, nur wenn er etwas als künftige Aufgabe für sich formuliert. Will er an dieselbe Sache zu mehreren Zeitpunkten denken („Erinnere mich am Montag und am Mittwoch an …“), ist das eine Aufgabe mit mehreren termine. Ohne liste kommt sie in die Liste des Projekts, in dem dieser Tab arbeitet (Git-Repository, sonst Ordner), ausserhalb eines Projekts nach „Allgemein“. Antwort: Kennung, Liste (und ob sie neu ist), Termine und Frist mit Wochentag.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -75,7 +78,11 @@ export const TASK_TOOLS: ToolDefinition[] = [
         liste: { type: 'string', description: LIST_DESCRIPTION },
         neueListe: { type: 'boolean', description: NEW_LIST_DESCRIPTION },
         notiz: { type: 'string', description: 'Notiz zur Aufgabe, reiner Text' },
-        termin: { type: 'string', description: `Wann der Nutzer daran denken will: ${DATE_FORM}` },
+        termine: {
+          type: 'array',
+          items: { type: 'string' },
+          description: `Wann der Nutzer daran denken will, ein oder mehrere Zeitpunkte (höchstens ${MAX_TERMINE}), je ${DATE_FORM}`,
+        },
         frist: { type: 'string', description: `Bis wann sie erledigt sein muss: ${DATE_FORM}` },
       },
       required: ['titel'],
@@ -108,14 +115,18 @@ export const TASK_TOOLS: ToolDefinition[] = [
     name: 'aufgabe_aendern',
     title: 'Aufgabe ändern',
     description:
-      'Ändert eine Aufgabe: Titel, Notiz, Termin, Frist oder Liste (verschieben). Nur die genannten Felder ändern sich; null bei termin oder frist entfernt den Wert. Antwort wie beim Erfassen.',
+      'Ändert eine Aufgabe: Titel, Notiz, Termine, Frist oder Liste (verschieben). Nur die genannten Felder ändern sich. termine ersetzt die ganze Liste der Termine: Zum Hinzufügen oder Entfernen eines einzelnen Termins gib die ganze neue Liste an, die bisherigen Termine stehen in aufgaben_auflisten; [] oder null entfernt alle. null bei frist entfernt sie. Antwort wie beim Erfassen.',
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string', description: 'Kennung aus aufgaben_auflisten, etwa „t3“' },
         titel: { type: 'string', description: 'Neuer Titel' },
         notiz: { type: 'string', description: 'Neue Notiz; ein leerer Text entfernt sie' },
-        termin: { type: ['string', 'null'], description: `Neuer Termin: ${DATE_FORM}; null entfernt ihn` },
+        termine: {
+          type: ['array', 'null'],
+          items: { type: 'string' },
+          description: `Alle Termine der Aufgabe nach der Änderung (höchstens ${MAX_TERMINE}), je ${DATE_FORM}; ersetzt die bisherigen, [] oder null entfernt alle`,
+        },
         frist: { type: ['string', 'null'], description: `Neue Frist: ${DATE_FORM}; null entfernt sie` },
         liste: { type: 'string', description: `In diese Liste verschieben. ${LIST_DESCRIPTION}` },
         neueListe: { type: 'boolean', description: NEW_LIST_DESCRIPTION },
@@ -185,12 +196,12 @@ export function callTaskTool(tasks: TaskCore, name: string, args: unknown, ctx: 
 function addTask(tasks: TaskCore, args: Args, ctx: ToolContext): ToolOutput {
   const title = readTitle(args.titel);
   const note = readNote(args.notiz) ?? '';
-  const termin = readDate(args.termin, 'Der Termin') ?? null;
+  const termine = readTermine(args) ?? [];
   const frist = readDate(args.frist, 'Die Frist') ?? null;
   const listName = readListName(args.liste);
   const newList = readFlag(args.neueListe, 'neueListe', 'neue Liste');
   const list = listName === undefined ? defaultTarget(ctx) : namedTarget(tasks, listName, newList);
-  const placed = tasks.add({ title, note, termin, frist, list });
+  const placed = tasks.add({ title, note, termine, frist, list });
   return { text: describePlaced('Erfasst', placed), captured: placed };
 }
 
@@ -200,15 +211,15 @@ function changeTask(tasks: TaskCore, args: Args): string {
   if (args.titel !== undefined) change.title = readTitle(args.titel);
   const note = readNote(args.notiz);
   if (note !== undefined) change.note = note;
-  const termin = readDate(args.termin, 'Der Termin');
-  if (termin !== undefined) change.termin = termin;
+  const termine = readTermine(args, tasks.task(id)?.termine);
+  if (termine !== undefined) change.termine = termine;
   const frist = readDate(args.frist, 'Die Frist');
   if (frist !== undefined) change.frist = frist;
   const listName = readListName(args.liste);
   const newList = readFlag(args.neueListe, 'neueListe', 'neue Liste');
   if (listName !== undefined) change.list = namedTarget(tasks, listName, newList);
   if (Object.keys(change).length === 0) {
-    throw new ToolError('Es ist nichts zu ändern. Gib mindestens eines der Felder titel, notiz, termin, frist oder liste an.');
+    throw new ToolError('Es ist nichts zu ändern. Gib mindestens eines der Felder titel, notiz, termine, frist oder liste an.');
   }
   return describePlaced('Geändert', tasks.update(id, change)!);
 }
@@ -310,7 +321,7 @@ function describePlaced(verb: string, { task, list, listCreated }: PlacedTask): 
     `${verb}: ${task.title}`,
     `Kennung: ${task.id}`,
     `Liste: ${list.name}${listCreated ? ' (neue Liste)' : ''}`,
-    `Termin: ${dateText(task.termin) ?? 'keiner'}`,
+    `${termineLabel(task.termine)}: ${termineText(task.termine) ?? 'keiner'}`,
     `Frist: ${dateText(task.frist) ?? 'keine'}`,
   ];
   if (task.note) lines.push(`Notiz: ${task.note}`);
@@ -324,9 +335,9 @@ function taskLine(task: Task, listNames: Map<string, string>): string {
   if (task.doneAt !== null) {
     parts.push(`erledigt ${formatMoment(task.doneAt)}`);
   } else {
-    const termin = dateText(task.termin);
+    const termine = termineText(task.termine);
     const frist = dateText(task.frist);
-    if (termin) parts.push(`Termin ${termin}`);
+    if (termine) parts.push(`${termineLabel(task.termine)} ${termine}`);
     if (frist) parts.push(`Frist ${frist}`);
   }
   const line = `- ${parts.join(' · ')}`;
@@ -337,6 +348,17 @@ function taskLine(task: Task, listNames: Map<string, string>): string {
 function dateText(value: string | null): string | null {
   const parts = parseTaskDate(value);
   return parts && formatTaskDate(parts);
+}
+
+/** „Termin“ für keinen oder einen, „Termine“ für mehrere (Ticket 51). */
+function termineLabel(termine: readonly string[]): string {
+  return termine.length > 1 ? 'Termine' : 'Termin';
+}
+
+/** Alle Termine mit Wochentag, durch Kommas getrennt („Mo 07.12.2026, Mi 09.12.2026 09:00“); `null` ohne Termin. */
+function termineText(termine: readonly string[]): string | null {
+  const texts = termine.map(dateText).filter((t) => t !== null);
+  return texts.length > 0 ? texts.join(', ') : null;
 }
 
 // ---------- Argumente ----------
@@ -405,6 +427,56 @@ function readDate(value: unknown, subject: string): string | null | undefined {
       '2026-12-03T09:00. Rechne relative Angaben wie „morgen“ selbst in ein Datum um; die aktuelle Zeit steht in der ' +
       'ersten Zeile dieser Antwort.',
   );
+}
+
+/**
+ * Die Termine aus `termine` (Ticket 51) und dem alten Feld `termin`, vereinigt: die neue vollständige Liste, `[]` zum
+ * Entfernen aller (auch `null` in einem der beiden Felder), oder `undefined`, wenn beide fehlen. Doppelte werden ohne
+ * Fehler zusammengefasst. Mehr als `MAX_TERMINE` lehnt das Werkzeug ab, ohne etwas zu speichern; beim Ändern nur, wenn
+ * es mehr werden als bisher (`before`), damit eine Aufgabe mit mehr Terminen aus „Später“ änderbar bleibt.
+ */
+function readTermine(args: Args, before: readonly string[] = []): string[] | undefined {
+  const list = readDateList(args.termine);
+  const single = readDate(args.termin, 'Der Termin');
+  if (list === undefined && single === undefined) return undefined;
+  const termine = normalizeTermine([...(list ?? []), ...(typeof single === 'string' ? [single] : [])]);
+  if (tooManyTermine(termine, before)) {
+    throw new ToolError(
+      `Eine Aufgabe hat höchstens ${MAX_TERMINE} Termine; angegeben sind ${termine.length}. Noch ist nichts gespeichert. ` +
+        `Gib höchstens ${MAX_TERMINE} Termine an.`,
+    );
+  }
+  return termine;
+}
+
+/**
+ * Die Liste `termine`: `undefined`, wenn sie fehlt, `null` zum Entfernen, sonst die Daten. Ein einzelner Text gilt als
+ * Liste mit diesem Wert, ein Text mit einer JSON-Liste als diese Liste.
+ */
+function readDateList(value: unknown): string[] | null | undefined {
+  if (value === undefined || value === '') return undefined;
+  if (value === null) return null;
+  let items: unknown = value;
+  if (typeof value === 'string') {
+    items = [value];
+    if (value.trim().startsWith('[')) {
+      try {
+        items = JSON.parse(value) as unknown;
+      } catch {
+        // Bleibt ein einzelner Wert und scheitert unten als ungültiges Datum.
+      }
+    }
+  }
+  if (!Array.isArray(items)) {
+    throw new ToolError(`termine muss eine Liste von Daten sein, je ${DATE_FORM}, etwa ["2026-12-07", "2026-12-09T09:00"].`);
+  }
+  const dates: string[] = [];
+  for (const item of items) {
+    if (item === '' || item === null) continue;
+    const date = readDate(item, 'Der Termin');
+    if (typeof date === 'string') dates.push(date);
+  }
+  return dates;
 }
 
 /** Ein genannter Listenname ohne Leerzeichen am Rand; fehlt er oder ist er leer, `undefined`. */

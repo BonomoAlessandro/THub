@@ -48,7 +48,7 @@ describe('Kurzmeldung „Aufgabe erfasst“: Ereignis taskCaptured', () => {
       await h.mcp().callTool('aufgabe_erfassen', {
         titel: 'Installer testen',
         liste: 'THub',
-        termin: '2026-12-03T09:00',
+        termine: ['2026-12-03T09:00'],
         frist: '2026-12-04',
         notiz: 'Vor dem Release',
       }),
@@ -60,7 +60,7 @@ describe('Kurzmeldung „Aufgabe erfasst“: Ereignis taskCaptured', () => {
         title: 'Installer testen',
         list: { name: 'THub', color: 'blue' },
         listCreated: true,
-        termin: '2026-12-03T09:00',
+        termine: ['2026-12-03T09:00'],
         frist: '2026-12-04',
       },
     ]);
@@ -78,7 +78,7 @@ describe('Kurzmeldung „Aufgabe erfasst“: Ereignis taskCaptured', () => {
       title: 'Formular ausfüllen',
       list: { name: 'Post', color: 'blue' },
       listCreated: false,
-      termin: null,
+      termine: [],
       frist: null,
     });
   });
@@ -113,7 +113,7 @@ describe('Kurzmeldung „Aufgabe erfasst“: Ereignis taskCaptured', () => {
     const before = h.events.length;
 
     failed(await h.mcp().callTool('aufgabe_erfassen', { titel: 'Zugang', liste: 'Admn' }));
-    failed(await h.mcp().callTool('aufgabe_erfassen', { titel: 'Zugang', termin: 'morgen' }));
+    failed(await h.mcp().callTool('aufgabe_erfassen', { titel: 'Zugang', termine: ['morgen'] }));
     failed(await h.mcp().callTool('aufgabe_erfassen', { titel: 'Zugang', frist: '2026-13-01' }));
     failed(await h.mcp().callTool('aufgabe_erfassen', { titel: '  ' }));
     failed(await h.mcp().callTool('aufgabe_loeschen', { id: 't1' }));
@@ -171,7 +171,7 @@ describe('Kurzmeldung „Aufgabe erfasst“: Ereignis taskCaptured', () => {
   it('kein Hinweis im Stapel unten rechts und keine Windows-Benachrichtigung', async () => {
     const h = await setup();
 
-    await capture(h.mcp(), { titel: 'Installer testen', termin: '2026-12-03T09:00' });
+    await capture(h.mcp(), { titel: 'Installer testen', termine: ['2026-12-03T09:00'] });
 
     expect(captured(h)).toHaveLength(1);
     expect(h.eventsOfType('toasts')).toEqual([]);

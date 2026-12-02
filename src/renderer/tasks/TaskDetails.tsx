@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
-import { formatMoment, isTaskDate } from '../../shared/taskDates';
-import type { Task, TaskList } from '../../shared/tasks';
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { reminderAt } from '../../shared/reminders';
+import { DEFAULT_REMINDER_TIME, formatMoment, isTaskDate } from '../../shared/taskDates';
+import { MAX_TERMINE, normalizeTermine, type Task, type TaskList } from '../../shared/tasks';
 import type { TaskEdit } from '../../shared/types';
 import { TrashIcon } from '../icons';
 
@@ -12,6 +13,10 @@ export interface TaskEditing {
   onUpdate(taskId: string, change: TaskEdit): void;
   /** Löscht die Aufgabe ohne Rückfrage; der Kern zeigt den Hinweis mit „Rückgängig“. */
   onDelete(taskId: string): void;
+  /** Jetzt, für vergangene Termine (Ticket 51); ohne Angabe die Zeit beim Zeichnen. */
+  now?: number;
+  /** Uhrzeit für Termine ohne Uhrzeit, für vergangene Termine; ohne Angabe 09:00. */
+  reminderTime?: string;
 }
 
 interface TaskDetailsProps extends TaskEditing {
@@ -21,13 +26,18 @@ interface TaskDetailsProps extends TaskEditing {
 }
 
 /**
- * Die aufgeklappte Aufgabe (Ticket 46): Titel, Notiz, Termin und Frist (je Datum mit optionaler Uhrzeit und
+ * Die aufgeklappte Aufgabe (Ticket 46): Titel, Notiz, Termine und Frist (je Datum mit optionaler Uhrzeit und
  * „Entfernen“), Liste, „Erfasst am“, gegebenenfalls „Erledigt am“, und das Symbol zum Löschen. Neue Aufgaben und Listen
  * entstehen nur über Claude. Texte gelten beim Verlassen des Felds oder mit Enter, Escape nimmt die Eingabe zurück;
  * Liste und „Entfernen“ gelten sofort. So springt eine Aufgabe nicht mitten im Tippen in eine andere Gruppe.
+ * Ticket 51: Jeder Termin ist eine eigene Zeile, „+ Termin“ fügt eine an.
  */
-export function TaskDetails({ task, id, lists, onUpdate, onDelete }: TaskDetailsProps) {
+export function TaskDetails({ task, id, lists, onUpdate, onDelete, now, reminderTime }: TaskDetailsProps) {
   const update = (change: TaskEdit) => onUpdate(task.id, change);
+  const at = now ?? Date.now();
+  const time = reminderTime ?? DEFAULT_REMINDER_TIME;
+  // Gedämpft: Termine, deren Erinnerung quittiert ist und deren Zeitpunkt vorbei ist.
+  const past = task.termine.filter((v) => task.acknowledged.termine.includes(v) && (reminderAt(v, time) ?? 0) <= at);
   return (
     <div className="task-details" id={id}>
       <span className="task-field-label">Titel</span>
@@ -40,8 +50,8 @@ export function TaskDetails({ task, id, lists, onUpdate, onDelete }: TaskDetails
       />
       <span className="task-field-label">Notiz</span>
       <TextField value={task.note} label="Notiz" multiline onCommit={(note) => (update({ note }), true)} />
-      <span className="task-field-label">Termin</span>
-      <DateField label="Termin" value={task.termin} onCommit={(termin) => update({ termin })} />
+      <span className="task-field-label">{task.termine.length > 1 ? 'Termine' : 'Termin'}</span>
+      <TermineField termine={task.termine} past={past} onCommit={(termine) => update({ termine })} />
       <span className="task-field-label">Frist</span>
       <DateField label="Frist" value={task.frist} onCommit={(frist) => update({ frist })} />
       <span className="task-field-label">Liste</span>
@@ -122,30 +132,115 @@ function TextField({ value, label, multiline = false, trim = false, onCommit }: 
   return <div className="task-field">{multiline ? <textarea rows={2} {...props} /> : <input type="text" {...props} />}</div>;
 }
 
+interface TermineFieldProps {
+  /** Die Termine der Aufgabe, sortiert. */
+  termine: string[];
+  /** Quittierte vergangene Termine; sie stehen gedämpft da. */
+  past: string[];
+  /** Die vollständige neue Liste; kommt nur, wenn sich etwas ändert. */
+  onCommit(termine: string[]): void;
+}
+
+/**
+ * Die Termine einer Aufgabe (Ticket 51): jeder eine Zeile mit Datum, Uhrzeit und „Entfernen“, wie das Feld der Frist.
+ * Ohne Termin steht eine leere Zeile da. „+ Termin“ fügt eine leere Zeile an und setzt den Fokus in ihr Datum; eine
+ * Zeile ohne Datum fällt beim Verlassen ohne Änderung weg. Ab `MAX_TERMINE` fehlt der Knopf. Jede Änderung schickt die
+ * ganze neue Liste; der Kern sortiert sie. Gilt sie mit Enter, bleibt der Fokus in der Zeile des neuen Werts, auch wenn
+ * sie dabei an eine andere Stelle rückt.
+ */
+function TermineField({ termine, past, onCommit }: TermineFieldProps) {
+  const [adding, setAdding] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  /** Nach einer Änderung mit Enter: der neue Wert, in dessen Zeile der Fokus gehört, sobald sie da ist. */
+  const focusAfter = useRef<string | null>(null);
+  const key = termine.join('|');
+  useLayoutEffect(() => {
+    const value = focusAfter.current;
+    focusAfter.current = null;
+    if (value === null) return;
+    const row = [...(ref.current?.querySelectorAll<HTMLElement>('.task-date') ?? [])].find((r) => r.dataset.termin === value);
+    row?.querySelector<HTMLInputElement>('input[type="date"]')?.focus();
+  }, [key]);
+
+  const commit = (next: string[], value: string | null) => {
+    const normalized = normalizeTermine(next);
+    if (normalized.join('|') === key) return;
+    focusAfter.current = value !== null && ref.current?.contains(document.activeElement) ? value : null;
+    onCommit(normalized);
+  };
+  const showEmpty = adding || termine.length === 0;
+  const rows = termine.length + (showEmpty ? 1 : 0);
+  const label = (i: number) => (rows > 1 ? `Termin ${i + 1}` : 'Termin');
+  return (
+    <div className="task-termine" ref={ref}>
+      {termine.map((value, i) => (
+        <DateField
+          key={value}
+          label={label(i)}
+          value={value}
+          past={past.includes(value)}
+          onCommit={(next) => commit(next === null ? termine.filter((v) => v !== value) : termine.map((v) => (v === value ? next : v)), next)}
+        />
+      ))}
+      {showEmpty && (
+        <DateField
+          key="neu"
+          label={label(termine.length)}
+          value={null}
+          autoFocus={adding}
+          onCommit={(next) => {
+            setAdding(false);
+            if (next !== null) commit([...termine, next], next);
+          }}
+          onLeaveEmpty={() => setAdding(false)}
+        />
+      )}
+      {!showEmpty && termine.length < MAX_TERMINE && (
+        <button type="button" className="task-add" onClick={() => setAdding(true)}>
+          + Termin
+        </button>
+      )}
+    </div>
+  );
+}
+
 interface DateFieldProps {
-  /** „Termin“ oder „Frist“, für die Beschriftung der Felder. */
+  /** „Termin“, „Termin 2“ oder „Frist“, für die Beschriftung der Felder. */
   label: string;
   /** `JJJJ-MM-TT` oder `JJJJ-MM-TTTHH:MM`, ohne Wert `null`. */
   value: string | null;
   /** Der neue Wert; `null` entfernt ihn. Kommt nur, wenn er sich ändert. */
   onCommit(value: string | null): void;
+  /** Ein quittierter vergangener Termin: gedämpft, aber änderbar (Ticket 51). */
+  past?: boolean;
+  /** Beim Erscheinen den Fokus ins Datum setzen („+ Termin“). */
+  autoFocus?: boolean;
+  /** Der Fokus verlässt die Zeile, und sie hat weder Wert noch Datum. */
+  onLeaveEmpty?(): void;
 }
 
 /**
  * Datum mit optionaler Uhrzeit und „Entfernen“. Übernommen wird, wenn der Fokus Datum und Uhrzeit verlässt oder mit
  * Enter; ohne Datum gibt es keine Uhrzeit, und ein geleertes Datum entfernt den Wert.
  */
-function DateField({ label, value, onCommit }: DateFieldProps) {
+function DateField({ label, value, onCommit, past = false, autoFocus = false, onLeaveEmpty }: DateFieldProps) {
   const [date, time] = splitTaskDate(value);
   const [draft, setDraft] = useState({ date, time });
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current?.contains(document.activeElement)) setDraft({ date, time });
   }, [date, time]);
+  // Nur beim Erscheinen.
+  useEffect(() => {
+    if (autoFocus) ref.current?.querySelector<HTMLInputElement>('input[type="date"]')?.focus();
+  }, []);
 
   const commit = () => {
     const next = joinTaskDate(draft.date, draft.time);
-    if (next === value) return;
+    if (next === value) {
+      if (next === null) onLeaveEmpty?.();
+      return;
+    }
     if (next === null || isTaskDate(next)) onCommit(next);
     else setDraft({ date, time });
   };
@@ -163,7 +258,12 @@ function DateField({ label, value, onCommit }: DateFieldProps) {
   };
 
   return (
-    <div className="task-field task-date" ref={ref} onBlur={onBlur}>
+    <div
+      className={past ? 'task-field task-date past' : 'task-field task-date'}
+      ref={ref}
+      onBlur={onBlur}
+      data-termin={value ?? undefined}
+    >
       <input
         type="date"
         className="task-input"
@@ -185,6 +285,7 @@ function DateField({ label, value, onCommit }: DateFieldProps) {
         <button
           type="button"
           className="task-remove"
+          aria-label={`${label} entfernen`}
           onClick={() => {
             setDraft({ date: '', time: '' });
             onCommit(null);

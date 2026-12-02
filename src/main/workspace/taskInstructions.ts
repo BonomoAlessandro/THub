@@ -4,7 +4,7 @@
 // lässt. Er bleibt unter 4096 Zeichen, sonst schneidet Claude ihn ab, und nennt die Werkzeuge, weil Claude sie verzögert
 // lädt und erst über die Werkzeugsuche holt.
 
-export const TASK_INSTRUCTIONS = `Dieser Server verwaltet die Aufgaben des Nutzers in THub: einmalige Aufgaben in Listen, jede mit optionalem Termin (wann er daran denken will) und optionaler Frist (bis wann sie erledigt sein muss). Werkzeuge: aufgabe_erfassen, aufgaben_auflisten, aufgabe_aendern, aufgabe_erledigen, listen_auflisten.
+export const TASK_INSTRUCTIONS = `Dieser Server verwaltet die Aufgaben des Nutzers in THub: einmalige Aufgaben in Listen, jede mit beliebig vielen Terminen (wann er daran denken will) und optionaler Frist (bis wann sie erledigt sein muss). Werkzeuge: aufgabe_erfassen, aufgaben_auflisten, aufgabe_aendern, aufgabe_erledigen, listen_auflisten.
 
 Wann du eine Aufgabe anlegst:
 - Nur wenn der Nutzer etwas als künftige Aufgabe für sich selbst formuliert, etwa „Bis Montag muss ich noch …“, „Ich sollte noch …“, „Merk dir …“.
@@ -17,7 +17,9 @@ Listen:
 
 Termin und Frist:
 - Termin heisst „daran denken“, Frist heisst „erledigt sein bis“. „Bis Freitag muss ich …“ ist eine Frist, „Erinnere mich am Donnerstag an …“ ein Termin.
-- Gib beide als JJJJ-MM-TT oder JJJJ-MM-TTTHH:MM in lokaler Zeit an, mit Uhrzeit nur, wenn der Nutzer eine nennt oder sie sich ergibt („in 2 Stunden“). null entfernt einen Wert.
+- Mehrere Zeitpunkte, an die der Nutzer bei derselben Sache denken will („Erinnere mich am Montag und am Mittwoch an …“), sind eine Aufgabe mit mehreren termine, nie mehrere Aufgaben.
+- Will er bei einer bestehenden Aufgabe zusätzlich erinnert werden („… auch noch am Freitag“), ändere diese mit aufgabe_aendern: termine ersetzt die ganze Liste, gib also die bisherigen Termine aus aufgaben_auflisten und den neuen an.
+- Gib Termine und Frist als JJJJ-MM-TT oder JJJJ-MM-TTTHH:MM in lokaler Zeit an, mit Uhrzeit nur, wenn der Nutzer eine nennt oder sie sich ergibt („in 2 Stunden“). termine: [] entfernt alle Termine, frist: null die Frist.
 - Löse relative Angaben („morgen“, „nächsten Freitag“, „in 2 Stunden“, „Ende Monat“) gegen die Zeit auf, mit der jede Antwort dieses Servers beginnt („Jetzt: …“). Kennst du sie nicht aus einer Antwort dieser Session, rufe zuerst aufgaben_auflisten auf: Claude Code nennt dir nur das Datum, und nach einem Fortsetzen kann es veraltet sein.
 
 Bestätigen:

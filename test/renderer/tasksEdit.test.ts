@@ -47,20 +47,20 @@ function task(id: string, title: string, values: Partial<Omit<Task, 'id' | 'titl
     listId: 'l3',
     title,
     note: '',
-    termin: null,
+    termine: [],
     frist: null,
     createdAt: ++created,
     doneAt: null,
-    acknowledged: { termin: null, frist: null },
+    acknowledged: { termine: [], frist: null },
     ...values,
   };
 }
 
 const TASKS: Task[] = [
   task('t1', 'Zertifikat erneuern', { listId: 'l2', frist: '2026-11-30' }),
-  task('t2', 'Installer testen', { listId: 'l1', termin: '2026-12-02T09:00', frist: '2026-12-04' }),
+  task('t2', 'Installer testen', { listId: 'l1', termine: ['2026-12-02T09:00'], frist: '2026-12-04' }),
   task('t3', 'Doku lesen'),
-  task('t4', 'Formular ausfüllen', { listId: 'l2', termin: '2026-12-01T14:00' }),
+  task('t4', 'Formular ausfüllen', { listId: 'l2', termine: ['2026-12-01T14:00'] }),
   task('t5', 'Marken kaufen', { listId: 'l2', doneAt: at(30, 18, 0, 11) }),
   task('t6', 'Review', { listId: 'l1', doneAt: at(1, 8) }),
   task('t7', 'Altes', { listId: 'l3', doneAt: at(20, 9, 0, 11) }),
@@ -288,6 +288,71 @@ describe('aufgeklappte Aufgabe', () => {
     expect(html).toMatch(/<input type="date"[^>]* aria-label="Termin, Datum"[^>]* value=""/);
     expect(html).toMatch(/<input type="time"[^>]* aria-label="Termin, Uhrzeit"[^>]* disabled=""/);
     expect(html.match(/>Entfernen<\/button>/g)).toBeNull();
+    // Die leere Zeile steht schon da; „+ Termin“ gibt es erst mit einem Termin (Ticket 51).
+    expect(html).toContain('<span class="task-field-label">Termin</span>');
+    expect(html).not.toContain('task-add');
+  });
+
+  /** Die aufgeklappte Aufgabe t2 mit diesen Terminen, davon `acked` quittiert. */
+  function withTermine(termine: string[], acked: string[] = []): string {
+    const task = { ...t2.task, termine, acknowledged: { termine: acked, frist: null } };
+    return renderToStaticMarkup(
+      createElement(TaskRow, {
+        entry: { ...t2, task },
+        list: LISTS[0],
+        onSetDone: vi.fn(),
+        expanded: true,
+        onToggle: vi.fn(),
+        edit: { ...edit, now: NOW, reminderTime: '09:00' },
+      }),
+    );
+  }
+
+  /** Die Zeilen der Termine: Datum, Uhrzeit, gedämpft. */
+  function termineRows(html: string): [string, string, string, boolean][] {
+    const block = html.match(/<div class="task-termine">(.*?)<\/div><span class="task-field-label">Frist/)?.[1] ?? '';
+    return [...block.matchAll(/<div class="task-field task-date( past)?"[^>]*><input type="date"[^>]* aria-label="([^"]+), Datum" value="([^"]*)"\/><input type="time"[^>]* value="([^"]*)"/g)].map(
+      (m) => [m[2], m[3], m[4], !!m[1]],
+    );
+  }
+
+  it('ein Termin (Ticket 51): Beschriftung „Termin“, eine Zeile mit „Entfernen“, darunter „+ Termin“', () => {
+    const html = withTermine(['2026-12-02T09:00']);
+
+    expect(html).toContain('<span class="task-field-label">Termin</span>');
+    expect(termineRows(html)).toEqual([['Termin', '2026-12-02', '09:00', false]]);
+    expect(html).toContain('<button type="button" class="task-remove" aria-label="Termin entfernen">Entfernen</button>');
+    expect(html).toContain('<button type="button" class="task-add">+ Termin</button>');
+  });
+
+  it('mehrere Termine: Beschriftung „Termine“, eine Zeile pro Termin, je mit „Entfernen“', () => {
+    const html = withTermine(['2026-12-07', '2026-12-09T09:00']);
+
+    expect(html).toContain('<span class="task-field-label">Termine</span>');
+    expect(termineRows(html)).toEqual([
+      ['Termin 1', '2026-12-07', '', false],
+      ['Termin 2', '2026-12-09', '09:00', false],
+    ]);
+    expect(html).toContain('aria-label="Termin 2 entfernen"');
+    expect(html).toContain('>+ Termin</button>');
+  });
+
+  it('ein quittierter vergangener Termin ist gedämpft, ein quittierter künftiger und ein offener vergangener nicht', () => {
+    const html = withTermine(['2026-11-30', '2026-12-01T08:00', '2026-12-01T12:00'], ['2026-11-30', '2026-12-01T12:00']);
+
+    expect(termineRows(html)).toEqual([
+      ['Termin 1', '2026-11-30', '', true],
+      ['Termin 2', '2026-12-01', '08:00', false],
+      ['Termin 3', '2026-12-01', '12:00', false],
+    ]);
+  });
+
+  it('ab zehn Terminen fehlt „+ Termin“', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => `2026-12-${String(i + 10).padStart(2, '0')}`);
+
+    expect(termineRows(withTermine(ten))).toHaveLength(10);
+    expect(withTermine(ten)).not.toContain('task-add');
+    expect(withTermine(ten.slice(1))).toContain('task-add');
   });
 
   it('zugeklappt ist der Titel der Knopf zum Aufklappen, ohne Angaben darunter', () => {

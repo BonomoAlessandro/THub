@@ -43,6 +43,14 @@ export function tasksButtonTooltip(due: TasksDue): string {
   return parts.length > 0 ? `${name} – ${parts.join(', ')}` : name;
 }
 
+/**
+ * Tooltip auf dem Termin einer Zeile (Ticket 51): alle Termine, „Termine: Mo 07.12., Mi 09.12. 09:00“; mit höchstens
+ * einem Termin keiner.
+ */
+export function termineTooltip(termineTexts: readonly string[]): string | undefined {
+  return termineTexts.length > 1 ? `Termine: ${termineTexts.join(', ')}` : undefined;
+}
+
 /** Die Design-Variable einer Listenfarbe, hell und dunkel in `tokens.css`. */
 export function listColorVar(color: ListColor): string {
   return `var(--list-${color})`;

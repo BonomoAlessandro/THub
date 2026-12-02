@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { barEntries, entryTabs, type BarEntry } from '../../shared/barEntries';
 import type { LaterChoice } from '../../shared/reminders';
 import { isTaskDate } from '../../shared/taskDates';
-import { isOpen, LIST_COLORS, type ListColor } from '../../shared/tasks';
+import { isOpen, LIST_COLORS, tooManyTermine, type ListColor } from '../../shared/tasks';
 import type {
   BusyReason,
   BusyTab,
@@ -832,8 +832,9 @@ class WorkspaceCore implements Workspace {
   }
 
   taskUpdate(taskId: string, change: TaskEdit): void {
-    if (this.stopping || typeof taskId !== 'string' || !this.tasks.task(taskId)) return;
-    const checked = this.checkTaskEdit(change);
+    const task = this.stopping || typeof taskId !== 'string' ? undefined : this.tasks.task(taskId);
+    if (!task) return;
+    const checked = this.checkTaskEdit(change, task.termine);
     if (checked) this.tasks.update(taskId, checked);
   }
 
@@ -899,9 +900,10 @@ class WorkspaceCore implements Workspace {
 
   /**
    * Die Änderung aus der Übersicht, geprüft (Ticket 46): nur bekannte Felder mit brauchbaren Werten. `null`, wenn ein
-   * Wert unbrauchbar ist oder nichts zu ändern bleibt; dann ändert sich gar nichts.
+   * Wert unbrauchbar ist oder nichts zu ändern bleibt; dann ändert sich gar nichts. Die Termine (Ticket 51) sind eine
+   * Liste gültiger Daten, höchstens `MAX_TERMINE`, ausser es werden nicht mehr als bisher (`termine`).
    */
-  private checkTaskEdit(raw: unknown): TaskChange | null {
+  private checkTaskEdit(raw: unknown, termine: readonly string[]): TaskChange | null {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
     const edit = raw as Record<string, unknown>;
     const change: TaskChange = {};
@@ -913,11 +915,14 @@ class WorkspaceCore implements Workspace {
       if (typeof edit.note !== 'string') return null;
       change.note = edit.note;
     }
-    for (const key of ['termin', 'frist'] as const) {
-      const value = edit[key];
-      if (value === undefined) continue;
-      if (value !== null && !isTaskDate(value)) return null;
-      change[key] = value;
+    if (edit.termine !== undefined) {
+      const next = edit.termine;
+      if (!Array.isArray(next) || !next.every(isTaskDate) || tooManyTermine(next, termine)) return null;
+      change.termine = next;
+    }
+    if (edit.frist !== undefined) {
+      if (edit.frist !== null && !isTaskDate(edit.frist)) return null;
+      change.frist = edit.frist;
     }
     if (edit.listId !== undefined) {
       if (typeof edit.listId !== 'string' || !this.tasks.list(edit.listId)) return null;
@@ -2716,7 +2721,7 @@ function taskCapture({ task, list, listCreated }: PlacedTask): TaskCapture {
     title: task.title,
     list: { name: list.name, color: list.color },
     listCreated,
-    termin: task.termin,
+    termine: [...task.termine],
     frist: task.frist,
   };
 }

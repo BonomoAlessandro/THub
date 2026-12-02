@@ -435,19 +435,25 @@ export interface TaskCapture {
   list: { name: string; color: ListColor };
   /** Die Liste ist beim Erfassen entstanden. */
   listCreated: boolean;
-  termin: string | null;
+  /** Die Termine (Ticket 51), sortiert und ohne Doppelte wie in `Task`. */
+  termine: string[];
   frist: string | null;
 }
 
 /**
  * Was die Oberfläche an einer Aufgabe von Hand ändert (Ticket 46); fehlende Felder bleiben. Der Titel darf nicht leer
- * sein, Termin und Frist sind `JJJJ-MM-TT` oder `JJJJ-MM-TTTHH:MM` oder `null` (entfernt), die Liste ist eine bestehende.
+ * sein, Termine und Frist sind `JJJJ-MM-TT` oder `JJJJ-MM-TTTHH:MM`, die Liste ist eine bestehende.
  */
 export interface TaskEdit {
   title?: string;
   /** Reiner Text, auch mehrzeilig; leer heisst ohne Notiz. */
   note?: string;
-  termin?: string | null;
+  /**
+   * Die vollständige neue Liste der Termine (Ticket 51), `[]` entfernt alle. Höchstens `MAX_TERMINE`, ausser es werden
+   * nicht mehr als bisher.
+   */
+  termine?: string[];
+  /** `null` entfernt die Frist. */
   frist?: string | null;
   listId?: string;
 }

@@ -10,6 +10,7 @@ import {
   listColorVar,
   TASKS_ALL_DONE,
   TASKS_EMPTY,
+  termineTooltip,
   type EmptyOverviewText,
 } from './tasksOverview';
 
@@ -138,7 +139,8 @@ interface TaskRowProps {
 /**
  * Eine Zeile der Zeitleiste: Kreis zum Abhaken, Titel, Liste als farbiger Punkt mit Name, Termin und Frist. Die Frist ist
  * rot, wenn sie vorbei ist, und orange, wenn sie heute endet. Leere Felder bleiben stehen, damit die Spalten passen.
- * Ein Klick auf die Zeile klappt sie auf (Ticket 46).
+ * Ein Klick auf die Zeile klappt sie auf (Ticket 46). Mit mehreren Terminen (Ticket 51) steht der massgebliche da,
+ * dahinter gedämpft „+N“ für die übrigen offenen; der Tooltip nennt alle.
  */
 export function TaskRow({ entry, list, onSetDone, expanded = false, onToggle, edit }: TaskRowProps) {
   const { task } = entry;
@@ -146,7 +148,11 @@ export function TaskRow({ entry, list, onSetDone, expanded = false, onToggle, ed
   return (
     <RowFrame task={task} done={false} expanded={expanded} onToggle={onToggle} edit={edit} onSetDone={onSetDone}>
       <ListCell list={list} />
-      <span className="task-termin">{entry.terminText}</span>
+      <span className="task-termin" title={termineTooltip(entry.termineTexts)}>
+        {entry.terminText}
+        {entry.terminText !== null && entry.moreTermine > 0 && ' '}
+        {entry.moreTermine > 0 && <span className="task-more">+{entry.moreTermine}</span>}
+      </span>
       <span className="task-frist" data-due={due}>
         {entry.fristText}
       </span>

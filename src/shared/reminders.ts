@@ -2,9 +2,12 @@
 // Fälligkeit, wann eine Erinnerung als quittiert gilt, „Später“, Bündeln und die Texte von Hinweis und
 // Windows-Benachrichtigung. Ohne Electron und ohne Uhr; der Aufgaben-Kern (`taskReminders.ts`) bringt „jetzt“ mit, die
 // Oberfläche nimmt Texte und die Zeiten von „Später“ für ihr Menü.
+//
+// Ticket 51: Eine Aufgabe hat beliebig viele Termine, und jeder erinnert für sich. Pro Aufgabe und Prüfung gibt es
+// trotzdem höchstens eine Erinnerung; sie gehört zu allen Terminen (und der Frist), die darin fällig werden.
 
 import { addDays, DEFAULT_REMINDER_TIME, isTaskDate, parseTaskDate, taskDateTime } from './taskDates';
-import { isOpen, type Task } from './tasks';
+import { isOpen, normalizeTermine, type Task } from './tasks';
 
 /** Art einer Erinnerung: zum Termin (normal) oder zur Frist (orange, „Frist erreicht“). */
 export type ReminderKind = 'termin' | 'frist';
@@ -12,10 +15,15 @@ export type ReminderKind = 'termin' | 'frist';
 export const REMINDER_KINDS: readonly ReminderKind[] = ['termin', 'frist'];
 
 /**
- * Die Werte, zu denen eine Erinnerung gehört, je Art. Quittieren speichert genau diese in `acknowledged`, auch wenn sich
- * der Wert inzwischen geändert hat. Eine Frist-Erinnerung, die zugleich für den Termin steht, hat beide.
+ * Die Werte, zu denen eine Erinnerung gehört: Termine (Ticket 51: einer oder mehrere) und Frist. Quittieren speichert
+ * genau diese in `acknowledged`; Termine, die die Aufgabe inzwischen nicht mehr hat, fallen dabei weg, die Frist bleibt
+ * auch mit einem früheren Wert. Eine Frist-Erinnerung, die zugleich für Termine steht, hat beides.
  */
-export type ReminderValues = Partial<Record<ReminderKind, string>>;
+export interface ReminderValues {
+  /** Die Termine, nie leer. */
+  termine?: string[];
+  frist?: string;
+}
 
 /** Eine Erinnerung, die jetzt fällig wird. */
 export interface DueReminder {
@@ -23,9 +31,12 @@ export interface DueReminder {
   /** `frist`, sobald sie zur Frist gehört, sonst `termin`. */
   kind: ReminderKind;
   values: ReminderValues;
-  /** Ihr Zeitpunkt in Millisekunden; bei Termin und Frist der spätere. */
+  /** Ihr Zeitpunkt in Millisekunden; bei mehreren Werten der späteste. */
   at: number;
 }
+
+/** Ob für diesen Wert einer Aufgabe schon eine Erinnerung steht; der Aufgaben-Kern kennt die stehenden. */
+export type ReminderOpen = (taskId: string, kind: ReminderKind, value: string) => boolean;
 
 /**
  * Zeitpunkt eines Werts in Millisekunden: mit Uhrzeit genau diese, ohne Uhrzeit `reminderTime` an diesem Tag (ist sie
@@ -38,32 +49,41 @@ export function reminderAt(value: string | null, reminderTime: string): number |
 
 /**
  * Die Erinnerungen, die jetzt fällig werden, der frühere Zeitpunkt zuerst, bei Gleichstand nach Erfassung. Fällig ist
- * eine Art, wenn die Aufgabe offen ist, der Wert gesetzt, sein Zeitpunkt erreicht und `acknowledged` für diese Art nicht
- * genau diesen Wert hält. Eine Art, für die schon eine Erinnerung offen ist (`open`), zählt nicht noch einmal.
+ * ein Wert (jeder Termin für sich, die Frist), wenn die Aufgabe offen ist, sein Zeitpunkt erreicht ist und `acknowledged`
+ * ihn nicht hält (bei den Terminen: nicht unter den quittierten, bei der Frist: nicht genau diesen Wert). Ein Wert, für
+ * den schon eine Erinnerung steht (`open`), zählt nicht noch einmal.
  *
- * Pro Aufgabe gibt es in einer Prüfung höchstens eine Erinnerung: Werden Termin und Frist zugleich fällig (gleicher
- * Zeitpunkt, verpasst oder nach einem Ruhezustand), ist es die Frist-Erinnerung, und sie gehört zu beiden Werten.
+ * Pro Aufgabe gibt es in einer Prüfung höchstens eine Erinnerung: Werden mehrere Termine und die Frist zugleich fällig
+ * (gleicher Zeitpunkt, verpasst oder nach einem Ruhezustand), gehört sie zu allen; mit der Frist ist es die
+ * Frist-Erinnerung.
  */
 export function dueReminders(
   tasks: readonly Task[],
   reminderTime: string,
   now: number,
-  open: (taskId: string, kind: ReminderKind) => boolean = () => false,
+  open: ReminderOpen = () => false,
 ): DueReminder[] {
   const due: (DueReminder & { createdAt: number })[] = [];
   for (const task of tasks) {
     if (!isOpen(task)) continue;
     const values: ReminderValues = {};
     let latest = -Infinity;
-    for (const kind of REMINDER_KINDS) {
-      const value = task[kind];
+    const termine: string[] = [];
+    for (const value of task.termine) {
       const time = reminderAt(value, reminderTime);
-      if (value === null || time === null || time > now) continue;
-      if (task.acknowledged[kind] === value || open(task.id, kind)) continue;
-      values[kind] = value;
+      if (time === null || time > now) continue;
+      if (task.acknowledged.termine.includes(value) || open(task.id, 'termin', value)) continue;
+      termine.push(value);
       latest = Math.max(latest, time);
     }
-    if (values.termin === undefined && values.frist === undefined) continue;
+    if (termine.length > 0) values.termine = termine;
+    const frist = task.frist;
+    const fristAt = reminderAt(frist, reminderTime);
+    if (frist !== null && fristAt !== null && fristAt <= now && task.acknowledged.frist !== frist && !open(task.id, 'frist', frist)) {
+      values.frist = frist;
+      latest = Math.max(latest, fristAt);
+    }
+    if (values.termine === undefined && values.frist === undefined) continue;
     const kind: ReminderKind = values.frist !== undefined ? 'frist' : 'termin';
     due.push({ taskId: task.id, kind, values, at: latest, createdAt: task.createdAt });
   }
@@ -73,31 +93,48 @@ export function dueReminders(
 }
 
 /**
- * Der nächste Zeitpunkt nach `now`, an dem eine Erinnerung fällig wird: der früheste Wert einer offenen Aufgabe, der noch
- * nicht quittiert ist. `null`, wenn keiner kommt.
+ * Der nächste Zeitpunkt nach `now`, an dem eine Erinnerung fällig wird: der früheste Wert einer offenen Aufgabe (jeder
+ * Termin, die Frist), der noch nicht quittiert ist. `null`, wenn keiner kommt.
  */
 export function nextReminderAt(tasks: readonly Task[], reminderTime: string, now: number): number | null {
   let next: number | null = null;
+  const consider = (time: number | null) => {
+    if (time !== null && time > now && (next === null || time < next)) next = time;
+  };
   for (const task of tasks) {
     if (!isOpen(task)) continue;
-    for (const kind of REMINDER_KINDS) {
-      const value = task[kind];
-      const time = reminderAt(value, reminderTime);
-      if (value === null || time === null || time <= now || task.acknowledged[kind] === value) continue;
-      if (next === null || time < next) next = time;
+    for (const value of task.termine) {
+      if (!task.acknowledged.termine.includes(value)) consider(reminderAt(value, reminderTime));
     }
+    if (task.frist !== null && task.acknowledged.frist !== task.frist) consider(reminderAt(task.frist, reminderTime));
   }
   return next;
 }
 
 /**
  * Ob eine offene Erinnerung überholt ist und damit als quittiert gilt: Die Aufgabe ist erledigt oder gelöscht
- * (`undefined`), oder einer der Werte, zu denen sie gehört, hat sich geändert. Andere Werte zählen nicht: Eine neue
- * Frist lässt die Erinnerung zum Termin stehen.
+ * (`undefined`), einer ihrer Termine ist weggefallen oder geändert, oder ihre Frist hat sich geändert. Andere Werte zählen
+ * nicht: Weitere Termine und eine neue Frist lassen eine Erinnerung zu Terminen stehen.
  */
 export function reminderOutdated(values: ReminderValues, task: Task | undefined): boolean {
   if (!task || !isOpen(task)) return true;
-  return REMINDER_KINDS.some((kind) => values[kind] !== undefined && values[kind] !== task[kind]);
+  if (values.termine?.some((value) => !task.termine.includes(value))) return true;
+  return values.frist !== undefined && values.frist !== task.frist;
+}
+
+/** Die Werte zweier Erinnerungen an dieselbe Aufgabe zusammen, etwa wenn ein weiterer Termin fällig wird (Ticket 51). */
+export function mergeReminderValues(a: ReminderValues, b: ReminderValues): ReminderValues {
+  const merged: ReminderValues = {};
+  const termine = normalizeTermine([...(a.termine ?? []), ...(b.termine ?? [])]);
+  if (termine.length > 0) merged.termine = termine;
+  const frist = b.frist ?? a.frist;
+  if (frist !== undefined) merged.frist = frist;
+  return merged;
+}
+
+/** Die Art einer Erinnerung mit diesen Werten: `frist`, sobald sie zur Frist gehört. */
+export function reminderKindOf(values: ReminderValues): ReminderKind {
+  return values.frist !== undefined ? 'frist' : 'termin';
 }
 
 // ---------- Später ----------
@@ -139,6 +176,30 @@ export function laterTermin(choice: LaterChoice, now: number, reminderTime: stri
       return atReminderTime(addDays(now, days), reminderTime);
     }
   }
+}
+
+/**
+ * Termine und Quittierung einer Aufgabe nach „Später“ (Ticket 51), nachdem die Erinnerung quittiert ist. Der neue Termin
+ * `termin` (aus `laterTermin`):
+ * - ersetzt an einer Termin-Erinnerung die Termine, zu denen sie gehört;
+ * - ersetzt an einer Frist-Erinnerung die Termine, zu denen sie zusätzlich gehört, sonst kommt er dazu;
+ * - steht, wenn es ihn schon gibt, einmal da und ist scharf (nicht quittiert).
+ * Die übrigen Termine und die Frist bleiben, wie sie sind.
+ */
+export function postponed(
+  task: Pick<Task, 'termine' | 'acknowledged'>,
+  values: ReminderValues,
+  termin: string,
+): Pick<Task, 'termine' | 'acknowledged'> {
+  const replaced = values.termine ?? [];
+  const termine = normalizeTermine([...task.termine.filter((v) => !replaced.includes(v)), termin]);
+  return {
+    termine,
+    acknowledged: {
+      termine: task.acknowledged.termine.filter((v) => termine.includes(v) && v !== termin),
+      frist: task.acknowledged.frist,
+    },
+  };
 }
 
 /** Ein Kalendertag (`addDays`, Beginn in lokaler Zeit) mit `reminderTime` als Termin; eine ungültige Zeit gilt als 09:00. */

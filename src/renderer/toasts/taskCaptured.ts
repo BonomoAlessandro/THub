@@ -3,6 +3,7 @@
 // `taskCaptured`; welche Kurzmeldungen stehen und wie lange, führt die Oberfläche selbst (`TaskCapturedNotes.tsx`).
 // Die Zeiten des Countdowns kommen von aussen, in ms einer stetigen Uhr (`performance.now()`).
 
+import { DEFAULT_REMINDER_TIME } from '../../shared/taskDates';
 import type { Task, TaskList } from '../../shared/tasks';
 import { taskDateTexts } from '../../shared/timeline';
 import type { TaskCapture } from '../../shared/types';
@@ -20,16 +21,25 @@ export interface TaskCapturedText {
   /** Die Liste, eine eben entstandene als „neue Liste Post“. */
   list: string;
   title: string;
-  /** Termin und Frist mit den Texten der Zeitleiste („Do 03.12. 09:00 · bis Fr 04.12.“); `null` ohne beides. */
+  /**
+   * Termin und Frist mit den Texten der Zeitleiste („Do 03.12. 09:00 · bis Fr 04.12.“), mit mehreren Terminen der
+   * massgebliche und „+N“ für die übrigen wie in der Übersicht („Mo 07.12. +1 · bis Fr 11.12.“, Ticket 51); `null` ohne
+   * Termin und Frist.
+   */
   dates: string | null;
   /** Der Knopf, der die Aufgabe wieder löscht. */
   undo: string;
 }
 
-export function taskCapturedText(capture: TaskCapture, now: number): TaskCapturedText {
-  const { terminText, fristText } = taskDateTexts(capture, now);
+export function taskCapturedText(
+  capture: TaskCapture,
+  now: number,
+  reminderTime: string = DEFAULT_REMINDER_TIME,
+): TaskCapturedText {
+  const { terminText, moreTermine, fristText } = taskDateTexts(capture, reminderTime, now);
   // Ein Termin heute ohne Uhrzeit hat in der Zeitleiste keinen Text, dort sagt es die Gruppe „Heute“; hier fehlte er.
-  const termin = capture.termin !== null && terminText === null ? 'heute' : terminText;
+  const leading = capture.termine.length > 0 && terminText === null ? 'heute' : terminText;
+  const termin = leading !== null && moreTermine > 0 ? `${leading} +${moreTermine}` : leading;
   const dates = [termin, fristText].filter((t) => t !== null).join(' · ');
   return {
     heading: 'Aufgabe erfasst',
@@ -58,7 +68,7 @@ export function currentCapture(capture: TaskCapture, tasks: readonly Task[], lis
     ...capture,
     title: task.title,
     list: list ? { name: list.name, color: list.color } : capture.list,
-    termin: task.termin,
+    termine: [...task.termine],
     frist: task.frist,
   };
 }
