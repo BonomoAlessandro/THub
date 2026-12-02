@@ -1,7 +1,7 @@
 # THub: Aufgaben erfassen, erinnern und überblicken
 
 > Status: `ready-for-agent`
-> Entstanden aus einer Befragung am 2026-12-01 (vier Runden). Baut auf THub 2 auf ([termhub-v2.md](termhub-v2.md)): Begriffe wie „Workspace-Kern“, „Port“, „Starter“, „Hook-Datei“, „lokale Schnittstelle“, „Hinweis“ und „Claude-Tab“ haben dort ihre Bedeutung. Umsetzung in den Tickets 41 bis 48 ([docs/tickets](../tickets/README.md#aufgaben)).
+> Entstanden aus einer Befragung am 2026-12-01 (vier Runden). Baut auf THub 2 auf ([termhub-v2.md](termhub-v2.md)): Begriffe wie „Workspace-Kern“, „Port“, „Starter“, „Hook-Datei“, „lokale Schnittstelle“, „Hinweis“ und „Claude-Tab“ haben dort ihre Bedeutung. Umsetzung in den Tickets 41 bis 48 und 50 ([docs/tickets](../tickets/README.md#aufgaben)).
 
 ## Problemstellung
 
@@ -16,7 +16,7 @@ Ich arbeite den ganzen Tag in THub, meist mit Claude in mehreren Projekten. Nebe
 
 THub bekommt eine eigene Aufgabenverwaltung für **einmalige Aufgaben**.
 
-- **Erfassen über Claude:** Jede Claude-Session in THub bekommt ohne Einrichtung Werkzeuge für Aufgaben. Sage ich „Bis Montag muss ich noch …“, legt Claude die Aufgabe an und bestätigt sie mit dem genauen Datum. In einem Projekt-Tab kommt sie automatisch in die Liste des Projekts; nenne ich eine Liste („Für die Post: …“), kommt sie dorthin, und die Liste entsteht, falls es sie noch nicht gibt.
+- **Erfassen über Claude:** Jede Claude-Session in THub bekommt ohne Einrichtung Werkzeuge für Aufgaben. Sage ich „Bis Montag muss ich noch …“, legt Claude die Aufgabe an und bestätigt sie mit dem genauen Datum. In einem Projekt-Tab kommt sie automatisch in die Liste des Projekts; nenne ich eine Liste („Für die Post: …“), kommt sie dorthin, und die Liste entsteht, falls es sie noch nicht gibt. Oben rechts im Fenster zeigt eine Kurzmeldung jede neue Aufgabe, damit keine unbemerkt entsteht (Ticket 50).
 - **Termin und Frist:** Der Termin sagt, wann ich an die Aufgabe denken will, die Frist, bis wann sie erledigt sein muss.
 - **Erinnern:** Zum Termin und beim Erreichen der Frist erinnert THub mit einem Hinweis, der stehen bleibt, bis ich reagiere („Erledigt“, „Später“, „Öffnen“), und zusätzlich immer mit einer Windows-Benachrichtigung. Was THub verpasst hat, weil es geschlossen war, zeigt es beim nächsten Start gesammelt.
 - **Übersicht:** Ein Knopf „Aufgaben“ in der Titelleiste mit der Zahl der fälligen Aufgaben öffnet einen eigenen Tab. Links steht eine Zeitleiste (Überfällig, Heute, Morgen, Diese Woche, Später, Ohne Termin), umschaltbar auf Gruppen nach Liste; rechts ein Claude-Fenster zum direkten Erfassen. Von Hand kann ich dort abhaken, verschieben, umbenennen, die Notiz und die Liste ändern, löschen und die Listen verwalten.
@@ -142,6 +142,18 @@ THub bekommt eine eigene Aufgabenverwaltung für **einmalige Aufgaben**.
 87. Als Nutzer möchte ich, dass erledigte Aufgaben bleiben, bis ich sie lösche, damit ich später nachsehen kann, was ich wann erledigt habe.
 88. Als Nutzer möchte ich, dass eine beschädigte Aufgaben-Datei nicht stillschweigend überschrieben wird, sondern beiseitegelegt und gemeldet, damit ich meine Aufgaben notfalls retten kann.
 89. Als Nutzer möchte ich, dass Aufgaben und Erinnerungen einen Absturz oder ein hartes Beenden von THub überstehen, damit nichts von dem verloren geht, was Claude bestätigt hat.
+
+### Kurzmeldung „Aufgabe erfasst“
+
+Wunsch des Nutzers vom 2026-12-01, umgesetzt in Ticket 50.
+
+90. Als Nutzer möchte ich, dass oben rechts im Fenster kurz eine Meldung mit Titel, Liste, Termin und Frist erscheint, sobald Claude eine Aufgabe neu anlegt, damit ich merke, wann eine Aufgabe entstanden ist, auch in einem Tab, den ich gerade nicht ansehe.
+91. Als Nutzer möchte ich, dass die Meldung nach wenigen Sekunden von selbst verschwindet und stehen bleibt, solange die Maus darauf ist, damit sie nicht stört und ich sie trotzdem in Ruhe lesen kann.
+92. Als Nutzer möchte ich mit einem Klick auf die Meldung die Aufgabe aufgeklappt in der Übersicht sehen, damit ich sie gleich prüfen oder ergänzen kann.
+93. Als Nutzer möchte ich in der Meldung „Rückgängig“ drücken können, damit eine Aufgabe, die Claude angelegt hat, ohne dass ich sie wollte, mit einem Klick wieder verschwindet; auch das soll sich wie jedes Löschen rückgängig machen lassen.
+94. Als Nutzer möchte ich, dass sich mehrere Meldungen stapeln und ab vier zusammengefasst werden, damit mehrere Aufgaben aus einer Antwort von Claude nichts Wichtiges verdecken.
+95. Als Nutzer möchte ich die Meldung bei jeder neuen Aufgabe bekommen, auch im Aufgaben-Tab und bei ausgeschalteten „Hinweisen im Fenster“, aber nicht für Änderungen und ohne Windows-Benachrichtigung, damit keine Aufgabe unbemerkt entsteht und mich trotzdem nichts überflutet.
+96. Als Nutzer möchte ich, dass die Meldung dem Terminal den Fokus nicht nimmt, auch nicht mit ihren Knöpfen, damit ich beim Tippen nicht unterbrochen werde.
 
 ## Implementierungsentscheidungen
 
@@ -391,6 +403,32 @@ Regeln, in dieser Reihenfolge:
   - **Umsetzung (Ticket 48):** Der Abschnitt steht als letzter nach „Hinweise“ (`src/renderer/settings/TaskSettings.tsx`). „Erinnern ohne Uhrzeit um“ ist ein Feld für Stunden und Minuten (`input type="time"`) mit der Beschreibung „Für Termine und Fristen ohne Uhrzeit und für „Morgen früh“.“ Es gilt beim Verlassen des Felds oder mit Enter, nicht beim Tippen, damit eine halb eingegebene Zeit („07:00“ auf dem Weg zu „07:30“) keine Erinnerung auslöst; eine unvollständige oder ungültige Eingabe gilt nicht, dann steht wieder die bisherige Zeit da. „Fertig“ und ein Klick neben den Dialog übernehmen eine getippte Zeit; Escape schliesst wie überall den Dialog und nimmt sie zurück (in der Test-App galt sie zuerst, weil das Feld beim Schliessen den Fokus verliert). Mit dem neuen Abschnitt passte der Dialog in einem Fenster von 770 px Höhe nicht mehr; ist das Fenster zu niedrig, scrollt deshalb der Inhalt der Einstellungen, Titel und „Fertig“ bleiben sichtbar. „Mit Windows starten“ ist ein Schalter wie „Hinweise im Fenster“, mit der Beschreibung „THub startet nach der Anmeldung, damit Erinnerungen auch nach einem Neustart des Rechners kommen. Erinnert wird nur, solange THub läuft.“
   - **Im Kern:** `Settings.openAtLogin` (Standard `false`, tolerant gelesen ohne neue Schema-Version). `updateSettings` übergeht eine ungültige `reminderTime` und ein `openAtLogin`, das kein Wahrheitswert ist (`usableSettingsPatch`), statt auf den Standard zurückzusetzen; der Rest der Änderung gilt. Eine neue `reminderTime` bewertet die Erinnerungen sofort neu (Ticket 47) und meldet `tasks`, eine Änderung von `openAtLogin` geht an den Port Autostart.
 
+#### Kurzmeldung „Aufgabe erfasst“
+
+Ticket 50, User Stories 90 bis 96. Legt Claude über `aufgabe_erfassen` eine Aufgabe neu an, zeigt die Oberfläche oben rechts eine Kurzmeldung.
+
+- **Auslöser:** jede Aufgabe, die `aufgabe_erfassen` neu anlegt, gleich aus welchem Tab, auch aus dem Claude des Aufgaben-Tabs. Keine Kurzmeldung gibt es für abgelehnte Aufrufe (ähnlicher Listenname, ungültiges Datum, fehlender Titel), für `aufgabe_aendern` und `aufgabe_erledigen`, für die Befehle der Übersicht und für eine Aufgabe, die „Rückgängig“ nach dem Löschen zurückholt.
+- **Weg:** ein eigenes Ereignis `taskCaptured`, nicht der Stapel der Hinweise unten rechts, weil die Kurzmeldung einen anderen Ort und eine andere Lebensdauer hat. Welche stehen und wie lange, führt die Oberfläche selbst.
+- **Immer:** unabhängig von „Hinweise im Fenster“, auch im Aufgaben-Tab; eine eigene Einstellung gibt es nicht. Keine Windows-Benachrichtigung.
+- **Lage:** oben rechts unter der Titelleiste, mit dem Abstand der Hinweise unten rechts zum Rand (`--toast-edge`) zur Titelleiste und zum rechten Fensterrand. Sie verdeckt weder die Knöpfe der Titelleiste noch Menüs, die aus der Tab-Leiste aufgehen: Ihre Stapelebene liegt über den Hinweisen unten rechts und unter Menüs, Dialogen und dem Tooltip.
+- **Inhalt:**
+  - „Aufgabe erfasst · <Liste>“ mit dem farbigen Punkt der Liste, bei einer neuen Liste „Aufgabe erfasst · neue Liste <Liste>“; davor der Haken im Kreis wie am Knopf „Aufgaben“;
+  - der Titel einzeilig, zu lang mit „…“, ganz im Tooltip;
+  - Termin und Frist mit den Texten der gemeinsamen Zeitleiste, verbunden mit „ · “ („Do 03.12. 09:00 · bis Fr 04.12.“); ohne beides entfällt die Zeile;
+  - die Knöpfe „Rückgängig“ und `×` (beim Überfahren, wie bei den Hinweisen).
+- **Lebensdauer:** 5 Sekunden mit der Linie des Countdowns wie bei „fertig“. Der Countdown läuft nur, solange THub sichtbar ist (Ticket 33), und hält an, solange die Maus über einer Kurzmeldung steht.
+- **Mehrere:** Sie stapeln sich nach unten, die neueste oben, höchstens drei Karten. Bei mehr steht darunter eine Zeile „+1 weitere Aufgabe erfasst“ bzw. „+2 weitere Aufgaben erfasst“; ein Klick darauf öffnet den Aufgaben-Tab und nimmt die Zeile weg.
+- **Klick** auf die Karte: öffnet den Aufgaben-Tab und klappt die Aufgabe auf, wie „Aufgabe zeigen“ (Ticket 47) samt Aufheben eines Filters, der sie verbirgt. Die Kurzmeldung verschwindet.
+- **„Rückgängig“:** löscht die Aufgabe über den bestehenden Befehl `taskDelete`; unten rechts erscheint der Hinweis „„Installer testen“ gelöscht“ mit „Rückgängig“ (Ticket 46). Die Kurzmeldung verschwindet.
+- **Fokus:** Weder die Karte noch ihre Knöpfe nehmen dem Terminal den Fokus. Öffnet ein Klick den Aufgaben-Tab, bekommt wie bei jedem Tab-Wechsel dessen Terminal den Fokus.
+- **Aussehen:** hell und dunkel nach den bestehenden Design-Variablen, kleiner und ruhiger als die Hinweise unten rechts: 296 statt 320 px breit, kleinere Schrift, sie rückt beim Überfahren nicht; sie gleitet von oben herein und nach rechts hinaus.
+- **Umsetzung (Ticket 50):**
+  - **Countdown in der Oberfläche:** `useTaskCaptured` (`src/renderer/toasts/TaskCapturedNotes.tsx`) führt die Kurzmeldungen mit einem Zeitgeber zur nächsten, die abläuft; die Rechnung steht als reine Funktionen in `taskCaptured.ts`. Gezählt wird nur, solange die Seite sichtbar ist (`document.visibilityState`). Steht die Maus auf einer Kurzmeldung, halten alle an, nicht nur diese: Sonst liefe eine darüber ab, und die unter der Maus rückte nach. Verschwindet die Karte unter der Maus, gilt das Halten nur, solange die Spalte noch `:hover` ist.
+  - **Was mehr als drei sind,** zählt in „+N weitere“ mit eigenem Countdown; weil sie älter sind, laufen sie vor den Karten ab. Wird eine Karte weggenommen, rückt die nächste nach.
+  - **Heutiger Stand:** Die Kurzmeldung zeigt Titel, Liste, Termin und Frist ihrer Aufgabe aus dem Stand der Oberfläche, falls Claude sie gleich danach ändert; ob die Liste neu war, bleibt vom Erfassen. Gibt es die Aufgabe nicht mehr (gelöscht, mit ihrer Liste weg), gleitet die Karte hinaus.
+  - **Heute ohne Uhrzeit:** Ein Termin heute ohne Uhrzeit hat in der Zeitleiste keinen Text, dort sagt es die Gruppe „Heute“; in der Kurzmeldung heisst er „heute“. Die Texte liefert `taskDateTexts` aus `src/shared/timeline.ts`, dieselbe Rechnung wie in der Zeitleiste.
+  - **Schreiben gescheitert:** Die Kurzmeldung kommt auch, wenn danach das Schreiben von `aufgaben.json` scheitert; die Aufgabe steht dann in der Übersicht, und Claude erfährt den Fehler.
+
 ### Gemeinsame Regel: Zeitleiste
 
 Eine reine Funktion bekommt Aufgaben, `reminderTime` und „jetzt“. Sie liefert die Gruppen, die Reihenfolge darin, die Zahl für den Knopf und die Texte für Termin und Frist:
@@ -431,6 +469,9 @@ Eine reine Funktion bekommt Aufgaben, `reminderTime` und „jetzt“. Sie liefer
   - `taskUpdate` trägt `taskId` und `change` (`TaskEdit`: `title`, `note`, `termin`, `frist`, `listId`, jedes Feld freiwillig). Ist ein Wert unbrauchbar (leerer Titel, ungültiges Datum, unbekannte Liste), ändert sich gar nichts. `acknowledged` bleibt unverändert.
   - `taskDelete` trägt `taskId`; der Kern löscht sofort und zeigt den Hinweis `taskDeleted` (`taskId`, `title`, `countdown`). `taskRestore` trägt nur `taskId`: Den gelöschten Stand hält der Kern im Hinweis, solange er steht, nicht die Oberfläche.
   - `listRename` (`listId`, `name`), `listRecolor` (`listId`, `color`), `listDelete` (`listId`). Gespeichert wird bei allen Befehlen der Übersicht entprellt; jede Änderung meldet `tasks`, ein Befehl ohne Wirkung nichts.
+- **Umsetzung (Ticket 50):**
+  - Ereignis `{ type: 'taskCaptured', capture }` mit `TaskCapture` (`taskId`, `title`, `list` mit `name` und `color`, `listCreated`, `termin`, `frist`), so wie die Aufgabe beim Erfassen war. Es kommt nach dem Ereignis `tasks`, das die Aufgabe schon enthält. Den Auslöser liefert `callTaskTool` (`captured`), der Workspace-Kern meldet es in `claudeToolCall`.
+  - Befehl `{ type: 'showTask', taskId }`: Klick auf die Kurzmeldung. Der Kern zeigt die Aufgabe wie „Aufgabe zeigen“ (Aufgaben-Tab, Filter, „Erledigte“) und antwortet mit dem Ereignis `showTask`; für eine Aufgabe, die es nicht mehr gibt, nur mit dem Aufgaben-Tab.
 
 ## Testentscheidungen
 
@@ -490,6 +531,11 @@ Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen,
   - `permissions.allow` in beiden Hook-Dateien;
   - `claude-mcp.json` mit den Platzhaltern;
   - `/claude/launch` nennt deren Pfad, aber nicht, wenn eine verwaltete `managed-mcp.json` vorliegt.
+- **Kurzmeldung (Ticket 50):**
+  - `aufgabe_erfassen` ergibt genau ein Ereignis `taskCaptured` mit Titel, Liste, Termin, Frist und neuer Liste, nach `tasks`;
+  - aus einem Projekt-Tab und aus dem Aufgaben-Tab je eines, auch ohne „Hinweise im Fenster“, ohne Hinweis und Windows-Benachrichtigung;
+  - keines bei abgelehnten Aufrufen, `aufgabe_aendern`, `aufgabe_erledigen`, den lesenden Werkzeugen und den Befehlen der Übersicht samt `taskRestore`;
+  - `showTask` öffnet den Aufgaben-Tab, hebt einen Filter auf und meldet `showTask`.
 
 **Vorbild:** die Tests der Hooks und des Verbrauchsbalkens (echte HTTP-Anfragen, Uhr, Neustart, Leser der älteren Version).
 
@@ -506,6 +552,7 @@ Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen,
 - Gruppen nach Liste, Filter und Erledigte.
 - Einträge von Palette und Tastenkürzel (`Ctrl+Shift+A` auch auf der Schweizer Tastatur), Rechtsklick-Menü des Aufgaben-Tabs ohne Gruppen-Einträge.
 - Knopf und Zeilen mit `renderToStaticMarkup`, wie bei Gruppen-Tab und Verbrauchsbalken.
+- Kurzmeldung (Ticket 50): Text mit und ohne Termin und Frist, mit neuer Liste und langem Titel; Stapel mit vier Meldungen ergibt drei und „+1 weitere Aufgabe erfasst“; Countdown angehalten und weiter; Lage oben rechts unter der Titelleiste im CSS.
 
 ### Teststelle 2: echte Shells
 
@@ -533,6 +580,7 @@ Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen,
 - Löschen durch Claude.
 - Knöpfe in der Windows-Benachrichtigung.
 - Ein Knopf „Als Aufgabe merken“ an den Hinweisen mit offenen Punkten; beide Funktionen bleiben getrennt.
+- Kurzmeldungen für Änderungen durch Claude und für Erinnerungen; Erinnerungen haben ihre eigenen Hinweise (Ticket 47).
 - Weiterlaufen im Infobereich nach dem Schliessen; Erinnerungen gibt es nur, solange THub läuft, Verpasstes beim nächsten Start.
 - Kalender- oder Kanban-Ansicht.
 - Anbindung an Jira, Outlook, Microsoft To Do oder andere Werkzeuge, Abgleich zwischen Rechnern, Export und Import.
@@ -564,3 +612,4 @@ Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen,
   - THub über einen Termin hinweg geschlossen und wieder gestartet;
   - „Mit Windows starten“ nach einer Anmeldung;
   - Erstes Öffnen des Aufgaben-Tabs mit der Vertrauensfrage von Claude.
+  - Kurzmeldung „Aufgabe erfasst“ bei einer Aufgabe aus einem Projekt-Tab, Klick darauf, „Rückgängig“ und mehrere Aufgaben in einer Antwort (Ticket 50).

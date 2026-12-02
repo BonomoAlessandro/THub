@@ -2251,6 +2251,118 @@ kbd {
   background: var(--btn-hover);
 }
 
+/* ---------- Kurzmeldung „Aufgabe erfasst“ ---------- */
+/*
+ * Ticket 50: oben rechts unter der Titelleiste, mit dem Abstand der Hinweise unten rechts zum Rand (`--toast-edge`) zur
+ * Titelleiste und zum rechten Fensterrand; die neueste oben, darunter höchstens zwei weitere und „+2 weitere Aufgaben
+ * erfasst“. Über den Hinweisen (40), unter Menüs (50), Dialogen (60) und dem Tooltip (70): Was aus der Tab-Leiste
+ * aufgeht, liegt darüber. Die Titelleiste selbst bleibt frei. Kleiner und ruhiger als die Hinweise: schmaler, kleinere
+ * Schrift, rückt beim Überfahren nicht. Nur die Karten nehmen die Maus an, daneben geht alles ans Terminal.
+ */
+.captures {
+  position: fixed;
+  top: calc(var(--titlebar-h) + var(--toast-edge));
+  right: var(--toast-edge);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 296px;
+  max-width: calc(100% - 2 * var(--toast-edge));
+  pointer-events: none;
+}
+.capture {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 34px 11px 12px;
+  background: var(--dialog-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+  transition:
+    box-shadow var(--dur-fast),
+    border-color var(--dur-fast);
+  animation: capture-in 200ms var(--ease);
+}
+.capture:hover {
+  border-color: var(--text-faint);
+  box-shadow:
+    inset 0 0 0 100vmax var(--btn-hover),
+    var(--shadow-lg);
+}
+.capture.out {
+  pointer-events: none;
+  animation: toast-out 180ms var(--ease) forwards;
+}
+.capture .t-ic {
+  margin-top: 0;
+  color: var(--text-muted);
+}
+.capture .t-ic svg.i {
+  width: 16px;
+  height: 16px;
+}
+.capture .t-kind {
+  margin-bottom: 2px;
+  font-size: 12px;
+}
+.capture .t-title {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.t-dates {
+  margin-top: 1px;
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.capture .t-action {
+  margin-top: 7px;
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.capture .t-close {
+  top: 7px;
+  right: 7px;
+}
+.capture:hover .t-close {
+  opacity: 1;
+}
+/* „+2 weitere Aufgaben erfasst“: eine schmale Zeile unter den Karten; ein Klick öffnet die Übersicht. */
+.captures-more {
+  flex: none;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--dialog-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+  animation: capture-in 200ms var(--ease);
+}
+.captures-more:hover {
+  color: var(--text);
+  box-shadow:
+    inset 0 0 0 100vmax var(--btn-hover),
+    var(--shadow-lg);
+}
+
 /* ---------- Tooltip ---------- */
 .tip {
   position: fixed;
@@ -2375,6 +2487,13 @@ kbd {
 @keyframes toast-countdown {
   to {
     transform: scaleX(0);
+  }
+}
+/* Kurzmeldung „Aufgabe erfasst“ (Ticket 50): herein von oben, hinaus nach rechts wie die Hinweise. */
+@keyframes capture-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
   }
 }
 

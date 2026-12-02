@@ -314,6 +314,10 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
     case 'openTasks':
       ws.openTasks();
       return;
+    case 'showTask':
+      // Klick auf die Kurzmeldung „Aufgabe erfasst“ (Ticket 50); der Kern übergeht unbrauchbare Werte.
+      ws.showTask(command.taskId);
+      return;
     case 'tasksViewChange':
       // Der Kern übernimmt nur brauchbare Felder.
       ws.tasksViewChange(command.patch);

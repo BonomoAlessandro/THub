@@ -5,6 +5,8 @@
 // einem deutschen Satz, der sagt, was zu tun ist; so sieht das Modell sie. Ein Werkzeug zum Löschen gibt es nicht.
 // Ticket 43: Ohne genannte Liste zählt das Projekt des aufrufenden Tabs, und eine genannte Liste, deren Name einer
 // bestehenden ähnelt, lehnt das Werkzeug ab, bis Claude nachgefragt hat (`neueListe`).
+// Ticket 50: Eine neu erfasste Aufgabe gibt der Aufruf zusätzlich zurück; der Workspace-Kern meldet sie der Oberfläche
+// für die Kurzmeldung „Aufgabe erfasst“.
 
 import { addDays, formatMoment, formatTaskDate, parseTaskDate, taskDateDay } from '../../shared/taskDates';
 import { isOpen, type Task, type TaskList } from '../../shared/tasks';
@@ -24,6 +26,11 @@ export interface ToolDefinition {
 export interface ToolResult {
   text: string;
   isError: boolean;
+}
+
+/** Ergebnis eines Aufrufs; dazu die Aufgabe, die `aufgabe_erfassen` neu angelegt hat (Ticket 50), sonst nichts. */
+export interface TaskToolResult extends ToolResult {
+  captured?: PlacedTask;
 }
 
 /** Was ein Aufruf ausser dem Aufgaben-Kern braucht. */
@@ -142,7 +149,10 @@ class ToolError extends Error {}
 
 type Args = Record<string, unknown>;
 
-const TOOLS: Record<ToolName, (tasks: TaskCore, args: Args, ctx: ToolContext) => string> = {
+/** Was ein Werkzeug liefert: den Text, beim Erfassen dazu die neue Aufgabe. */
+type ToolOutput = string | { text: string; captured: PlacedTask };
+
+const TOOLS: Record<ToolName, (tasks: TaskCore, args: Args, ctx: ToolContext) => ToolOutput> = {
   aufgabe_erfassen: addTask,
   aufgaben_auflisten: listTasks,
   aufgabe_aendern: changeTask,
@@ -150,15 +160,20 @@ const TOOLS: Record<ToolName, (tasks: TaskCore, args: Args, ctx: ToolContext) =>
   listen_auflisten: listLists,
 };
 
-/** Ruft das Werkzeug `name` mit den Argumenten aus `tools/call` auf. Ändert es etwas, speichert der Aufrufer danach. */
-export function callTaskTool(tasks: TaskCore, name: string, args: unknown, ctx: ToolContext): ToolResult {
+/**
+ * Ruft das Werkzeug `name` mit den Argumenten aus `tools/call` auf. Ändert es etwas, speichert der Aufrufer danach. Hat
+ * `aufgabe_erfassen` eine Aufgabe angelegt, steht sie in `captured`; ein abgelehnter Aufruf legt nie etwas an.
+ */
+export function callTaskTool(tasks: TaskCore, name: string, args: unknown, ctx: ToolContext): TaskToolResult {
   const header = `Jetzt: ${formatMoment(ctx.now)}`;
   try {
     const tool = TOOLS[name as ToolName];
     if (!Object.hasOwn(TOOLS, name) || !tool) {
       throw new ToolError(`Das Werkzeug „${name}“ gibt es nicht. Es gibt: ${TASK_TOOL_NAMES.join(', ')}.`);
     }
-    return { text: `${header}\n${tool(tasks, isRecord(args) ? args : {}, ctx)}`, isError: false };
+    const output = tool(tasks, isRecord(args) ? args : {}, ctx);
+    if (typeof output === 'string') return { text: `${header}\n${output}`, isError: false };
+    return { text: `${header}\n${output.text}`, isError: false, captured: output.captured };
   } catch (err) {
     if (!(err instanceof ToolError)) throw err;
     return { text: `${header}\n${err.message}`, isError: true };
@@ -167,7 +182,7 @@ export function callTaskTool(tasks: TaskCore, name: string, args: unknown, ctx: 
 
 // ---------- Werkzeuge ----------
 
-function addTask(tasks: TaskCore, args: Args, ctx: ToolContext): string {
+function addTask(tasks: TaskCore, args: Args, ctx: ToolContext): ToolOutput {
   const title = readTitle(args.titel);
   const note = readNote(args.notiz) ?? '';
   const termin = readDate(args.termin, 'Der Termin') ?? null;
@@ -176,7 +191,7 @@ function addTask(tasks: TaskCore, args: Args, ctx: ToolContext): string {
   const newList = readFlag(args.neueListe, 'neueListe', 'neue Liste');
   const list = listName === undefined ? defaultTarget(ctx) : namedTarget(tasks, listName, newList);
   const placed = tasks.add({ title, note, termin, frist, list });
-  return describePlaced('Erfasst', placed);
+  return { text: describePlaced('Erfasst', placed), captured: placed };
 }
 
 function changeTask(tasks: TaskCore, args: Args): string {

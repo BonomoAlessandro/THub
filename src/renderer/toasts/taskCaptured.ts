@@ -1,0 +1,154 @@
+// Kurzmeldung „Aufgabe erfasst“ oben rechts im Fenster (Ticket 50): Wortlaut, Stapel und Countdown als reine Funktionen
+// ohne DOM, damit sie sich prüfen lassen. Der Kern meldet jede Aufgabe, die Claude neu erfasst, mit dem Ereignis
+// `taskCaptured`; welche Kurzmeldungen stehen und wie lange, führt die Oberfläche selbst (`TaskCapturedNotes.tsx`).
+// Die Zeiten des Countdowns kommen von aussen, in ms einer stetigen Uhr (`performance.now()`).
+
+import type { Task, TaskList } from '../../shared/tasks';
+import { taskDateTexts } from '../../shared/timeline';
+import type { TaskCapture } from '../../shared/types';
+
+/** So lange steht eine Kurzmeldung, gezählt nur, solange THub sichtbar ist und die Maus auf keiner Kurzmeldung steht. */
+export const TASK_CAPTURED_MS = 5000;
+
+/** So viele Kurzmeldungen stehen höchstens untereinander; die übrigen fasst „+2 weitere Aufgaben erfasst“ zusammen. */
+export const TASK_CAPTURED_SHOWN = 3;
+
+/** Was eine Kurzmeldung zeigt. */
+export interface TaskCapturedText {
+  /** „Aufgabe erfasst“. */
+  heading: string;
+  /** Die Liste, eine eben entstandene als „neue Liste Post“. */
+  list: string;
+  title: string;
+  /** Termin und Frist mit den Texten der Zeitleiste („Do 03.12. 09:00 · bis Fr 04.12.“); `null` ohne beides. */
+  dates: string | null;
+  /** Der Knopf, der die Aufgabe wieder löscht. */
+  undo: string;
+}
+
+export function taskCapturedText(capture: TaskCapture, now: number): TaskCapturedText {
+  const { terminText, fristText } = taskDateTexts(capture, now);
+  // Ein Termin heute ohne Uhrzeit hat in der Zeitleiste keinen Text, dort sagt es die Gruppe „Heute“; hier fehlte er.
+  const termin = capture.termin !== null && terminText === null ? 'heute' : terminText;
+  const dates = [termin, fristText].filter((t) => t !== null).join(' · ');
+  return {
+    heading: 'Aufgabe erfasst',
+    list: capture.listCreated ? `neue Liste ${capture.list.name}` : capture.list.name,
+    title: capture.title,
+    dates: dates === '' ? null : dates,
+    undo: 'Rückgängig',
+  };
+}
+
+/** Die unterste Zeile eines vollen Stapels: „+1 weitere Aufgabe erfasst“, „+2 weitere Aufgaben erfasst“. */
+export function moreCapturedText(count: number): string {
+  return count === 1 ? '+1 weitere Aufgabe erfasst' : `+${count} weitere Aufgaben erfasst`;
+}
+
+/**
+ * Die Kurzmeldung mit dem heutigen Stand ihrer Aufgabe: Titel, Liste, Termin und Frist folgen Änderungen, etwa wenn
+ * Claude gleich danach das Datum korrigiert; ob die Liste beim Erfassen neu war, bleibt. `null`, wenn es die Aufgabe nicht
+ * mehr gibt.
+ */
+export function currentCapture(capture: TaskCapture, tasks: readonly Task[], lists: readonly TaskList[]): TaskCapture | null {
+  const task = tasks.find((t) => t.id === capture.taskId);
+  if (!task) return null;
+  const list = lists.find((l) => l.id === task.listId);
+  return {
+    ...capture,
+    title: task.title,
+    list: list ? { name: list.name, color: list.color } : capture.list,
+    termin: task.termin,
+    frist: task.frist,
+  };
+}
+
+/** Eine stehende Kurzmeldung. */
+export interface CapturedNote {
+  capture: TaskCapture;
+  /** Übrig beim Erscheinen bzw. beim letzten Anhalten, in ms. */
+  remainingMs: number;
+  /** Seit wann ihr Countdown läuft; `null`, solange er anhält. */
+  since: number | null;
+  /** Sie gleitet gerade hinaus. */
+  leaving: boolean;
+}
+
+/** Die stehenden Kurzmeldungen, die neueste zuerst. */
+export type CapturedNotes = readonly CapturedNote[];
+
+/**
+ * Eine neue Kurzmeldung kommt oben dazu. Läuft der Countdown gerade nicht (Maus auf einer Kurzmeldung, THub nicht
+ * sichtbar), beginnt ihrer erst danach. Eine Aufgabe hat höchstens eine; ihre Kennung kommt nie wieder.
+ */
+export function addCaptured(notes: CapturedNotes, capture: TaskCapture, now: number, running: boolean): CapturedNotes {
+  if (notes.some((n) => n.capture.taskId === capture.taskId)) return notes;
+  return [{ capture, remainingMs: TASK_CAPTURED_MS, since: running ? now : null, leaving: false }, ...notes];
+}
+
+/** Was vom Countdown einer Kurzmeldung übrig ist. */
+export function remainingAt(note: CapturedNote, now: number): number {
+  return note.since === null ? note.remainingMs : Math.max(0, note.remainingMs - (now - note.since));
+}
+
+/** Hält alle Countdowns an (`running` falsch) oder lässt sie mit ihrem Rest weiterlaufen. */
+export function runCaptured(notes: CapturedNotes, running: boolean, now: number): CapturedNotes {
+  if (notes.every((n) => n.leaving || (n.since !== null) === running)) return notes;
+  return notes.map((n) => {
+    if (n.leaving || (n.since !== null) === running) return n;
+    return running ? { ...n, since: now } : { ...n, remainingMs: remainingAt(n, now), since: null };
+  });
+}
+
+/**
+ * Was zu sehen ist: oben die neuesten drei als Karten, an ihrem Platz auch die, die gerade hinausgleiten; `more` zählt
+ * die übrigen für „+2 weitere Aufgaben erfasst“.
+ */
+export function capturedStack(notes: CapturedNotes): { cards: CapturedNote[]; more: number } {
+  const active = notes.filter((n) => !n.leaving);
+  const shown = new Set(active.slice(0, TASK_CAPTURED_SHOWN));
+  return {
+    cards: notes.filter((n) => n.leaving || shown.has(n)),
+    more: Math.max(0, active.length - TASK_CAPTURED_SHOWN),
+  };
+}
+
+/**
+ * Nimmt die Kurzmeldungen weg, für die `pick` zutrifft: Eine gezeigte gleitet hinaus (`forgetCaptured` nach der
+ * Animation), eine, die nur in „+2 weitere“ zählt, fällt sofort weg.
+ */
+export function removeCaptured(notes: CapturedNotes, pick: (note: CapturedNote) => boolean): CapturedNotes {
+  const { cards } = capturedStack(notes);
+  const next: CapturedNote[] = [];
+  let changed = false;
+  for (const note of notes) {
+    if (note.leaving || !pick(note)) next.push(note);
+    else {
+      changed = true;
+      if (cards.includes(note)) next.push({ ...note, leaving: true });
+    }
+  }
+  return changed ? next : notes;
+}
+
+/** Abgelaufene Kurzmeldungen gleiten hinaus bzw. fallen weg. */
+export function expireCaptured(notes: CapturedNotes, now: number): CapturedNotes {
+  return removeCaptured(notes, (n) => remainingAt(n, now) <= 0);
+}
+
+/** Eine Kurzmeldung ist ganz hinausgeglitten. */
+export function forgetCaptured(notes: CapturedNotes, taskId: string): CapturedNotes {
+  return notes.filter((n) => !(n.leaving && n.capture.taskId === taskId));
+}
+
+/** „+2 weitere Aufgaben erfasst“ angeklickt: Was darin zählt, fällt weg; die Karten bleiben. */
+export function dropHidden(notes: CapturedNotes): CapturedNotes {
+  const { cards } = capturedStack(notes);
+  return notes.filter((n) => cards.includes(n));
+}
+
+/** In wie vielen ms die nächste Kurzmeldung abläuft; `null`, solange keiner ihrer Countdowns läuft. */
+export function nextExpiry(notes: CapturedNotes, now: number): number | null {
+  const running = notes.filter((n) => !n.leaving && n.since !== null).map((n) => remainingAt(n, now));
+  return running.length > 0 ? Math.min(...running) : null;
+}

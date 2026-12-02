@@ -425,6 +425,21 @@ export interface TasksSnapshot {
 }
 
 /**
+ * Eine Aufgabe, die Claude eben über `aufgabe_erfassen` neu angelegt hat (Ticket 50), für die Kurzmeldung „Aufgabe
+ * erfasst“ oben rechts im Fenster: so, wie sie beim Erfassen war.
+ */
+export interface TaskCapture {
+  taskId: string;
+  title: string;
+  /** Ihre Liste mit Namen und Farbe. */
+  list: { name: string; color: ListColor };
+  /** Die Liste ist beim Erfassen entstanden. */
+  listCreated: boolean;
+  termin: string | null;
+  frist: string | null;
+}
+
+/**
  * Was die Oberfläche an einer Aufgabe von Hand ändert (Ticket 46); fehlende Felder bleiben. Der Titel darf nicht leer
  * sein, Termin und Frist sind `JJJJ-MM-TT` oder `JJJJ-MM-TTTHH:MM` oder `null` (entfernt), die Liste ist eine bestehende.
  */
@@ -495,6 +510,12 @@ export type WorkspaceEvent =
    * zeigt der Kern den Aufgaben-Tab; die Übersicht klappt diese Aufgabe auf und bringt sie in den sichtbaren Bereich.
    */
   | { type: 'showTask'; taskId: string }
+  /**
+   * Claude hat über `aufgabe_erfassen` eine neue Aufgabe angelegt (Ticket 50), aus irgendeinem Tab: Die Oberfläche zeigt
+   * oben rechts die Kurzmeldung „Aufgabe erfasst“. Kommt nach dem Ereignis `tasks`, das die Aufgabe schon enthält, und
+   * unabhängig von „Hinweise im Fenster“; nicht für Änderungen, Erledigen oder „Rückgängig“.
+   */
+  | { type: 'taskCaptured'; capture: TaskCapture }
   /** Die Einstellungen haben sich geändert; dazu die daraus folgende Standard-Shell (siehe `WorkspaceSnapshot`). */
   | { type: 'settings'; settings: Settings; defaultShellId: string }
   /** Rohe Ausgabe der Shell eines Tabs. */
@@ -622,6 +643,11 @@ export type WorkspaceCommand =
   | { type: 'taskDelete'; taskId: string }
   /** „Rückgängig“ am Hinweis `taskDeleted`: die Aufgabe mit derselben Kennung und demselben Stand zurück. */
   | { type: 'taskRestore'; taskId: string }
+  /**
+   * Klick auf die Kurzmeldung „Aufgabe erfasst“ (Ticket 50): zeigt die Aufgabe wie „Öffnen“ an einer Erinnerung. Der
+   * Kern öffnet den Aufgaben-Tab, hebt einen Filter auf, der sie verbirgt, und meldet `showTask`.
+   */
+  | { type: 'showTask'; taskId: string }
   /** Liste umbenennen (Ticket 46); ein Name, den eine andere Liste trägt (ohne Gross/Klein), ändert nichts. */
   | { type: 'listRename'; listId: string; name: string }
   /** Farbe einer Liste ändern (Ticket 46). */
