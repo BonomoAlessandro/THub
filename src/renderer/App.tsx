@@ -14,6 +14,7 @@ import { TabBar, type RenameTarget } from './tabs/TabBar';
 import { tasksDue } from './tasks/tasksOverview';
 import { useTasksOverview } from './tasks/useTasksOverview';
 import { TerminalArea } from './terminal/TerminalArea';
+import { TaskCapturedNotes, useTaskCaptured } from './toasts/TaskCapturedNotes';
 import { Toasts } from './toasts/Toasts';
 import { UsageBar } from './usage/UsageBar';
 import { focusTerminal } from './terminal/terminalViews';
@@ -22,19 +23,22 @@ import { useWorkspace } from './useWorkspace';
 
 /**
  * Das Fenster: Tab-Leiste oben, darunter die Terminal-Fläche (im Aufgaben-Tab mit der Übersicht links), in Claude-Tabs
- * ganz unten der Verbrauchsbalken, unten rechts die Hinweise; darüber bei Bedarf die Befehlspalette, die Einstellungen,
- * die Übersicht der Tastenkürzel oder die Rückfrage vor dem Schliessen.
+ * ganz unten der Verbrauchsbalken, unten rechts die Hinweise, oben rechts die Kurzmeldungen „Aufgabe erfasst“; darüber
+ * bei Bedarf die Befehlspalette, die Einstellungen, die Übersicht der Tastenkürzel oder die Rückfrage vor dem Schliessen.
  */
 export function App() {
   /** Was gerade umbenannt wird: ein Tab oder eine Gruppe (Ticket 36). */
   const [renaming, setRenaming] = useState<RenameTarget | null>(null);
   // Aufgeklappte Aufgabe und Scroll-Lage der Übersicht überstehen einen Tab-Wechsel (Ticket 46).
   const tasksOverview = useTasksOverview();
+  // Die Kurzmeldungen „Aufgabe erfasst“ oben rechts (Ticket 50).
+  const captured = useTaskCaptured();
   // Eine über „Neue Gruppe“ entstandene Gruppe geht sofort ins Umbenennen. „Aufgabe zeigen“ aus einer Erinnerung (Ticket
-  // 47) klappt die Aufgabe in der Übersicht auf, sobald der Aufgaben-Tab sie zeigt.
+  // 47) oder einer Kurzmeldung klappt die Aufgabe in der Übersicht auf, sobald der Aufgaben-Tab sie zeigt.
   const { view, renameTab, renameGroup, changeTasksView, closeQuestion, answerCloseQuestion } = useWorkspace(
     (groupId) => setRenaming({ kind: 'group', id: groupId }),
     tasksOverview.show,
+    captured.add,
   );
   // Für die Handler ausserhalb von React (Tastenkürzel): immer der zuletzt angezeigte Zustand.
   const viewRef = useRef(view);
@@ -243,6 +247,7 @@ export function App() {
         activeTabId={view.activeTabId}
         reminderTime={reminderTime}
       />
+      <TaskCapturedNotes captured={captured} tasks={view.tasks.tasks} lists={view.tasks.lists} now={tasksNow} />
       {settingsOpen && (
         <SettingsDialog
           settings={view.settings}

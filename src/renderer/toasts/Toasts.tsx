@@ -363,9 +363,10 @@ function toastContent(toast: TabToast): { icon: ReactNode; message: ReactNode } 
 
 /**
  * Die Linie am unteren Rand: Sie schrumpft vom übrigen Anteil bis auf null, in der übrigen Zeit. Hält der Countdown
- * an, steht sie still; bei jeder Meldung des Kerns beginnt sie neu (`key`) mit seinem Stand.
+ * an, steht sie still; bei jeder Meldung des Kerns beginnt sie neu (`key`) mit seinem Stand. Auch für die Kurzmeldung
+ * „Aufgabe erfasst“ (Ticket 50), deren Countdown die Oberfläche selbst führt.
  */
-function CountdownLine({ countdown }: { countdown: ToastCountdown }) {
+export function CountdownLine({ countdown }: { countdown: ToastCountdown }) {
   const style = {
     '--p': String(countdown.remainingMs / countdown.totalMs),
     '--d': `${countdown.remainingMs}ms`,

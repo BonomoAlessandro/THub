@@ -6,6 +6,7 @@ import type {
   Settings,
   ShellOption,
   TabSnapshot,
+  TaskCapture,
   TasksSnapshot,
   TasksView,
   ToastSnapshot,
@@ -50,10 +51,12 @@ export interface CloseQuestion {
  * Liefert `null`, solange der Schnappschuss noch nicht da ist.
  * @param onGroupCreated über „Neue Gruppe“ ist diese Gruppe entstanden (Ticket 36); sie geht ins Umbenennen
  * @param onShowTask „Aufgabe zeigen“ (Ticket 47): Die Übersicht klappt diese Aufgabe auf und zeigt sie
+ * @param onTaskCaptured Claude hat eine Aufgabe neu erfasst (Ticket 50): oben rechts kommt die Kurzmeldung
  */
 export function useWorkspace(
   onGroupCreated: (groupId: string) => void,
   onShowTask: (taskId: string) => void,
+  onTaskCaptured: (capture: TaskCapture) => void,
 ): {
   view: WorkspaceView | null;
   /** Benennt einen Tab um und zeigt den neuen Namen sofort; der Kern bestätigt mit dem nächsten Ereignis. */
@@ -76,6 +79,8 @@ export function useWorkspace(
   groupCreated.current = onGroupCreated;
   const showTask = useRef(onShowTask);
   showTask.current = onShowTask;
+  const taskCaptured = useRef(onTaskCaptured);
+  taskCaptured.current = onTaskCaptured;
 
   useEffect(() => {
     /** Erst nach dem Schnappschuss werden Ereignisse angewendet; frühere stecken schon darin. */
@@ -110,6 +115,9 @@ export function useWorkspace(
           return;
         case 'showTask':
           showTask.current(event.taskId);
+          return;
+        case 'taskCaptured':
+          taskCaptured.current(event.capture);
           return;
         case 'toasts':
           setView((current) => current && { ...current, toasts: event.toasts });
