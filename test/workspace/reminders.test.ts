@@ -28,13 +28,18 @@ function ok(result: ToolCallResult): string {
   return result.text;
 }
 
-/** Legt eine Aufgabe über Claude an und liefert ihre Kennung. */
+/**
+ * Legt eine Aufgabe über Claude an und liefert ihre Kennung. `termin` geht als Liste mit einem Termin hinaus, `termine`
+ * wie angegeben (Ticket 51).
+ */
 async function add(
   h: TestWorkspace,
   titel: string,
-  values: { termin?: string; frist?: string; liste?: string } = {},
+  values: { termin?: string; termine?: string[]; frist?: string; liste?: string } = {},
 ): Promise<string> {
-  const text = ok(await h.mcp().callTool('aufgabe_erfassen', { titel, ...values, ...(values.liste ? { neueListe: true } : {}) }));
+  const { termin, ...rest } = values;
+  const args = { titel, ...rest, ...(termin ? { termine: [termin] } : {}), ...(values.liste ? { neueListe: true } : {}) };
+  const text = ok(await h.mcp().callTool('aufgabe_erfassen', args));
   const id = /\bt\d+\b/.exec(text)?.[0];
   if (!id) throw new Error(`Keine Kennung in: ${text}`);
   return id;
@@ -193,7 +198,7 @@ describe('Erinnerung zur Frist', () => {
     expect(openNotifications(h)).toEqual(['Frist erreicht – Installer testen · Allgemein']);
 
     h.workspace.reminderAction(reminderFor(h, id).id, 'dismiss');
-    expect(storedTask(h, id)?.acknowledged).toEqual({ termin: '2026-12-02', frist: '2026-12-02T09:00' });
+    expect(storedTask(h, id)?.acknowledged).toEqual({ termine: ['2026-12-02'], frist: '2026-12-02T09:00' });
     h.clock.advance(10 * MINUTE);
     expect(reminders(h)).toEqual([]);
   });
@@ -219,12 +224,15 @@ describe('Quittieren', () => {
     return { h, id, toast: reminderFor(h, id), flushed: flushes(h) };
   }
 
-  /** Hinweis und Benachrichtigung sind weg, `acknowledged` hält den Termin 10:16 und steht auf der Platte. */
-  function expectAcknowledged(h: TestWorkspace, id: string, flushed: number): void {
+  /**
+   * Hinweis und Benachrichtigung sind weg, `acknowledged` hält den Termin 10:16 und steht auf der Platte. Hat die Aufgabe
+   * den Termin nicht mehr (geändert, verschoben), fällt er auch aus den quittierten (Ticket 51): `termine` ist dann leer.
+   */
+  function expectAcknowledged(h: TestWorkspace, id: string, flushed: number, termine = ['2026-12-01T10:16']): void {
     expect(reminders(h)).toEqual([]);
     expect(h.notifications.shown).toHaveLength(1);
     expect(h.notifications.shown[0].closed).toBe(true);
-    expect(storedTask(h, id)?.acknowledged).toEqual({ termin: '2026-12-01T10:16', frist: null });
+    expect(storedTask(h, id)?.acknowledged).toEqual({ termine, frist: null });
     expect(flushes(h)).toBeGreaterThan(flushed);
   }
 
@@ -242,8 +250,8 @@ describe('Quittieren', () => {
 
     h.workspace.reminderAction(toast.id, 'later', 'hour');
 
-    expectAcknowledged(h, id, flushed);
-    expect(storedTask(h, id)).toMatchObject({ termin: '2026-12-01T11:16', frist: '2026-12-04', doneAt: null });
+    expectAcknowledged(h, id, flushed, []);
+    expect(storedTask(h, id)).toMatchObject({ termine: ['2026-12-01T11:16'], frist: '2026-12-04', doneAt: null });
   });
 
   it('„Öffnen“ zeigt den Aufgaben-Tab und darin die Aufgabe', async () => {
@@ -272,7 +280,7 @@ describe('Quittieren', () => {
     h.workspace.reminderAction(toast.id, 'dismiss');
 
     expectAcknowledged(h, id, flushed);
-    expect(storedTask(h, id)).toMatchObject({ termin: '2026-12-01T10:16', doneAt: null });
+    expect(storedTask(h, id)).toMatchObject({ termine: ['2026-12-01T10:16'], doneAt: null });
     expect(h.tabs().some((t) => t.special === 'tasks')).toBe(false);
   });
 
@@ -322,13 +330,14 @@ describe('Quittieren', () => {
     expectAcknowledged(h, id, flushed);
   });
 
-  it('Ändern des Termins über Claude: quittiert mit dem alten Wert; der neue erinnert zu seiner Zeit', async () => {
+  it('Ändern des Termins über Claude: quittiert; der neue erinnert zu seiner Zeit', async () => {
     const { h, id, flushed } = await standing();
 
-    ok(await h.mcp().callTool('aufgabe_aendern', { id, termin: '2026-12-01T11:00' }));
+    ok(await h.mcp().callTool('aufgabe_aendern', { id, termine: ['2026-12-01T11:00'] }));
 
-    expectAcknowledged(h, id, flushed);
-    expect(storedTask(h, id)?.termin).toBe('2026-12-01T11:00');
+    // Der alte Termin ist weg und damit auch nicht mehr unter den quittierten (Ticket 51).
+    expectAcknowledged(h, id, flushed, []);
+    expect(storedTask(h, id)?.termine).toEqual(['2026-12-01T11:00']);
     advanceTo(h, at(1, 11, 0));
     expect(reminders(h).map((t) => t.taskId)).toEqual([id]);
     expect(openNotifications(h)).toEqual(['Aufgabe fällig – Installer testen · Allgemein']);
@@ -337,17 +346,17 @@ describe('Quittieren', () => {
   it('Ändern des Termins von Hand, während die Erinnerung steht: Hinweis und Benachrichtigung schliessen', async () => {
     const { h, id, flushed } = await standing();
 
-    h.workspace.taskUpdate(id, { termin: '2026-12-01T11:00' });
+    h.workspace.taskUpdate(id, { termine: ['2026-12-01T11:00'] });
 
-    expectAcknowledged(h, id, flushed);
+    expectAcknowledged(h, id, flushed, []);
     advanceTo(h, at(1, 10, 59));
     expect(reminders(h)).toEqual([]);
     advanceTo(h, at(1, 11, 0));
     expect(reminders(h)).toHaveLength(1);
     // Erst die neue Erinnerung quittiert den neuen Wert.
-    expect(storedTask(h, id)?.acknowledged.termin).toBe('2026-12-01T10:16');
+    expect(storedTask(h, id)?.acknowledged.termine).toEqual([]);
     h.workspace.reminderAction(reminderFor(h, id).id, 'dismiss');
-    expect(storedTask(h, id)?.acknowledged.termin).toBe('2026-12-01T11:00');
+    expect(storedTask(h, id)?.acknowledged.termine).toEqual(['2026-12-01T11:00']);
   });
 
   it('eine andere Änderung (Frist, Titel) lässt die Erinnerung zum Termin stehen; der Hinweis zeigt den neuen Titel', async () => {
@@ -357,7 +366,7 @@ describe('Quittieren', () => {
 
     expect(reminders(h)).toEqual([{ ...toast, title: 'Installer prüfen' }]);
     expect(h.notifications.open()).toHaveLength(1);
-    expect(storedTask(h, id)?.acknowledged).toEqual({ termin: null, frist: null });
+    expect(storedTask(h, id)?.acknowledged).toEqual({ termine: [], frist: null });
   });
 
   it('Löschen quittiert; „Rückgängig“ löst die quittierte Erinnerung nicht noch einmal aus', async () => {
@@ -370,7 +379,7 @@ describe('Quittieren', () => {
     h.workspace.taskRestore(id);
     h.clock.advance(5 * MINUTE);
 
-    expect(storedTask(h, id)?.acknowledged).toEqual({ termin: '2026-12-01T10:16', frist: null });
+    expect(storedTask(h, id)?.acknowledged).toEqual({ termine: ['2026-12-01T10:16'], frist: null });
     expect(reminders(h)).toEqual([]);
     expect(h.notifications.shown).toHaveLength(1);
   });
@@ -407,7 +416,7 @@ describe('Quittieren', () => {
     h.clock.advance(5 * MINUTE);
     expect(reminders(h)).toEqual([]);
 
-    h.workspace.taskUpdate(id, { termin: '2026-12-01T10:30' });
+    h.workspace.taskUpdate(id, { termine: ['2026-12-01T10:30'] });
     advanceTo(h, at(1, 10, 30));
 
     expect(reminders(h).map((t) => t.taskId)).toEqual([id]);
@@ -435,8 +444,12 @@ describe('„Später“', () => {
 
     h.workspace.reminderAction(toast.id, 'later', choice);
 
-    // Bei einer Frist-Erinnerung setzt „Später“ den Termin; die Frist bleibt und ist quittiert.
-    expect(storedTask(h, id)).toMatchObject({ termin, frist: '2026-11-01', acknowledged: { termin: null, frist: '2026-11-01' } });
+    // Bei einer Frist-Erinnerung setzt „Später“ einen Termin; die Frist bleibt und ist quittiert.
+    expect(storedTask(h, id)).toMatchObject({
+      termine: [termin],
+      frist: '2026-11-01',
+      acknowledged: { termine: [], frist: '2026-11-01' },
+    });
     expect(reminders(h)).toEqual([]);
   });
 
@@ -446,7 +459,7 @@ describe('„Später“', () => {
 
     h.workspace.reminderAction(toast.id, 'later', 'tomorrow');
 
-    expect(storedTask(h, id)?.termin).toBe('2026-12-02T07:30');
+    expect(storedTask(h, id)?.termine).toEqual(['2026-12-02T07:30']);
   });
 
   it('der neue Termin erinnert zu seiner Zeit, als Termin', async () => {
@@ -525,7 +538,7 @@ describe('Bündeln', () => {
 
     expect(batches(h).map((b) => b.count)).toEqual([4]);
     h.workspace.reminderAction(batches(h)[0].id, 'dismiss');
-    expect(storedTask(h, first)?.acknowledged).toEqual({ termin: '2026-12-01T10:20', frist: '2026-12-01T10:25' });
+    expect(storedTask(h, first)?.acknowledged).toEqual({ termine: ['2026-12-01T10:20'], frist: '2026-12-01T10:25' });
   });
 
   it('„Übersicht öffnen“ quittiert alle darin und öffnet nur die Übersicht', async () => {
@@ -537,7 +550,7 @@ describe('Bündeln', () => {
 
     expect(batches(h)).toEqual([]);
     expect(h.notifications.open()).toEqual([]);
-    expect(ids.map((id) => storedTask(h, id)?.acknowledged.termin)).toEqual(Array(4).fill('2026-12-01T10:20'));
+    expect(ids.map((id) => storedTask(h, id)?.acknowledged.termine)).toEqual(Array(4).fill(['2026-12-01T10:20']));
     expect(h.activeTab()?.special).toBe('tasks');
     expect(h.eventsOfType('showTask')).toEqual([]);
   });
@@ -554,7 +567,7 @@ describe('Bündeln', () => {
     h.workspace.reminderAction(batch.id, 'dismiss');
 
     expect(batches(h)).toEqual([]);
-    expect(ids.every((id) => storedTask(h, id)?.acknowledged.termin === '2026-12-01T10:20')).toBe(true);
+    expect(ids.map((id) => storedTask(h, id)?.acknowledged.termine)).toEqual(Array(4).fill(['2026-12-01T10:20']));
     expect(ids.every((id) => storedTask(h, id)?.doneAt === null)).toBe(true);
   });
 
@@ -580,7 +593,7 @@ describe('Bündeln', () => {
 
     expect(batches(h).map((b) => [b.count, b.titles])).toEqual([[3, ['Aufgabe 1', 'Aufgabe 3', 'Aufgabe 4']]]);
     expect(h.notifications.open()).toHaveLength(1);
-    expect(storedTask(h, ids[1])?.acknowledged.termin).toBe('2026-12-01T10:20');
+    expect(storedTask(h, ids[1])?.acknowledged.termine).toEqual(['2026-12-01T10:20']);
   });
 });
 
@@ -702,7 +715,7 @@ describe('Uhr', () => {
     expect(reminders(h).map((t) => t.title)).toEqual(['Zertifikat erneuern']);
   });
 
-  it('nach dem Beenden läuft kein Zeitgeber der Erinnerungen mehr', async () => {
+  it('nach dem Beenden läuft kein Zeitgeber der Erinnerungen mehr (Ticket 47)', async () => {
     const h = await start();
     await add(h, 'Installer testen', { termin: '2026-12-01T10:20' });
     const notifications = h.notifications;
@@ -711,5 +724,149 @@ describe('Uhr', () => {
     h.clock.advance(10 * MINUTE);
 
     expect(notifications.shown).toEqual([]);
+  });
+});
+
+describe('Mehrere Termine (Ticket 51)', () => {
+  const FIRST = '2026-12-01T10:20';
+  const SECOND = '2026-12-01T10:40';
+  const THIRD = '2026-12-03';
+
+  it('zwei Termine erinnern zu ihren Zeiten; jede Erinnerung quittiert nur ihren Termin', async () => {
+    const h = await start();
+    const id = await add(h, 'Bericht abgeben', { termine: [SECOND, FIRST] });
+    expect(storedTask(h, id)?.termine).toEqual([FIRST, SECOND]);
+
+    advanceTo(h, at(1, 10, 19));
+    expect(reminders(h)).toEqual([]);
+    advanceTo(h, at(1, 10, 20));
+    expect(reminders(h).map((t) => [t.taskId, t.reminder])).toEqual([[id, 'termin']]);
+    h.workspace.reminderAction(reminderFor(h, id).id, 'dismiss');
+    expect(storedTask(h, id)?.acknowledged).toEqual({ termine: [FIRST], frist: null });
+
+    advanceTo(h, at(1, 10, 39));
+    expect(reminders(h)).toEqual([]);
+    advanceTo(h, at(1, 10, 40));
+    expect(reminders(h).map((t) => t.taskId)).toEqual([id]);
+    expect(openNotifications(h)).toEqual(['Aufgabe fällig – Bericht abgeben · Allgemein']);
+    h.workspace.reminderAction(reminderFor(h, id).id, 'dismiss');
+    expect(storedTask(h, id)?.acknowledged).toEqual({ termine: [FIRST, SECOND], frist: null });
+    expect(h.notifications.shown.map((n) => n.closed)).toEqual([true, true]);
+  });
+
+  it('ein weiterer Termin wird fällig, während die Erinnerung zum früheren steht: keine zweite Karte, Benachrichtigung neu', async () => {
+    const h = await start();
+    const id = await add(h, 'Bericht abgeben', { termine: [FIRST, SECOND] });
+    advanceTo(h, at(1, 10, 20));
+    const [toast] = reminders(h);
+
+    advanceTo(h, at(1, 10, 40));
+
+    expect(reminders(h)).toEqual([toast]);
+    expect(h.notifications.shown.map((n) => [n.title, n.closed])).toEqual([
+      ['Aufgabe fällig', true],
+      ['Aufgabe fällig', false],
+    ]);
+    // Quittieren quittiert beide.
+    h.workspace.reminderAction(toast.id, 'dismiss');
+    expect(storedTask(h, id)?.acknowledged.termine).toEqual([FIRST, SECOND]);
+    expect(h.notifications.open()).toEqual([]);
+    h.clock.advance(10 * MINUTE);
+    expect(reminders(h)).toEqual([]);
+  });
+
+  it('die Frist kommt zusätzlich, wenn eine Erinnerung zu einem Termin steht', async () => {
+    const h = await start();
+    const id = await add(h, 'Bericht abgeben', { termine: [FIRST], frist: SECOND });
+    advanceTo(h, at(1, 10, 20));
+
+    advanceTo(h, at(1, 10, 40));
+
+    expect(reminders(h).map((t) => [t.taskId, t.reminder])).toEqual([
+      [id, 'termin'],
+      [id, 'frist'],
+    ]);
+  });
+
+  it('verpasste Termine nach einem Neustart als eine Erinnerung pro Aufgabe', async () => {
+    const h = await start();
+    const id = await add(h, 'Bericht abgeben', { termine: [FIRST, SECOND, '2026-12-01T12:00'] });
+
+    await h.restart({ downtimeMs: at(1, 13, 0) - NOW });
+
+    expect(reminders(h).map((t) => [t.taskId, t.reminder])).toEqual([[id, 'termin']]);
+    expect(batches(h)).toEqual([]);
+    expect(openNotifications(h)).toEqual(['Aufgabe fällig – Bericht abgeben · Allgemein']);
+    h.workspace.reminderAction(reminderFor(h, id).id, 'dismiss');
+    expect(storedTask(h, id)?.acknowledged.termine).toEqual([FIRST, SECOND, '2026-12-01T12:00']);
+  });
+
+  it('Entfernen eines Termins schliesst seine stehende Erinnerung; Hinzufügen lässt sie stehen', async () => {
+    const h = await start();
+    const id = await add(h, 'Bericht abgeben', { termine: [FIRST, THIRD] });
+    advanceTo(h, at(1, 10, 20));
+    const [toast] = reminders(h);
+
+    h.workspace.taskUpdate(id, { termine: [FIRST, SECOND, THIRD] });
+    expect(reminders(h)).toEqual([toast]);
+    expect(h.notifications.open()).toHaveLength(1);
+
+    h.workspace.taskUpdate(id, { termine: [SECOND, THIRD] });
+    expect(reminders(h)).toEqual([]);
+    expect(h.notifications.open()).toEqual([]);
+    expect(storedTask(h, id)?.acknowledged.termine).toEqual([]);
+  });
+
+  it('ein entfernter und wieder gesetzter Termin erinnert erneut', async () => {
+    const h = await start();
+    const id = await add(h, 'Bericht abgeben', { termine: [FIRST, THIRD] });
+    advanceTo(h, at(1, 10, 20));
+    h.workspace.reminderAction(reminderFor(h, id).id, 'dismiss');
+    expect(storedTask(h, id)?.acknowledged.termine).toEqual([FIRST]);
+
+    ok(await h.mcp().callTool('aufgabe_aendern', { id, termine: [THIRD] }));
+    expect(storedTask(h, id)?.acknowledged.termine).toEqual([]);
+    expect(reminders(h)).toEqual([]);
+    ok(await h.mcp().callTool('aufgabe_aendern', { id, termine: [FIRST, THIRD] }));
+
+    expect(reminders(h).map((t) => t.taskId)).toEqual([id]);
+  });
+
+  it('„Später“ verschiebt nur den Termin, zu dem die Erinnerung gehört', async () => {
+    const h = await start();
+    const id = await add(h, 'Bericht abgeben', { termine: [FIRST, THIRD] });
+    advanceTo(h, at(1, 10, 20));
+
+    h.workspace.reminderAction(reminderFor(h, id).id, 'later', 'hour');
+
+    expect(storedTask(h, id)).toMatchObject({ termine: ['2026-12-01T11:20', THIRD], acknowledged: { termine: [] } });
+    advanceTo(h, at(1, 11, 20));
+    expect(reminders(h).map((t) => t.taskId)).toEqual([id]);
+  });
+
+  it('„Später“ an einer Frist-Erinnerung fügt einen Termin hinzu', async () => {
+    const h = await start({ now: at(1, 10, 15) });
+    const id = await add(h, 'Bericht abgeben', { termine: [THIRD], frist: '2026-12-01T10:00' });
+    expect(reminders(h).map((t) => t.reminder)).toEqual(['frist']);
+
+    h.workspace.reminderAction(reminderFor(h, id).id, 'later', 'tomorrow');
+
+    expect(storedTask(h, id)).toMatchObject({
+      termine: ['2026-12-02T09:00', THIRD],
+      acknowledged: { termine: [], frist: '2026-12-01T10:00' },
+    });
+  });
+
+  it('„Erledigt“ schliesst die Aufgabe samt aller Termine', async () => {
+    const h = await start();
+    const id = await add(h, 'Bericht abgeben', { termine: [FIRST, SECOND, THIRD] });
+    advanceTo(h, at(1, 10, 20));
+
+    h.workspace.reminderAction(reminderFor(h, id).id, 'done');
+
+    expect(storedTask(h, id)?.doneAt).toBe(at(1, 10, 20));
+    advanceTo(h, at(3, 10, 0));
+    expect(reminders(h)).toEqual([]);
+    expect(h.notifications.shown).toHaveLength(1);
   });
 });

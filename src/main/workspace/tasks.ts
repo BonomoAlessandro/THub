@@ -1,17 +1,18 @@
 // Aufgaben-Kern (Ticket 42, Spezifikation „Aufgaben“): Listen und einmalige Aufgaben. Ein eigenes Modul neben dem
 // Workspace-Kern, ohne Electron; der Workspace-Kern besitzt es und reicht Aufrufe der Claude-Werkzeuge weiter
 // (`taskTools.ts`) und die Befehle der Übersicht (Tickets 45 und 46). Er lädt und speichert über den Port
-// Aufgaben-Speicher. In welche Liste eine Aufgabe kommt, sagen die Regeln in `taskLists.ts`. Werte prüft der Aufrufer;
-// ungültige Werte sind ein Programmfehler und werfen.
+// Aufgaben-Speicher. In welche Liste eine Aufgabe kommt, sagen die Regeln in `taskLists.ts`. Werte prüft der Aufrufer
+// (auch die Grenze von `MAX_TERMINE`, die für „Später“ nicht gilt); ungültige Werte sind ein Programmfehler und werfen.
 
+import { postponed, type ReminderValues } from '../../shared/reminders';
 import { isTaskDate } from '../../shared/taskDates';
 import {
   LIST_COLORS,
   listRenameProblem,
+  normalizeTermine,
   type ListColor,
   type ListRenameProblem,
   type Task,
-  type TaskAcknowledged,
   type TaskList,
 } from '../../shared/tasks';
 import type { Clock, TaskStorage } from './ports';
@@ -22,20 +23,21 @@ import { idNumber, readTaskFile, type TaskFile } from './taskSchema';
 export interface NewTask {
   title: string;
   note: string;
-  termin: string | null;
+  /** Beliebig viele, auch Doppelte und in jeder Reihenfolge; gespeichert werden sie ohne Doppelte und sortiert. */
+  termine: readonly string[];
   frist: string | null;
   list: ListTarget;
 }
 
 /**
- * Was sich an einer Aufgabe ändern soll; fehlende Felder bleiben. `null` bei Termin oder Frist entfernt den Wert. Die
- * Liste nach den Regeln der Listen-Zuordnung (`list`, Claude) oder eine bestehende nach ihrer Kennung (`listId`, von
- * Hand in der Übersicht, Ticket 46).
+ * Was sich an einer Aufgabe ändern soll; fehlende Felder bleiben. `termine` ist die vollständige neue Liste (Ticket 51),
+ * `[]` entfernt alle; `null` bei der Frist entfernt sie. Die Liste nach den Regeln der Listen-Zuordnung (`list`, Claude)
+ * oder eine bestehende nach ihrer Kennung (`listId`, von Hand in der Übersicht, Ticket 46).
  */
 export interface TaskChange {
   title?: string;
   note?: string;
-  termin?: string | null;
+  termine?: readonly string[];
   frist?: string | null;
   list?: ListTarget;
   listId?: string;
@@ -108,11 +110,11 @@ export class TaskCore {
       listId: placed.list.id,
       title: input.title.trim(),
       note: input.note,
-      termin: input.termin,
+      termine: normalizeTermine(input.termine),
       frist: input.frist,
       createdAt: this.clock.now(),
       doneAt: null,
-      acknowledged: { termin: null, frist: null },
+      acknowledged: { termine: [], frist: null },
     };
     this.file.tasks.push(task);
     this.save();
@@ -121,7 +123,8 @@ export class TaskCore {
 
   /**
    * Ändert die genannten Felder; `undefined` für eine unbekannte Kennung. Gespeichert und gemeldet wird nur, was sich
-   * ändert. `acknowledged` bleibt: Passt es nach einem neuen Termin nicht mehr zum Wert, ist die Erinnerung wieder scharf.
+   * ändert. Quittierte Termine, die wegfallen, fallen auch aus `acknowledged` (Ticket 51); ein neuer Termin oder eine
+   * neue Frist ist damit wieder scharf.
    */
   update(id: string, change: TaskChange): PlacedTask | undefined {
     const task = this.file.tasks.find((t) => t.id === id);
@@ -136,7 +139,11 @@ export class TaskCore {
     if (change.listId !== undefined) task.listId = change.listId;
     if (change.title !== undefined) task.title = change.title.trim();
     if (change.note !== undefined) task.note = change.note;
-    if (change.termin !== undefined) task.termin = change.termin;
+    if (change.termine !== undefined) {
+      const termine = normalizeTermine(change.termine);
+      task.termine = termine;
+      task.acknowledged.termine = task.acknowledged.termine.filter((v) => termine.includes(v));
+    }
     if (change.frist !== undefined) task.frist = change.frist;
     if (placed?.created || JSON.stringify(task) !== before) this.save();
     return {
@@ -162,21 +169,38 @@ export class TaskCore {
   }
 
   /**
-   * Quittiert eine Erinnerung (Ticket 47): `acknowledged` hält danach je genannter Art diesen Wert, den Wert, zu dem die
-   * Erinnerung gehörte, auch wenn die Aufgabe inzwischen einen anderen hat; der neue ist damit wieder scharf. Gespeichert
-   * und gemeldet wird nur, was sich ändert; eine unbekannte Kennung ändert nichts.
+   * Quittiert eine Erinnerung (Ticket 47) mit den Werten, zu denen sie gehörte. Die Frist hält danach diesen Wert, auch
+   * wenn die Aufgabe inzwischen eine andere hat; die neue ist damit wieder scharf. Die Termine kommen zu den quittierten,
+   * soweit die Aufgabe sie noch hat (Ticket 51); ein weggefallener Termin bleibt weg. Gespeichert und gemeldet wird nur,
+   * was sich ändert; eine unbekannte Kennung ändert nichts.
    */
-  acknowledge(id: string, values: Partial<TaskAcknowledged>): void {
+  acknowledge(id: string, values: ReminderValues): void {
     const task = this.file.tasks.find((t) => t.id === id);
     if (!task) return;
     let changed = false;
-    for (const kind of ['termin', 'frist'] as const) {
-      const value = values[kind];
-      if (value === undefined || task.acknowledged[kind] === value) continue;
-      task.acknowledged[kind] = value;
+    const added = (values.termine ?? []).filter((v) => task.termine.includes(v) && !task.acknowledged.termine.includes(v));
+    if (added.length > 0) {
+      task.acknowledged.termine = normalizeTermine([...task.acknowledged.termine, ...added]);
+      changed = true;
+    }
+    if (values.frist !== undefined && task.acknowledged.frist !== values.frist) {
+      task.acknowledged.frist = values.frist;
       changed = true;
     }
     if (changed) this.save();
+  }
+
+  /**
+   * „Später“ an einer Erinnerung (Tickets 47 und 51), nachdem sie quittiert ist: Der neue Termin ersetzt die Termine, zu
+   * denen sie gehörte (`values.termine`), sonst kommt er dazu, und ist scharf (`postponed`). Die Frist bleibt.
+   */
+  postpone(id: string, values: ReminderValues, termin: string): void {
+    const task = this.file.tasks.find((t) => t.id === id);
+    if (!task) return;
+    assertValues({ termine: [termin] });
+    const before = JSON.stringify(task);
+    Object.assign(task, postponed(task, values, termin));
+    if (JSON.stringify(task) !== before) this.save();
   }
 
   /**
@@ -300,9 +324,9 @@ export class TaskCore {
   }
 }
 
-function assertValues(values: { title?: string; termin?: string | null; frist?: string | null }): void {
+function assertValues(values: { title?: string; termine?: readonly string[]; frist?: string | null }): void {
   if (values.title !== undefined && values.title.trim() === '') throw new Error('Aufgabe ohne Titel');
-  for (const value of [values.termin, values.frist]) {
+  for (const value of [...(values.termine ?? []), values.frist]) {
     if (value !== undefined && value !== null && !isTaskDate(value)) throw new Error(`Ungültiges Datum: ${value}`);
   }
 }

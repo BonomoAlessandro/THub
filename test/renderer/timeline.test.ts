@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../../src/shared/tasks';
-import { timeline, type Timeline, type TimelineGroupId } from '../../src/shared/timeline';
+import { leadingTermin, taskDateTexts, timeline, type Timeline, type TimelineGroupId } from '../../src/shared/timeline';
 
 // Gemeinsame Zeitleiste der Aufgaben (Ticket 42): Gruppen, Reihenfolge, Zahl für den Knopf und Texte für Termin und
 // Frist, als reine Funktion für Kern und Oberfläche. Die Zeiten stehen in der Zeit des Rechners, auf dem die Tests
@@ -15,17 +15,24 @@ const NOW = at(1, 10, 15);
 
 let created = 0;
 
-function task(id: string, values: Partial<Pick<Task, 'termin' | 'frist' | 'createdAt' | 'doneAt'>> = {}): Task {
+/** Werte einer Aufgabe im Test; `termin` ist kurz für einen einzigen Termin. */
+type Values = Partial<Pick<Task, 'termine' | 'frist' | 'createdAt' | 'doneAt'>> & {
+  termin?: string;
+  /** Die quittierten Termine. */
+  acked?: string[];
+};
+
+function task(id: string, values: Values = {}): Task {
   return {
     id,
     listId: 'l1',
     title: `Aufgabe ${id}`,
     note: '',
-    termin: values.termin ?? null,
+    termine: values.termine ?? (values.termin ? [values.termin] : []),
     frist: values.frist ?? null,
     createdAt: values.createdAt ?? ++created,
     doneAt: values.doneAt ?? null,
-    acknowledged: { termin: null, frist: null },
+    acknowledged: { termine: values.acked ?? [], frist: null },
   };
 }
 
@@ -166,7 +173,7 @@ describe('Zeitleiste (Ticket 42): Reihenfolge', () => {
 });
 
 describe('Zeitleiste (Ticket 42): Texte für Termin und Frist', () => {
-  const text = (values: Partial<Pick<Task, 'termin' | 'frist'>>, now = NOW) => {
+  const text = (values: Values, now = NOW) => {
     const { terminText, fristText } = entry(timeline([task('a', values)], '09:00', now), 'a');
     return { terminText, fristText };
   };
@@ -245,5 +252,107 @@ describe('Zeitleiste (Ticket 42): Zahl für den Knopf', () => {
 
     expect({ count: tl.count, hasOverdue: tl.hasOverdue }).toEqual({ count: 1, hasOverdue: false });
     expect(timeline([task('morgen', { termin: '2026-12-02' })], '09:00', NOW)).toMatchObject({ count: 0, hasOverdue: false });
+  });
+});
+
+describe('Zeitleiste (Ticket 51): mehrere Termine', () => {
+  it('massgeblicher Termin: keiner ohne Termin, sonst der eine', () => {
+    expect(leadingTermin(task('a'), '09:00')).toBeNull();
+    expect(leadingTermin(task('a', { termin: '2026-12-07' }), '09:00')).toBe('2026-12-07');
+    expect(leadingTermin(task('a', { termin: '2026-12-07', acked: ['2026-12-07'] }), '09:00')).toBe('2026-12-07');
+  });
+
+  it('massgeblich ist der früheste nicht quittierte Termin; sind alle quittiert, der späteste', () => {
+    const termine = ['2026-11-30', '2026-12-02T14:00', '2026-12-04'];
+
+    expect(leadingTermin(task('a', { termine }), '09:00')).toBe('2026-11-30');
+    expect(leadingTermin(task('a', { termine, acked: ['2026-11-30'] }), '09:00')).toBe('2026-12-02T14:00');
+    expect(leadingTermin(task('a', { termine, acked: ['2026-12-02T14:00'] }), '09:00')).toBe('2026-11-30');
+    expect(leadingTermin(task('a', { termine, acked: termine }), '09:00')).toBe('2026-12-04');
+  });
+
+  it('früh und spät nach dem Zeitpunkt: Ohne Uhrzeit zählt `reminderTime`', () => {
+    const termine = ['2026-12-07', '2026-12-07T08:00'];
+
+    expect(leadingTermin(task('a', { termine }), '09:00')).toBe('2026-12-07T08:00');
+    expect(leadingTermin(task('a', { termine }), '07:30')).toBe('2026-12-07');
+    expect(leadingTermin(task('a', { termine, acked: termine }), '09:00')).toBe('2026-12-07');
+  });
+
+  it('Ordnungswert: der frühere von massgeblichem Termin und Frist', () => {
+    const termine = ['2026-12-03T10:00', '2026-12-05T10:00'];
+    const fristDavor = entry(timeline([task('a', { termine, frist: '2026-12-02T12:00' })], '09:00', NOW), 'a');
+    const fristDanach = entry(timeline([task('a', { termine, frist: '2026-12-10' })], '09:00', NOW), 'a');
+    const quittiert = entry(
+      timeline([task('a', { termine, frist: '2026-12-10', acked: ['2026-12-03T10:00'] })], '09:00', NOW),
+      'a',
+    );
+
+    expect(fristDavor).toMatchObject({ termin: '2026-12-03T10:00', orderAt: at(2, 12, 0) });
+    expect(fristDanach).toMatchObject({ termin: '2026-12-03T10:00', orderAt: at(3, 10, 0) });
+    expect(quittiert).toMatchObject({ termin: '2026-12-05T10:00', orderAt: at(5, 10, 0) });
+  });
+
+  it('Termine Mo und Mi: nach dem Quittieren am Montag steht die Aufgabe am Dienstag unter „Morgen“', () => {
+    // Woche vom 7. bis 13.12.2026: Montag 07.12., Dienstag 08.12., Mittwoch 09.12.
+    const termine = ['2026-12-07', '2026-12-09'];
+    const tuesday = at(8, 10, 0);
+
+    expect(groups(timeline([task('a', { termine })], '09:00', tuesday))).toEqual({ today: ['a'] });
+    expect(groups(timeline([task('a', { termine, acked: ['2026-12-07'] })], '09:00', tuesday))).toEqual({
+      tomorrow: ['a'],
+    });
+    expect(entry(timeline([task('a', { termine, acked: ['2026-12-07'] })], '09:00', tuesday), 'a')).toMatchObject({
+      terminText: 'Mi 09.12.',
+      moreTermine: 0,
+    });
+  });
+
+  it('`moreTermine` zählt die übrigen nicht quittierten Termine, `termineTexts` nennt alle', () => {
+    const termine = ['2026-11-30', '2026-12-01', '2026-12-02T14:00', '2027-01-04'];
+
+    expect(entry(timeline([task('a', { termine })], '09:00', NOW), 'a')).toMatchObject({
+      termin: '2026-11-30',
+      terminText: 'Mo 30.11.',
+      moreTermine: 3,
+      termineTexts: ['Mo 30.11.', 'heute', 'Mi 02.12. 14:00', 'Mo 04.01.2027'],
+    });
+    expect(
+      entry(timeline([task('a', { termine, acked: ['2026-11-30', '2026-12-01'] })], '09:00', NOW), 'a'),
+    ).toMatchObject({ termin: '2026-12-02T14:00', moreTermine: 1 });
+    expect(entry(timeline([task('a', { termine, acked: termine })], '09:00', NOW), 'a')).toMatchObject({
+      termin: '2027-01-04',
+      moreTermine: 0,
+    });
+    expect(entry(timeline([task('a', { termin: '2026-12-03' })], '09:00', NOW), 'a')).toMatchObject({
+      moreTermine: 0,
+      termineTexts: ['Do 03.12.'],
+    });
+  });
+
+  it('`taskDateTexts` (Kurzmeldung) liefert dieselben Texte; ohne `acknowledged` gilt keiner als quittiert', () => {
+    const termine = ['2026-12-07', '2026-12-09T09:00'];
+
+    expect(taskDateTexts({ termine, frist: '2026-12-11' }, '09:00', NOW)).toEqual({
+      terminText: 'Mo 07.12.',
+      moreTermine: 1,
+      termineTexts: ['Mo 07.12.', 'Mi 09.12. 09:00'],
+      fristText: 'bis Fr 11.12.',
+    });
+    expect(taskDateTexts({ termine: [], frist: null }, '09:00', NOW)).toEqual({
+      terminText: null,
+      moreTermine: 0,
+      termineTexts: [],
+      fristText: null,
+    });
+  });
+
+  it('Zahl am Knopf nach dem massgeblichen Termin: Ein quittierter vergangener Termin zählt nicht mehr', () => {
+    const termine = ['2026-11-30', '2026-12-03'];
+
+    expect(timeline([task('a', { termine })], '09:00', NOW).count).toBe(1);
+    expect(timeline([task('a', { termine, acked: ['2026-11-30'] })], '09:00', NOW).count).toBe(0);
+    expect(timeline([task('a', { termine, acked: termine })], '09:00', NOW).count).toBe(0);
+    expect(timeline([task('a', { termine: ['2026-12-01T08:00', '2026-12-01T16:00'] })], '09:00', NOW).count).toBe(1);
   });
 });

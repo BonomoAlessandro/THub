@@ -230,6 +230,7 @@ export function App() {
                 onChange: changeTasksView,
                 timeline: tasksTimeline,
                 now: tasksNow,
+                reminderTime,
                 lists: view.tasks.lists,
                 tasks: view.tasks.tasks,
                 generalListId: view.tasks.generalListId,
@@ -247,7 +248,13 @@ export function App() {
         activeTabId={view.activeTabId}
         reminderTime={reminderTime}
       />
-      <TaskCapturedNotes captured={captured} tasks={view.tasks.tasks} lists={view.tasks.lists} now={tasksNow} />
+      <TaskCapturedNotes
+        captured={captured}
+        tasks={view.tasks.tasks}
+        lists={view.tasks.lists}
+        now={tasksNow}
+        reminderTime={reminderTime}
+      />
       {settingsOpen && (
         <SettingsDialog
           settings={view.settings}

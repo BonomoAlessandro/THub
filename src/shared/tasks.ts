@@ -1,6 +1,7 @@
 // Aufgaben (Spezifikation „Aufgaben“, Ticket 42): Listen und Aufgaben, wie sie Kern und Oberfläche gemeinsam kennen.
-// So stehen sie auch in `aufgaben.json` (Version 1). Termin und Frist sind lokale Angaben in der Zeit dieses Rechners,
-// mit oder ohne Uhrzeit (`taskDates.ts`); Zeiten der Erfassung und Erledigung in Millisekunden seit 1970.
+// So stehen sie auch in `aufgaben.json` (Version 2, seit Ticket 51 mit mehreren Terminen). Termine und Frist sind
+// lokale Angaben in der Zeit dieses Rechners, mit oder ohne Uhrzeit (`taskDates.ts`); Zeiten der Erfassung und
+// Erledigung in Millisekunden seit 1970.
 
 /**
  * Die acht festen Listenfarben, in der Reihenfolge, in der neue Listen sie bekommen (`nextListColor`). Die
@@ -25,11 +26,16 @@ export interface TaskList {
 }
 
 /**
- * Für welchen Wert von Termin bzw. Frist die Erinnerung quittiert ist (erst Ticket 47 benutzt das). Ändert sich der
- * Wert, ist die Erinnerung wieder scharf, ohne dass jemand zurücksetzen muss.
+ * Für welche Werte die Erinnerung quittiert ist (Ticket 47). Ändert sich ein Wert, ist die Erinnerung wieder scharf,
+ * ohne dass jemand zurücksetzen muss.
  */
 export interface TaskAcknowledged {
-  termin: string | null;
+  /**
+   * Die Termine, deren Erinnerung quittiert ist (Ticket 51). Nur Werte, die in `termine` stehen: Fällt ein Termin weg,
+   * fällt er auch hier weg; ein entfernter und später wieder gesetzter Termin erinnert also wieder.
+   */
+  termine: string[];
+  /** Der Wert der Frist, zu dem die Erinnerung quittiert ist, auch ein früherer. */
   frist: string | null;
 }
 
@@ -41,14 +47,39 @@ export interface Task {
   title: string;
   /** Reiner Text, leer ohne Notiz. */
   note: string;
-  /** Wann der Nutzer an die Aufgabe denken will: `JJJJ-MM-TT` oder `JJJJ-MM-TTTHH:MM`, lokale Zeit. */
-  termin: string | null;
-  /** Bis wann sie erledigt sein muss, in derselben Form. */
+  /**
+   * Wann der Nutzer an die Aufgabe denken will, beliebig viele Zeitpunkte (Ticket 51): je `JJJJ-MM-TT` oder
+   * `JJJJ-MM-TTTHH:MM`, lokale Zeit. Ohne Doppelte und lexikografisch sortiert (`normalizeTermine`), also nach Datum und
+   * am selben Tag der Termin ohne Uhrzeit zuerst.
+   */
+  termine: string[];
+  /** Bis wann sie erledigt sein muss, in derselben Form; eine Aufgabe hat höchstens eine Frist. */
   frist: string | null;
   createdAt: number;
   /** Wann sie erledigt wurde; `null`, solange sie offen ist. */
   doneAt: number | null;
   acknowledged: TaskAcknowledged;
+}
+
+/**
+ * So viele Termine darf eine Aufgabe beim Erfassen und Ändern höchstens haben (Ticket 51), über die Werkzeuge wie von
+ * Hand. Das schützt die Übersicht vor einem Aufruf, der Dutzende Termine setzt. „Später“ und das Lesen der Datei kennen
+ * keine Grenze.
+ */
+export const MAX_TERMINE = 10;
+
+/** Termine, wie sie gespeichert werden: ohne Doppelte und lexikografisch sortiert. */
+export function normalizeTermine(termine: readonly string[]): string[] {
+  return [...new Set(termine)].sort();
+}
+
+/**
+ * Ob eine neue Liste von Terminen zu lang ist (Ticket 51): mehr als `MAX_TERMINE` verschiedene und mehr als bisher.
+ * Eine Aufgabe, die über „Später“ mehr bekommen hat, lässt sich so weiter ändern, solange es nicht mehr werden.
+ */
+export function tooManyTermine(next: readonly string[], before: readonly string[] = []): boolean {
+  const count = new Set(next).size;
+  return count > MAX_TERMINE && count > new Set(before).size;
 }
 
 /** Ob die Aufgabe offen ist. */

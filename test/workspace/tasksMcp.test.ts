@@ -55,6 +55,28 @@ describe('MCP-Endpunkt /mcp (Ticket 42): Protokoll', () => {
     expect(instructions).toMatch(/Löschen kannst du nicht/);
   });
 
+  it('die Anleitung sagt: mehrere Zeitpunkte sind eine Aufgabe mit mehreren Terminen; dazu die ganze Liste (Ticket 51)', async () => {
+    const h = await startWorkspaceWithApi();
+
+    const { instructions } = (await h.mcp().request('initialize', { protocolVersion: '2025-11-25' })).body.result;
+
+    expect(instructions).toContain('sind eine Aufgabe mit mehreren termine, nie mehrere Aufgaben');
+    expect(instructions).toContain('termine ersetzt die ganze Liste');
+  });
+
+  it('tools/list: `termine` als Liste in aufgabe_erfassen und aufgabe_aendern, das alte `termin` nicht mehr (Ticket 51)', async () => {
+    const h = await startWorkspaceWithApi();
+
+    const { body } = await h.mcp().request('tools/list', {});
+
+    const tools = body.result.tools as { name: string; inputSchema: { properties: Record<string, { type: unknown }> } }[];
+    for (const name of ['aufgabe_erfassen', 'aufgabe_aendern']) {
+      const { properties } = tools.find((t) => t.name === name)!.inputSchema;
+      expect(properties.termine.type).toEqual(name === 'aufgabe_erfassen' ? 'array' : ['array', 'null']);
+      expect(properties).not.toHaveProperty('termin');
+    }
+  });
+
   it('tools/list: genau die fünf Werkzeuge mit Schema, keines zum Löschen', async () => {
     const h = await startWorkspaceWithApi();
 

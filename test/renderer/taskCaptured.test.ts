@@ -51,7 +51,7 @@ function capture(overrides: Partial<TaskCapture> = {}): TaskCapture {
     title: 'Installer testen',
     list: { name: 'THub', color: 'blue' },
     listCreated: false,
-    termin: '2026-12-03T09:00',
+    termine: ['2026-12-03T09:00'],
     frist: '2026-12-04',
     ...overrides,
   };
@@ -63,11 +63,11 @@ function task(c: TaskCapture, overrides: Partial<Task> = {}): Task {
     listId: 'l1',
     title: c.title,
     note: '',
-    termin: c.termin,
+    termine: c.termine,
     frist: c.frist,
     createdAt: NOW,
     doneAt: null,
-    acknowledged: { termin: null, frist: null },
+    acknowledged: { termine: [], frist: null },
     ...overrides,
   };
 }
@@ -86,24 +86,24 @@ describe('Wortlaut', () => {
   });
 
   it('ohne Termin und Frist: keine Zeile mit Daten', () => {
-    expect(taskCapturedText(capture({ termin: null, frist: null }), NOW).dates).toBeNull();
+    expect(taskCapturedText(capture({ termine: [], frist: null }), NOW).dates).toBeNull();
   });
 
   it('nur Termin oder nur Frist', () => {
     expect(taskCapturedText(capture({ frist: null }), NOW).dates).toBe('Do 03.12. 09:00');
-    expect(taskCapturedText(capture({ termin: null }), NOW).dates).toBe('bis Fr 04.12.');
+    expect(taskCapturedText(capture({ termine: [] }), NOW).dates).toBe('bis Fr 04.12.');
   });
 
   it('heute: nur die Uhrzeit, ein Termin ohne Uhrzeit „heute“, eine Frist ohne Uhrzeit „bis heute“', () => {
-    expect(taskCapturedText(capture({ termin: '2026-12-01T14:00', frist: '2026-12-01T17:00' }), NOW).dates).toBe(
+    expect(taskCapturedText(capture({ termine: ['2026-12-01T14:00'], frist: '2026-12-01T17:00' }), NOW).dates).toBe(
       '14:00 · bis 17:00',
     );
-    expect(taskCapturedText(capture({ termin: '2026-12-01', frist: null }), NOW).dates).toBe('heute');
-    expect(taskCapturedText(capture({ termin: null, frist: '2026-12-01' }), NOW).dates).toBe('bis heute');
+    expect(taskCapturedText(capture({ termine: ['2026-12-01'], frist: null }), NOW).dates).toBe('heute');
+    expect(taskCapturedText(capture({ termine: [], frist: '2026-12-01' }), NOW).dates).toBe('bis heute');
   });
 
   it('in einem anderen Jahr mit Jahr', () => {
-    expect(taskCapturedText(capture({ termin: '2027-01-05', frist: null }), NOW).dates).toBe('Di 05.01.2027');
+    expect(taskCapturedText(capture({ termine: ['2027-01-05'], frist: null }), NOW).dates).toBe('Di 05.01.2027');
   });
 
   it('mit neuer Liste: „neue Liste Post“', () => {
@@ -116,6 +116,18 @@ describe('Wortlaut', () => {
     expect(moreCapturedText(1)).toBe('+1 weitere Aufgabe erfasst');
     expect(moreCapturedText(2)).toBe('+2 weitere Aufgaben erfasst');
   });
+
+  it('mehrere Termine (Ticket 51): der massgebliche mit „+N“ wie in der Übersicht', () => {
+    const termine = ['2026-12-09T09:00', '2026-12-07'];
+
+    expect(taskCapturedText(capture({ termine, frist: '2026-12-11' }), NOW).dates).toBe('Mo 07.12. +1 · bis Fr 11.12.');
+    expect(taskCapturedText(capture({ termine: [...termine, '2026-12-10'], frist: null }), NOW).dates).toBe('Mo 07.12. +2');
+    expect(taskCapturedText(capture({ termine: ['2026-12-01', '2026-12-03'], frist: null }), NOW).dates).toBe('heute +1');
+    // Früh nach dem Zeitpunkt: Ohne Uhrzeit zählt `reminderTime`.
+    expect(taskCapturedText(capture({ termine: ['2026-12-07', '2026-12-07T08:00'], frist: null }), NOW, '09:00').dates).toBe(
+      'Mo 07.12. 08:00 +1',
+    );
+  });
 });
 
 describe('Stand der Aufgabe', () => {
@@ -124,8 +136,8 @@ describe('Stand der Aufgabe', () => {
     const post: TaskList = { id: 'l2', name: 'Post', color: 'pink', createdAt: NOW };
 
     expect(
-      currentCapture(c, [task(c, { title: 'Installer prüfen', listId: 'l2', termin: null, frist: '2026-12-07' })], [THUB, post]),
-    ).toEqual({ ...c, title: 'Installer prüfen', list: { name: 'Post', color: 'pink' }, termin: null, frist: '2026-12-07' });
+      currentCapture(c, [task(c, { title: 'Installer prüfen', listId: 'l2', termine: [], frist: '2026-12-07' })], [THUB, post]),
+    ).toEqual({ ...c, title: 'Installer prüfen', list: { name: 'Post', color: 'pink' }, termine: [], frist: '2026-12-07' });
   });
 
   it('eine gelöschte Aufgabe hat keine Kurzmeldung mehr', () => {
@@ -256,15 +268,21 @@ describe('Markup', () => {
     expect(html).toContain('--d:5000ms');
   });
 
+  it('mehrere Termine (Ticket 51): „Mo 07.12. +1 · bis Fr 11.12.“', () => {
+    const html = cardHtml(capture({ termine: ['2026-12-07', '2026-12-09T09:00'], frist: '2026-12-11' }));
+
+    expect(html).toContain('<div class="t-dates">Mo 07.12. +1 · bis Fr 11.12.</div>');
+  });
+
   it('ohne Termin und Frist entfällt die Zeile', () => {
-    const html = cardHtml(capture({ termin: null, frist: null }));
+    const html = cardHtml(capture({ termine: [], frist: null }));
 
     expect(html).not.toContain('t-dates');
     expect(text(html)).toBe('Aufgabe erfasst · THub Installer testen Rückgängig');
   });
 
   it('mit neuer Liste: „Aufgabe erfasst · neue Liste Post“ mit der Farbe der Liste', () => {
-    const html = cardHtml(capture({ list: { name: 'Post', color: 'green' }, listCreated: true, termin: null, frist: null }));
+    const html = cardHtml(capture({ list: { name: 'Post', color: 'green' }, listCreated: true, termine: [], frist: null }));
 
     expect(text(html)).toBe('Aufgabe erfasst · neue Liste Post Installer testen Rückgängig');
     expect(html).toContain('background:var(--list-green)');

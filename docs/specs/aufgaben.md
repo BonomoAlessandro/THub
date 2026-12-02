@@ -1,7 +1,7 @@
 # THub: Aufgaben erfassen, erinnern und überblicken
 
 > Status: `ready-for-agent`
-> Entstanden aus einer Befragung am 2026-12-01 (vier Runden). Baut auf THub 2 auf ([termhub-v2.md](termhub-v2.md)): Begriffe wie „Workspace-Kern“, „Port“, „Starter“, „Hook-Datei“, „lokale Schnittstelle“, „Hinweis“ und „Claude-Tab“ haben dort ihre Bedeutung. Umsetzung in den Tickets 41 bis 48 und 50 ([docs/tickets](../tickets/README.md#aufgaben)).
+> Entstanden aus einer Befragung am 2026-12-01 (vier Runden). Baut auf THub 2 auf ([termhub-v2.md](termhub-v2.md)): Begriffe wie „Workspace-Kern“, „Port“, „Starter“, „Hook-Datei“, „lokale Schnittstelle“, „Hinweis“ und „Claude-Tab“ haben dort ihre Bedeutung. Umsetzung in den Tickets 41 bis 48, 50 und 51 ([docs/tickets](../tickets/README.md#aufgaben)).
 
 ## Problemstellung
 
@@ -17,7 +17,7 @@ Ich arbeite den ganzen Tag in THub, meist mit Claude in mehreren Projekten. Nebe
 THub bekommt eine eigene Aufgabenverwaltung für **einmalige Aufgaben**.
 
 - **Erfassen über Claude:** Jede Claude-Session in THub bekommt ohne Einrichtung Werkzeuge für Aufgaben. Sage ich „Bis Montag muss ich noch …“, legt Claude die Aufgabe an und bestätigt sie mit dem genauen Datum. In einem Projekt-Tab kommt sie automatisch in die Liste des Projekts; nenne ich eine Liste („Für die Post: …“), kommt sie dorthin, und die Liste entsteht, falls es sie noch nicht gibt. Oben rechts im Fenster zeigt eine Kurzmeldung jede neue Aufgabe, damit keine unbemerkt entsteht (Ticket 50).
-- **Termin und Frist:** Der Termin sagt, wann ich an die Aufgabe denken will, die Frist, bis wann sie erledigt sein muss.
+- **Termin und Frist:** Der Termin sagt, wann ich an die Aufgabe denken will, die Frist, bis wann sie erledigt sein muss. Eine Aufgabe kann mehrere Termine haben, aber nur eine Frist (Ticket 51).
 - **Erinnern:** Zum Termin und beim Erreichen der Frist erinnert THub mit einem Hinweis, der stehen bleibt, bis ich reagiere („Erledigt“, „Später“, „Öffnen“), und zusätzlich immer mit einer Windows-Benachrichtigung. Was THub verpasst hat, weil es geschlossen war, zeigt es beim nächsten Start gesammelt.
 - **Übersicht:** Ein Knopf „Aufgaben“ in der Titelleiste mit der Zahl der fälligen Aufgaben öffnet einen eigenen Tab. Links steht eine Zeitleiste (Überfällig, Heute, Morgen, Diese Woche, Später, Ohne Termin), umschaltbar auf Gruppen nach Liste; rechts ein Claude-Fenster zum direkten Erfassen. Von Hand kann ich dort abhaken, verschieben, umbenennen, die Notiz und die Liste ändern, löschen und die Listen verwalten.
 - Alles liegt nur auf diesem Rechner im Datenordner von THub.
@@ -155,6 +155,20 @@ Wunsch des Nutzers vom 2026-12-01, umgesetzt in Ticket 50.
 95. Als Nutzer möchte ich die Meldung bei jeder neuen Aufgabe bekommen, auch im Aufgaben-Tab und bei ausgeschalteten „Hinweisen im Fenster“, aber nicht für Änderungen und ohne Windows-Benachrichtigung, damit keine Aufgabe unbemerkt entsteht und mich trotzdem nichts überflutet.
 96. Als Nutzer möchte ich, dass die Meldung dem Terminal den Fokus nicht nimmt, auch nicht mit ihren Knöpfen, damit ich beim Tippen nicht unterbrochen werde.
 
+### Mehrere Termine
+
+Wunsch des Nutzers vom 2026-12-02, umgesetzt in Ticket 51. Anlass: Er wollte an zwei Tagen an dieselbe Aufgabe erinnert werden, und Claude legte dafür zwei Aufgaben an.
+
+97. Als Nutzer möchte ich einer Aufgabe mehrere Termine geben können, damit ich an dieselbe Sache zu mehreren Zeitpunkten erinnert werde, ohne sie doppelt anzulegen.
+98. Als Nutzer möchte ich, dass jeder Termin für sich erinnert, damit ich zu jedem Zeitpunkt daran denke.
+99. Als Nutzer möchte ich, dass „Erinnere mich am Montag und am Mittwoch an den Bericht“ eine Aufgabe mit zwei Terminen ergibt, damit Claude meine Aufgaben nicht verdoppelt.
+100. Als Nutzer möchte ich Claude bitten können, mich bei einer bestehenden Aufgabe zusätzlich zu erinnern („auch noch am Freitag“), damit ich keine zweite Aufgabe anlegen muss.
+101. Als Nutzer möchte ich in der Zeile der Übersicht den nächsten Termin sehen und dahinter, wie viele noch kommen („Mo 07.12. +1“), und im Tooltip alle, damit die Zeile kurz bleibt und nichts verborgen ist.
+102. Als Nutzer möchte ich, dass die Zeitleiste eine Aufgabe nach ihrem nächsten offenen Termin einordnet, damit sie nach einer Erinnerung zum nächsten Termin weiterrückt.
+103. Als Nutzer möchte ich aufgeklappt Termine hinzufügen, ändern und entfernen können, damit ich Termine auch ohne Claude anpasse.
+104. Als Nutzer möchte ich, dass „Später“ nur den Termin verschiebt, zu dem die Erinnerung gehört, und „Erledigt“ die ganze Aufgabe abschliesst, damit die übrigen Termine stehen bleiben.
+105. Als Nutzer möchte ich, dass meine bisherigen Aufgaben nach dem Update mit ihrem Termin und ihren quittierten Erinnerungen da sind, damit das Update nichts verliert und nichts noch einmal erinnert.
+
 ## Implementierungsentscheidungen
 
 ### Überblick
@@ -181,11 +195,12 @@ Wunsch des Nutzers vom 2026-12-01, umgesetzt in Ticket 50.
 - Eigene Datei `aufgaben.json` im Datenordner, getrennt von `state.json`. Damit betrifft ein Problem mit dem Fenster- und Tab-Zustand nie die Aufgaben und umgekehrt. Sie hat eine eigene Schema-Version, beginnend bei 1, und wird tolerant gelesen.
 - Gespeichert wird entprellt und atomar, sofort bei jeder Änderung durch Claude (bevor die Antwort an Claude geht), beim Beenden und beim Quittieren einer Erinnerung. Was Claude bestätigt hat, steht damit auf der Platte.
 - Unlesbare Datei: Sie wird als `aufgaben.json.corrupt-<Zeit>` beiseitegelegt. THub startet mit leeren Aufgaben und zeigt einen Fehler-Hinweis ohne Tab („Die Aufgaben konnten nicht gelesen werden; die Datei liegt unter …“), der wie der Fehler-Hinweis des Wachhaltens stehen bleibt.
-- Form (Zeiten der Erfassung und Erledigung in Millisekunden seit 1970; Termin und Frist als **lokale** Angaben, damit „ohne Uhrzeit“ erhalten bleibt):
+- Form (Zeiten der Erfassung und Erledigung in Millisekunden seit 1970; Termine und Frist als **lokale** Angaben, damit „ohne Uhrzeit“ erhalten bleibt). Seit Ticket 51 Version 2 mit mehreren Terminen:
 
 ```json
 {
-  "version": 1,
+  "version": 2,
+  "lastIds": { "task": 2, "list": 3 },
   "lists": [
     { "id": "l1", "name": "THub", "folder": "C:\\…\\termhub", "color": "blue", "createdAt": 1796112000000 },
     { "id": "l2", "name": "Post", "color": "amber", "createdAt": 1796115600000 },
@@ -193,15 +208,23 @@ Wunsch des Nutzers vom 2026-12-01, umgesetzt in Ticket 50.
   ],
   "tasks": [
     { "id": "t1", "listId": "l1", "title": "Installer testen", "note": "",
-      "termin": "2026-12-03T09:00", "frist": "2026-12-04",
+      "termine": ["2026-12-03T09:00"], "frist": "2026-12-04",
       "createdAt": 1796122800000, "doneAt": null,
-      "acknowledged": { "termin": null, "frist": null } }
+      "acknowledged": { "termine": [], "frist": null } },
+    { "id": "t2", "listId": "l1", "title": "Bericht abgeben", "note": "",
+      "termine": ["2026-12-07", "2026-12-09T09:00"], "frist": "2026-12-11",
+      "createdAt": 1796126400000, "doneAt": null,
+      "acknowledged": { "termine": ["2026-12-07"], "frist": null } }
   ]
 }
 ```
 
-- `termin` und `frist` sind `"JJJJ-MM-TT"` oder `"JJJJ-MM-TTTHH:MM"` in der Zeit dieses Rechners, oder `null`.
-- `acknowledged` hält pro Art den Wert von Termin bzw. Frist, für den die Erinnerung quittiert ist. Ändert sich der Wert, ist die Erinnerung wieder scharf (Story 47), ohne dass jemand „zurücksetzen“ muss.
+- `termine` und `frist` sind `"JJJJ-MM-TT"` oder `"JJJJ-MM-TTTHH:MM"` in der Zeit dieses Rechners. `termine` ist eine Liste, leer ohne Termin, ohne Doppelte und lexikografisch sortiert (nach Datum, am selben Tag der Termin ohne Uhrzeit zuerst); `frist` ist ein Wert oder `null`.
+- `acknowledged` hält, wofür die Erinnerung quittiert ist: bei der Frist den Wert, bei den Terminen die Werte, deren Erinnerung quittiert ist. Ändert sich ein Wert, ist die Erinnerung wieder scharf (Story 47), ohne dass jemand „zurücksetzen“ muss. `acknowledged.termine` enthält nur Werte, die in `termine` stehen; fällt ein Termin weg, fällt er bei derselben Änderung auch dort weg.
+- **Umsetzung (Ticket 51):**
+  - **Version 2:** `termin` wurde `termine`, `acknowledged.termin` wurde `acknowledged.termine`. Eine Datei der Version 1 wird beim Lesen übernommen: `termin` → `termine` (`[termin]` oder `[]`), `acknowledged.termin` → `acknowledged.termine`, wenn der Wert noch der Termin ist. Geschrieben wird immer Version 2, und zwar beim nächsten Schreiben (der nächsten Änderung); eine Datei der Version 1 bleibt bis dahin unverändert. Gelesen wird tolerant wie bisher: ungültige Einträge in `termine` fallen weg, Doppelte werden zusammengefasst, die Reihenfolge wird sortiert; ist `termine` keine Liste, gilt `termin`, sonst keiner.
+  - **Höchstens 10 Termine** (`MAX_TERMINE`) beim Erfassen und Ändern, über die Werkzeuge wie von Hand. Eine Änderung mit mehr als 10 Terminen geht nur, wenn es nicht mehr werden als bisher (`tooManyTermine`); so bleibt eine Aufgabe änderbar, die über „Später“ mehr bekommen hat. „Später“ und das Lesen der Datei kennen keine Grenze.
+  - **Ältere THub:** THub 0.6.0 übergeht `termine` und schreibt die Aufgaben ohne Termine zurück; ein Zurückwechseln verliert die Termine. Aufgaben, die früher wegen zweier Termine doppelt angelegt wurden, führt THub nicht zusammen.
 - `folder` fehlt bei freien Listen. Pfade werden ohne Unterschied von Gross- und Kleinschreibung verglichen, mit Windows-Trennern und ohne abschliessenden Trenner.
 - **Kennungen** (Ticket 46, Entscheidung des Koordinators): Kennungen gelöschter Aufgaben und Listen kommen nie wieder. Dafür steht in `aufgaben.json` der Zähler `lastIds` mit der höchsten je vergebenen Nummer (`{ "task": 5, "list": 3 }`), ohne neue Schema-Version. Er wird tolerant gelesen: Fehlt er (Datei einer älteren THub), ist er unbrauchbar oder kleiner als der Bestand, ergibt er sich aus den höchsten Nummern im Bestand. Sonst bekäme eine neue Aufgabe nach dem Löschen der höchsten deren Kennung, und „Rückgängig“ stiesse mit ihr zusammen. Eine ältere THub übergeht den Zähler und schreibt ihn nicht mit; danach gilt wieder der Bestand.
 - **Farben:** acht feste Listenfarben als Design-Variablen, hell und dunkel. Eine neue Liste bekommt die am wenigsten benutzte, bei Gleichstand die erste.
@@ -252,13 +275,13 @@ Regeln, in dieser Reihenfolge:
   - **Verwaltete Einstellungen** können das aufheben: Mit `allowManagedPermissionRulesOnly` fragt Claude vor jedem Werkzeug.
   - Eine Allowlist (`allowedMcpServers`) ohne passenden Eintrag oder ein Eintrag in `deniedMcpServers` sperrt den Server still, ohne Hinweis und ohne Werkzeuge. Ein passender Eintrag wäre etwa `http://127.0.0.1:*/*`.
   - THub erkennt beides nicht; das Handbuch nennt es.
-- **Werkzeuge:** Die Namen sind ASCII. Termin und Frist sind `JJJJ-MM-TT` oder `JJJJ-MM-TTTHH:MM` in lokaler Zeit; `null` entfernt einen Wert.
+- **Werkzeuge:** Die Namen sind ASCII. Termine und Frist sind `JJJJ-MM-TT` oder `JJJJ-MM-TTTHH:MM` in lokaler Zeit; `null` entfernt die Frist, `termine: []` oder `null` alle Termine.
 
 | Werkzeug | Parameter | Wirkung und Antwort |
 |---|---|---|
-| `aufgabe_erfassen` | `titel`, optional `liste`, `notiz`, `termin`, `frist`, `neueListe` | Legt an nach den Regeln der Listen-Zuordnung. Antwort: Kennung, Liste, Termin und Frist als Text mit Wochentag („Do 03.12.2026 09:00“), ob die Liste neu ist |
+| `aufgabe_erfassen` | `titel`, optional `liste`, `notiz`, `termine` (Liste, höchstens 10), `frist`, `neueListe` | Legt an nach den Regeln der Listen-Zuordnung. Antwort: Kennung, Liste, Termine und Frist als Text mit Wochentag („Do 03.12.2026 09:00“), ob die Liste neu ist |
 | `aufgaben_auflisten` | optional `liste`, `alle` (alle Listen), `stand` (`offen` Standard, `erledigt`, `alle`), `bis` (Datum) | Ohne `liste` und `alle`: im Projekt-Tab die Liste des Projekts, sonst alle. Antwort gruppiert wie die Zeitleiste, mit Kennungen |
-| `aufgabe_aendern` | `id`, optional `titel`, `notiz`, `termin`, `frist`, `liste`, `neueListe` | Ändert die genannten Felder. Antwort wie beim Erfassen |
+| `aufgabe_aendern` | `id`, optional `titel`, `notiz`, `termine` (die vollständige neue Liste), `frist`, `liste`, `neueListe` | Ändert die genannten Felder; `termine` ersetzt die ganze Liste. Antwort wie beim Erfassen |
 | `aufgabe_erledigen` | `id`, optional `erledigt` (Standard `true`; `false` öffnet wieder) | Antwort mit Titel und Stand |
 | `listen_auflisten` | – | Namen, Ordner (falls vorhanden), Zahl der offenen Aufgaben |
 
@@ -272,6 +295,7 @@ Regeln, in dieser Reihenfolge:
   - Lehnt das Werkzeug wegen einer ähnlichen Liste ab, frage nach.
   - Bestätige jede Änderung in einer Zeile mit Liste und Datum samt Wochentag aus der Antwort.
   - Termin heisst „daran denken“, Frist heisst „erledigt sein bis“. Löse relative Angaben gegen die Zeit in der letzten Antwort auf. Kennst du die aktuelle Zeit nicht aus einer Antwort dieser Session, rufe zuerst `aufgaben_auflisten` auf; Claude Code nennt dir nur das Datum, und nach einem Fortsetzen kann es veraltet sein.
+  - Mehrere Zeitpunkte, an die der Nutzer bei derselben Sache denken will, sind eine Aufgabe mit mehreren Terminen, nie mehrere Aufgaben. Will er bei einer bestehenden Aufgabe zusätzlich erinnert werden, ändere diese und gib alle Termine an (Ticket 51).
   - Löschen kannst du nicht; verweise auf die Übersicht in THub (`Ctrl+Shift+A`).
   - Die Anweisung nennt die Namen der fünf Werkzeuge (`aufgabe_erfassen`, `aufgaben_auflisten`, `aufgabe_aendern`, `aufgabe_erledigen`, `listen_auflisten`). Claude lädt MCP-Werkzeuge verzögert; die Namen helfen der Werkzeugsuche.
   - Die Anweisung geht immer mit, unabhängig von der Einstellung „Offene Punkte“. Sie bleibt unter 4096 Zeichen, weil Claude längere abschneidet.
@@ -291,11 +315,17 @@ Regeln, in dieser Reihenfolge:
   - **`bis`** gilt nur für die offenen Aufgaben; die Gruppe „Erledigt“ zeigt alle erledigten.
   - **Ähnliche Namen und `neueListe`** kamen mit Ticket 43 (siehe „Listen-Zuordnung“). Die Ablehnung lautet etwa: „Es gibt schon die Liste „Admin“. Meinst du diese? Noch ist nichts gespeichert. Frag den Nutzer; meint er „Admin“, rufe erneut mit liste „Admin“ auf, für eine neue Liste „Admn“ erneut mit neueListe: true.“ Die Anleitung sagt Claude, dass es nachfragt und `neueListe` nie von sich aus setzt.
   - Der **Fehler-Hinweis** zur unlesbaren Datei heisst „Aufgaben nicht lesbar“, darunter „Die Aufgaben konnten nicht gelesen werden; die Datei liegt unter …“ und „THub hat mit leeren Aufgaben begonnen.“
+- **Umsetzung (Ticket 51):**
+  - **`termine`** steht im Schema von `aufgabe_erfassen` (`type: "array"`) und `aufgabe_aendern` (`["array", "null"]`), je mit `items: { type: "string" }`. Ein einzelner Text gilt als Liste mit diesem Wert, ein Text mit einer JSON-Liste als diese Liste; anderes lehnt das Werkzeug ab („termine muss eine Liste von Daten sein …“). Leere Einträge und `null` in der Liste fallen weg.
+  - **Das alte Feld `termin`** steht nicht mehr im Schema, wird aber weiter angenommen, für Sessions, die noch die alte Beschreibung kennen: beim Erfassen wie `termine: [termin]`, beim Ändern ersetzt es die Liste durch diesen einen Wert, `null` entfernt alle. Kommen beide, werden sie vereinigt.
+  - **Doppelte** werden ohne Fehler zusammengefasst. **Mehr als 10** verschiedene lehnt das Werkzeug ab, ohne etwas zu speichern: „Eine Aufgabe hat höchstens 10 Termine; angegeben sind 11. Noch ist nichts gespeichert. Gib höchstens 10 Termine an.“ Beim Ändern nur, wenn es mehr werden als bisher.
+  - **Antworten** nennen alle Termine mit Wochentag, durch Kommas getrennt: „Termine: Mo 07.12.2026, Mi 09.12.2026 09:00“, mit einem „Termin: …“, ohne „Termin: keiner“. Beim Auflisten steht in der Zeile „Termine Mo 07.12.2026, Mi 09.12.2026 09:00“ bzw. „Termin …“. `bis` vergleicht wie bisher den Ordnungswert, also den des massgeblichen Termins.
+  - **Beschreibungen:** `aufgabe_erfassen` sagt, dass mehrere Zeitpunkte zur selben Sache eine Aufgabe mit mehreren `termine` sind; `aufgabe_aendern`, dass `termine` die ganze Liste ersetzt und Claude zum Hinzufügen oder Entfernen eines einzelnen Termins die ganze neue Liste angibt, die bisherigen aus `aufgaben_auflisten`.
 
 ### Erinnerungen
 
 - **Zeitpunkt** eines Werts: mit Uhrzeit genau diese; ohne Uhrzeit `reminderTime` (Standard 09:00) an diesem Tag.
-- **Fällig** ist eine Erinnerung, wenn die Aufgabe offen ist, der Wert gesetzt ist, sein Zeitpunkt erreicht ist und `acknowledged` für diese Art nicht genau diesen Wert enthält.
+- **Fällig** ist eine Erinnerung, wenn die Aufgabe offen ist, der Wert gesetzt ist, sein Zeitpunkt erreicht ist und `acknowledged` für diese Art nicht genau diesen Wert enthält. Mit mehreren Terminen (Ticket 51) ist jeder Termin für sich fällig.
   - Art `termin`: normale Erinnerung.
   - Art `frist`: orange, „Frist erreicht“.
   - Fallen beide auf denselben Zeitpunkt, gibt es nur die Frist-Erinnerung.
@@ -337,6 +367,13 @@ Regeln, in dieser Reihenfolge:
   - **Uhr:** ein einziger Zeitgeber, zum nächsten Zeitpunkt, höchstens 60 Sekunden; bei jedem Auslösen und nach jeder Änderung wird mit der Zeit von jetzt neu bewertet.
   - **Hinweis:** Die Karte ist nicht anklickbar, nur ihre Knöpfe; das Menü „Später ▾“ nennt rechts den neuen Termin („11:15“, „Mi 02.12. 09:00“) und geht über dem Knopf auf, wenn darunter kein Platz ist. Ein Klick auf eine Karte über `openToast` wirkt wie „Öffnen“, `dismissToast` wie Schliessen.
   - **„Aufgabe zeigen“:** Der Kern öffnet den Aufgaben-Tab, hebt einen Filter auf, der die Aufgabe verbirgt (bei einer erledigten schaltet er „Erledigte“ ein), und meldet `showTask`; die Oberfläche klappt sie auf (`useTasksOverview.show`).
+- **Umsetzung (Ticket 51, mehrere Termine):**
+  - **Fällig** ist jeder nicht quittierte Termin, dessen Zeitpunkt erreicht ist. `ReminderValues` hat `termine` (eine Liste, nie leer) und `frist`; ein Termin oder eine Frist, für die schon eine Erinnerung steht, zählt nicht noch einmal (`open(taskId, kind, value)`).
+  - **Eine Erinnerung pro Aufgabe und Prüfung** wie bisher: Werden mehrere Termine (und die Frist) derselben Aufgabe in derselben Prüfung fällig, etwa nach einem Neustart, gibt es eine Erinnerung, die zu allen gehört; mit der Frist ist es die Frist-Erinnerung. Quittieren quittiert alle.
+  - **Ein weiterer Termin**, der fällig wird, während eine einzelne Erinnerung derselben Aufgabe steht, gehört zu dieser (`mergeReminderValues`): keine zweite Karte, aber die Windows-Benachrichtigung kommt neu, und die alte schliesst. Im Sammelhinweis kommt er zur Zeile der Aufgabe. Wie bisher kommt eine Frist-Erinnerung zusätzlich, wenn eine Erinnerung zu Terminen steht.
+  - **Überholt** ist eine Erinnerung, sobald einer ihrer Termine wegfällt oder sich ändert oder ihre Frist sich ändert (`reminderOutdated`); weitere Termine dazu ändern an ihr nichts. Quittiert wird mit ihren Werten; Termine, die die Aufgabe nicht mehr hat, fallen dabei weg (`TaskCore.acknowledge`).
+  - **„Später“** setzt einen Termin zur gewählten Zeit, nachdem die Erinnerung quittiert ist (`postponed`, `TaskCore.postpone`): An einer Termin-Erinnerung ersetzt er die Termine, zu denen sie gehört; an einer Frist-Erinnerung die Termine, zu denen sie zusätzlich gehört, sonst kommt er dazu. Gibt es den neuen Wert schon, steht er einmal da und ist scharf. Die übrigen Termine und die Frist bleiben.
+  - „Erledigt“, „Öffnen“, Schliessen und der Klick auf die Windows-Benachrichtigung wirken wie bisher; „Erledigt“ schliesst die Aufgabe samt aller Termine.
 
 ### Oberfläche
 
@@ -369,11 +406,11 @@ Regeln, in dieser Reihenfolge:
 - **Übersicht:**
   - **Kopfzeile:** „Aufgaben“, Filter „Liste: alle ▾“, Umschalter „Nach Zeit | Nach Liste“, Schalter „Erledigte“.
   - **Zeitleiste:** die Gruppen, wie sie die gemeinsame Funktion liefert, ohne leere Gruppen.
-  - **Zeile:** Kreis zum Abhaken, Titel, Liste als farbiger Punkt mit Name, Termin, Frist („bis Fr 04.12.“, rot wenn überfällig, orange wenn heute).
+  - **Zeile:** Kreis zum Abhaken, Titel, Liste als farbiger Punkt mit Name, Termin, Frist („bis Fr 04.12.“, rot wenn überfällig, orange wenn heute). Mit mehreren Terminen der massgebliche, dahinter gedämpft „+N“ (Ticket 51).
   - **Aufgeklappt** (Klick auf die Zeile):
     - Titel (zum Bearbeiten);
     - Notiz (mehrzeilig, reiner Text, gespeichert beim Verlassen des Felds);
-    - Termin und Frist je als Datum mit optionaler Uhrzeit und „Entfernen“;
+    - Termine (je eine Zeile, dazu „+ Termin“, Ticket 51) und Frist je als Datum mit optionaler Uhrzeit und „Entfernen“;
     - Liste (Auswahl der bestehenden Listen; neue Listen entstehen nur über Claude);
     - „Erfasst am“ und gegebenenfalls „Erledigt am“;
     - Symbol zum Löschen.
@@ -399,6 +436,11 @@ Regeln, in dieser Reihenfolge:
   - **Erledigte:** Die erledigte Zeile zeigt statt Termin und Frist den Tag der Erledigung („erledigt heute“, „erledigt Mo 30.11.“, in einem anderen Jahr mit Jahr); auch sie lässt sich aufklappen, mit „Erledigt am“.
   - **Löschen:** Der Hinweis `taskDeleted` heisst „‚Installer testen‘ gelöscht“ (ein langer Titel bricht auf zwei Zeilen um) und hat den Knopf „Rückgängig“; die Karte selbst ist nicht anklickbar, damit nichts aus Versehen zurückkommt. Er hat den Countdown von „fertig“ mit 8 Sekunden (gezählt bei sichtbarem Fenster, angehalten mit der Maus darauf) und steht unabhängig von „Hinweise im Fenster“. Jede gelöschte Aufgabe hat ihren eigenen Hinweis. Solange er steht, hält der Kern den ganzen Stand der Aufgabe; danach oder nach `×` ist sie endgültig weg.
   - **Listen:** Die Rückfrage zum Löschen einer Liste lautet „Liste ‚Post‘ mit 4 Aufgaben löschen?“ (mit 1: „mit 1 Aufgabe“), darunter „Gelöscht werden die Liste und alle ihre Aufgaben, offene und erledigte. Das lässt sich nicht rückgängig machen.“; den Fokus hat „Abbrechen“. Beim Umbenennen bleibt ein vergebener Name nach Enter mit der Meldung im Feld stehen; Escape, ein leerer Name oder ein Klick daneben mit vergebenem Namen lassen den alten. Die Farben heissen im Menü Blau, Grün, Gelb, Rot, Violett, Türkis, Pink und Grau.
+- **Umsetzung (Ticket 51, mehrere Termine):**
+  - **Zeile:** In der Spalte des Termins steht der Text des massgeblichen Termins (`terminText`), dahinter gedämpft „+N“ (`.task-more`, `--text-faint`, 12 px, auf der Grundlinie des Termins) für die übrigen nicht quittierten (`moreTermine`). Ist der massgebliche Termin heute ohne Uhrzeit (kein Text), steht nur „+N“ da. Der Tooltip auf dem Termin (`title`) nennt alle Termine, „Termine: Mo 07.12., Mi 09.12. 09:00“, ein Termin heute ohne Uhrzeit heisst darin „heute“; mit höchstens einem Termin gibt es keinen. Die Spalten bleiben untereinander (Subgrid aus Ticket 45).
+  - **Aufgeklappt:** Die Beschriftung heisst „Termine“, mit höchstens einem Termin „Termin“. Jeder Termin ist eine Zeile mit Datum, Uhrzeit und „Entfernen“ wie das Feld der Frist; mit mehreren heissen die Felder „Termin 1, Datum“, „Termin 2, Uhrzeit“ usw. Ohne Termin steht eine leere Zeile da, wie bisher. „+ Termin“ steht unter den Zeilen (wie „Entfernen“ gestaltet), fügt eine leere Zeile an und setzt den Fokus in ihr Datum; eine Zeile ohne Datum fällt beim Verlassen ohne Änderung weg. Ohne Termin (die leere Zeile steht schon da), solange eine leere Zeile offen ist, und ab 10 Terminen fehlt der Knopf.
+  - **Gelten:** Jede Änderung einer Zeile schickt die ganze neue Liste (`taskUpdate` mit `termine`); ein geleertes Datum entfernt den Termin. Escape, Fokus und Gelten beim Verlassen wie bei Termin und Frist bisher. Gilt eine Änderung mit Enter, bleibt der Fokus im Datum der Zeile des neuen Werts, auch wenn sie dabei an eine andere Stelle rückt.
+  - **Gedämpft** (`.task-date.past`, Schrift `--text-faint`) sind Termine, deren Erinnerung quittiert ist und deren Zeitpunkt vorbei ist; ändern und entfernen lassen sie sich trotzdem. Vergangene Termine bleiben stehen, bis der Nutzer sie entfernt.
 - **Einstellungen:** neuer Abschnitt „Aufgaben“ mit „Erinnern ohne Uhrzeit um“ (Uhrzeit, Standard 09:00) und „Mit Windows starten“ (aus). THub startet auch beim Start mit Windows mit sichtbarem Fenster wie sonst.
   - **Umsetzung (Ticket 48):** Der Abschnitt steht als letzter nach „Hinweise“ (`src/renderer/settings/TaskSettings.tsx`). „Erinnern ohne Uhrzeit um“ ist ein Feld für Stunden und Minuten (`input type="time"`) mit der Beschreibung „Für Termine und Fristen ohne Uhrzeit und für „Morgen früh“.“ Es gilt beim Verlassen des Felds oder mit Enter, nicht beim Tippen, damit eine halb eingegebene Zeit („07:00“ auf dem Weg zu „07:30“) keine Erinnerung auslöst; eine unvollständige oder ungültige Eingabe gilt nicht, dann steht wieder die bisherige Zeit da. „Fertig“ und ein Klick neben den Dialog übernehmen eine getippte Zeit; Escape schliesst wie überall den Dialog und nimmt sie zurück (in der Test-App galt sie zuerst, weil das Feld beim Schliessen den Fokus verliert). Mit dem neuen Abschnitt passte der Dialog in einem Fenster von 770 px Höhe nicht mehr; ist das Fenster zu niedrig, scrollt deshalb der Inhalt der Einstellungen, Titel und „Fertig“ bleiben sichtbar. „Mit Windows starten“ ist ein Schalter wie „Hinweise im Fenster“, mit der Beschreibung „THub startet nach der Anmeldung, damit Erinnerungen auch nach einem Neustart des Rechners kommen. Erinnert wird nur, solange THub läuft.“
   - **Im Kern:** `Settings.openAtLogin` (Standard `false`, tolerant gelesen ohne neue Schema-Version). `updateSettings` übergeht eine ungültige `reminderTime` und ein `openAtLogin`, das kein Wahrheitswert ist (`usableSettingsPatch`), statt auf den Standard zurückzusetzen; der Rest der Änderung gilt. Eine neue `reminderTime` bewertet die Erinnerungen sofort neu (Ticket 47) und meldet `tasks`, eine Änderung von `openAtLogin` geht an den Port Autostart.
@@ -414,7 +456,7 @@ Ticket 50, User Stories 90 bis 96. Legt Claude über `aufgabe_erfassen` eine Auf
 - **Inhalt:**
   - „Aufgabe erfasst · <Liste>“ mit dem farbigen Punkt der Liste, bei einer neuen Liste „Aufgabe erfasst · neue Liste <Liste>“; davor der Haken im Kreis wie am Knopf „Aufgaben“;
   - der Titel einzeilig, zu lang mit „…“, ganz im Tooltip;
-  - Termin und Frist mit den Texten der gemeinsamen Zeitleiste, verbunden mit „ · “ („Do 03.12. 09:00 · bis Fr 04.12.“); ohne beides entfällt die Zeile;
+  - Termin und Frist mit den Texten der gemeinsamen Zeitleiste, verbunden mit „ · “ („Do 03.12. 09:00 · bis Fr 04.12.“); mit mehreren Terminen der massgebliche und „+N“ wie in der Übersicht („Mo 07.12. +1 · bis Fr 11.12.“, Ticket 51); ohne beides entfällt die Zeile;
   - die Knöpfe „Rückgängig“ und `×` (beim Überfahren, wie bei den Hinweisen).
 - **Lebensdauer:** 5 Sekunden mit der Linie des Countdowns wie bei „fertig“. Der Countdown läuft nur, solange THub sichtbar ist (Ticket 33), und hält an, solange die Maus über einer Kurzmeldung steht.
 - **Mehrere:** Sie stapeln sich nach unten, die neueste oben, höchstens drei Karten. Bei mehr steht darunter eine Zeile „+1 weitere Aufgabe erfasst“ bzw. „+2 weitere Aufgaben erfasst“; ein Klick darauf öffnet den Aufgaben-Tab und nimmt die Zeile weg.
@@ -433,7 +475,8 @@ Ticket 50, User Stories 90 bis 96. Legt Claude über `aufgabe_erfassen` eine Auf
 
 Eine reine Funktion bekommt Aufgaben, `reminderTime` und „jetzt“. Sie liefert die Gruppen, die Reihenfolge darin, die Zahl für den Knopf und die Texte für Termin und Frist:
 
-- **Ordnungswert:** der frühere Zeitpunkt von Termin und Frist (ohne Uhrzeit zählt `reminderTime`); ist nur einer gesetzt, dieser. Ohne beides gehört die Aufgabe zu „Ohne Termin“. Eine Frist heute zieht die Aufgabe also nach „Heute“, auch wenn „Später“ den Termin auf morgen gesetzt hat (Entscheidung des Nutzers vom 2026-12-01).
+- **Massgeblicher Termin** (Ticket 51): der früheste Termin, dessen Erinnerung nicht quittiert ist; sind alle quittiert, der späteste. Früh und spät nach dem Zeitpunkt (ohne Uhrzeit zählt `reminderTime`), bei Gleichstand nach der gespeicherten Reihenfolge. Mit einem einzigen Termin ist es dieser, wie vor Ticket 51.
+- **Ordnungswert:** der frühere Zeitpunkt von massgeblichem Termin und Frist (ohne Uhrzeit zählt `reminderTime`); ist nur einer gesetzt, dieser. Ohne beides gehört die Aufgabe zu „Ohne Termin“. Eine Frist heute zieht die Aufgabe also nach „Heute“, auch wenn „Später“ den Termin auf morgen gesetzt hat (Entscheidung des Nutzers vom 2026-12-01). Beispiel mit Terminen Mo und Mi: Nach dem Quittieren am Montag steht die Aufgabe am Dienstag unter „Morgen“.
 - **Überfällig:** Die Frist ist vorbei. Mit Uhrzeit heisst das ab diesem Zeitpunkt, ohne Uhrzeit ab dem Tag nach der Frist.
 - **Heute:** nicht überfällig, und der Ordnungswert liegt heute oder früher.
 - **Morgen:** Der Ordnungswert ist morgen.
@@ -444,6 +487,7 @@ Eine reine Funktion bekommt Aufgaben, `reminderTime` und „jetzt“. Sie liefer
   - Je Wert: Liegt er heute, steht nur die Uhrzeit da; ohne Uhrzeit beim Termin nichts, bei der Frist „bis heute“.
   - Liegt er an einem anderen Tag, auch an einem früheren, stehen Wochentag und Datum da („Mo 30.11.“, „Mi 02.12.“), mit Uhrzeit, falls gesetzt. So zeigt ein liegengebliebener Termin unter „Heute“ sein altes Datum.
   - In einem anderen Jahr mit Jahr („Mi 02.12.2027“).
+  - Ticket 51: Der Text des Termins (`terminText`) ist der des massgeblichen Termins. Dazu `moreTermine` (Zahl der übrigen nicht quittierten Termine, für „+N“), `termineTexts` (alle Termine in ihrer Reihenfolge, ein Termin heute ohne Uhrzeit als „heute“, für den Tooltip) und `termin` (der massgebliche Wert). `taskDateTexts(task, reminderTime, now)` liefert dieselben Texte für die Kurzmeldung; ohne `acknowledged` gilt keiner als quittiert.
 - **Zahl** = Überfällig + Heute.
 
 ### IPC
@@ -472,6 +516,10 @@ Eine reine Funktion bekommt Aufgaben, `reminderTime` und „jetzt“. Sie liefer
 - **Umsetzung (Ticket 50):**
   - Ereignis `{ type: 'taskCaptured', capture }` mit `TaskCapture` (`taskId`, `title`, `list` mit `name` und `color`, `listCreated`, `termin`, `frist`), so wie die Aufgabe beim Erfassen war. Es kommt nach dem Ereignis `tasks`, das die Aufgabe schon enthält. Den Auslöser liefert `callTaskTool` (`captured`), der Workspace-Kern meldet es in `claudeToolCall`.
   - Befehl `{ type: 'showTask', taskId }`: Klick auf die Kurzmeldung. Der Kern zeigt die Aufgabe wie „Aufgabe zeigen“ (Aufgaben-Tab, Filter, „Erledigte“) und antwortet mit dem Ereignis `showTask`; für eine Aufgabe, die es nicht mehr gibt, nur mit dem Aufgaben-Tab.
+- **Umsetzung (Ticket 51):**
+  - `Task.termine` (Liste) statt `termin`, `TaskAcknowledged.termine` statt `termin`; `TasksSnapshot` trägt sie so.
+  - `TaskEdit.termine` ist die vollständige neue Liste (`[]` entfernt alle); `termin` gibt es nicht mehr. Der Kern lehnt die ganze Änderung ab, wenn `termine` keine Liste gültiger Daten ist oder mehr als 10 verschiedene enthält und mehr als bisher.
+  - `TaskCapture.termine` statt `termin`.
 
 ## Testentscheidungen
 
@@ -531,6 +579,10 @@ Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen,
   - `permissions.allow` in beiden Hook-Dateien;
   - `claude-mcp.json` mit den Platzhaltern;
   - `/claude/launch` nennt deren Pfad, aber nicht, wenn eine verwaltete `managed-mcp.json` vorliegt.
+- **Mehrere Termine (Ticket 51):**
+  - Schema: Version 1 mit und ohne Termin, mit quittiertem und überholtem `acknowledged.termin`; Version 2 mit Doppelten, ungültigen Einträgen und falscher Reihenfolge; geschrieben wird Version 2;
+  - Erinnerungen: zwei Termine zu ihren Zeiten, ein weiterer Termin bei stehender Erinnerung, verpasste nach einem Neustart, Entfernen und Hinzufügen bei stehender Erinnerung, ein entfernter und wieder gesetzter Termin, „Später“ und „Erledigt“;
+  - Werkzeuge: `termine` mit 0, 1, 3, Doppelten und 11, das alte `termin`, Ändern mit der ganzen Liste, `[]` und `null`, Antworten und Auflisten, `bis` nach dem massgeblichen Termin; die Anleitung unter 4096 Zeichen.
 - **Kurzmeldung (Ticket 50):**
   - `aufgabe_erfassen` ergibt genau ein Ereignis `taskCaptured` mit Titel, Liste, Termin, Frist und neuer Liste, nach `tasks`;
   - aus einem Projekt-Tab und aus dem Aufgaben-Tab je eines, auch ohne „Hinweise im Fenster“, ohne Hinweis und Windows-Benachrichtigung;
@@ -553,6 +605,7 @@ Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen,
 - Einträge von Palette und Tastenkürzel (`Ctrl+Shift+A` auch auf der Schweizer Tastatur), Rechtsklick-Menü des Aufgaben-Tabs ohne Gruppen-Einträge.
 - Knopf und Zeilen mit `renderToStaticMarkup`, wie bei Gruppen-Tab und Verbrauchsbalken.
 - Kurzmeldung (Ticket 50): Text mit und ohne Termin und Frist, mit neuer Liste und langem Titel; Stapel mit vier Meldungen ergibt drei und „+1 weitere Aufgabe erfasst“; Countdown angehalten und weiter; Lage oben rechts unter der Titelleiste im CSS.
+- Mehrere Termine (Ticket 51): massgeblicher Termin (keiner, einer, mehrere, teils und alle quittiert), Ordnungswert mit Frist davor und danach, Gruppenwechsel nach dem Quittieren, `moreTermine`, `termineTexts`, Zahl am Knopf; Zeile mit „+N“ und Tooltip, aufgeklappt mit keinem, einem und mehreren Terminen, gedämpftem vergangenen Termin und ohne „+ Termin“ bei 10; Kurzmeldung mit „+N“.
 
 ### Teststelle 2: echte Shells
 
@@ -574,7 +627,9 @@ Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen,
 
 ## Ausserhalb des Umfangs
 
-- Wiederkehrende Aufgaben.
+- Wiederkehrende Aufgaben („jeden Montag“); auch mit mehreren Terminen (Ticket 51) bleibt jede Aufgabe einmalig.
+- Mehrere Fristen und Erinnerungen relativ zur Frist („zwei Tage vorher“).
+- Zusammenführen von Aufgaben, die vor Ticket 51 wegen zweier Termine doppelt angelegt wurden.
 - Priorität, Unteraufgaben, Fortschritt, Anhänge.
 - Neue Aufgaben oder Listen von Hand anlegen; das geht nur über Claude.
 - Löschen durch Claude.

@@ -385,6 +385,19 @@ Mit einem Projekt-Tab, in dem Claude läuft, und dem Aufgaben-Tab. Wie die Kurzm
 - [ ] **[Claude]** Auch im Aufgaben-Tab selbst erscheint die Kurzmeldung. Ändert oder erledigt Claude eine Aufgabe, kommt keine. (T50)
 - [ ] Aussehen hell und dunkel, mit einer und mit vier Kurzmeldungen. (T50)
 
+## Mehrere Termine pro Aufgabe (Ticket 51)
+
+Mit dem Installer, über die eigene `aufgaben.json` hinweg (Version 1 aus 0.6.0). Wie mehrere Termine sich verhalten sollen, steht im [Handbuch](handbuch.md#bearbeiten-und-löschen) unter „Mehrere Termine“ (Übersicht, Bearbeiten, Erinnerungen, Erfassen über Claude).
+
+- [ ] Nach dem Update sind alle bisherigen Aufgaben mit ihrem Termin da; was vorher schon quittiert war, erinnert nicht noch einmal. (T51)
+- [ ] **[Claude]** „Erinnere mich morgen um 9 und übermorgen um 14 Uhr an …“ in einem Claude-Tab ergibt eine Aufgabe mit zwei Terminen (nicht zwei Aufgaben) und eine Kurzmeldung mit „+1“. Claude bestätigt beide Termine mit Wochentag. (T51)
+- [ ] **[Claude]** „Erinnere mich zusätzlich am Freitag daran“ ergibt dieselbe Aufgabe mit drei Terminen. (T51)
+- [ ] Die Erinnerung kommt zum ersten Termin; nach `×` steht die Aufgabe unter dem Tag des zweiten, die Zeile zeigt ihn mit „+1“ bzw. ohne. (T51)
+- [ ] „Später → in 1 Stunde“ an der Erinnerung verschiebt nur diesen Termin; die übrigen bleiben. (T51)
+- [ ] Zeile mit mehreren Terminen: Der Tooltip auf dem Termin nennt alle. (T51)
+- [ ] Aufgeklappt: mit „+ Termin“ einen Termin hinzufügen (der Fokus steht im neuen Datum), einen ändern (die Zeilen sortieren sich) und einen entfernen. Eine leere Zeile aus „+ Termin“ verschwindet beim Verlassen. Ein quittierter vergangener Termin ist gedämpft. (T51)
+- [ ] Aussehen hell und dunkel, auch in der schmalen Übersicht: „+N“ steht ruhig auf der Höhe des Termins, die Zeilen der Termine stehen sauber untereinander. (T51)
+
 ## Gruppen-Tab zeigt den gewählten Tab (Ticket 40)
 
 Eine Gruppe aus zwei Claude-Tabs legst du an wie bei Ticket 36. Wie Symbol und Punkt am Pfeil sich verhalten, steht im [Handbuch](handbuch.md#gruppen).

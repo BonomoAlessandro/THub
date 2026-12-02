@@ -22,8 +22,10 @@ export interface TasksLayout {
   onChange(patch: Partial<TasksView>): void;
   /** Die Zeitleiste nach der Uhr der Oberfläche. */
   timeline: Timeline;
-  /** Die Zeit, zu der die Zeitleiste gerechnet ist; für den Tag der Erledigung. */
+  /** Die Zeit, zu der die Zeitleiste gerechnet ist; für den Tag der Erledigung und vergangene Termine. */
   now: number;
+  /** Uhrzeit für Termine und Fristen ohne Uhrzeit; aufgeklappt sind quittierte vergangene Termine gedämpft (Ticket 51). */
+  reminderTime: string;
   /** Alle Listen, für Name und Farbe in den Zeilen. */
   lists: TaskList[];
   /** Alle Aufgaben, offene und erledigte; die Rückfrage zum Löschen einer Liste zählt sie. */

@@ -316,7 +316,7 @@ describe('Auflisten im Projekt-Tab (Ticket 43)', () => {
     const home = h.mcp(h.activeTab()!.id);
     const web = tabIn(h, WEB);
     const api = tabIn(h, API);
-    await capture(web, { titel: 'Installer testen', termin: '2026-12-02' });
+    await capture(web, { titel: 'Installer testen', termine: ['2026-12-02'] });
     await capture(home, { titel: 'Formular ausfüllen', liste: 'Post', frist: '2026-12-04' });
     await capture(home, { titel: 'Velo pumpen' });
     return { h, home, web, api };

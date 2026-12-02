@@ -7,15 +7,21 @@
 // Zeitgeber von Node über rund 24,8 Tage liefe sofort ab, und neues Planen ergäbe eine Schleife im Hauptprozess. Bei
 // jedem Auslösen wird mit der Zeit von jetzt neu bewertet; nach einem Ruhezustand oder einer Zeitumstellung holt der
 // Kern so spätestens nach einer Minute nach.
+//
+// Mehrere Termine (Ticket 51): Jeder Termin erinnert für sich. Wird ein weiterer Termin einer Aufgabe fällig, während
+// ihre Erinnerung zu einem früheren noch steht, gehört die stehende auch zu ihm: keine zweite Karte, aber eine neue
+// Windows-Benachrichtigung.
 
 import {
   dueReminders,
   isLaterChoice,
   laterTermin,
+  mergeReminderValues,
   nextReminderAt,
   reminderBatchBody,
   reminderBatchTitle,
   reminderBody,
+  reminderKindOf,
   reminderOutdated,
   remindersBundled,
   reminderTitle,
@@ -109,9 +115,10 @@ export class TaskReminders {
 
   /**
    * Reaktion auf einen Hinweis (`reminderAction`, auch Klick und `×`): Jede quittiert die Erinnerung, speichert sofort
-   * und schliesst Hinweis und Windows-Benachrichtigung. „Erledigt“ hakt die Aufgabe ab, „Später“ setzt ihren Termin mit
-   * Uhrzeit (die Frist bleibt, auch bei einer Frist-Erinnerung), „Öffnen“ zeigt sie. Ein Sammelhinweis kennt nur
-   * „Übersicht öffnen“ (`open`) und Schliessen.
+   * und schliesst Hinweis und Windows-Benachrichtigung. „Erledigt“ hakt die Aufgabe ab, „Später“ setzt einen Termin mit
+   * Uhrzeit an die Stelle der Termine, zu denen die Erinnerung gehört, sonst kommt er dazu (Ticket 51; die Frist bleibt,
+   * auch bei einer Frist-Erinnerung), „Öffnen“ zeigt sie. Ein Sammelhinweis kennt nur „Übersicht öffnen“ (`open`) und
+   * Schliessen.
    */
   act(toastId: string, action: ReminderAction, later?: LaterChoice): void {
     const card = this.cards.find((c) => c.toastId === toastId);
@@ -120,11 +127,12 @@ export class TaskReminders {
     if (action === 'later' && !isLaterChoice(later)) return;
     if (action !== 'done' && action !== 'later' && action !== 'open' && action !== 'dismiss') return;
     this.run(() => {
-      const taskId = card.entries[0]?.taskId ?? '';
+      const [entry] = card.entries;
+      const taskId = entry?.taskId ?? '';
       this.acknowledge(card);
       if (action === 'done') this.tasks.setDone(taskId, true);
-      if (action === 'later' && later) {
-        this.tasks.update(taskId, { termin: laterTermin(later, this.ports.clock.now(), this.host.reminderTime()) });
+      if (action === 'later' && later && entry) {
+        this.tasks.postpone(taskId, entry.values, laterTermin(later, this.ports.clock.now(), this.host.reminderTime()));
       }
       if (action === 'open') this.host.reveal(card.batch ? null : taskId);
       this.flush();
@@ -211,18 +219,26 @@ export class TaskReminders {
 
   /**
    * Zeigt, was neu fällig ist: bis zu drei Erinnerungen einzeln, ab vier ein Sammelhinweis, beim Laden ab zwei. Steht
-   * schon ein Sammelhinweis, kommen sie dazu, und eine neue Sammel-Benachrichtigung ersetzt die alte.
+   * schon ein Sammelhinweis, kommen sie dazu, und eine neue Sammel-Benachrichtigung ersetzt die alte. Weitere Termine
+   * einer Aufgabe mit einer stehenden einzelnen Erinnerung gehören zu dieser (Ticket 51); eine Frist kommt wie bisher
+   * als eigene Erinnerung dazu.
    */
   private present(missed: boolean): void {
     const tasks = this.tasks.tasks();
-    const due = dueReminders(tasks, this.host.reminderTime(), this.ports.clock.now(), (taskId, kind) =>
-      this.cards.some((c) => c.entries.some((e) => e.taskId === taskId && e.values[kind] !== undefined)),
+    const due = dueReminders(tasks, this.host.reminderTime(), this.ports.clock.now(), (taskId, kind, value) =>
+      this.cards.some((c) => c.entries.some((e) => e.taskId === taskId && holds(e.values, kind, value))),
     );
     if (due.length === 0) return;
-    const entries = due.map((reminder): Entry => {
+    const entries: Entry[] = [];
+    for (const reminder of due) {
       const task = tasks.find((t) => t.id === reminder.taskId) as Task;
-      return { taskId: reminder.taskId, kind: reminder.kind, values: reminder.values, ...this.shown(task) };
-    });
+      const entry: Entry = { taskId: reminder.taskId, kind: reminder.kind, values: reminder.values, ...this.shown(task) };
+      const standing =
+        entry.kind === 'termin' ? this.cards.find((c) => !c.batch && c.entries[0]?.taskId === entry.taskId) : undefined;
+      if (standing) this.extend(standing, entry);
+      else entries.push(entry);
+    }
+    if (entries.length === 0) return;
     const batch = this.cards.find((c) => c.batch);
     if (batch) {
       this.addToBatch(batch, entries, missed);
@@ -244,11 +260,25 @@ export class TaskReminders {
         entries.push(entry);
         continue;
       }
-      const values = { ...entries[index].values, ...entry.values };
-      entries[index] = { ...entry, values, kind: values.frist !== undefined ? 'frist' : 'termin' };
+      const values = mergeReminderValues(entries[index].values, entry.values);
+      entries[index] = { ...entry, values, kind: reminderKindOf(values) };
     }
     card.entries = entries;
     card.missed = card.missed && missed;
+    this.toasts.updateReminder(card.toastId, this.content(card));
+    card.closeNotification();
+    card.closeNotification = this.notify(card);
+  }
+
+  /**
+   * Ein weiterer Termin einer Aufgabe wird fällig, während ihre einzelne Erinnerung steht (Ticket 51): Die stehende gehört
+   * nun auch zu ihm, Quittieren quittiert beide. Keine zweite Karte; die Windows-Benachrichtigung kommt neu (die alte
+   * schliesst), damit der Nutzer zum neuen Zeitpunkt etwas merkt.
+   */
+  private extend(card: Card, added: Entry): void {
+    const [entry] = card.entries;
+    const values = mergeReminderValues(entry.values, added.values);
+    card.entries = [{ ...entry, title: added.title, list: added.list, values, kind: reminderKindOf(values) }];
     this.toasts.updateReminder(card.toastId, this.content(card));
     card.closeNotification();
     card.closeNotification = this.notify(card);
@@ -344,4 +374,9 @@ export class TaskReminders {
       console.error('Aufgaben konnten nicht gespeichert werden:', err);
     }
   }
+}
+
+/** Ob eine Erinnerung mit diesen Werten zu diesem Termin bzw. dieser Frist gehört. */
+function holds(values: ReminderValues, kind: ReminderKind, value: string): boolean {
+  return kind === 'frist' ? values.frist === value : (values.termine ?? []).includes(value);
 }

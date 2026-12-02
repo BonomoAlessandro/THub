@@ -54,7 +54,7 @@ describe('Aufgaben speichern (Ticket 42)', () => {
     // Sofort nach der Antwort, ohne die Entprellzeit abzuwarten:
     const onDisk = JSON.parse(fs.readFileSync(tasksFile, 'utf8'));
     expect(onDisk).toMatchObject({
-      version: 1,
+      version: 2,
       lists: [{ id: 'l1', name: 'Allgemein' }],
       tasks: [{ id: 't1', title: 'Installer testen', frist: '2026-12-04', doneAt: null }],
     });
@@ -67,15 +67,15 @@ describe('Aufgaben speichern (Ticket 42)', () => {
     const { mcp, tasksFile } = await startWithFiles();
     await ok(mcp().callTool('aufgabe_erfassen', { titel: 'Installer testen' }));
 
-    await ok(mcp().callTool('aufgabe_aendern', { id: 't1', termin: '2026-12-03T09:00' }));
-    expect(JSON.parse(fs.readFileSync(tasksFile, 'utf8')).tasks[0].termin).toBe('2026-12-03T09:00');
+    await ok(mcp().callTool('aufgabe_aendern', { id: 't1', termine: ['2026-12-03T09:00'] }));
+    expect(JSON.parse(fs.readFileSync(tasksFile, 'utf8')).tasks[0].termine).toEqual(['2026-12-03T09:00']);
     await ok(mcp().callTool('aufgabe_erledigen', { id: 't1' }));
     expect(JSON.parse(fs.readFileSync(tasksFile, 'utf8')).tasks[0].doneAt).toBe(NOW);
   });
 
   it('ein Neustart (neuer Kern auf derselben Datei) zeigt alle Aufgaben wieder, offene und erledigte', async () => {
     const { h, mcp } = await startWithFiles();
-    await ok(mcp().callTool('aufgabe_erfassen', { titel: 'Installer testen', termin: '2026-12-03' }));
+    await ok(mcp().callTool('aufgabe_erfassen', { titel: 'Installer testen', termine: ['2026-12-03'] }));
     await ok(mcp().callTool('aufgabe_erfassen', { titel: 'Formular', liste: 'Post' }));
     await ok(mcp().callTool('aufgabe_erledigen', { id: 't2' }));
     const before = await ok(mcp().callTool('aufgaben_auflisten', { stand: 'alle' }));
@@ -196,12 +196,89 @@ describe('Aufgaben speichern (Ticket 42)', () => {
   });
 });
 
+describe('Schema-Version 2 mit mehreren Terminen (Ticket 51)', () => {
+  /** Eine Aufgabe der Version 1 mit diesen Feldern, in „Post“. */
+  function v1(task: Record<string, unknown>) {
+    return {
+      version: 1,
+      lastIds: { task: 1, list: 1 },
+      lists: [{ id: 'l1', name: 'Post', color: 'blue', createdAt: 1 }],
+      tasks: [{ id: 't1', listId: 'l1', title: 'Formular', note: '', frist: null, createdAt: 2, doneAt: null, ...task }],
+    };
+  }
+
+  it.each([
+    ['ohne Termin', { termin: null, acknowledged: { termin: null, frist: null } }, [], []],
+    ['mit Termin', { termin: '2026-12-03T09:00', acknowledged: { termin: null, frist: null } }, ['2026-12-03T09:00'], []],
+    [
+      'mit quittiertem Termin',
+      { termin: '2026-12-01T09:00', acknowledged: { termin: '2026-12-01T09:00', frist: null } },
+      ['2026-12-01T09:00'],
+      ['2026-12-01T09:00'],
+    ],
+    [
+      'mit überholtem quittierten Termin (der Termin ist inzwischen ein anderer)',
+      { termin: '2026-12-03T09:00', acknowledged: { termin: '2026-12-01T09:00', frist: null } },
+      ['2026-12-03T09:00'],
+      [],
+    ],
+    ['mit ungültigem Termin', { termin: 'morgen' }, [], []],
+  ])('Version 1 %s wird übernommen', async (_label, task, termine, acked) => {
+    const { h } = await start({ tasks: v1(task) });
+
+    expect(h.snapshot().tasks.tasks[0]).toMatchObject({ termine, acknowledged: { termine: acked, frist: null } });
+    expect(h.snapshot().tasks.tasks[0]).not.toHaveProperty('termin');
+  });
+
+  it('Version 2: ungültige Einträge fallen weg, Doppelte werden zusammengefasst, die Reihenfolge wird sortiert', async () => {
+    const { h } = await start({
+      tasks: {
+        version: 2,
+        lists: [{ id: 'l1', name: 'Post', color: 'blue', createdAt: 1 }],
+        tasks: [
+          {
+            id: 't1',
+            listId: 'l1',
+            title: 'Formular',
+            termine: ['2026-12-09', 'Freitag', '2026-12-03T09:00', 7, '2026-12-09', '2026-12-03', null, '2026-02-30'],
+            createdAt: 2,
+            acknowledged: { termine: ['2026-12-09', '2026-12-01', 'x', '2026-12-09'], frist: null },
+          },
+          { id: 't2', listId: 'l1', title: 'Kein Feld', termine: 'nicht als Liste', createdAt: 3 },
+        ],
+      },
+    });
+
+    expect(h.snapshot().tasks.tasks.map((t) => [t.termine, t.acknowledged.termine])).toEqual([
+      [['2026-12-03', '2026-12-03T09:00', '2026-12-09'], ['2026-12-09']],
+      [[], []],
+    ]);
+  });
+
+  it('eine Datei der Version 1 wird beim nächsten Schreiben als Version 2 geschrieben, ohne `termin`', async () => {
+    const content = v1({ termin: '2026-12-01T09:00', acknowledged: { termin: '2026-12-01T09:00', frist: null } });
+    const { h, mcp, tasksFile } = await startWithFiles(JSON.stringify(content));
+
+    await ok(mcp().callTool('aufgabe_erfassen', { titel: 'Zweite', termine: ['2026-12-07', '2026-12-09T09:00'] }));
+
+    const onDisk = JSON.parse(fs.readFileSync(tasksFile, 'utf8'));
+    expect(onDisk.version).toBe(2);
+    expect(onDisk.tasks).toEqual([
+      expect.objectContaining({ id: 't1', termine: ['2026-12-01T09:00'], acknowledged: { termine: ['2026-12-01T09:00'], frist: null } }),
+      expect.objectContaining({ id: 't2', termine: ['2026-12-07', '2026-12-09T09:00'], acknowledged: { termine: [], frist: null } }),
+    ]);
+    expect(JSON.stringify(onDisk)).not.toContain('"termin"');
+    await h.restart();
+    expect(h.snapshot().tasks.tasks.map((t) => t.termine)).toEqual([['2026-12-01T09:00'], ['2026-12-07', '2026-12-09T09:00']]);
+  });
+});
+
 describe('Einstellung reminderTime (Ticket 42)', () => {
   /** Zwei Aufgaben heute: eine um 08:30, eine ohne Uhrzeit; um 08:00 gefragt. */
   async function todayOrder(state: unknown): Promise<{ reminderTime: string; order: string[] }> {
     const { h, mcp } = await start({ state, now: new Date(2026, 11, 1, 8, 0).getTime() });
-    await ok(mcp().callTool('aufgabe_erfassen', { titel: 'Um halb neun', termin: '2026-12-01T08:30' }));
-    await ok(mcp().callTool('aufgabe_erfassen', { titel: 'Ohne Uhrzeit', termin: '2026-12-01' }));
+    await ok(mcp().callTool('aufgabe_erfassen', { titel: 'Um halb neun', termine: ['2026-12-01T08:30'] }));
+    await ok(mcp().callTool('aufgabe_erfassen', { titel: 'Ohne Uhrzeit', termine: ['2026-12-01'] }));
     const text = await ok(mcp().callTool('aufgaben_auflisten'));
     const order = text.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.split(' · ')[1]);
     return { reminderTime: h.snapshot().settings.reminderTime, order };

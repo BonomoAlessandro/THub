@@ -26,7 +26,7 @@ async function setup(options: TestWorkspaceOptions = {}): Promise<TestWorkspace>
   ok(
     await h.mcp().callTool('aufgabe_erfassen', {
       titel: 'Installer testen',
-      termin: '2026-12-03T09:00',
+      termine: ['2026-12-03T09:00'],
       frist: '2026-12-04',
       notiz: 'Auf Windows 11',
     }),
@@ -53,12 +53,22 @@ describe('Bearbeiten von Hand: taskUpdate', () => {
     ['Titel ohne Leerzeichen am Rand', { title: '  Installer prüfen ' }, { title: 'Installer prüfen' }],
     ['Notiz, mehrzeilig', { note: 'Zuerst x64\nDann ARM' }, { note: 'Zuerst x64\nDann ARM' }],
     ['leere Notiz', { note: '' }, { note: '' }],
-    ['Termin mit Uhrzeit', { termin: '2026-12-02T14:30' }, { termin: '2026-12-02T14:30' }],
-    ['Termin ohne Uhrzeit', { termin: '2026-12-07' }, { termin: '2026-12-07' }],
+    ['Termin mit Uhrzeit', { termine: ['2026-12-02T14:30'] }, { termine: ['2026-12-02T14:30'] }],
+    ['Termin ohne Uhrzeit', { termine: ['2026-12-07'] }, { termine: ['2026-12-07'] }],
     ['Frist mit Uhrzeit', { frist: '2026-12-04T17:00' }, { frist: '2026-12-04T17:00' }],
-    ['Termin entfernt', { termin: null }, { termin: null, frist: '2026-12-04' }],
-    ['Frist entfernt', { frist: null }, { termin: '2026-12-03T09:00', frist: null }],
-    ['beides entfernt', { termin: null, frist: null }, { termin: null, frist: null }],
+    ['Termin entfernt', { termine: [] }, { termine: [], frist: '2026-12-04' }],
+    ['Frist entfernt', { frist: null }, { termine: ['2026-12-03T09:00'], frist: null }],
+    ['beides entfernt', { termine: [], frist: null }, { termine: [], frist: null }],
+    [
+      'mehrere Termine, unsortiert und doppelt (Ticket 51)',
+      { termine: ['2026-12-09', '2026-12-03T09:00', '2026-12-07', '2026-12-09'] },
+      { termine: ['2026-12-03T09:00', '2026-12-07', '2026-12-09'] },
+    ],
+    [
+      'zehn Termine (Ticket 51)',
+      { termine: Array.from({ length: 10 }, (_, i) => `2026-12-${i + 10}`) },
+      { termine: Array.from({ length: 10 }, (_, i) => `2026-12-${i + 10}`) },
+    ],
   ])('%s: gespeichert und gemeldet mit `tasks`', async (_label, change, expected) => {
     const h = await setup();
     const before = h.eventsOfType('tasks').length;
@@ -93,7 +103,12 @@ describe('Bearbeiten von Hand: taskUpdate', () => {
   it.each([
     ['leerer Titel', { title: '' }],
     ['Titel nur aus Leerzeichen', { title: '   ' }],
-    ['ungültiger Termin', { termin: '2026-02-30' }],
+    ['ungültiger Termin', { termine: ['2026-02-30'] }],
+    ['ein ungültiger neben gültigen Terminen', { termine: ['2026-12-07', 'Freitag'] }],
+    ['Termine keine Liste', { termine: '2026-12-07' }],
+    ['Termine null', { termine: null }],
+    ['elf Termine', { termine: Array.from({ length: 11 }, (_, i) => `2026-12-${i + 10}`) }],
+    ['nur das alte Feld termin', { termin: '2026-12-07' }],
     ['Frist als Text', { frist: 'Freitag' }],
     ['unbekannte Liste', { listId: 'l9' }],
     ['Notiz keine Zeichenkette', { note: 5 }],
@@ -118,45 +133,64 @@ describe('Bearbeiten von Hand: taskUpdate', () => {
 
     h.workspace.taskUpdate('t9', { title: 'Neu' });
     h.workspace.taskUpdate(7 as never, { title: 'Neu' });
-    h.workspace.taskUpdate('t1', { title: 'Installer testen', termin: '2026-12-03T09:00' });
+    h.workspace.taskUpdate('t1', { title: 'Installer testen', termine: ['2026-12-03T09:00'] });
 
     expect(h.eventsOfType('tasks')).toHaveLength(before);
   });
 
-  it('ein geänderter Termin lässt das Quittierte stehen: Die Erinnerung ist wieder scharf, weil der Wert nicht mehr passt', async () => {
+  it('ein geänderter Termin fällt aus den quittierten; ein bleibender bleibt quittiert, die Frist ebenso (Ticket 51)', async () => {
     const h = await start({
       tasks: {
-        version: 1,
+        version: 2,
         lists: [{ id: 'l1', name: 'Post', color: 'amber', createdAt: 1 }],
         tasks: [
           {
             id: 't1',
             listId: 'l1',
             title: 'Formular',
-            termin: '2026-12-01T09:00',
+            termine: ['2026-12-01T08:00', '2026-12-01T09:00'],
             frist: '2026-12-02',
             createdAt: 1,
-            acknowledged: { termin: '2026-12-01T09:00', frist: '2026-12-02' },
+            acknowledged: { termine: ['2026-12-01T08:00', '2026-12-01T09:00'], frist: '2026-12-02' },
           },
         ],
       },
     });
 
-    h.workspace.taskUpdate('t1', { termin: '2026-12-03T09:00' });
+    h.workspace.taskUpdate('t1', { termine: ['2026-12-01T08:00', '2026-12-03T09:00'] });
 
     expect(task(h, 't1')).toMatchObject({
-      termin: '2026-12-03T09:00',
-      acknowledged: { termin: '2026-12-01T09:00', frist: '2026-12-02' },
+      termine: ['2026-12-01T08:00', '2026-12-03T09:00'],
+      acknowledged: { termine: ['2026-12-01T08:00'], frist: '2026-12-02' },
     });
+    expect(storedTask(h, 't1')?.acknowledged).toEqual({ termine: ['2026-12-01T08:00'], frist: '2026-12-02' });
+  });
+
+  it('mehr als zehn Termine gehen nur, wenn es nicht mehr werden (eine Aufgabe mit elf aus „Später“)', async () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => `2026-12-${i + 10}`);
+    const h = await start({
+      tasks: {
+        version: 2,
+        lists: [{ id: 'l1', name: 'Post', color: 'amber', createdAt: 1 }],
+        tasks: [{ id: 't1', listId: 'l1', title: 'Formular', termine: eleven, createdAt: 1 }],
+      },
+    });
+
+    h.workspace.taskUpdate('t1', { termine: [...eleven.slice(1), '2026-12-31'] });
+    expect(task(h, 't1')?.termine).toEqual([...eleven.slice(1), '2026-12-31']);
+    h.workspace.taskUpdate('t1', { termine: [...eleven, '2026-12-30'] });
+    expect(task(h, 't1')?.termine).toHaveLength(11);
+    h.workspace.taskUpdate('t1', { termine: eleven.slice(2) });
+    expect(task(h, 't1')?.termine).toHaveLength(9);
   });
 
   it('übersteht einen Neustart', async () => {
     const h = await setup();
-    h.workspace.taskUpdate('t1', { title: 'Installer prüfen', note: 'x64', termin: null, listId: 'l2' });
+    h.workspace.taskUpdate('t1', { title: 'Installer prüfen', note: 'x64', termine: [], listId: 'l2' });
 
     await h.restart();
 
-    expect(task(h, 't1')).toMatchObject({ title: 'Installer prüfen', note: 'x64', termin: null, listId: 'l2' });
+    expect(task(h, 't1')).toMatchObject({ title: 'Installer prüfen', note: 'x64', termine: [], listId: 'l2' });
   });
 });
 
@@ -190,15 +224,15 @@ describe('Löschen mit Rückgängig: taskDelete und taskRestore', () => {
       listId: 'l1',
       title: 'Formular',
       note: 'Notiz',
-      termin: '2026-12-01T09:00',
+      termine: ['2026-12-01T09:00', '2026-12-05'],
       frist: '2026-12-02',
       createdAt: 5,
       doneAt: null,
-      acknowledged: { termin: '2026-12-01T09:00', frist: null },
+      acknowledged: { termine: ['2026-12-01T09:00'], frist: null },
     };
     const h = await start({
       tasks: {
-        version: 1,
+        version: 2,
         lists: [{ id: 'l1', name: 'Post', color: 'amber', createdAt: 1 }],
         tasks: [original, { ...original, id: 't2', title: 'Erledigt', createdAt: 6, doneAt: 7 }],
       },

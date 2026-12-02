@@ -16,7 +16,7 @@ const NOW = at(2, 8, 0);
 
 /** `aufgaben.json` mit einer offenen Aufgabe, Termin heute ohne Uhrzeit. */
 const TASKS_TODAY = {
-  version: 1,
+  version: 2,
   lists: [{ id: 'l1', name: 'Post', color: 'green', createdAt: 1 }],
   tasks: [
     {
@@ -24,11 +24,11 @@ const TASKS_TODAY = {
       listId: 'l1',
       title: 'Formular ausfüllen',
       note: '',
-      termin: '2026-12-02',
+      termine: ['2026-12-02'],
       frist: null,
       createdAt: 2,
       doneAt: null,
-      acknowledged: { termin: null, frist: null },
+      acknowledged: { termine: [], frist: null },
     },
   ],
 };

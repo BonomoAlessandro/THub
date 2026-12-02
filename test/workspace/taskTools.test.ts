@@ -37,7 +37,8 @@ describe('Aufgaben-Werkzeuge (Ticket 42): erfassen', () => {
     );
     expect(second).toContain('Kennung: t2\nListe: Allgemein\n');
     expect(h.storedTasks()).toEqual({
-      version: 1,
+      // Seit Ticket 51 Version 2 mit mehreren Terminen.
+      version: 2,
       // Die höchsten je vergebenen Nummern (Ticket 46).
       lastIds: { task: 2, list: 1 },
       lists: [{ id: 'l1', name: 'Allgemein', folder: h.tasksFolder, color: 'blue', createdAt: NOW }],
@@ -47,11 +48,11 @@ describe('Aufgaben-Werkzeuge (Ticket 42): erfassen', () => {
           listId: 'l1',
           title: 'Installer testen',
           note: '',
-          termin: null,
+          termine: [],
           frist: null,
           createdAt: NOW,
           doneAt: null,
-          acknowledged: { termin: null, frist: null },
+          acknowledged: { termine: [], frist: null },
         },
         expect.objectContaining({ id: 't2', listId: 'l1', title: 'Doku lesen' }),
       ],
@@ -64,7 +65,7 @@ describe('Aufgaben-Werkzeuge (Ticket 42): erfassen', () => {
     const text = ok(
       await mcp.callTool('aufgabe_erfassen', {
         titel: '  Formular abgeben ',
-        termin: '2026-12-03T09:00',
+        termine: ['2026-12-03T09:00'],
         frist: '2026-12-04',
         notiz: 'Frist laut Mail vom Kunden',
       }),
@@ -83,7 +84,7 @@ describe('Aufgaben-Werkzeuge (Ticket 42): erfassen', () => {
     );
     expect(h.storedTasks().tasks[0]).toMatchObject({
       title: 'Formular abgeben',
-      termin: '2026-12-03T09:00',
+      termine: ['2026-12-03T09:00'],
       frist: '2026-12-04',
       note: 'Frist laut Mail vom Kunden',
     });
@@ -92,10 +93,10 @@ describe('Aufgaben-Werkzeuge (Ticket 42): erfassen', () => {
   it('mit Termin ohne Uhrzeit und Frist mit Uhrzeit', async () => {
     const { h, mcp } = await setup();
 
-    const text = ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Zertifikat', termin: '2026-12-07', frist: '2026-12-08T14:00' }));
+    const text = ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Zertifikat', termine: ['2026-12-07'], frist: '2026-12-08T14:00' }));
 
     expect(text).toContain('Termin: Mo 07.12.2026\nFrist: Di 08.12.2026 14:00');
-    expect(h.storedTasks().tasks[0]).toMatchObject({ termin: '2026-12-07', frist: '2026-12-08T14:00' });
+    expect(h.storedTasks().tasks[0]).toMatchObject({ termine: ['2026-12-07'], frist: '2026-12-08T14:00' });
   });
 });
 
@@ -183,14 +184,14 @@ describe('Aufgaben-Werkzeuge (Ticket 42): Listen', () => {
 describe('Aufgaben-Werkzeuge (Ticket 42): ändern und erledigen', () => {
   it('ändert Titel, Notiz, Termin und Frist; die Antwort zeigt alles wie beim Erfassen', async () => {
     const { h, mcp } = await setup();
-    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Installer testen', termin: '2026-12-03' }));
+    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Installer testen', termine: ['2026-12-03'] }));
 
     const text = ok(
       await mcp.callTool('aufgabe_aendern', {
         id: 't1',
         titel: 'Installer prüfen',
         notiz: 'auf dem Testrechner',
-        termin: '2026-12-04T08:00',
+        termine: ['2026-12-04T08:00'],
         frist: '2026-12-05',
       }),
     );
@@ -209,20 +210,20 @@ describe('Aufgaben-Werkzeuge (Ticket 42): ändern und erledigen', () => {
     expect(h.storedTasks().tasks[0]).toMatchObject({
       title: 'Installer prüfen',
       note: 'auf dem Testrechner',
-      termin: '2026-12-04T08:00',
+      termine: ['2026-12-04T08:00'],
       frist: '2026-12-05',
     });
   });
 
-  it('null entfernt Termin und Frist; was nicht genannt ist, bleibt', async () => {
+  it('null entfernt Termine und Frist; was nicht genannt ist, bleibt', async () => {
     const { h, mcp } = await setup();
-    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'X', termin: '2026-12-03', frist: '2026-12-04', notiz: 'bleibt' }));
+    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'X', termine: ['2026-12-03'], frist: '2026-12-04', notiz: 'bleibt' }));
 
-    expect(ok(await mcp.callTool('aufgabe_aendern', { id: 't1', termin: null }))).toContain(
+    expect(ok(await mcp.callTool('aufgabe_aendern', { id: 't1', termine: null }))).toContain(
       'Termin: keiner\nFrist: Fr 04.12.2026\nNotiz: bleibt',
     );
     expect(ok(await mcp.callTool('aufgabe_aendern', { id: 't1', frist: null }))).toContain('Termin: keiner\nFrist: keine');
-    expect(h.storedTasks().tasks[0]).toMatchObject({ title: 'X', note: 'bleibt', termin: null, frist: null });
+    expect(h.storedTasks().tasks[0]).toMatchObject({ title: 'X', note: 'bleibt', termine: [], frist: null });
   });
 
   it('verschiebt in eine andere Liste, auch in eine neue', async () => {
@@ -431,12 +432,15 @@ describe('Aufgaben-Werkzeuge (Ticket 42): Fehler als Ergebnis mit einem deutsche
 
   it('ungültiges Datum beim Ändern: die Aufgabe bleibt, wie sie ist', async () => {
     const { h, mcp } = await setup();
-    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'X', termin: '2026-12-03' }));
+    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'X', termine: ['2026-12-03'] }));
 
     const result = await mcp.callTool('aufgabe_aendern', { id: 't1', titel: 'Y', termin: 'nächsten Freitag' });
+    const inList = await mcp.callTool('aufgabe_aendern', { id: 't1', titel: 'Y', termine: ['2026-12-04', 'nächsten Freitag'] });
 
     expect(result.isError).toBe(true);
-    expect(h.storedTasks().tasks[0]).toMatchObject({ title: 'X', termin: '2026-12-03' });
+    expect(inList.isError).toBe(true);
+    expect(inList.text).toContain('Der Termin „nächsten Freitag“ ist kein gültiges Datum.');
+    expect(h.storedTasks().tasks[0]).toMatchObject({ title: 'X', termine: ['2026-12-03'] });
   });
 
   it.each([[''], ['   '], [undefined]])('leerer Titel (%o)', async (titel) => {
@@ -474,5 +478,153 @@ describe('Aufgaben-Werkzeuge (Ticket 42): Fehler als Ergebnis mit einem deutsche
     expect(results[0].text).toContain('Es ist nichts zu ändern.');
     expect(results[1].text).toContain('„fertig“ ist kein gültiger Stand. Erlaubt sind offen, erledigt und alle.');
     expect(results[2].text).toContain('„Sonntag“ ist kein gültiger Tag für bis.');
+  });
+});
+
+describe('Aufgaben-Werkzeuge (Ticket 51): mehrere Termine', () => {
+  /** Elf verschiedene Tage ab dem 10.12.2026. */
+  const ELEVEN = Array.from({ length: 11 }, (_, i) => `2026-12-${i + 10}`);
+
+  it('erfassen ohne, mit einem und mit drei Terminen; die Antwort nennt alle mit Wochentag', async () => {
+    const { h, mcp } = await setup();
+
+    const none = ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Ohne', termine: [] }));
+    const one = ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Einer', termine: ['2026-12-07'] }));
+    const three = ok(
+      await mcp.callTool('aufgabe_erfassen', {
+        titel: 'Bericht abgeben',
+        termine: ['2026-12-09T09:00', '2026-12-07', '2026-12-11'],
+        frist: '2026-12-11T17:00',
+      }),
+    );
+
+    expect(none).toContain('Termin: keiner\n');
+    expect(one).toContain('Termin: Mo 07.12.2026\n');
+    expect(three).toContain('Termine: Mo 07.12.2026, Mi 09.12.2026 09:00, Fr 11.12.2026\nFrist: Fr 11.12.2026 17:00');
+    expect(h.storedTasks().tasks.map((t: { termine: string[] }) => t.termine)).toEqual([
+      [],
+      ['2026-12-07'],
+      ['2026-12-07', '2026-12-09T09:00', '2026-12-11'],
+    ]);
+  });
+
+  it('Doppelte werden ohne Fehler zusammengefasst; zehn gehen', async () => {
+    const { h, mcp } = await setup();
+
+    const text = ok(await mcp.callTool('aufgabe_erfassen', { titel: 'X', termine: ['2026-12-07', '2026-12-07', '2026-12-03'] }));
+    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Zehn', termine: [...ELEVEN.slice(0, 10), ELEVEN[0]] }));
+
+    expect(text).toContain('Termine: Do 03.12.2026, Mo 07.12.2026\n');
+    expect(h.storedTasks().tasks[0].termine).toEqual(['2026-12-03', '2026-12-07']);
+    expect(h.storedTasks().tasks[1].termine).toHaveLength(10);
+  });
+
+  it('mehr als zehn lehnt das Werkzeug mit einer klaren Meldung ab, ohne etwas zu speichern', async () => {
+    const { h, mcp } = await setup();
+
+    const result = await mcp.callTool('aufgabe_erfassen', { titel: 'Zu viele', termine: ELEVEN });
+
+    expect(result.isError).toBe(true);
+    expect(result.text).toBe(
+      lines(
+        JETZT,
+        'Eine Aufgabe hat höchstens 10 Termine; angegeben sind 11. Noch ist nichts gespeichert. Gib höchstens 10 Termine an.',
+      ),
+    );
+    expect(h.storedTasks()).toBeNull();
+    expect(h.eventsOfType('taskCaptured')).toEqual([]);
+  });
+
+  it('das alte Feld `termin` gilt weiter, beim Erfassen vereinigt mit `termine`', async () => {
+    const { h, mcp } = await setup();
+
+    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Alt', termin: '2026-12-03T09:00' }));
+    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Beide', termin: '2026-12-09', termine: ['2026-12-07', '2026-12-09'] }));
+
+    expect(h.storedTasks().tasks.map((t: { termine: string[] }) => t.termine)).toEqual([
+      ['2026-12-03T09:00'],
+      ['2026-12-07', '2026-12-09'],
+    ]);
+  });
+
+  it('ändern mit der vollständigen Liste; `[]` und `null` entfernen alle', async () => {
+    const { h, mcp } = await setup();
+    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Bericht abgeben', termine: ['2026-12-07', '2026-12-09'] }));
+
+    const added = ok(await mcp.callTool('aufgabe_aendern', { id: 't1', termine: ['2026-12-07', '2026-12-09', '2026-12-11'] }));
+    expect(added).toContain('Termine: Mo 07.12.2026, Mi 09.12.2026, Fr 11.12.2026\n');
+    const removed = ok(await mcp.callTool('aufgabe_aendern', { id: 't1', termine: ['2026-12-11', '2026-12-07'] }));
+    expect(removed).toContain('Termine: Mo 07.12.2026, Fr 11.12.2026\n');
+    ok(await mcp.callTool('aufgabe_aendern', { id: 't1', termine: [] }));
+    expect(h.storedTasks().tasks[0].termine).toEqual([]);
+    ok(await mcp.callTool('aufgabe_aendern', { id: 't1', termine: ['2026-12-07'] }));
+    expect(ok(await mcp.callTool('aufgabe_aendern', { id: 't1', termine: null }))).toContain('Termin: keiner\n');
+    expect(h.storedTasks().tasks[0].termine).toEqual([]);
+  });
+
+  it('beim Ändern ersetzt das alte `termin` die Liste durch diesen Wert, `null` entfernt alle', async () => {
+    const { h, mcp } = await setup();
+    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Bericht abgeben', termine: ['2026-12-07', '2026-12-09'] }));
+
+    ok(await mcp.callTool('aufgabe_aendern', { id: 't1', termin: '2026-12-10' }));
+    expect(h.storedTasks().tasks[0].termine).toEqual(['2026-12-10']);
+    ok(await mcp.callTool('aufgabe_aendern', { id: 't1', termin: null }));
+    expect(h.storedTasks().tasks[0].termine).toEqual([]);
+  });
+
+  it('beim Ändern mehr als zehn: abgelehnt, ausser es werden nicht mehr als bisher', async () => {
+    const { h, mcp } = await setup({
+      tasks: {
+        version: 2,
+        lists: [{ id: 'l1', name: 'Post', color: 'blue', createdAt: 1 }],
+        tasks: [
+          { id: 't1', listId: 'l1', title: 'Zehn', termine: ELEVEN.slice(0, 10), createdAt: 1 },
+          { id: 't2', listId: 'l1', title: 'Elf aus „Später“', termine: ELEVEN, createdAt: 2 },
+        ],
+      },
+    });
+
+    const more = await mcp.callTool('aufgabe_aendern', { id: 't1', termine: ELEVEN });
+    expect(more.isError).toBe(true);
+    expect(more.text).toContain('Eine Aufgabe hat höchstens 10 Termine; angegeben sind 11.');
+    expect(h.snapshot().tasks.tasks[0].termine).toHaveLength(10);
+    ok(await mcp.callTool('aufgabe_aendern', { id: 't2', termine: [...ELEVEN.slice(1), '2026-12-31'] }));
+    expect(h.snapshot().tasks.tasks[1].termine).toContain('2026-12-31');
+  });
+
+  it('ein einzelner Text gilt als Liste mit einem Termin, ein Text mit einer JSON-Liste als diese Liste', async () => {
+    const { h, mcp } = await setup();
+
+    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Text', termine: '2026-12-07' }));
+    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'JSON', termine: '["2026-12-09", "2026-12-07"]' }));
+    const wrong = await mcp.callTool('aufgabe_erfassen', { titel: 'Zahl', termine: 7 });
+
+    expect(h.storedTasks().tasks.map((t: { termine: string[] }) => t.termine)).toEqual([['2026-12-07'], ['2026-12-07', '2026-12-09']]);
+    expect(wrong.isError).toBe(true);
+    expect(wrong.text).toContain('termine muss eine Liste von Daten sein');
+  });
+
+  it('aufgaben_auflisten nennt alle Termine samt Wochentag', async () => {
+    const { mcp } = await setup();
+    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Bericht abgeben', termine: ['2026-12-07', '2026-12-09T09:00'], frist: '2026-12-11' }));
+    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Einer', termine: ['2026-12-03'] }));
+
+    const text = ok(await mcp.callTool('aufgaben_auflisten'));
+
+    expect(text).toContain('- t2 · Einer · Liste Allgemein · Termin Do 03.12.2026\n');
+    expect(text).toContain('- t1 · Bericht abgeben · Liste Allgemein · Termine Mo 07.12.2026, Mi 09.12.2026 09:00 · Frist Fr 11.12.2026');
+  });
+
+  it('`bis` filtert nach dem massgeblichen Termin', async () => {
+    const { h, mcp } = await setup();
+    ok(await mcp.callTool('aufgabe_erfassen', { titel: 'Bericht abgeben', termine: ['2026-12-03', '2026-12-09'] }));
+
+    expect(ok(await mcp.callTool('aufgaben_auflisten', { bis: '2026-12-06' }))).toContain('Bericht abgeben');
+    // Ist die Erinnerung zum ersten Termin quittiert, zählt der zweite: dann liegt sie nach dem Sonntag.
+    h.clock.advance(new Date(2026, 11, 3, 9, 0).getTime() - NOW);
+    const [reminder] = h.snapshot().toasts;
+    h.workspace.reminderAction(reminder.id, 'dismiss');
+    expect(ok(await mcp.callTool('aufgaben_auflisten', { bis: '2026-12-06' }))).not.toContain('Bericht abgeben');
+    expect(ok(await mcp.callTool('aufgaben_auflisten', { bis: '2026-12-09' }))).toContain('Bericht abgeben');
   });
 });
