@@ -4,7 +4,13 @@ Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in
 
 ## Unveröffentlicht
 
+**Neu**
+
+- Mehrere Termine pro Aufgabe: „Erinnere mich am Montag und am Mittwoch an …“ ergibt eine Aufgabe mit zwei Terminen statt zwei Aufgaben, und „erinnere mich zusätzlich am Freitag“ ergänzt dieselbe Aufgabe. Jeder Termin erinnert für sich; „Später“ verschiebt nur den Termin der Erinnerung, „Erledigt“ schliesst die ganze Aufgabe. Die Übersicht ordnet nach dem nächsten offenen Termin und zeigt die übrigen als „+N“ (alle im Tooltip). Aufgeklappt hat jeder Termin eine eigene Zeile, „+ Termin“ fügt einen hinzu; höchstens 10 pro Aufgabe. Vergangene Termine bleiben stehen, bis man sie entfernt. (51)
+
 **Geändert**
+
+- `aufgaben.json` hat Schema-Version 2. Eine Datei der Version 1 wird beim Start übernommen. Wer danach wieder eine THub 0.6.0 startet, verliert die Termine aller Aufgaben. (51)
 
 - Übersicht der Aufgaben: Der Kreis zum Abhaken und der farbige Punkt der Liste stehen jetzt optisch mittig zum Text daneben; vorher wirkten sie zu hoch. Der Punkt sitzt auch im Listenkopf, im Filter, in den Menüs und in den Hinweisen tiefer.
 
