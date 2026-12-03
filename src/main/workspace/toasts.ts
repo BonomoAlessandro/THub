@@ -1,11 +1,12 @@
 // Hinweise unten rechts im Fenster (Tickets 14 und 22): welche gerade stehen, höchstens einer je Platz und Tab, und der
-// Countdown der Hinweise, die von selbst verschwinden; er läuft, solange das Fenster sichtbar ist (Ticket 33). Dazu der
+// Countdown der Hinweise, die von selbst verschwinden; er läuft, solange das Fenster sichtbar ist (Ticket 33). Der
+// API-Fehler von Claude (Ticket 49) gehört zu einem Tab und hat keinen Countdown. Dazu der
 // Fehler beim Wachhalten (Ticket 31), die unlesbare Aufgaben-Datei (Ticket 42), die gelöschte Aufgabe mit
 // „Rückgängig“ (Ticket 46) und die Erinnerungen (Ticket 47), die zu keinem Tab gehören. Wann ein Hinweis kommt und wann
 // er geht, entscheidet der Workspace-Kern, bei den Erinnerungen deren Teil des Aufgaben-Kerns (`taskReminders.ts`).
 
 import type { Task } from '../../shared/tasks';
-import type { KeepAwakeFailure, ToastCountdown, ToastKind, ToastSnapshot } from '../../shared/types';
+import type { ClaudeError, KeepAwakeFailure, ToastCountdown, ToastKind, ToastSnapshot } from '../../shared/types';
 import type { CancelTimer, Clock } from './ports';
 
 /** So lange steht ein „fertig“-Hinweis, gezählt nur, solange das Fenster sichtbar ist. */
@@ -20,16 +21,21 @@ const LIFETIME_MS: Partial<Record<ToastKind, number>> = {
   taskDeleted: TASK_DELETED_TOAST_MS,
 };
 
-/** Die Hinweise zum Claude-Status eines Tabs; sie teilen sich einen Platz pro Tab. */
-export const STATUS_TOASTS: readonly ToastKind[] = ['waiting', 'finished'];
+/**
+ * Die Hinweise zum Claude-Status eines Tabs; sie teilen sich einen Platz pro Tab. Der API-Fehler (Ticket 49) steht am
+ * Platz von „fertig“: Er ersetzt den „fertig“-Hinweis dieses Turns.
+ */
+export const STATUS_TOASTS: readonly ToastKind[] = ['waiting', 'finished', 'claudeError'];
 
 /**
- * Welche Hinweise desselben Tabs ein neuer Hinweis dieser Art ersetzt. „Wartet“ und „fertig“ teilen sich einen Platz;
- * offene Punkte haben einen eigenen und ersetzen dazu „fertig“, weil sie mehr sagen als „Claude ist fertig“.
+ * Welche Hinweise desselben Tabs ein neuer Hinweis dieser Art ersetzt. „Wartet“, „fertig“ und der API-Fehler teilen
+ * sich einen Platz; offene Punkte haben einen eigenen und ersetzen dazu „fertig“, weil sie mehr sagen als „Claude ist
+ * fertig“.
  */
 const REPLACES: Record<ToastKind, readonly ToastKind[]> = {
   waiting: STATUS_TOASTS,
   finished: STATUS_TOASTS,
+  claudeError: STATUS_TOASTS,
   openPoints: ['openPoints', 'finished'],
   keepAwakeError: ['keepAwakeError'],
   tasksLoadError: ['tasksLoadError'],
@@ -52,6 +58,8 @@ interface Toast {
   kind: ToastKind;
   /** Nur bei offenen Punkten. */
   points?: string[];
+  /** Nur beim API-Fehler von Claude (Ticket 49). */
+  error?: ClaudeError;
   /** Nur beim Fehler des Wachhaltens. */
   failure?: KeepAwakeFailure;
   /** Nur bei der unlesbaren Aufgaben-Datei: wo sie jetzt liegt. */
@@ -93,16 +101,18 @@ export class ToastBoard {
   ) {}
 
   /**
-   * Zeigt für den Tab einen Hinweis dieser Art; offene Punkte mit ihren Punkten. Die Hinweise des Tabs, die er ersetzt
-   * (`REPLACES`), verschwinden dafür.
+   * Zeigt für den Tab einen Hinweis dieser Art; offene Punkte mit ihren Punkten, den API-Fehler (Ticket 49) mit Art und
+   * Claudes Text. Die Hinweise des Tabs, die er ersetzt (`REPLACES`), verschwinden dafür.
    */
   show(tabId: string, kind: 'waiting' | 'finished'): void;
   show(tabId: string, kind: 'openPoints', points: string[]): void;
-  show(tabId: string, kind: ToastKind, points?: string[]): void {
+  show(tabId: string, kind: 'claudeError', error: ClaudeError): void;
+  show(tabId: string, kind: ToastKind, detail?: string[] | ClaudeError): void {
     const replaced = REPLACES[kind];
     this.drop((t) => t.tabId === tabId && replaced.includes(t.kind));
     const toast: Toast = { id: `toast-${this.nextId++}`, tabId, kind };
-    if (kind === 'openPoints') toast.points = [...(points ?? [])];
+    if (kind === 'openPoints') toast.points = Array.isArray(detail) ? [...detail] : [];
+    if (kind === 'claudeError' && detail && !Array.isArray(detail)) toast.error = { ...detail };
     const lifetime = LIFETIME_MS[kind];
     if (lifetime !== undefined) {
       toast.countdown = { total: lifetime, remaining: lifetime, held: false };
@@ -232,11 +242,12 @@ export class ToastBoard {
 
   snapshot(): ToastSnapshot[] {
     const now = this.clock.now();
-    return this.toasts.map(({ id, tabId = '', kind, points, failure, backup, task, reminder, countdown }): ToastSnapshot => {
+    return this.toasts.map(({ id, tabId = '', kind, points, error, failure, backup, task, reminder, countdown }): ToastSnapshot => {
       if (kind === 'reminder' || kind === 'reminderBatch') return { id, ...structuredClone(reminder as ReminderToastContent) };
       if (kind === 'keepAwakeError') return { id, kind, failure: { ...(failure ?? { action: 'on', reason: 'other' }) } };
       if (kind === 'tasksLoadError') return { id, kind, backup: backup ?? '' };
       if (kind === 'openPoints') return { id, tabId, kind, points: [...(points ?? [])] };
+      if (kind === 'claudeError') return { id, tabId, kind, error: { ...(error ?? { kind: 'other', message: '' }) } };
       if (kind === 'waiting' || !countdown) return { id, tabId, kind: 'waiting' };
       const remaining = countdown.running
         ? Math.max(0, countdown.remaining - (now - countdown.running.since))

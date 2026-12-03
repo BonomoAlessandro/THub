@@ -1,0 +1,3244 @@
+{
+  "500": {
+    "version": "2.1.335 (Claude Code)",
+    "maxRetries": null,
+    "endeDesTurns": "StopFailure",
+    "anfragen": [
+      {
+        "t": 1.04,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 1.56,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 2.59,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 4.91,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 9.14,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 18.25,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 34.49,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 73.94,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 106.72,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 145.15,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 182.84,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      }
+    ],
+    "nebenanfragen": [],
+    "hooks": [
+      {
+        "t": -1.95,
+        "ereignis": "SessionStart",
+        "source": "startup"
+      },
+      {
+        "t": 0.95,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 182.9,
+        "ereignis": "StopFailure",
+        "error": "server_error",
+        "last_assistant_message": "API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference gateway (127.0.0.1:64830)."
+      },
+      {
+        "t": 189.47,
+        "ereignis": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    ],
+    "terminal": [
+      {
+        "t": 1.12,
+        "zeile": "✻ API error · retrying in 1s · attempt 1/10"
+      },
+      {
+        "t": 1.63,
+        "zeile": "✻ API error · retrying in 1s · attempt 2/10"
+      },
+      {
+        "t": 2.65,
+        "zeile": "✻ 500 Internal server error · retrying in 3s · attempt 3/10"
+      },
+      {
+        "t": 3.16,
+        "zeile": "✻ 500 Internal server error · retrying in 2s · attempt 3/10"
+      },
+      {
+        "t": 4.18,
+        "zeile": "✻ 500 Internal server error · retrying in 1s · attempt 3/10"
+      },
+      {
+        "t": 5.2,
+        "zeile": "✻ 500 Internal server error · retrying in 4s · attempt 4/10"
+      },
+      {
+        "t": 6.22,
+        "zeile": "✻ 500 Internal server error · retrying in 3s · attempt 4/10"
+      },
+      {
+        "t": 7.23,
+        "zeile": "✻ 500 Internal server error · retrying in 2s · attempt 4/10"
+      },
+      {
+        "t": 8.25,
+        "zeile": "✻ 500 Internal server error · retrying in 1s · attempt 4/10"
+      },
+      {
+        "t": 9.27,
+        "zeile": "✻ 500 Internal server error · retrying in 9s · attempt 5/10"
+      },
+      {
+        "t": 10.3,
+        "zeile": "✻ 500 Internal server error · retrying in 8s · attempt 5/10"
+      },
+      {
+        "t": 11.32,
+        "zeile": "✻ 500 Internal server error · retrying in 7s · attempt 5/10"
+      },
+      {
+        "t": 12.34,
+        "zeile": "✻ 500 Internal server error · retrying in 6s · attempt 5/10"
+      },
+      {
+        "t": 13.37,
+        "zeile": "✻ 500 Internal server error · retrying in 5s · attempt 5/10"
+      },
+      {
+        "t": 14.4,
+        "zeile": "✻ 500 Internal server error · retrying in 4s · attempt 5/10"
+      },
+      {
+        "t": 15.42,
+        "zeile": "✻ 500 Internal server error · retrying in 3s · attempt 5/10"
+      },
+      {
+        "t": 16.45,
+        "zeile": "✻ 500 Internal server error · retrying in 2s · attempt 5/10"
+      },
+      {
+        "t": 17.46,
+        "zeile": "✻ 500 Internal server error · retrying in 1s · attempt 5/10"
+      },
+      {
+        "t": 18.48,
+        "zeile": "✻ 500 Internal server error · retrying in 17s · attempt 6/10"
+      },
+      {
+        "t": 18.98,
+        "zeile": "✻ 500 Internal server error · retrying in 16s · attempt 6/10"
+      },
+      {
+        "t": 19.99,
+        "zeile": "✻ 500 Internal server error · retrying in 15s · attempt 6/10"
+      },
+      {
+        "t": 20.5,
+        "zeile": "✻ 500 Internal server error · retrying in 14s · attempt 6/10"
+      },
+      {
+        "t": 21.51,
+        "zeile": "✻ 500 Internal server error · retrying in 13s · attempt 6/10"
+      },
+      {
+        "t": 22.52,
+        "zeile": "✻ 500 Internal server error · retrying in 12s · attempt 6/10"
+      },
+      {
+        "t": 23.54,
+        "zeile": "✻ 500 Internal server error · retrying in 11s · attempt 6/10"
+      },
+      {
+        "t": 24.56,
+        "zeile": "✻ 500 Internal server error · retrying in 10s · attempt 6/10"
+      },
+      {
+        "t": 25.56,
+        "zeile": "✻ 500 Internal server error · retrying in 9s · attempt 6/10"
+      },
+      {
+        "t": 26.59,
+        "zeile": "✻ 500 Internal server error · retrying in 8s · attempt 6/10"
+      },
+      {
+        "t": 27.62,
+        "zeile": "✻ 500 Internal server error · retrying in 7s · attempt 6/10"
+      },
+      {
+        "t": 28.63,
+        "zeile": "✻ 500 Internal server error · retrying in 6s · attempt 6/10"
+      },
+      {
+        "t": 29.66,
+        "zeile": "✻ 500 Internal server error · retrying in 5s · attempt 6/10"
+      },
+      {
+        "t": 30.69,
+        "zeile": "✻ 500 Internal server error · retrying in 4s · attempt 6/10"
+      },
+      {
+        "t": 31.7,
+        "zeile": "✻ 500 Internal server error · retrying in 3s · attempt 6/10"
+      },
+      {
+        "t": 32.73,
+        "zeile": "✻ 500 Internal server error · retrying in 2s · attempt 6/10"
+      },
+      {
+        "t": 33.76,
+        "zeile": "✻ 500 Internal server error · retrying in 1s · attempt 6/10"
+      },
+      {
+        "t": 34.77,
+        "zeile": "✻ 500 Internal server error · retrying in 40s · attempt 7/10"
+      },
+      {
+        "t": 35.27,
+        "zeile": "✻ 500 Internal server error · retrying in 39s · attempt 7/10"
+      },
+      {
+        "t": 36.29,
+        "zeile": "✻ 500 Internal server error · retrying in 38s · attempt 7/10"
+      },
+      {
+        "t": 37.32,
+        "zeile": "✻ 500 Internal server error · retrying in 37s · attempt 7/10"
+      },
+      {
+        "t": 38.32,
+        "zeile": "✻ 500 Internal server error · retrying in 36s · attempt 7/10"
+      },
+      {
+        "t": 39.35,
+        "zeile": "✻ 500 Internal server error · retrying in 35s · attempt 7/10"
+      },
+      {
+        "t": 40.37,
+        "zeile": "✻ 500 Internal server error · retrying in 34s · attempt 7/10"
+      },
+      {
+        "t": 41.4,
+        "zeile": "✻ 500 Internal server error · retrying in 33s · attempt 7/10"
+      },
+      {
+        "t": 42.41,
+        "zeile": "✻ 500 Internal server error · retrying in 32s · attempt 7/10"
+      },
+      {
+        "t": 43.44,
+        "zeile": "✻ 500 Internal server error · retrying in 31s · attempt 7/10"
+      },
+      {
+        "t": 43.94,
+        "zeile": "✻ 500 Internal server error · retrying in 30s · attempt 7/10"
+      },
+      {
+        "t": 44.97,
+        "zeile": "✻ 500 Internal server error · retrying in 29s · attempt 7/10"
+      },
+      {
+        "t": 45.98,
+        "zeile": "✻ 500 Internal server error · retrying in 28s · attempt 7/10"
+      },
+      {
+        "t": 47,
+        "zeile": "✻ 500 Internal server error · retrying in 27s · attempt 7/10"
+      },
+      {
+        "t": 48.01,
+        "zeile": "✻ 500 Internal server error · retrying in 26s · attempt 7/10"
+      },
+      {
+        "t": 49.04,
+        "zeile": "✻ 500 Internal server error · retrying in 25s · attempt 7/10"
+      },
+      {
+        "t": 50.05,
+        "zeile": "✻ 500 Internal server error · retrying in 24s · attempt 7/10"
+      },
+      {
+        "t": 51.07,
+        "zeile": "✻ 500 Internal server error · retrying in 23s · attempt 7/10"
+      },
+      {
+        "t": 52.08,
+        "zeile": "✻ 500 Internal server error · retrying in 22s · attempt 7/10"
+      },
+      {
+        "t": 53.11,
+        "zeile": "✻ 500 Internal server error · retrying in 21s · attempt 7/10"
+      },
+      {
+        "t": 54.14,
+        "zeile": "✻ 500 Internal server error · retrying in 20s · attempt 7/10"
+      },
+      {
+        "t": 55.16,
+        "zeile": "✻ 500 Internal server error · retrying in 19s · attempt 7/10"
+      },
+      {
+        "t": 56.16,
+        "zeile": "✻ 500 Internal server error · retrying in 18s · attempt 7/10"
+      },
+      {
+        "t": 57.18,
+        "zeile": "✻ 500 Internal server error · retrying in 17s · attempt 7/10"
+      },
+      {
+        "t": 58.2,
+        "zeile": "✻ 500 Internal server error · retrying in 16s · attempt 7/10"
+      },
+      {
+        "t": 59.23,
+        "zeile": "✻ 500 Internal server error · retrying in 15s · attempt 7/10"
+      },
+      {
+        "t": 60.26,
+        "zeile": "✻ 500 Internal server error · retrying in 14s · attempt 7/10"
+      },
+      {
+        "t": 61.28,
+        "zeile": "✻ 500 Internal server error · retrying in 13s · attempt 7/10"
+      },
+      {
+        "t": 62.31,
+        "zeile": "✻ 500 Internal server error · retrying in 12s · attempt 7/10"
+      },
+      {
+        "t": 63.34,
+        "zeile": "✻ 500 Internal server error · retrying in 11s · attempt 7/10"
+      },
+      {
+        "t": 64.35,
+        "zeile": "✻ 500 Internal server error · retrying in 10s · attempt 7/10"
+      },
+      {
+        "t": 65.36,
+        "zeile": "✻ 500 Internal server error · retrying in 9s · attempt 7/10"
+      },
+      {
+        "t": 66.39,
+        "zeile": "✻ 500 Internal server error · retrying in 8s · attempt 7/10"
+      },
+      {
+        "t": 67.42,
+        "zeile": "✻ 500 Internal server error · retrying in 7s · attempt 7/10"
+      },
+      {
+        "t": 68.44,
+        "zeile": "✻ 500 Internal server error · retrying in 6s · attempt 7/10"
+      },
+      {
+        "t": 68.95,
+        "zeile": "✻ 500 Internal server error · retrying in 5s · attempt 7/10"
+      },
+      {
+        "t": 69.97,
+        "zeile": "✻ 500 Internal server error · retrying in 4s · attempt 7/10"
+      },
+      {
+        "t": 71,
+        "zeile": "✻ 500 Internal server error · retrying in 3s · attempt 7/10"
+      },
+      {
+        "t": 72.02,
+        "zeile": "✻ 500 Internal server error · retrying in 2s · attempt 7/10"
+      },
+      {
+        "t": 73.04,
+        "zeile": "✻ 500 Internal server error · retrying in 1s · attempt 7/10"
+      },
+      {
+        "t": 74.07,
+        "zeile": "✻ 500 Internal server error · retrying in 33s · attempt 8/10"
+      },
+      {
+        "t": 75.09,
+        "zeile": "✻ 500 Internal server error · retrying in 32s · attempt 8/10"
+      },
+      {
+        "t": 76.11,
+        "zeile": "✻ 500 Internal server error · retrying in 31s · attempt 8/10"
+      },
+      {
+        "t": 77.13,
+        "zeile": "✻ 500 Internal server error · retrying in 30s · attempt 8/10"
+      },
+      {
+        "t": 78.15,
+        "zeile": "✻ 500 Internal server error · retrying in 29s · attempt 8/10"
+      },
+      {
+        "t": 79.17,
+        "zeile": "✻ 500 Internal server error · retrying in 28s · attempt 8/10"
+      },
+      {
+        "t": 80.19,
+        "zeile": "✻ 500 Internal server error · retrying in 27s · attempt 8/10"
+      },
+      {
+        "t": 81.21,
+        "zeile": "✻ 500 Internal server error · retrying in 26s · attempt 8/10"
+      },
+      {
+        "t": 82.23,
+        "zeile": "✻ 500 Internal server error · retrying in 25s · attempt 8/10"
+      },
+      {
+        "t": 82.73,
+        "zeile": "✻ 500 Internal server error · retrying in 24s · attempt 8/10"
+      },
+      {
+        "t": 83.75,
+        "zeile": "✻ 500 Internal server error · retrying in 23s · attempt 8/10"
+      },
+      {
+        "t": 84.78,
+        "zeile": "✻ 500 Internal server error · retrying in 22s · attempt 8/10"
+      },
+      {
+        "t": 85.81,
+        "zeile": "✻ 500 Internal server error · retrying in 21s · attempt 8/10"
+      },
+      {
+        "t": 86.82,
+        "zeile": "✻ 500 Internal server error · retrying in 20s · attempt 8/10"
+      },
+      {
+        "t": 87.82,
+        "zeile": "✻ 500 Internal server error · retrying in 19s · attempt 8/10"
+      },
+      {
+        "t": 88.85,
+        "zeile": "✻ 500 Internal server error · retrying in 18s · attempt 8/10"
+      },
+      {
+        "t": 89.86,
+        "zeile": "✻ 500 Internal server error · retrying in 17s · attempt 8/10"
+      },
+      {
+        "t": 90.88,
+        "zeile": "✻ 500 Internal server error · retrying in 16s · attempt 8/10"
+      },
+      {
+        "t": 91.9,
+        "zeile": "✻ 500 Internal server error · retrying in 15s · attempt 8/10"
+      },
+      {
+        "t": 92.92,
+        "zeile": "✻ 500 Internal server error · retrying in 14s · attempt 8/10"
+      },
+      {
+        "t": 93.94,
+        "zeile": "✻ 500 Internal server error · retrying in 13s · attempt 8/10"
+      },
+      {
+        "t": 94.96,
+        "zeile": "✻ 500 Internal server error · retrying in 12s · attempt 8/10"
+      },
+      {
+        "t": 95.96,
+        "zeile": "✻ 500 Internal server error · retrying in 11s · attempt 8/10"
+      },
+      {
+        "t": 96.99,
+        "zeile": "✻ 500 Internal server error · retrying in 10s · attempt 8/10"
+      },
+      {
+        "t": 98,
+        "zeile": "✻ 500 Internal server error · retrying in 9s · attempt 8/10"
+      },
+      {
+        "t": 99.02,
+        "zeile": "✻ 500 Internal server error · retrying in 8s · attempt 8/10"
+      },
+      {
+        "t": 100.04,
+        "zeile": "✻ 500 Internal server error · retrying in 7s · attempt 8/10"
+      },
+      {
+        "t": 101.06,
+        "zeile": "✻ 500 Internal server error · retrying in 6s · attempt 8/10"
+      },
+      {
+        "t": 102.08,
+        "zeile": "✻ 500 Internal server error · retrying in 5s · attempt 8/10"
+      },
+      {
+        "t": 103.11,
+        "zeile": "✻ 500 Internal server error · retrying in 4s · attempt 8/10"
+      },
+      {
+        "t": 104.14,
+        "zeile": "✻ 500 Internal server error · retrying in 3s · attempt 8/10"
+      },
+      {
+        "t": 105.15,
+        "zeile": "✻ 500 Internal server error · retrying in 2s · attempt 8/10"
+      },
+      {
+        "t": 106.18,
+        "zeile": "✻ 500 Internal server error · retrying in 1s · attempt 8/10"
+      },
+      {
+        "t": 107.19,
+        "zeile": "✻ 500 Internal server error · retrying in 38s · attempt 9/10"
+      },
+      {
+        "t": 108.22,
+        "zeile": "✻ 500 Internal server error · retrying in 37s · attempt 9/10"
+      },
+      {
+        "t": 109.24,
+        "zeile": "✻ 500 Internal server error · retrying in 36s · attempt 9/10"
+      },
+      {
+        "t": 110.25,
+        "zeile": "✻ 500 Internal server error · retrying in 35s · attempt 9/10"
+      },
+      {
+        "t": 111.27,
+        "zeile": "✻ 500 Internal server error · retrying in 34s · attempt 9/10"
+      },
+      {
+        "t": 112.28,
+        "zeile": "✻ 500 Internal server error · retrying in 33s · attempt 9/10"
+      },
+      {
+        "t": 113.3,
+        "zeile": "✻ 500 Internal server error · retrying in 32s · attempt 9/10"
+      },
+      {
+        "t": 114.31,
+        "zeile": "✻ 500 Internal server error · retrying in 31s · attempt 9/10"
+      },
+      {
+        "t": 115.32,
+        "zeile": "✻ 500 Internal server error · retrying in 30s · attempt 9/10"
+      },
+      {
+        "t": 116.35,
+        "zeile": "✻ 500 Internal server error · retrying in 29s · attempt 9/10"
+      },
+      {
+        "t": 117.37,
+        "zeile": "✻ 500 Internal server error · retrying in 28s · attempt 9/10"
+      },
+      {
+        "t": 118.39,
+        "zeile": "✻ 500 Internal server error · retrying in 27s · attempt 9/10"
+      },
+      {
+        "t": 119.4,
+        "zeile": "✻ 500 Internal server error · retrying in 26s · attempt 9/10"
+      },
+      {
+        "t": 120.43,
+        "zeile": "✻ 500 Internal server error · retrying in 25s · attempt 9/10"
+      },
+      {
+        "t": 121.44,
+        "zeile": "✻ 500 Internal server error · retrying in 24s · attempt 9/10"
+      },
+      {
+        "t": 122.47,
+        "zeile": "✻ 500 Internal server error · retrying in 23s · attempt 9/10"
+      },
+      {
+        "t": 123.5,
+        "zeile": "✻ 500 Internal server error · retrying in 22s · attempt 9/10"
+      },
+      {
+        "t": 124.5,
+        "zeile": "✻ 500 Internal server error · retrying in 21s · attempt 9/10"
+      },
+      {
+        "t": 125.52,
+        "zeile": "✻ 500 Internal server error · retrying in 20s · attempt 9/10"
+      },
+      {
+        "t": 126.52,
+        "zeile": "✻ 500 Internal server error · retrying in 19s · attempt 9/10"
+      },
+      {
+        "t": 127.55,
+        "zeile": "✻ 500 Internal server error · retrying in 18s · attempt 9/10"
+      },
+      {
+        "t": 128.56,
+        "zeile": "✻ 500 Internal server error · retrying in 17s · attempt 9/10"
+      },
+      {
+        "t": 129.59,
+        "zeile": "✻ 500 Internal server error · retrying in 16s · attempt 9/10"
+      },
+      {
+        "t": 130.61,
+        "zeile": "✻ 500 Internal server error · retrying in 15s · attempt 9/10"
+      },
+      {
+        "t": 131.63,
+        "zeile": "✻ 500 Internal server error · retrying in 14s · attempt 9/10"
+      },
+      {
+        "t": 132.66,
+        "zeile": "✻ 500 Internal server error · retrying in 13s · attempt 9/10"
+      },
+      {
+        "t": 133.17,
+        "zeile": "✻ 500 Internal server error · retrying in 12s · attempt 9/10"
+      },
+      {
+        "t": 134.2,
+        "zeile": "✻ 500 Internal server error · retrying in 11s · attempt 9/10"
+      },
+      {
+        "t": 135.23,
+        "zeile": "✻ 500 Internal server error · retrying in 10s · attempt 9/10"
+      },
+      {
+        "t": 136.25,
+        "zeile": "✻ 500 Internal server error · retrying in 9s · attempt 9/10"
+      },
+      {
+        "t": 137.26,
+        "zeile": "✻ 500 Internal server error · retrying in 8s · attempt 9/10"
+      },
+      {
+        "t": 138.28,
+        "zeile": "✻ 500 Internal server error · retrying in 7s · attempt 9/10"
+      },
+      {
+        "t": 139.31,
+        "zeile": "✻ 500 Internal server error · retrying in 6s · attempt 9/10"
+      },
+      {
+        "t": 140.33,
+        "zeile": "✻ 500 Internal server error · retrying in 5s · attempt 9/10"
+      },
+      {
+        "t": 141.36,
+        "zeile": "✻ 500 Internal server error · retrying in 4s · attempt 9/10"
+      },
+      {
+        "t": 142.38,
+        "zeile": "✻ 500 Internal server error · retrying in 3s · attempt 9/10"
+      },
+      {
+        "t": 143.39,
+        "zeile": "✻ 500 Internal server error · retrying in 2s · attempt 9/10"
+      },
+      {
+        "t": 144.41,
+        "zeile": "✻ 500 Internal server error · retrying in 1s · attempt 9/10"
+      },
+      {
+        "t": 145.43,
+        "zeile": "✻ 500 Internal server error · retrying in 38s · attempt 10/10"
+      },
+      {
+        "t": 145.94,
+        "zeile": "✻ 500 Internal server error · retrying in 37s · attempt 10/10"
+      },
+      {
+        "t": 146.96,
+        "zeile": "✻ 500 Internal server error · retrying in 36s · attempt 10/10"
+      },
+      {
+        "t": 147.96,
+        "zeile": "✻ 500 Internal server error · retrying in 35s · attempt 10/10"
+      },
+      {
+        "t": 148.97,
+        "zeile": "✻ 500 Internal server error · retrying in 34s · attempt 10/10"
+      },
+      {
+        "t": 149.99,
+        "zeile": "✻ 500 Internal server error · retrying in 33s · attempt 10/10"
+      },
+      {
+        "t": 151.01,
+        "zeile": "✻ 500 Internal server error · retrying in 32s · attempt 10/10"
+      },
+      {
+        "t": 152.03,
+        "zeile": "✻ 500 Internal server error · retrying in 31s · attempt 10/10"
+      },
+      {
+        "t": 153.05,
+        "zeile": "✻ 500 Internal server error · retrying in 30s · attempt 10/10"
+      },
+      {
+        "t": 154.08,
+        "zeile": "✻ 500 Internal server error · retrying in 29s · attempt 10/10"
+      },
+      {
+        "t": 155.11,
+        "zeile": "✻ 500 Internal server error · retrying in 28s · attempt 10/10"
+      },
+      {
+        "t": 156.11,
+        "zeile": "✻ 500 Internal server error · retrying in 27s · attempt 10/10"
+      },
+      {
+        "t": 157.12,
+        "zeile": "✻ 500 Internal server error · retrying in 26s · attempt 10/10"
+      },
+      {
+        "t": 158.14,
+        "zeile": "✻ 500 Internal server error · retrying in 25s · attempt 10/10"
+      },
+      {
+        "t": 159.16,
+        "zeile": "✻ 500 Internal server error · retrying in 24s · attempt 10/10"
+      },
+      {
+        "t": 160.18,
+        "zeile": "✻ 500 Internal server error · retrying in 23s · attempt 10/10"
+      },
+      {
+        "t": 161.19,
+        "zeile": "✻ 500 Internal server error · retrying in 22s · attempt 10/10"
+      },
+      {
+        "t": 162.2,
+        "zeile": "✻ 500 Internal server error · retrying in 21s · attempt 10/10"
+      },
+      {
+        "t": 163.23,
+        "zeile": "✻ 500 Internal server error · retrying in 20s · attempt 10/10"
+      },
+      {
+        "t": 164.26,
+        "zeile": "✻ 500 Internal server error · retrying in 19s · attempt 10/10"
+      },
+      {
+        "t": 165.26,
+        "zeile": "✻ 500 Internal server error · retrying in 18s · attempt 10/10"
+      },
+      {
+        "t": 166.28,
+        "zeile": "✻ 500 Internal server error · retrying in 17s · attempt 10/10"
+      },
+      {
+        "t": 167.31,
+        "zeile": "✻ 500 Internal server error · retrying in 16s · attempt 10/10"
+      },
+      {
+        "t": 168.33,
+        "zeile": "✻ 500 Internal server error · retrying in 15s · attempt 10/10"
+      },
+      {
+        "t": 169.34,
+        "zeile": "✻ 500 Internal server error · retrying in 14s · attempt 10/10"
+      },
+      {
+        "t": 169.85,
+        "zeile": "✻ 500 Internal server error · retrying in 13s · attempt 10/10"
+      },
+      {
+        "t": 170.87,
+        "zeile": "✻ 500 Internal server error · retrying in 12s · attempt 10/10"
+      },
+      {
+        "t": 171.9,
+        "zeile": "✻ 500 Internal server error · retrying in 11s · attempt 10/10"
+      },
+      {
+        "t": 172.91,
+        "zeile": "✻ 500 Internal server error · retrying in 10s · attempt 10/10"
+      },
+      {
+        "t": 173.93,
+        "zeile": "✻ 500 Internal server error · retrying in 9s · attempt 10/10"
+      },
+      {
+        "t": 174.95,
+        "zeile": "✻ 500 Internal server error · retrying in 8s · attempt 10/10"
+      },
+      {
+        "t": 175.97,
+        "zeile": "✻ 500 Internal server error · retrying in 7s · attempt 10/10"
+      },
+      {
+        "t": 176.99,
+        "zeile": "✻ 500 Internal server error · retrying in 6s · attempt 10/10"
+      },
+      {
+        "t": 178,
+        "zeile": "✻ 500 Internal server error · retrying in 5s · attempt 10/10"
+      },
+      {
+        "t": 179.03,
+        "zeile": "✻ 500 Internal server error · retrying in 4s · attempt 10/10"
+      },
+      {
+        "t": 180.06,
+        "zeile": "✻ 500 Internal server error · retrying in 3s · attempt 10/10"
+      },
+      {
+        "t": 181.07,
+        "zeile": "✻ 500 Internal server error · retrying in 2s · attempt 10/10"
+      },
+      {
+        "t": 182.08,
+        "zeile": "✻ 500 Internal server error · retrying in 1s · attempt 10/10"
+      },
+      {
+        "t": 183.1,
+        "zeile": "● API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment."
+      }
+    ],
+    "transkript": [
+      {
+        "type": "assistant",
+        "isApiErrorMessage": true,
+        "error": "server_error",
+        "text": "API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference gateway (127.0.0.1:64830).",
+        "model": "<synthetic>",
+        "stop_reason": "stop_sequence"
+      }
+    ]
+  },
+  "529": {
+    "version": "2.1.335 (Claude Code)",
+    "maxRetries": null,
+    "endeDesTurns": "StopFailure",
+    "anfragen": [
+      {
+        "t": 1.08,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 1.62,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 2.65,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 5.1,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 9.79,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 18.52,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 36.62,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 73.84,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 108.77,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 148.18,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 187.09,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      }
+    ],
+    "nebenanfragen": [],
+    "hooks": [
+      {
+        "t": -1.95,
+        "ereignis": "SessionStart",
+        "source": "startup"
+      },
+      {
+        "t": 0.94,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 187.17,
+        "ereignis": "StopFailure",
+        "error": "server_error",
+        "last_assistant_message": "API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference gateway (127.0.0.1:56048)."
+      },
+      {
+        "t": 193.78,
+        "ereignis": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    ],
+    "terminal": [
+      {
+        "t": 1.12,
+        "zeile": "✻ API error · retrying in 1s · attempt 1/10"
+      },
+      {
+        "t": 1.62,
+        "zeile": "✻ API error · retrying… · attempt 1/10"
+      },
+      {
+        "t": 2.14,
+        "zeile": "✻ API error · retrying in 1s · attempt 2/10"
+      },
+      {
+        "t": 3.16,
+        "zeile": "✻ 529 Overloaded · retrying in 2s · attempt 3/10"
+      },
+      {
+        "t": 4.19,
+        "zeile": "✻ 529 Overloaded · retrying in 1s · attempt 3/10"
+      },
+      {
+        "t": 5.22,
+        "zeile": "✻ 529 Overloaded · retrying in 5s · attempt 4/10"
+      },
+      {
+        "t": 6.24,
+        "zeile": "✻ 529 Overloaded · retrying in 4s · attempt 4/10"
+      },
+      {
+        "t": 7.25,
+        "zeile": "✻ 529 Overloaded · retrying in 3s · attempt 4/10"
+      },
+      {
+        "t": 8.27,
+        "zeile": "✻ 529 Overloaded · retrying in 2s · attempt 4/10"
+      },
+      {
+        "t": 9.29,
+        "zeile": "✻ 529 Overloaded · retrying in 1s · attempt 4/10"
+      },
+      {
+        "t": 9.79,
+        "zeile": "✻ 529 Overloaded · retrying… · attempt 4/10"
+      },
+      {
+        "t": 10.3,
+        "zeile": "✻ 529 Overloaded · retrying in 9s · attempt 5/10"
+      },
+      {
+        "t": 10.8,
+        "zeile": "✻ 529 Overloaded · retrying in 8s · attempt 5/10"
+      },
+      {
+        "t": 11.82,
+        "zeile": "✻ 529 Overloaded · retrying in 7s · attempt 5/10"
+      },
+      {
+        "t": 12.85,
+        "zeile": "✻ 529 Overloaded · retrying in 6s · attempt 5/10"
+      },
+      {
+        "t": 13.88,
+        "zeile": "✻ 529 Overloaded · retrying in 5s · attempt 5/10"
+      },
+      {
+        "t": 14.89,
+        "zeile": "✻ 529 Overloaded · retrying in 4s · attempt 5/10"
+      },
+      {
+        "t": 15.9,
+        "zeile": "✻ 529 Overloaded · retrying in 3s · attempt 5/10"
+      },
+      {
+        "t": 16.92,
+        "zeile": "✻ 529 Overloaded · retrying in 2s · attempt 5/10"
+      },
+      {
+        "t": 17.94,
+        "zeile": "✻ 529 Overloaded · retrying in 1s · attempt 5/10"
+      },
+      {
+        "t": 18.97,
+        "zeile": "✻ 529 Overloaded · retrying in 18s · attempt 6/10"
+      },
+      {
+        "t": 19.97,
+        "zeile": "✻ 529 Overloaded · retrying in 17s · attempt 6/10"
+      },
+      {
+        "t": 20.99,
+        "zeile": "✻ 529 Overloaded · retrying in 16s · attempt 6/10"
+      },
+      {
+        "t": 22.02,
+        "zeile": "✻ 529 Overloaded · retrying in 15s · attempt 6/10"
+      },
+      {
+        "t": 23.04,
+        "zeile": "✻ 529 Overloaded · retrying in 14s · attempt 6/10"
+      },
+      {
+        "t": 24.06,
+        "zeile": "✻ 529 Overloaded · retrying in 13s · attempt 6/10"
+      },
+      {
+        "t": 25.08,
+        "zeile": "✻ 529 Overloaded · retrying in 12s · attempt 6/10"
+      },
+      {
+        "t": 26.09,
+        "zeile": "✻ 529 Overloaded · retrying in 11s · attempt 6/10"
+      },
+      {
+        "t": 27.11,
+        "zeile": "✻ 529 Overloaded · retrying in 10s · attempt 6/10"
+      },
+      {
+        "t": 28.12,
+        "zeile": "✻ 529 Overloaded · retrying in 9s · attempt 6/10"
+      },
+      {
+        "t": 28.62,
+        "zeile": "✻ 529 Overloaded · retrying in 8s · attempt 6/10"
+      },
+      {
+        "t": 29.63,
+        "zeile": "✻ 529 Overloaded · retrying in 7s · attempt 6/10"
+      },
+      {
+        "t": 30.65,
+        "zeile": "✻ 529 Overloaded · retrying in 6s · attempt 6/10"
+      },
+      {
+        "t": 31.68,
+        "zeile": "✻ 529 Overloaded · retrying in 5s · attempt 6/10"
+      },
+      {
+        "t": 32.69,
+        "zeile": "✻ 529 Overloaded · retrying in 4s · attempt 6/10"
+      },
+      {
+        "t": 33.7,
+        "zeile": "✻ 529 Overloaded · retrying in 3s · attempt 6/10"
+      },
+      {
+        "t": 34.72,
+        "zeile": "✻ 529 Overloaded · retrying in 2s · attempt 6/10"
+      },
+      {
+        "t": 35.75,
+        "zeile": "✻ 529 Overloaded · retrying in 1s · attempt 6/10"
+      },
+      {
+        "t": 36.77,
+        "zeile": "✻ 529 Overloaded · retrying in 38s · attempt 7/10"
+      },
+      {
+        "t": 37.28,
+        "zeile": "✻ 529 Overloaded · retrying in 37s · attempt 7/10"
+      },
+      {
+        "t": 38.31,
+        "zeile": "✻ 529 Overloaded · retrying in 36s · attempt 7/10"
+      },
+      {
+        "t": 39.34,
+        "zeile": "✻ 529 Overloaded · retrying in 35s · attempt 7/10"
+      },
+      {
+        "t": 39.84,
+        "zeile": "✻ 529 Overloaded · retrying in 34s · attempt 7/10"
+      },
+      {
+        "t": 40.86,
+        "zeile": "✻ 529 Overloaded · retrying in 33s · attempt 7/10"
+      },
+      {
+        "t": 41.87,
+        "zeile": "✻ 529 Overloaded · retrying in 32s · attempt 7/10"
+      },
+      {
+        "t": 42.89,
+        "zeile": "✻ 529 Overloaded · retrying in 31s · attempt 7/10"
+      },
+      {
+        "t": 43.91,
+        "zeile": "✻ 529 Overloaded · retrying in 30s · attempt 7/10"
+      },
+      {
+        "t": 44.92,
+        "zeile": "✻ 529 Overloaded · retrying in 29s · attempt 7/10"
+      },
+      {
+        "t": 45.95,
+        "zeile": "✻ 529 Overloaded · retrying in 28s · attempt 7/10"
+      },
+      {
+        "t": 46.98,
+        "zeile": "✻ 529 Overloaded · retrying in 27s · attempt 7/10"
+      },
+      {
+        "t": 47.99,
+        "zeile": "✻ 529 Overloaded · retrying in 26s · attempt 7/10"
+      },
+      {
+        "t": 49.02,
+        "zeile": "✻ 529 Overloaded · retrying in 25s · attempt 7/10"
+      },
+      {
+        "t": 50.04,
+        "zeile": "✻ 529 Overloaded · retrying in 24s · attempt 7/10"
+      },
+      {
+        "t": 51.06,
+        "zeile": "✻ 529 Overloaded · retrying in 23s · attempt 7/10"
+      },
+      {
+        "t": 52.07,
+        "zeile": "✻ 529 Overloaded · retrying in 22s · attempt 7/10"
+      },
+      {
+        "t": 53.08,
+        "zeile": "✻ 529 Overloaded · retrying in 21s · attempt 7/10"
+      },
+      {
+        "t": 54.1,
+        "zeile": "✻ 529 Overloaded · retrying in 20s · attempt 7/10"
+      },
+      {
+        "t": 55.12,
+        "zeile": "✻ 529 Overloaded · retrying in 19s · attempt 7/10"
+      },
+      {
+        "t": 56.14,
+        "zeile": "✻ 529 Overloaded · retrying in 18s · attempt 7/10"
+      },
+      {
+        "t": 57.16,
+        "zeile": "✻ 529 Overloaded · retrying in 17s · attempt 7/10"
+      },
+      {
+        "t": 58.18,
+        "zeile": "✻ 529 Overloaded · retrying in 16s · attempt 7/10"
+      },
+      {
+        "t": 59.2,
+        "zeile": "✻ 529 Overloaded · retrying in 15s · attempt 7/10"
+      },
+      {
+        "t": 60.21,
+        "zeile": "✻ 529 Overloaded · retrying in 14s · attempt 7/10"
+      },
+      {
+        "t": 61.23,
+        "zeile": "✻ 529 Overloaded · retrying in 13s · attempt 7/10"
+      },
+      {
+        "t": 62.25,
+        "zeile": "✻ 529 Overloaded · retrying in 12s · attempt 7/10"
+      },
+      {
+        "t": 63.27,
+        "zeile": "✻ 529 Overloaded · retrying in 11s · attempt 7/10"
+      },
+      {
+        "t": 64.28,
+        "zeile": "✻ 529 Overloaded · retrying in 10s · attempt 7/10"
+      },
+      {
+        "t": 65.29,
+        "zeile": "✻ 529 Overloaded · retrying in 9s · attempt 7/10"
+      },
+      {
+        "t": 66.29,
+        "zeile": "✻ 529 Overloaded · retrying in 8s · attempt 7/10"
+      },
+      {
+        "t": 67.3,
+        "zeile": "✻ 529 Overloaded · retrying in 7s · attempt 7/10"
+      },
+      {
+        "t": 68.33,
+        "zeile": "✻ 529 Overloaded · retrying in 6s · attempt 7/10"
+      },
+      {
+        "t": 69.34,
+        "zeile": "✻ 529 Overloaded · retrying in 5s · attempt 7/10"
+      },
+      {
+        "t": 69.86,
+        "zeile": "✻ 529 Overloaded · retrying in 4s · attempt 7/10"
+      },
+      {
+        "t": 70.87,
+        "zeile": "✻ 529 Overloaded · retrying in 3s · attempt 7/10"
+      },
+      {
+        "t": 71.88,
+        "zeile": "✻ 529 Overloaded · retrying in 2s · attempt 7/10"
+      },
+      {
+        "t": 72.9,
+        "zeile": "✻ 529 Overloaded · retrying in 1s · attempt 7/10"
+      },
+      {
+        "t": 73.93,
+        "zeile": "✻ 529 Overloaded · retrying in 35s · attempt 8/10"
+      },
+      {
+        "t": 74.95,
+        "zeile": "✻ 529 Overloaded · retrying in 34s · attempt 8/10"
+      },
+      {
+        "t": 75.98,
+        "zeile": "✻ 529 Overloaded · retrying in 33s · attempt 8/10"
+      },
+      {
+        "t": 77.01,
+        "zeile": "✻ 529 Overloaded · retrying in 32s · attempt 8/10"
+      },
+      {
+        "t": 78.03,
+        "zeile": "✻ 529 Overloaded · retrying in 31s · attempt 8/10"
+      },
+      {
+        "t": 79.06,
+        "zeile": "✻ 529 Overloaded · retrying in 30s · attempt 8/10"
+      },
+      {
+        "t": 80.08,
+        "zeile": "✻ 529 Overloaded · retrying in 29s · attempt 8/10"
+      },
+      {
+        "t": 81.1,
+        "zeile": "✻ 529 Overloaded · retrying in 28s · attempt 8/10"
+      },
+      {
+        "t": 82.13,
+        "zeile": "✻ 529 Overloaded · retrying in 27s · attempt 8/10"
+      },
+      {
+        "t": 83.13,
+        "zeile": "✻ 529 Overloaded · retrying in 26s · attempt 8/10"
+      },
+      {
+        "t": 84.15,
+        "zeile": "✻ 529 Overloaded · retrying in 25s · attempt 8/10"
+      },
+      {
+        "t": 85.17,
+        "zeile": "✻ 529 Overloaded · retrying in 24s · attempt 8/10"
+      },
+      {
+        "t": 86.18,
+        "zeile": "✻ 529 Overloaded · retrying in 23s · attempt 8/10"
+      },
+      {
+        "t": 87.2,
+        "zeile": "✻ 529 Overloaded · retrying in 22s · attempt 8/10"
+      },
+      {
+        "t": 88.23,
+        "zeile": "✻ 529 Overloaded · retrying in 21s · attempt 8/10"
+      },
+      {
+        "t": 89.25,
+        "zeile": "✻ 529 Overloaded · retrying in 20s · attempt 8/10"
+      },
+      {
+        "t": 90.28,
+        "zeile": "✻ 529 Overloaded · retrying in 19s · attempt 8/10"
+      },
+      {
+        "t": 90.8,
+        "zeile": "✻ 529 Overloaded · retrying in 18s · attempt 8/10"
+      },
+      {
+        "t": 91.81,
+        "zeile": "✻ 529 Overloaded · retrying in 17s · attempt 8/10"
+      },
+      {
+        "t": 92.83,
+        "zeile": "✻ 529 Overloaded · retrying in 16s · attempt 8/10"
+      },
+      {
+        "t": 93.84,
+        "zeile": "✻ 529 Overloaded · retrying in 15s · attempt 8/10"
+      },
+      {
+        "t": 94.87,
+        "zeile": "✻ 529 Overloaded · retrying in 14s · attempt 8/10"
+      },
+      {
+        "t": 95.88,
+        "zeile": "✻ 529 Overloaded · retrying in 13s · attempt 8/10"
+      },
+      {
+        "t": 96.91,
+        "zeile": "✻ 529 Overloaded · retrying in 12s · attempt 8/10"
+      },
+      {
+        "t": 97.94,
+        "zeile": "✻ 529 Overloaded · retrying in 11s · attempt 8/10"
+      },
+      {
+        "t": 98.95,
+        "zeile": "✻ 529 Overloaded · retrying in 10s · attempt 8/10"
+      },
+      {
+        "t": 99.97,
+        "zeile": "✻ 529 Overloaded · retrying in 9s · attempt 8/10"
+      },
+      {
+        "t": 100.99,
+        "zeile": "✻ 529 Overloaded · retrying in 8s · attempt 8/10"
+      },
+      {
+        "t": 102.02,
+        "zeile": "✻ 529 Overloaded · retrying in 7s · attempt 8/10"
+      },
+      {
+        "t": 103.03,
+        "zeile": "✻ 529 Overloaded · retrying in 6s · attempt 8/10"
+      },
+      {
+        "t": 104.04,
+        "zeile": "✻ 529 Overloaded · retrying in 5s · attempt 8/10"
+      },
+      {
+        "t": 105.06,
+        "zeile": "✻ 529 Overloaded · retrying in 4s · attempt 8/10"
+      },
+      {
+        "t": 106.08,
+        "zeile": "✻ 529 Overloaded · retrying in 3s · attempt 8/10"
+      },
+      {
+        "t": 107.11,
+        "zeile": "✻ 529 Overloaded · retrying in 2s · attempt 8/10"
+      },
+      {
+        "t": 108.13,
+        "zeile": "✻ 529 Overloaded · retrying in 1s · attempt 8/10"
+      },
+      {
+        "t": 109.17,
+        "zeile": "✻ 529 Overloaded · retrying in 40s · attempt 9/10"
+      },
+      {
+        "t": 109.68,
+        "zeile": "✻ 529 Overloaded · retrying in 39s · attempt 9/10"
+      },
+      {
+        "t": 110.19,
+        "zeile": "✻ 529 Overloaded · retrying in 38s · attempt 9/10"
+      },
+      {
+        "t": 111.21,
+        "zeile": "✻ 529 Overloaded · retrying in 37s · attempt 9/10"
+      },
+      {
+        "t": 112.22,
+        "zeile": "✻ 529 Overloaded · retrying in 36s · attempt 9/10"
+      },
+      {
+        "t": 113.23,
+        "zeile": "✻ 529 Overloaded · retrying in 35s · attempt 9/10"
+      },
+      {
+        "t": 114.26,
+        "zeile": "✻ 529 Overloaded · retrying in 34s · attempt 9/10"
+      },
+      {
+        "t": 115.27,
+        "zeile": "✻ 529 Overloaded · retrying in 33s · attempt 9/10"
+      },
+      {
+        "t": 116.29,
+        "zeile": "✻ 529 Overloaded · retrying in 32s · attempt 9/10"
+      },
+      {
+        "t": 117.31,
+        "zeile": "✻ 529 Overloaded · retrying in 31s · attempt 9/10"
+      },
+      {
+        "t": 118.33,
+        "zeile": "✻ 529 Overloaded · retrying in 30s · attempt 9/10"
+      },
+      {
+        "t": 119.36,
+        "zeile": "✻ 529 Overloaded · retrying in 29s · attempt 9/10"
+      },
+      {
+        "t": 120.37,
+        "zeile": "✻ 529 Overloaded · retrying in 28s · attempt 9/10"
+      },
+      {
+        "t": 121.38,
+        "zeile": "✻ 529 Overloaded · retrying in 27s · attempt 9/10"
+      },
+      {
+        "t": 122.4,
+        "zeile": "✻ 529 Overloaded · retrying in 26s · attempt 9/10"
+      },
+      {
+        "t": 123.43,
+        "zeile": "✻ 529 Overloaded · retrying in 25s · attempt 9/10"
+      },
+      {
+        "t": 124.45,
+        "zeile": "✻ 529 Overloaded · retrying in 24s · attempt 9/10"
+      },
+      {
+        "t": 125.47,
+        "zeile": "✻ 529 Overloaded · retrying in 23s · attempt 9/10"
+      },
+      {
+        "t": 126.5,
+        "zeile": "✻ 529 Overloaded · retrying in 22s · attempt 9/10"
+      },
+      {
+        "t": 127.52,
+        "zeile": "✻ 529 Overloaded · retrying in 21s · attempt 9/10"
+      },
+      {
+        "t": 128.55,
+        "zeile": "✻ 529 Overloaded · retrying in 20s · attempt 9/10"
+      },
+      {
+        "t": 129.57,
+        "zeile": "✻ 529 Overloaded · retrying in 19s · attempt 9/10"
+      },
+      {
+        "t": 130.59,
+        "zeile": "✻ 529 Overloaded · retrying in 18s · attempt 9/10"
+      },
+      {
+        "t": 131.61,
+        "zeile": "✻ 529 Overloaded · retrying in 17s · attempt 9/10"
+      },
+      {
+        "t": 132.62,
+        "zeile": "✻ 529 Overloaded · retrying in 16s · attempt 9/10"
+      },
+      {
+        "t": 133.64,
+        "zeile": "✻ 529 Overloaded · retrying in 15s · attempt 9/10"
+      },
+      {
+        "t": 134.66,
+        "zeile": "✻ 529 Overloaded · retrying in 14s · attempt 9/10"
+      },
+      {
+        "t": 135.67,
+        "zeile": "✻ 529 Overloaded · retrying in 13s · attempt 9/10"
+      },
+      {
+        "t": 136.68,
+        "zeile": "✻ 529 Overloaded · retrying in 12s · attempt 9/10"
+      },
+      {
+        "t": 137.2,
+        "zeile": "✻ 529 Overloaded · retrying in 11s · attempt 9/10"
+      },
+      {
+        "t": 138.21,
+        "zeile": "✻ 529 Overloaded · retrying in 10s · attempt 9/10"
+      },
+      {
+        "t": 139.23,
+        "zeile": "✻ 529 Overloaded · retrying in 9s · attempt 9/10"
+      },
+      {
+        "t": 140.26,
+        "zeile": "✻ 529 Overloaded · retrying in 8s · attempt 9/10"
+      },
+      {
+        "t": 141.28,
+        "zeile": "✻ 529 Overloaded · retrying in 7s · attempt 9/10"
+      },
+      {
+        "t": 142.29,
+        "zeile": "✻ 529 Overloaded · retrying in 6s · attempt 9/10"
+      },
+      {
+        "t": 143.31,
+        "zeile": "✻ 529 Overloaded · retrying in 5s · attempt 9/10"
+      },
+      {
+        "t": 144.32,
+        "zeile": "✻ 529 Overloaded · retrying in 4s · attempt 9/10"
+      },
+      {
+        "t": 145.35,
+        "zeile": "✻ 529 Overloaded · retrying in 3s · attempt 9/10"
+      },
+      {
+        "t": 146.37,
+        "zeile": "✻ 529 Overloaded · retrying in 2s · attempt 9/10"
+      },
+      {
+        "t": 147.39,
+        "zeile": "✻ 529 Overloaded · retrying in 1s · attempt 9/10"
+      },
+      {
+        "t": 148.39,
+        "zeile": "✻ 529 Overloaded · retrying in 39s · attempt 10/10"
+      },
+      {
+        "t": 149.42,
+        "zeile": "✻ 529 Overloaded · retrying in 38s · attempt 10/10"
+      },
+      {
+        "t": 150.44,
+        "zeile": "✻ 529 Overloaded · retrying in 37s · attempt 10/10"
+      },
+      {
+        "t": 151.46,
+        "zeile": "✻ 529 Overloaded · retrying in 36s · attempt 10/10"
+      },
+      {
+        "t": 152.49,
+        "zeile": "✻ 529 Overloaded · retrying in 35s · attempt 10/10"
+      },
+      {
+        "t": 153.5,
+        "zeile": "✻ 529 Overloaded · retrying in 34s · attempt 10/10"
+      },
+      {
+        "t": 154.51,
+        "zeile": "✻ 529 Overloaded · retrying in 33s · attempt 10/10"
+      },
+      {
+        "t": 155.54,
+        "zeile": "✻ 529 Overloaded · retrying in 32s · attempt 10/10"
+      },
+      {
+        "t": 156.57,
+        "zeile": "✻ 529 Overloaded · retrying in 31s · attempt 10/10"
+      },
+      {
+        "t": 157.58,
+        "zeile": "✻ 529 Overloaded · retrying in 30s · attempt 10/10"
+      },
+      {
+        "t": 158.59,
+        "zeile": "✻ 529 Overloaded · retrying in 29s · attempt 10/10"
+      },
+      {
+        "t": 159.6,
+        "zeile": "✻ 529 Overloaded · retrying in 28s · attempt 10/10"
+      },
+      {
+        "t": 160.1,
+        "zeile": "✻ 529 Overloaded · retrying in 27s · attempt 10/10"
+      },
+      {
+        "t": 161.12,
+        "zeile": "✻ 529 Overloaded · retrying in 26s · attempt 10/10"
+      },
+      {
+        "t": 162.13,
+        "zeile": "✻ 529 Overloaded · retrying in 25s · attempt 10/10"
+      },
+      {
+        "t": 163.13,
+        "zeile": "✻ 529 Overloaded · retrying in 24s · attempt 10/10"
+      },
+      {
+        "t": 164.14,
+        "zeile": "✻ 529 Overloaded · retrying in 23s · attempt 10/10"
+      },
+      {
+        "t": 165.15,
+        "zeile": "✻ 529 Overloaded · retrying in 22s · attempt 10/10"
+      },
+      {
+        "t": 166.15,
+        "zeile": "✻ 529 Overloaded · retrying in 21s · attempt 10/10"
+      },
+      {
+        "t": 167.17,
+        "zeile": "✻ 529 Overloaded · retrying in 20s · attempt 10/10"
+      },
+      {
+        "t": 168.19,
+        "zeile": "✻ 529 Overloaded · retrying in 19s · attempt 10/10"
+      },
+      {
+        "t": 169.19,
+        "zeile": "✻ 529 Overloaded · retrying in 18s · attempt 10/10"
+      },
+      {
+        "t": 170.22,
+        "zeile": "✻ 529 Overloaded · retrying in 17s · attempt 10/10"
+      },
+      {
+        "t": 171.23,
+        "zeile": "✻ 529 Overloaded · retrying in 16s · attempt 10/10"
+      },
+      {
+        "t": 172.24,
+        "zeile": "✻ 529 Overloaded · retrying in 15s · attempt 10/10"
+      },
+      {
+        "t": 173.27,
+        "zeile": "✻ 529 Overloaded · retrying in 14s · attempt 10/10"
+      },
+      {
+        "t": 174.28,
+        "zeile": "✻ 529 Overloaded · retrying in 13s · attempt 10/10"
+      },
+      {
+        "t": 175.3,
+        "zeile": "✻ 529 Overloaded · retrying in 12s · attempt 10/10"
+      },
+      {
+        "t": 176.31,
+        "zeile": "✻ 529 Overloaded · retrying in 11s · attempt 10/10"
+      },
+      {
+        "t": 177.33,
+        "zeile": "✻ 529 Overloaded · retrying in 10s · attempt 10/10"
+      },
+      {
+        "t": 178.35,
+        "zeile": "✻ 529 Overloaded · retrying in 9s · attempt 10/10"
+      },
+      {
+        "t": 179.37,
+        "zeile": "✻ 529 Overloaded · retrying in 8s · attempt 10/10"
+      },
+      {
+        "t": 180.4,
+        "zeile": "✻ 529 Overloaded · retrying in 7s · attempt 10/10"
+      },
+      {
+        "t": 181.41,
+        "zeile": "✻ 529 Overloaded · retrying in 6s · attempt 10/10"
+      },
+      {
+        "t": 182.43,
+        "zeile": "✻ 529 Overloaded · retrying in 5s · attempt 10/10"
+      },
+      {
+        "t": 183.45,
+        "zeile": "✻ 529 Overloaded · retrying in 4s · attempt 10/10"
+      },
+      {
+        "t": 184.46,
+        "zeile": "✻ 529 Overloaded · retrying in 3s · attempt 10/10"
+      },
+      {
+        "t": 185.49,
+        "zeile": "✻ 529 Overloaded · retrying in 2s · attempt 10/10"
+      },
+      {
+        "t": 186.5,
+        "zeile": "✻ 529 Overloaded · retrying in 1s · attempt 10/10"
+      },
+      {
+        "t": 187.52,
+        "zeile": "● API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment. If it"
+      }
+    ],
+    "transkript": [
+      {
+        "type": "assistant",
+        "isApiErrorMessage": true,
+        "error": "server_error",
+        "text": "API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference gateway (127.0.0.1:56048).",
+        "model": "<synthetic>",
+        "stop_reason": "stop_sequence"
+      }
+    ]
+  },
+  "401-retries2": {
+    "version": "2.1.335 (Claude Code)",
+    "maxRetries": "2",
+    "endeDesTurns": "StopFailure",
+    "anfragen": [
+      {
+        "t": 1.13,
+        "rolle": "main",
+        "antwort": "status-401",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 1.7,
+        "rolle": "main",
+        "antwort": "status-401",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 2.95,
+        "rolle": "main",
+        "antwort": "status-401",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      }
+    ],
+    "nebenanfragen": [],
+    "hooks": [
+      {
+        "t": -1.96,
+        "ereignis": "SessionStart",
+        "source": "startup"
+      },
+      {
+        "t": 0.97,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 2.97,
+        "ereignis": "StopFailure",
+        "error": "authentication_failed",
+        "last_assistant_message": "Invalid API key · Fix external API key"
+      },
+      {
+        "t": 9.55,
+        "ereignis": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    ],
+    "terminal": [
+      {
+        "t": 1.63,
+        "zeile": "✻ API error · retrying in 1s · attempt 1/2"
+      },
+      {
+        "t": 2.15,
+        "zeile": "✻ 401 invalid x-api-key · retrying in 1s · attempt 2/2"
+      },
+      {
+        "t": 3.16,
+        "zeile": "⎿  Invalid API key · Fix external API key"
+      }
+    ],
+    "transkript": [
+      {
+        "type": "assistant",
+        "isApiErrorMessage": true,
+        "error": "authentication_failed",
+        "text": "Invalid API key · Fix external API key",
+        "model": "<synthetic>",
+        "stop_reason": "stop_sequence"
+      }
+    ]
+  },
+  "429-retries2": {
+    "version": "2.1.335 (Claude Code)",
+    "maxRetries": "2",
+    "endeDesTurns": "StopFailure",
+    "anfragen": [
+      {
+        "t": 1.02,
+        "rolle": "main",
+        "antwort": "status-429",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 3.46,
+        "rolle": "main",
+        "antwort": "status-429",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 5.83,
+        "rolle": "main",
+        "antwort": "status-429",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      }
+    ],
+    "nebenanfragen": [],
+    "hooks": [
+      {
+        "t": -1.94,
+        "ereignis": "SessionStart",
+        "source": "startup"
+      },
+      {
+        "t": 0.93,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 5.88,
+        "ereignis": "StopFailure",
+        "error": "rate_limit",
+        "last_assistant_message": "API Error: Request rejected (429) · This request would exceed the rate limit for your organization of 50 requests per minute."
+      },
+      {
+        "t": 12.45,
+        "ereignis": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    ],
+    "terminal": [
+      {
+        "t": 1.13,
+        "zeile": "✻ API error · retrying in 3s · attempt 1/2"
+      },
+      {
+        "t": 1.64,
+        "zeile": "✻ API error · retrying in 2s · attempt 1/2"
+      },
+      {
+        "t": 2.66,
+        "zeile": "✻ API error · retrying in 1s · attempt 1/2"
+      },
+      {
+        "t": 3.67,
+        "zeile": "✻ 429 This request would exceed the rate limit for your organization of 50 requests pe… · retrying in 3s · attempt 2/2"
+      },
+      {
+        "t": 4.19,
+        "zeile": "✻ 429 This request would exceed the rate limit for your organization of 50 requests pe… · retrying in 2s · attempt 2/2"
+      },
+      {
+        "t": 5.21,
+        "zeile": "✻ 429 This request would exceed the rate limit for your organization of 50 requests pe… · retrying in 1s · attempt 2/2"
+      },
+      {
+        "t": 6.23,
+        "zeile": "● API Error: Request rejected (429) · This request would exceed the rate limit for your organization of 50"
+      }
+    ],
+    "transkript": [
+      {
+        "type": "assistant",
+        "isApiErrorMessage": true,
+        "error": "rate_limit",
+        "text": "API Error: Request rejected (429) · This request would exceed the rate limit for your organization of 50 requests per minute.",
+        "model": "<synthetic>",
+        "stop_reason": "stop_sequence"
+      }
+    ]
+  },
+  "500-retries2": {
+    "version": "2.1.335 (Claude Code)",
+    "maxRetries": "2",
+    "endeDesTurns": "StopFailure",
+    "anfragen": [
+      {
+        "t": 1.08,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 1.68,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 2.74,
+        "rolle": "main",
+        "antwort": "status-500",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      }
+    ],
+    "nebenanfragen": [],
+    "hooks": [
+      {
+        "t": -1.94,
+        "ereignis": "SessionStart",
+        "source": "startup"
+      },
+      {
+        "t": 0.95,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 2.78,
+        "ereignis": "StopFailure",
+        "error": "server_error",
+        "last_assistant_message": "API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference gateway (127.0.0.1:60764)."
+      },
+      {
+        "t": 9.36,
+        "ereignis": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    ],
+    "terminal": [
+      {
+        "t": 1.14,
+        "zeile": "✻ API error · retrying in 1s · attempt 1/2"
+      },
+      {
+        "t": 2.15,
+        "zeile": "✻ 500 Internal server error · retrying in 1s · attempt 2/2"
+      },
+      {
+        "t": 3.17,
+        "zeile": "● API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment."
+      }
+    ],
+    "transkript": [
+      {
+        "type": "assistant",
+        "isApiErrorMessage": true,
+        "error": "server_error",
+        "text": "API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference gateway (127.0.0.1:60764).",
+        "model": "<synthetic>",
+        "stop_reason": "stop_sequence"
+      }
+    ]
+  },
+  "529-dann-ok-retries2": {
+    "version": "2.1.335 (Claude Code)",
+    "maxRetries": "2",
+    "endeDesTurns": "Stop",
+    "anfragen": [
+      {
+        "t": 1.04,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 4.22,
+        "rolle": "main",
+        "antwort": "complete",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      }
+    ],
+    "nebenanfragen": [],
+    "hooks": [
+      {
+        "t": -1.94,
+        "ereignis": "SessionStart",
+        "source": "startup"
+      },
+      {
+        "t": 0.94,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 4.24,
+        "ereignis": "Stop",
+        "last_assistant_message": "Hallo! Das ist die Antwort des nachgemachten Servers. Sie kommt in mehreren Stuecken an und endet normal.",
+        "background_tasks": []
+      },
+      {
+        "t": 10.82,
+        "ereignis": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    ],
+    "terminal": [
+      {
+        "t": 1.13,
+        "zeile": "✻ API error · retrying in 1s · attempt 1/2"
+      }
+    ],
+    "transkript": []
+  },
+  "529-retries2": {
+    "version": "2.1.335 (Claude Code)",
+    "maxRetries": "2",
+    "endeDesTurns": "StopFailure",
+    "anfragen": [
+      {
+        "t": 1.03,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 1.64,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 2.74,
+        "rolle": "main",
+        "antwort": "status-529",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      }
+    ],
+    "nebenanfragen": [],
+    "hooks": [
+      {
+        "t": -1.95,
+        "ereignis": "SessionStart",
+        "source": "startup"
+      },
+      {
+        "t": 0.93,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 2.77,
+        "ereignis": "StopFailure",
+        "error": "server_error",
+        "last_assistant_message": "API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference gateway (127.0.0.1:62463)."
+      },
+      {
+        "t": 9.32,
+        "ereignis": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    ],
+    "terminal": [
+      {
+        "t": 1.14,
+        "zeile": "✻ API error · retrying in 1s · attempt 1/2"
+      },
+      {
+        "t": 2.15,
+        "zeile": "✻ 529 Overloaded · retrying in 1s · attempt 2/2"
+      },
+      {
+        "t": 3.18,
+        "zeile": "● API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment. If it"
+      }
+    ],
+    "transkript": [
+      {
+        "type": "assistant",
+        "isApiErrorMessage": true,
+        "error": "server_error",
+        "text": "API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference gateway (127.0.0.1:62463).",
+        "model": "<synthetic>",
+        "stop_reason": "stop_sequence"
+      }
+    ]
+  },
+  "abbruch": {
+    "version": "2.1.335 (Claude Code)",
+    "maxRetries": null,
+    "endeDesTurns": "StopFailure",
+    "anfragen": [
+      {
+        "t": 2.85,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      }
+    ],
+    "nebenanfragen": [],
+    "hooks": [
+      {
+        "t": -1.95,
+        "ereignis": "SessionStart",
+        "source": "startup"
+      },
+      {
+        "t": 0.99,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 2.89,
+        "ereignis": "StopFailure",
+        "error": "server_error",
+        "last_assistant_message": "API Error: Connection lost mid-response. The response above may be incomplete."
+      },
+      {
+        "t": 9.46,
+        "ereignis": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    ],
+    "terminal": [
+      {
+        "t": 3.17,
+        "zeile": "● API Error: Connection lost mid-response. The response above may be incomplete."
+      }
+    ],
+    "transkript": [
+      {
+        "type": "assistant",
+        "isApiErrorMessage": true,
+        "error": "server_error",
+        "apiError": "connection_failed",
+        "text": "API Error: Connection lost mid-response. The response above may be incomplete.",
+        "model": "<synthetic>",
+        "stop_reason": "stop_sequence"
+      }
+    ]
+  },
+  "abbruch-fin-retries2": {
+    "version": "2.1.335 (Claude Code)",
+    "maxRetries": "2",
+    "endeDesTurns": "StopFailure",
+    "anfragen": [
+      {
+        "t": 2.79,
+        "rolle": "main",
+        "antwort": "cut-fin",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      }
+    ],
+    "nebenanfragen": [],
+    "hooks": [
+      {
+        "t": -1.92,
+        "ereignis": "SessionStart",
+        "source": "startup"
+      },
+      {
+        "t": 0.95,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 2.82,
+        "ereignis": "StopFailure",
+        "error": "server_error",
+        "last_assistant_message": "API Error: Connection lost mid-response. The response above may be incomplete."
+      },
+      {
+        "t": 9.42,
+        "ereignis": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    ],
+    "terminal": [
+      {
+        "t": 3.13,
+        "zeile": "● API Error: Connection lost mid-response. The response above may be incomplete."
+      }
+    ],
+    "transkript": [
+      {
+        "type": "assistant",
+        "isApiErrorMessage": true,
+        "error": "server_error",
+        "apiError": "connection_failed",
+        "text": "API Error: Connection lost mid-response. The response above may be incomplete.",
+        "model": "<synthetic>",
+        "stop_reason": "stop_sequence"
+      }
+    ]
+  },
+  "abbruch-frueh-retries2": {
+    "version": "2.1.335 (Claude Code)",
+    "maxRetries": "2",
+    "endeDesTurns": "StopFailure",
+    "anfragen": [
+      {
+        "t": 1.07,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 1.63,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 2.77,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      }
+    ],
+    "nebenanfragen": [],
+    "hooks": [
+      {
+        "t": -1.96,
+        "ereignis": "SessionStart",
+        "source": "startup"
+      },
+      {
+        "t": 0.95,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 2.79,
+        "ereignis": "StopFailure",
+        "error": "server_error",
+        "last_assistant_message": "API Error: Connection dropped (ECONNRESET). Check the gateway set in ANTHROPIC_BASE_URL, then try again."
+      },
+      {
+        "t": 9.34,
+        "ereignis": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    ],
+    "terminal": [
+      {
+        "t": 1.13,
+        "zeile": "✻ API error · retrying in 1s · attempt 1/2"
+      },
+      {
+        "t": 1.65,
+        "zeile": "✻ API error · retrying… · attempt 1/2"
+      },
+      {
+        "t": 2.16,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 1s · attempt 2/2"
+      },
+      {
+        "t": 3.18,
+        "zeile": "● API Error: Connection dropped (ECONNRESET). Check the gateway set in ANTHROPIC_BASE_URL, then try again."
+      }
+    ],
+    "transkript": [
+      {
+        "type": "assistant",
+        "isApiErrorMessage": true,
+        "error": "server_error",
+        "apiError": "connection_failed",
+        "text": "API Error: Connection dropped (ECONNRESET). Check the gateway set in ANTHROPIC_BASE_URL, then try again.",
+        "model": "<synthetic>",
+        "stop_reason": "stop_sequence"
+      }
+    ]
+  },
+  "abbruch-im-block": {
+    "version": "2.1.335 (Claude Code)",
+    "maxRetries": null,
+    "endeDesTurns": "StopFailure",
+    "anfragen": [
+      {
+        "t": 1.68,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 2.93,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 4.61,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 7.39,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 12.19,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 22.76,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 41.48,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 80.02,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 113.76,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 149.32,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 185.36,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 186,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      }
+    ],
+    "nebenanfragen": [],
+    "hooks": [
+      {
+        "t": -1.91,
+        "ereignis": "SessionStart",
+        "source": "startup"
+      },
+      {
+        "t": 0.95,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 186.06,
+        "ereignis": "StopFailure",
+        "error": "server_error",
+        "last_assistant_message": "API Error: Connection to the API was lost (ECONNRESET). This is usually temporary — try again."
+      },
+      {
+        "t": 192.64,
+        "ereignis": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    ],
+    "terminal": [
+      {
+        "t": 2.15,
+        "zeile": "✻ API error · retrying in 1s · attempt 1/10"
+      },
+      {
+        "t": 3.18,
+        "zeile": "✻ API error · retrying in 1s · attempt 2/10"
+      },
+      {
+        "t": 4.71,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 3s · attempt 3/10"
+      },
+      {
+        "t": 5.22,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 2s · attempt 3/10"
+      },
+      {
+        "t": 6.22,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 1s · attempt 3/10"
+      },
+      {
+        "t": 7.75,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 4s · attempt 4/10"
+      },
+      {
+        "t": 8.77,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 3s · attempt 4/10"
+      },
+      {
+        "t": 9.78,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 2s · attempt 4/10"
+      },
+      {
+        "t": 10.78,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 1s · attempt 4/10"
+      },
+      {
+        "t": 12.31,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 10s · attempt 5/10"
+      },
+      {
+        "t": 13.33,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 9s · attempt 5/10"
+      },
+      {
+        "t": 14.35,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 8s · attempt 5/10"
+      },
+      {
+        "t": 15.37,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 7s · attempt 5/10"
+      },
+      {
+        "t": 16.38,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 6s · attempt 5/10"
+      },
+      {
+        "t": 17.41,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 5s · attempt 5/10"
+      },
+      {
+        "t": 18.43,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 4s · attempt 5/10"
+      },
+      {
+        "t": 19.46,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 3s · attempt 5/10"
+      },
+      {
+        "t": 20.49,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 2s · attempt 5/10"
+      },
+      {
+        "t": 21.5,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 1s · attempt 5/10"
+      },
+      {
+        "t": 23.03,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 18s · attempt 6/10"
+      },
+      {
+        "t": 24.04,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 17s · attempt 6/10"
+      },
+      {
+        "t": 25.05,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 16s · attempt 6/10"
+      },
+      {
+        "t": 26.07,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 15s · attempt 6/10"
+      },
+      {
+        "t": 27.1,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 14s · attempt 6/10"
+      },
+      {
+        "t": 28.11,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 13s · attempt 6/10"
+      },
+      {
+        "t": 29.13,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 12s · attempt 6/10"
+      },
+      {
+        "t": 30.14,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 11s · attempt 6/10"
+      },
+      {
+        "t": 31.16,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 10s · attempt 6/10"
+      },
+      {
+        "t": 32.19,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 9s · attempt 6/10"
+      },
+      {
+        "t": 33.21,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 8s · attempt 6/10"
+      },
+      {
+        "t": 34.24,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 7s · attempt 6/10"
+      },
+      {
+        "t": 35.25,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 6s · attempt 6/10"
+      },
+      {
+        "t": 36.28,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 5s · attempt 6/10"
+      },
+      {
+        "t": 37.31,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 4s · attempt 6/10"
+      },
+      {
+        "t": 38.32,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 3s · attempt 6/10"
+      },
+      {
+        "t": 39.35,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 2s · attempt 6/10"
+      },
+      {
+        "t": 40.37,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 1s · attempt 6/10"
+      },
+      {
+        "t": 40.88,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying… · attempt 6/10"
+      },
+      {
+        "t": 41.9,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 38s · attempt 7/10"
+      },
+      {
+        "t": 42.41,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 37s · attempt 7/10"
+      },
+      {
+        "t": 43.43,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 36s · attempt 7/10"
+      },
+      {
+        "t": 44.45,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 35s · attempt 7/10"
+      },
+      {
+        "t": 45.47,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 34s · attempt 7/10"
+      },
+      {
+        "t": 46.49,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 33s · attempt 7/10"
+      },
+      {
+        "t": 47.51,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 32s · attempt 7/10"
+      },
+      {
+        "t": 48.53,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 31s · attempt 7/10"
+      },
+      {
+        "t": 49.56,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 30s · attempt 7/10"
+      },
+      {
+        "t": 50.57,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 29s · attempt 7/10"
+      },
+      {
+        "t": 51.6,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 28s · attempt 7/10"
+      },
+      {
+        "t": 52.62,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 27s · attempt 7/10"
+      },
+      {
+        "t": 53.65,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 26s · attempt 7/10"
+      },
+      {
+        "t": 54.67,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 25s · attempt 7/10"
+      },
+      {
+        "t": 55.7,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 24s · attempt 7/10"
+      },
+      {
+        "t": 56.72,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 23s · attempt 7/10"
+      },
+      {
+        "t": 57.72,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 22s · attempt 7/10"
+      },
+      {
+        "t": 58.74,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 21s · attempt 7/10"
+      },
+      {
+        "t": 59.74,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 20s · attempt 7/10"
+      },
+      {
+        "t": 60.77,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 19s · attempt 7/10"
+      },
+      {
+        "t": 61.79,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 18s · attempt 7/10"
+      },
+      {
+        "t": 62.82,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 17s · attempt 7/10"
+      },
+      {
+        "t": 63.85,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 16s · attempt 7/10"
+      },
+      {
+        "t": 64.87,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 15s · attempt 7/10"
+      },
+      {
+        "t": 65.88,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 14s · attempt 7/10"
+      },
+      {
+        "t": 66.4,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 13s · attempt 7/10"
+      },
+      {
+        "t": 67.41,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 12s · attempt 7/10"
+      },
+      {
+        "t": 68.44,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 11s · attempt 7/10"
+      },
+      {
+        "t": 69.46,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 10s · attempt 7/10"
+      },
+      {
+        "t": 70.48,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 9s · attempt 7/10"
+      },
+      {
+        "t": 71.5,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 8s · attempt 7/10"
+      },
+      {
+        "t": 72.5,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 7s · attempt 7/10"
+      },
+      {
+        "t": 73.5,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 6s · attempt 7/10"
+      },
+      {
+        "t": 74.53,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 5s · attempt 7/10"
+      },
+      {
+        "t": 75.55,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 4s · attempt 7/10"
+      },
+      {
+        "t": 76.56,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 3s · attempt 7/10"
+      },
+      {
+        "t": 77.58,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 2s · attempt 7/10"
+      },
+      {
+        "t": 78.58,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 1s · attempt 7/10"
+      },
+      {
+        "t": 80.12,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 34s · attempt 8/10"
+      },
+      {
+        "t": 80.62,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 33s · attempt 8/10"
+      },
+      {
+        "t": 81.64,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 32s · attempt 8/10"
+      },
+      {
+        "t": 82.14,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 31s · attempt 8/10"
+      },
+      {
+        "t": 83.15,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 30s · attempt 8/10"
+      },
+      {
+        "t": 84.17,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 29s · attempt 8/10"
+      },
+      {
+        "t": 85.18,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 28s · attempt 8/10"
+      },
+      {
+        "t": 86.21,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 27s · attempt 8/10"
+      },
+      {
+        "t": 87.24,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 26s · attempt 8/10"
+      },
+      {
+        "t": 88.27,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 25s · attempt 8/10"
+      },
+      {
+        "t": 89.3,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 24s · attempt 8/10"
+      },
+      {
+        "t": 90.31,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 23s · attempt 8/10"
+      },
+      {
+        "t": 91.33,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 22s · attempt 8/10"
+      },
+      {
+        "t": 92.36,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 21s · attempt 8/10"
+      },
+      {
+        "t": 93.39,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 20s · attempt 8/10"
+      },
+      {
+        "t": 94.41,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 19s · attempt 8/10"
+      },
+      {
+        "t": 95.43,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 18s · attempt 8/10"
+      },
+      {
+        "t": 96.44,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 17s · attempt 8/10"
+      },
+      {
+        "t": 97.47,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 16s · attempt 8/10"
+      },
+      {
+        "t": 98.49,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 15s · attempt 8/10"
+      },
+      {
+        "t": 99.51,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 14s · attempt 8/10"
+      },
+      {
+        "t": 100.53,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 13s · attempt 8/10"
+      },
+      {
+        "t": 101.55,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 12s · attempt 8/10"
+      },
+      {
+        "t": 102.56,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 11s · attempt 8/10"
+      },
+      {
+        "t": 103.59,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 10s · attempt 8/10"
+      },
+      {
+        "t": 104.6,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 9s · attempt 8/10"
+      },
+      {
+        "t": 105.63,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 8s · attempt 8/10"
+      },
+      {
+        "t": 106.64,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 7s · attempt 8/10"
+      },
+      {
+        "t": 107.15,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 6s · attempt 8/10"
+      },
+      {
+        "t": 108.17,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 5s · attempt 8/10"
+      },
+      {
+        "t": 109.2,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 4s · attempt 8/10"
+      },
+      {
+        "t": 110.22,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 3s · attempt 8/10"
+      },
+      {
+        "t": 111.25,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 2s · attempt 8/10"
+      },
+      {
+        "t": 112.27,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 1s · attempt 8/10"
+      },
+      {
+        "t": 113.79,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 35s · attempt 9/10"
+      },
+      {
+        "t": 114.81,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 34s · attempt 9/10"
+      },
+      {
+        "t": 115.84,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 33s · attempt 9/10"
+      },
+      {
+        "t": 116.86,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 32s · attempt 9/10"
+      },
+      {
+        "t": 117.88,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 31s · attempt 9/10"
+      },
+      {
+        "t": 118.9,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 30s · attempt 9/10"
+      },
+      {
+        "t": 119.92,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 29s · attempt 9/10"
+      },
+      {
+        "t": 120.93,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 28s · attempt 9/10"
+      },
+      {
+        "t": 121.94,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 27s · attempt 9/10"
+      },
+      {
+        "t": 122.95,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 26s · attempt 9/10"
+      },
+      {
+        "t": 123.97,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 25s · attempt 9/10"
+      },
+      {
+        "t": 124.99,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 24s · attempt 9/10"
+      },
+      {
+        "t": 126.01,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 23s · attempt 9/10"
+      },
+      {
+        "t": 127.03,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 22s · attempt 9/10"
+      },
+      {
+        "t": 128.04,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 21s · attempt 9/10"
+      },
+      {
+        "t": 129.07,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 20s · attempt 9/10"
+      },
+      {
+        "t": 130.1,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 19s · attempt 9/10"
+      },
+      {
+        "t": 131.11,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 18s · attempt 9/10"
+      },
+      {
+        "t": 132.13,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 17s · attempt 9/10"
+      },
+      {
+        "t": 133.14,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 16s · attempt 9/10"
+      },
+      {
+        "t": 134.15,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 15s · attempt 9/10"
+      },
+      {
+        "t": 135.18,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 14s · attempt 9/10"
+      },
+      {
+        "t": 136.19,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 13s · attempt 9/10"
+      },
+      {
+        "t": 137.21,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 12s · attempt 9/10"
+      },
+      {
+        "t": 137.71,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 11s · attempt 9/10"
+      },
+      {
+        "t": 138.74,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 10s · attempt 9/10"
+      },
+      {
+        "t": 139.75,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 9s · attempt 9/10"
+      },
+      {
+        "t": 140.78,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 8s · attempt 9/10"
+      },
+      {
+        "t": 141.79,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 7s · attempt 9/10"
+      },
+      {
+        "t": 142.8,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 6s · attempt 9/10"
+      },
+      {
+        "t": 143.8,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 5s · attempt 9/10"
+      },
+      {
+        "t": 144.83,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 4s · attempt 9/10"
+      },
+      {
+        "t": 145.85,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 3s · attempt 9/10"
+      },
+      {
+        "t": 146.86,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 2s · attempt 9/10"
+      },
+      {
+        "t": 147.89,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 1s · attempt 9/10"
+      },
+      {
+        "t": 149.42,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 36s · attempt 10/10"
+      },
+      {
+        "t": 149.93,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 35s · attempt 10/10"
+      },
+      {
+        "t": 150.93,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 34s · attempt 10/10"
+      },
+      {
+        "t": 151.96,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 33s · attempt 10/10"
+      },
+      {
+        "t": 152.99,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 32s · attempt 10/10"
+      },
+      {
+        "t": 154.01,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 31s · attempt 10/10"
+      },
+      {
+        "t": 155.04,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 30s · attempt 10/10"
+      },
+      {
+        "t": 156.05,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 29s · attempt 10/10"
+      },
+      {
+        "t": 157.08,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 28s · attempt 10/10"
+      },
+      {
+        "t": 158.09,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 27s · attempt 10/10"
+      },
+      {
+        "t": 159.12,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 26s · attempt 10/10"
+      },
+      {
+        "t": 160.13,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 25s · attempt 10/10"
+      },
+      {
+        "t": 161.16,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 24s · attempt 10/10"
+      },
+      {
+        "t": 162.17,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 23s · attempt 10/10"
+      },
+      {
+        "t": 163.19,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 22s · attempt 10/10"
+      },
+      {
+        "t": 164.2,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 21s · attempt 10/10"
+      },
+      {
+        "t": 165.22,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 20s · attempt 10/10"
+      },
+      {
+        "t": 166.24,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 19s · attempt 10/10"
+      },
+      {
+        "t": 167.25,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 18s · attempt 10/10"
+      },
+      {
+        "t": 167.76,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 17s · attempt 10/10"
+      },
+      {
+        "t": 168.77,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 16s · attempt 10/10"
+      },
+      {
+        "t": 169.8,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 15s · attempt 10/10"
+      },
+      {
+        "t": 170.81,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 14s · attempt 10/10"
+      },
+      {
+        "t": 171.84,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 13s · attempt 10/10"
+      },
+      {
+        "t": 172.86,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 12s · attempt 10/10"
+      },
+      {
+        "t": 173.88,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 11s · attempt 10/10"
+      },
+      {
+        "t": 174.9,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 10s · attempt 10/10"
+      },
+      {
+        "t": 175.92,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 9s · attempt 10/10"
+      },
+      {
+        "t": 176.93,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 8s · attempt 10/10"
+      },
+      {
+        "t": 177.94,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 7s · attempt 10/10"
+      },
+      {
+        "t": 178.96,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 6s · attempt 10/10"
+      },
+      {
+        "t": 179.97,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 5s · attempt 10/10"
+      },
+      {
+        "t": 180.99,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 4s · attempt 10/10"
+      },
+      {
+        "t": 182.02,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 3s · attempt 10/10"
+      },
+      {
+        "t": 183.04,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 2s · attempt 10/10"
+      },
+      {
+        "t": 184.06,
+        "zeile": "✻ Connection dropped (ECONNRESET) · retrying in 1s · attempt 10/10"
+      },
+      {
+        "t": 186.1,
+        "zeile": "● API Error: Connection to the API was lost (ECONNRESET). This is usually temporary — try again."
+      }
+    ],
+    "transkript": [
+      {
+        "type": "assistant",
+        "isApiErrorMessage": true,
+        "error": "server_error",
+        "apiError": "connection_failed",
+        "text": "API Error: Connection to the API was lost (ECONNRESET). This is usually temporary — try again.",
+        "model": "<synthetic>",
+        "stop_reason": "stop_sequence"
+      }
+    ]
+  },
+  "agent-retries2": {
+    "version": "2.1.335 (Claude Code)",
+    "maxRetries": "2",
+    "endeDesTurns": "StopFailure",
+    "anfragen": [
+      {
+        "t": 1.7,
+        "rolle": "main",
+        "antwort": "complete",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 3.59,
+        "rolle": "main",
+        "antwort": "cut-rst",
+        "letzteNachricht": "[tool_result toolu_spikeeac1ad7becfb] [{\"type\":\"text\",\"text\":\"Async agent launch"
+      },
+      {
+        "t": 12.65,
+        "rolle": "agent",
+        "antwort": "complete",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      },
+      {
+        "t": 15.47,
+        "rolle": "main",
+        "antwort": "complete",
+        "letzteNachricht": "<system-reminder>\n[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated ba"
+      }
+    ],
+    "nebenanfragen": [],
+    "hooks": [
+      {
+        "t": -1.92,
+        "ereignis": "SessionStart",
+        "source": "startup"
+      },
+      {
+        "t": 0.96,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 1.73,
+        "ereignis": "PreToolUse",
+        "tool_name": "Agent"
+      },
+      {
+        "t": 1.77,
+        "ereignis": "SubagentStart",
+        "agent": true
+      },
+      {
+        "t": 1.81,
+        "ereignis": "PostToolUse",
+        "tool_name": "Agent"
+      },
+      {
+        "t": 3.64,
+        "ereignis": "StopFailure",
+        "error": "server_error",
+        "last_assistant_message": "API Error: Connection lost mid-response. The response above may be incomplete."
+      },
+      {
+        "t": 12.68,
+        "ereignis": "SubagentStop",
+        "agent": true,
+        "last_assistant_message": "Der Agent ist fertig. MARKER-AGENT-FERTIG",
+        "background_tasks": [
+          "subagent:running"
+        ]
+      },
+      {
+        "t": 12.8,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 15.48,
+        "ereignis": "Stop",
+        "last_assistant_message": "Hallo! Das ist die Antwort des nachgemachten Servers. Sie kommt in mehreren Stuecken an und endet normal.",
+        "background_tasks": []
+      },
+      {
+        "t": 22.04,
+        "ereignis": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    ],
+    "terminal": [
+      {
+        "t": 3.67,
+        "zeile": "● API Error: Connection lost mid-response. The response above may be incomplete."
+      }
+    ],
+    "transkript": [
+      {
+        "type": "assistant",
+        "isApiErrorMessage": true,
+        "error": "server_error",
+        "apiError": "connection_failed",
+        "text": "API Error: Connection lost mid-response. The response above may be incomplete.",
+        "model": "<synthetic>",
+        "stop_reason": "stop_sequence"
+      }
+    ]
+  },
+  "ok": {
+    "version": "2.1.335 (Claude Code)",
+    "maxRetries": null,
+    "endeDesTurns": "Stop",
+    "anfragen": [
+      {
+        "t": 3.7,
+        "rolle": "main",
+        "antwort": "complete",
+        "letzteNachricht": "<system-reminder>\nAttribution for git commits and pull requests you create from "
+      }
+    ],
+    "nebenanfragen": [],
+    "hooks": [
+      {
+        "t": -1.99,
+        "ereignis": "SessionStart",
+        "source": "startup"
+      },
+      {
+        "t": 0.95,
+        "ereignis": "UserPromptSubmit"
+      },
+      {
+        "t": 3.72,
+        "ereignis": "Stop",
+        "last_assistant_message": "Hallo! Das ist die Antwort des nachgemachten Servers. Sie kommt in mehreren Stuecken an und endet normal.",
+        "background_tasks": []
+      },
+      {
+        "t": 10.26,
+        "ereignis": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    ],
+    "terminal": [],
+    "transkript": []
+  }
+}

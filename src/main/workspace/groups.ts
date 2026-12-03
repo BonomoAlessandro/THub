@@ -13,14 +13,16 @@ export interface GroupDisplay {
 /**
  * Status und Punkt einer Gruppe (Ticket 40, ersetzt den dringendsten Status aus Ticket 36). Das Symbol zeigt genau den
  * Status des gewählten Tabs, wie an einem Tab; ruht er, zeigt der Gruppen-Tab gedämpft das Ordner-Symbol. Den Punkt am
- * Pfeil bestimmen nur die anderen Tabs: orange, wenn einer davon auf dich wartet, sonst grün, wenn einer fertig ist.
- * Arbeitet, Prozesse laufen und pausiert ergeben keinen Punkt; eine Gruppe mit einem einzigen Tab hat nie einen.
+ * Pfeil bestimmen nur die anderen Tabs: orange, wenn einer davon auf dich wartet, sonst rot, wenn einer einen API-Fehler
+ * hat (Ticket 49), sonst grün, wenn einer fertig ist. Arbeitet, Prozesse laufen und pausiert ergeben keinen Punkt; eine
+ * Gruppe mit einem einzigen Tab hat nie einen.
  * @param selected der angezeigte Status des gewählten Tabs
  * @param others die angezeigten Status der übrigen Tabs der Gruppe, in beliebiger Reihenfolge
  */
 export function groupDisplay(selected: TabStatus, others: readonly TabStatus[]): GroupDisplay {
   let dot: GroupDot = 'none';
   if (others.includes('waiting')) dot = 'waiting';
+  else if (others.includes('error')) dot = 'error';
   else if (others.includes('finished')) dot = 'finished';
   return { status: selected, dot };
 }

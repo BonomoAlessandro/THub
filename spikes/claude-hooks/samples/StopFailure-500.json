@@ -1,0 +1,16 @@
+{
+  "szenario": "api-fehler-500",
+  "pfad": "/hooks/StopFailure",
+  "nutzdaten": {
+    "session_id": "44fc146e-94fa-45ae-b596-c84d0a5cd064",
+    "transcript_path": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\config\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-api-fehler-ws\\44fc146e-94fa-45ae-b596-c84d0a5cd064.jsonl",
+    "cwd": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\ws",
+    "prompt_id": "8476dcbc-8546-4cc8-a3af-7615b35b00e8",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "StopFailure",
+    "error": "server_error",
+    "last_assistant_message": "API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference gateway (127.0.0.1:64830)."
+  }
+}

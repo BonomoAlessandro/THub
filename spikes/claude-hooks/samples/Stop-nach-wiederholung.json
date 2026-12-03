@@ -1,0 +1,19 @@
+{
+  "szenario": "api-fehler-529-dann-ok-retries2",
+  "pfad": "/hooks/Stop",
+  "nutzdaten": {
+    "session_id": "7f7e5a12-6c55-4538-96ba-208e6e0e5dfe",
+    "transcript_path": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\config\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-api-fehler-ws\\7f7e5a12-6c55-4538-96ba-208e6e0e5dfe.jsonl",
+    "cwd": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\ws",
+    "prompt_id": "e13febd8-9b9c-4ce3-9093-4001e6097c0e",
+    "permission_mode": "auto",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "last_assistant_message": "Hallo! Das ist die Antwort des nachgemachten Servers. Sie kommt in mehreren Stuecken an und endet normal.",
+    "background_tasks": [],
+    "session_crons": []
+  }
+}

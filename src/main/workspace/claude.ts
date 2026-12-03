@@ -103,8 +103,15 @@ export interface HookFacts {
   source?: string;
   /** Art bei `Notification`, z.B. `permission_prompt` oder `idle_prompt`. */
   notificationType?: string;
-  /** Text der fertigen Antwort bei `Stop`, für die offenen Punkte (Ticket 22). */
+  /**
+   * Text der fertigen Antwort bei `Stop`, für die offenen Punkte (Ticket 22). Bei `StopFailure` Claudes Text zum
+   * API-Fehler, etwa „API Error: Connection lost mid-response. …“ (Ticket 49).
+   */
   lastAssistantMessage?: string;
+  /** Art des API-Fehlers bei `StopFailure` (`error`, etwa `server_error`, `rate_limit`; Ticket 49). */
+  error?: string;
+  /** Einzelheiten zum API-Fehler bei `StopFailure` (`error_details`), falls Claude sie mitschickt (Ticket 49). */
+  errorDetails?: string;
   /**
    * Kennung des Agenten, aus dem das Ereignis kommt (`agent_id`, Ticket 37): bei `SubagentStart` und `SubagentStop` und
    * bei allen Ereignissen, die ein Agent auslöst (Werkzeuge, Rückfragen). Fehlt bei Ereignissen von Claude selbst.
@@ -138,6 +145,10 @@ export function readHook(event: string, payload: unknown): HookFacts {
   };
   const agentId = nonEmpty(p.agent_id);
   if (agentId !== undefined) facts.agentId = agentId;
+  const error = nonEmpty(p.error);
+  if (error !== undefined) facts.error = error;
+  const errorDetails = nonEmpty(p.error_details);
+  if (errorDetails !== undefined) facts.errorDetails = errorDetails;
   if (Array.isArray(p.background_tasks)) facts.runningAgents = runningAgents(p.background_tasks);
   const taskId = event === 'UserPromptSubmit' ? taskNotificationId(p.prompt) : undefined;
   if (taskId !== undefined) facts.taskNotificationId = taskId;

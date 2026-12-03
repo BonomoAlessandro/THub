@@ -316,6 +316,10 @@ svg.i {
 .grp-dot[data-s='finished'] {
   background: var(--st-finished);
 }
+/* Ein anderer Tab der Gruppe hat einen API-Fehler (Ticket 49): rot, geht vor grün. */
+.grp-dot[data-s='error'] {
+  background: var(--st-error);
+}
 /* Umbenennen eines Tabs der Gruppe: Der Gruppenname bleibt gedämpft davor stehen. */
 .grp-prefix {
   flex: none;
@@ -557,6 +561,10 @@ svg.i {
 /* Fertig, noch nicht angeschaut: grüner Punkt. Pausiert: graues Pause-Symbol. */
 .st[data-s='finished'] {
   color: var(--st-finished);
+}
+/* API-Fehler, noch nicht angeschaut (Ticket 49): roter Punkt statt des grünen, ruhig wie dieser. */
+.st[data-s='error'] {
+  color: var(--st-error);
 }
 .st[data-s='paused'] {
   color: var(--st-paused);

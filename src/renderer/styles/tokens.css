@@ -84,6 +84,8 @@
   --st-processes: #60a5fa;
   --st-finished: #4ade80;
   --st-paused: #8b8b96;
+  /* API-Fehler (Ticket 49): die Fehlerfarbe, wie der Rand des Fehler-Hinweises. */
+  --st-error: var(--danger);
 
   /* Aufgaben (Ticket 45): Frist überfällig (rot) und heute (orange), auch die Zahl am Knopf „Aufgaben“. Die acht
      Listenfarben in der Reihenfolge von LIST_COLORS (src/shared/tasks.ts): als Punkt mindestens 5,6 : 1 auf der Zeile
@@ -165,6 +167,7 @@
   --st-processes: #2563eb;
   --st-finished: #16a34a;
   --st-paused: #9090a0;
+  --st-error: var(--danger);
 
   /* Aufgaben (Ticket 45): Frist überfällig und heute als Text mindestens 5 : 1 auf der Zeile und untereinander 16
      (CIEDE2000); die Listenfarben als Punkt mindestens 3 : 1 auf der Zeile und beim Überfahren, untereinander

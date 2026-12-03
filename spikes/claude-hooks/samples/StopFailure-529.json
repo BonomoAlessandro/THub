@@ -1,0 +1,16 @@
+{
+  "szenario": "api-fehler-529",
+  "pfad": "/hooks/StopFailure",
+  "nutzdaten": {
+    "session_id": "10e1e824-e0b4-4b93-b978-41ddef9e1fd6",
+    "transcript_path": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\config\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-api-fehler-ws\\10e1e824-e0b4-4b93-b978-41ddef9e1fd6.jsonl",
+    "cwd": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\ws",
+    "prompt_id": "5a5f0b85-561b-43e7-b8de-41e0d016c537",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "StopFailure",
+    "error": "server_error",
+    "last_assistant_message": "API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference gateway (127.0.0.1:56048)."
+  }
+}

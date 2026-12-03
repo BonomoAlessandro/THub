@@ -439,6 +439,19 @@ Im normalen, nicht maximierten Fenster; die freie Fläche ist der leere Teil der
 - [ ] Ein an die Taskleiste angeheftetes THub zeigt das neue Symbol. Bleibt das alte stehen, THub lösen und neu anheften; das alte Symbol kommt dann aus dem Zwischenspeicher von Windows, nicht aus THub. (T29)
 - [ ] In 16 px (Taskleiste bei 100 % Skalierung, kleine Symbole im Explorer) ist das Motiv noch zu erkennen. (T29)
 
+## API-Fehler als Hinweis (Ticket 49)
+
+Ein echter Verbindungsabbruch lässt sich schlecht herbeiführen. Abgenommen wird, sobald er im Alltag vorkommt; sonst mit dem nachgemachten API-Server aus der Messung (`node spikes/claude-hooks/api-fehler.mjs server abbruch`, Startskript wie in [docs/entwicklung.md](entwicklung.md#testmodus), „API-Fehler prüfen“, mit eigener Konfiguration, nie mit deiner). Claude muss mit der Hook-Datei dieser Version laufen; nach dem Update setzt THub die Sessions beim Neustart neu fort.
+
+- [ ] **[Claude]** Ein abgebrochener Turn in einem Tab im Hintergrund: roter Hinweis „API-Fehler · <Tab>“ mit „Verbindung während der Antwort verloren. Die Antwort ist eventuell unvollständig.“ und ein roter Punkt am Tab, kein grünes „fertig“. Der Tooltip am Tab nennt „API-Fehler: Verbindung während der Antwort verloren“. (T49)
+- [ ] Klick auf den Hinweis: Der Tab erscheint, Punkt und Hinweis verschwinden. (T49)
+- [ ] `×` am Hinweis nimmt nur den Hinweis weg; der rote Punkt bleibt, bis du den Tab öffnest. (T49)
+- [ ] Eine neue Eingabe in diesem Tab (etwa die Nachricht nochmals schicken) lässt einen stehenden Hinweis verschwinden. (T49)
+- [ ] Der Hinweis hat keinen Countdown und bleibt auch nach Minuten stehen. Mit ausgeschalteten „Hinweisen im Fenster“ kommt keiner, der rote Punkt schon. (T49)
+- [ ] Liegt der Tab in einer Gruppe und ist nicht gewählt, trägt der Pfeil einen roten Punkt (orange geht vor). (T49)
+- [ ] Aussehen hell und dunkel: Rand und Symbol rot wie beim Fehler „Rechner wach halten“, Text gut lesbar. (T49)
+- [ ] Versucht Claude es selbst erneut („retrying in … · attempt …/10“ im Terminal), bleibt der Tab violett; gelingt es, kommt grün und „fertig“, kein Fehler. (T49)
+
 ## Gefundene Abweichungen
 
 Pro Abweichung einen Eintrag; daraus wird später ein Ticket in [docs/tickets](tickets/README.md).

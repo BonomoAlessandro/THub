@@ -42,8 +42,9 @@ interface GroupTabProps {
 /**
  * Gruppen-Tab (Ticket 36): ein einziger Eintrag in der Leiste, mit den Massen eines Tabs. Er zeigt den Status des
  * gewählten Tabs (Ticket 40; ruht er, gedämpft ein Ordner), „Gruppenname · gewählter Tab“, gekürzt mit „…“, gedämpft die
- * Zahl der Tabs und einen Pfeil, der die Liste der Tabs öffnet. Wartet ein anderer Tab der Gruppe auf dich oder ist er
- * fertig, trägt der Pfeil oben rechts einen kleinen Punkt (orange bzw. grün); Pfeil und Gruppen-Tab behalten dabei
+ * Zahl der Tabs und einen Pfeil, der die Liste der Tabs öffnet. Wartet ein anderer Tab der Gruppe auf dich, hat er einen
+ * API-Fehler (Ticket 49) oder ist er fertig, trägt der Pfeil oben rechts einen kleinen Punkt (orange, rot bzw. grün);
+ * Pfeil und Gruppen-Tab behalten dabei
  * Grösse und Lage. Beim Umbenennen der Gruppe wird der Name zum Eingabefeld; beim Umbenennen eines ihrer Tabs der Teil
  * hinter dem Gruppennamen.
  */

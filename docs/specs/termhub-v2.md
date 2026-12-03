@@ -24,7 +24,7 @@ THub wird zu einem modernen Terminal-Fenster mit Tabs, das Claude-Code-Sessions 
 - **Tabs benennen sich selbst nach ihrem Ordner** und lassen sich jederzeit umbenennen.
 - **Claude startest du wie gewohnt mit `claude`.** THub erkennt das von selbst, ohne Knopf und ohne Einrichtung, und zeigt am Tab, ob Claude arbeitet, auf dich wartet, fertig ist oder ob noch Prozesse laufen.
 - **Nach einem Neustart ist alles wieder da:** Normale Terminals starten im zuletzt aktiven Ordner und zeigen ihren früheren Inhalt ausgegraut als Verlauf. Claude-Sessions werden direkt fortgesetzt, die zuletzt aktive sofort, die übrigen beim ersten Anklicken.
-- **Hinweise unten rechts im Fenster** melden, wenn Claude in einem Tab, den du gerade nicht siehst, auf dich wartet oder fertig wird, und zeigen offene Fragen oder Punkte am Ende von Claudes Antworten, bis du sie wegklickst.
+- **Hinweise unten rechts im Fenster** melden, wenn Claude in einem Tab, den du gerade nicht siehst, auf dich wartet, fertig wird oder mit einem API-Fehler abbricht, und zeigen offene Fragen oder Punkte am Ende von Claudes Antworten, bis du sie wegklickst.
 - **Einfache Bedienung:** Maus, die bekannten Tastenkürzel und eine Befehlspalette (`Ctrl+Shift+P`).
 - **Rechner wach halten:** Ein Schalter neben dem Zahnrad verhindert den Energiesparmodus, solange THub läuft, wahlweise auch das Ausschalten des Bildschirms. Er bleibt über einen Neustart von THub eingeschaltet.
 - **Moderner Look:** eigene Titelleiste, deckender Hintergrund, hell und dunkel nach Windows, Stil wie Warp, Linear oder Raycast, ohne Akzentfarbe.
@@ -98,6 +98,7 @@ THub wird zu einem modernen Terminal-Fenster mit Tabs, das Claude-Code-Sessions 
 47. Als Nutzer möchte ich, dass ein ruhender Tab ohne laufende Prozesse kein Symbol zeigt, damit die Tab-Leiste ruhig bleibt.
 48. Als Nutzer möchte ich, dass auch normale Tabs einen blauen Punkt zeigen, solange darin ein Programm läuft (Build, `npm run dev`), damit ich vor dem Schliessen sehe, wo noch etwas läuft.
 105. Als Nutzer möchte ich, dass ein Claude-Tab „arbeitet“ zeigt, solange darin noch Agenten im Hintergrund rechnen, und erst danach „fertig“ meldet, damit ich nicht glaube, die Arbeit sei schon erledigt.
+111. Als Nutzer möchte ich an einem roten Punkt statt des grünen sehen, dass Claudes Antwort in einem Tab, den ich noch nicht angeschaut habe, mit einem API-Fehler endete, und im Tooltip, welcher Fehler es war, damit ich eine abgebrochene Antwort nicht für fertig halte. Der rote Punkt verschwindet wie der grüne, sobald ich den Tab öffne.
 
 ### Hinweise im Fenster
 
@@ -109,6 +110,8 @@ THub wird zu einem modernen Terminal-Fenster mit Tabs, das Claude-Code-Sessions 
 54. Als Nutzer möchte ich die Hinweise in den Einstellungen abschalten können, damit mich THub nicht stört, wenn ich das nicht will.
 55. Als Nutzer möchte ich keine Windows-Benachrichtigungen und kein Blinken in der Taskleiste, damit THub mein System nicht zumüllt. (Seit Ticket 47 gilt das für den Claude-Status; Erinnerungen an Aufgaben kommen zusätzlich als Windows-Benachrichtigung, siehe [Aufgaben](aufgaben.md#erinnerungen).)
 95. Als Nutzer möchte ich, dass die Hinweise nie verdecken, was ich gerade tippe, auch wenn mein Text bis nach rechts reicht oder über mehrere Zeilen geht, damit ich ihn lesen kann, während die Hinweise sichtbar bleiben.
+110. Als Nutzer möchte ich einen rot markierten Hinweis „API-Fehler“ im Fenster statt „fertig“ bekommen, wenn Claudes Antwort in einem Tab, den ich gerade nicht sehe, mit einem API-Fehler endet (Verbindung abgebrochen, Überlastung, Limit erreicht, Anmeldung abgelaufen und andere), mit einem kurzen Text zur Art des Fehlers, damit ich nicht mit einer halben Antwort weiterarbeite oder den Abbruch übersehe.
+112. Als Nutzer möchte ich, dass dieser Hinweis wie „Wartet auf dich“ stehen bleibt, bis ich den Tab öffne, ihn schliesse oder Claude dort wieder arbeitet, und dass ein Klick darauf den Tab zeigt, damit ich den Abbruch nicht verpasse.
 
 ### Wiederherstellen nach einem Neustart
 
@@ -422,12 +425,13 @@ Dazu kommt das Merkmal „fertig, noch nicht angeschaut“. Ein Tab mit Claude-Z
 | Nutzer drückt Enter oder eine Zifferntaste (die eigentliche Antwort, etwa „1“, „2“, „3“) in einem Claude-Tab, der „wartet“ | Zustand „arbeitet“. Nach einer Bestätigung kommt bis `PostToolUse` kein Ereignis; ein langer bestätigter Befehl bliebe sonst orange |
 | Nach dieser Antwort kommt innerhalb von etwa 3 Sekunden weder ein Hook-Ereignis (ausser `Notification`) noch ein neuer Nachfahre des Claude-Prozesses, der nach der Antwort gestartet ist (Prozess-Sonde; Konsolen-Hosts zählen nicht) | Zustand „ruht“, ohne „fertig, noch nicht angeschaut“. So endet eine Ablehnung mit „No“ und Enter, nach der Claude nichts meldet; ein bestätigter langer Befehl bleibt „arbeitet“, weil sein Prozess läuft. Liefert die Sonde nichts Brauchbares (keine Sonde, Prozess-ID von Claude unbekannt oder Claude nicht zu finden), bleibt es bei „arbeitet“, bis ein Hook kommt |
 | Pfeiltasten, andere Navigationstasten (Pos1, Ende, Bild auf/ab, Tab) und andere Tasten in einem Claude-Tab, der „wartet“ | keine Änderung: Sie wählen nur in der Rückfrage aus |
-| `Stop`, `StopFailure` | Zustand „ruht“; war der Tab dabei nicht sichtbar (nicht aktiv oder Fenster nicht im Vordergrund), „fertig, noch nicht angeschaut“ setzen |
+| `Stop` | Zustand „ruht“; war der Tab dabei nicht sichtbar (nicht aktiv oder Fenster nicht im Vordergrund), „fertig, noch nicht angeschaut“ setzen |
+| `StopFailure` (Ticket 49: die Antwort endete mit einem API-Fehler) | Zustand „ruht“; war der Tab dabei nicht sichtbar, statt „fertig“ den Zustand „Fehler, noch nicht angeschaut“ mit dem API-Fehler (Art und Claudes Text) setzen, siehe „API-Fehler“ unten |
 | `SessionEnd` mit Grund `clear` oder `resume` | keine Änderung (ein `SessionStart` mit neuer Kennung folgt) |
 | `SessionEnd` mit anderem Grund; Ende-Meldung des Starters; Ende der Shell | Tab wird normales Terminal, Claude-Zuordnung entfällt. Ausnahme: Nach einem von THub gestarteten Fortsetzen ohne vorheriges `SessionStart` entscheidet erst die Ende-Meldung des Starters (ein fehlgeschlagenes Fortsetzen schickt `SessionEnd` mit Grund `other` etwa 1,5 Sekunden vor dem Prozessende) |
 | Ende-Meldung **ohne** vorheriges `SessionStart` und mit Exit-Code ≠ 0 nach einem von THub gestarteten Fortsetzen | zusätzlich Hinweis im Terminal „Claude-Session konnte nicht fortgesetzt werden“. Exit-Code ≠ 0 heisst Fehlstart; `/exit` und zweimal `Ctrl+C` enden mit 0. Wie `SessionStart` zählt hier jedes andere Hook-Ereignis ausser `SessionEnd` als Lebenszeichen (etwa ohne `curl.exe`); ein späterer eigener Start von Claude in derselben Shell ist kein Fortsetzen mehr |
 | Nach einem von THub abgesetzten Fortsetzen kommt innerhalb von 30 Sekunden keine Start-Meldung des Starters | Tab wird normales Terminal, Claude-Zuordnung entfällt; Claude läuft ohne Erfassung in der Shell weiter (siehe „Wiederherstellen“). Eine spätere Start-Meldung derselben Session stellt die Zuordnung wieder her |
-| Tab wird angezeigt bzw. Fenster kommt mit diesem Tab in den Vordergrund | „fertig, noch nicht angeschaut“ löschen; Hinweise zu diesem Tab verschwinden |
+| Tab wird angezeigt bzw. Fenster kommt mit diesem Tab in den Vordergrund | „fertig, noch nicht angeschaut“ und „Fehler, noch nicht angeschaut“ löschen; Hinweise zu diesem Tab verschwinden |
 | **THub beendet selbst** (App beenden, Tab schliessen, Windows-Abmeldung oder -Neustart) | Claude-Zuordnung wird **eingefroren**: Ereignisse danach (`SessionEnd`, Ende-Meldung, Ende der Shell) ändern den gespeicherten Zustand und die Liste der geschlossenen Tabs nicht mehr |
 
 **„Prozesse laufen“ (blau):**
@@ -449,9 +453,10 @@ Dazu kommt das Merkmal „fertig, noch nicht angeschaut“. Ein Tab mit Claude-Z
 1. pausiert
 2. wartet auf dich (orange, pulsierend)
 3. arbeitet (violett, animiert)
-4. fertig, noch nicht angeschaut (grün)
-5. Prozesse laufen (blau)
-6. nichts
+4. Fehler, noch nicht angeschaut (rot, Ticket 49)
+5. fertig, noch nicht angeschaut (grün)
+6. Prozesse laufen (blau)
+7. nichts
 
 **Hintergrund-Agenten (Ticket 37, vom Nutzer am 2026-11-26 gewählt):**
 - Solange in einem Claude-Tab noch ein Agent rechnet, zeigt der Tab „arbeitet“, auch wenn Claude selbst seine Antwort mit `Stop` beendet hat. Grün und der Hinweis „fertig“ kommen erst, wenn alles fertig ist.
@@ -477,7 +482,7 @@ Dazu kommt das Merkmal „fertig, noch nicht angeschaut“. Ein Tab mit Claude-Z
 | andere Ereignisse mit `agent_id` (Werkzeuge, `Notification`) | keine Änderung an Claude selbst; sie beenden auch die Wartezeiten nach Esc und nach einer Antwort nicht |
 | `UserPromptSubmit` mit `<task-notification>` über einen Agenten | wie bisher „arbeitet“; der Agent ist vorbei (läuft nicht mehr, keine Meldung mehr ausstehend), auch nach dem Stoppen ohne `SubagentStop` |
 | `UserPromptSubmit` (jedes) | „fertig steht aus“ entfällt: Das nächste `Stop` entscheidet |
-| `Stop`, `StopFailure` | Claude ruht. Die laufenden Agenten sind genau die aus `background_tasks` (fehlt die Liste, bleiben sie). Läuft noch einer, steht eine Meldung aus oder fragt ein Agent: kein grün, kein Hinweis, „fertig steht aus“. Sonst wie bisher |
+| `Stop`, `StopFailure` | Claude ruht. Die laufenden Agenten sind genau die aus `background_tasks` (fehlt die Liste, bleiben sie; `StopFailure` hat nie eine). Läuft noch einer, steht eine Meldung aus oder fragt ein Agent: kein grün bzw. rot, kein Hinweis, „fertig steht aus“ (nach `StopFailure` mit dem API-Fehler, Ticket 49). Sonst wie bisher |
 | Claude ruht, kein Agent läuft oder fragt, aber eine Meldung über einen Agenten steht aus | Frist von 3 Sekunden (`AGENT_REPORT_QUIET_MS`), so lange „arbeitet“. Kommt bis dahin nichts, ruht der Tab; stand „fertig“ aus, wird er grün mit Hinweis, falls nicht sichtbar. Jedes Ereignis, mit dem Claude weiterarbeitet, beendet die Frist |
 | ein Agent-Ereignis lässt alles ruhen, und „fertig“ stand aus | jetzt fertig (grün und Hinweis, falls nicht sichtbar), etwa ohne `background_tasks` |
 | Esc | wie bisher nur für Claude selbst und für die Rückfrage eines Agenten; ruht Claude und fragt kein Agent, startet keine Wartezeit. Nach der Wartezeit entfällt auch „fertig steht aus“ |
@@ -498,10 +503,28 @@ Dazu kommt das Merkmal „fertig, noch nicht angeschaut“. Ein Tab mit Claude-Z
 - Mit der Claude-Zuordnung entfallen auch Zustand und „fertig, noch nicht angeschaut“. Ein neuer Start von Claude beginnt bei „ruht“. Der Zeitpunkt des letzten Prompts bleibt bei einer neuen Session (`/clear`) stehen, weil der Claude-Prozess derselbe bleibt.
 - Verwaiste MSYS-Programme zählen nur in normalen Git-Bash-Tabs; in Claude-Tabs zählen allein die Nachfahren des Claude-Prozesses.
 
+**API-Fehler (Ticket 49, vom Nutzer am 2026-12-01 bestätigt):**
+- Endet eine Antwort mit einem API-Fehler, meldet THub nicht „fertig“, sondern **„Fehler“**: am Tab ein roter Punkt statt des grünen, dazu ein rot markierter Hinweis „API-Fehler · <Tab>“ mit einem Text zur Art. Gemeint sind alle API-Fehler, die eine Antwort beenden: Verbindungsabbruch, Überlastung, Limit, Anmeldung und andere.
+- Er kommt unter denselben Bedingungen wie „fertig“: nur für einen Tab, der gerade nicht sichtbar ist, und den Hinweis nur bei eingeschalteten „Hinweisen im Fenster“. Keine Windows-Benachrichtigung.
+- Der Hinweis bleibt wie „wartet“ stehen, ohne Countdown, bis der Tab angezeigt wird, `×` ihn schliesst, der Tab geschlossen wird oder Claude dort wieder arbeitet (`UserPromptSubmit`). Ein Klick darauf zeigt den Tab.
+- Der rote Punkt verschwindet wie der grüne beim Anzeigen des Tabs, auch beim Klick auf den Hinweis; `×` lässt ihn stehen. Arbeitet Claude wieder, gilt der Fehler als überholt.
+- Verworfen: Windows-Benachrichtigungen für Claude-Fehler; die abgebrochene Antwort selbst wiederholen.
+
+**Präzisierungen aus der Umsetzung (Ticket 49)** (Messung mit Claude Code 2.1.335 gegen einen nachgemachten API-Server: `docs/spikes/claude-hooks.md`, „API-Fehler (Ticket 49)“):
+- **Erkannt wird über `StopFailure`.** Claude schickt es statt `Stop` in jedem gemessenen Fall, sobald es aufgibt, mit `error` und `last_assistant_message` (Claudes Fehlertext, wie im Terminal). Ein Feld in `Stop` oder die Ausgabe des Terminals braucht es nicht.
+- **Art des Fehlers** (`ClaudeErrorKind`): `error` sagt sie bei `rate_limit` (Limit), `authentication_failed` und `oauth_org_not_allowed` (Anmeldung) und `overloaded` (Überlastung). Verbindungsabbruch, 500 und 529 melden alle `server_error`; dann entscheidet Claudes Text: „Connection lost/dropped/… lost“, `ECONNRESET` und Ähnliches → Verbindungsabbruch; „529“, „Overloaded“ → Überlastung; „429“, „rate limit“, „hit your limit“ → Limit; „401“, „Invalid API key“, „/login“ → Anmeldung; sonst „Sonstiges“, und der Hinweis zeigt Claudes Text ohne „API Error:“.
+- **Texte:** Verbindungsabbruch mitten in der Antwort „Verbindung während der Antwort verloren. Die Antwort ist eventuell unvollständig.“, davor „Verbindung zur API verloren, bevor eine Antwort kam. Die Nachricht nochmals senden.“; Überlastung „Die API ist überlastet. Die Nachricht später nochmals senden.“; Limit „Ein Limit ist erreicht. Weiter geht es, sobald es zurückgesetzt ist.“; Anmeldung „Die Anmeldung ist abgelaufen oder ungültig. Claude neu anmelden, etwa mit /login.“ Darunter wie bei „wartet“ und „fertig“ „Zum Tab wechseln →“. Tooltip am Tab: „API-Fehler: <erster Satz>“.
+- **Wiederholungen:** Bei 500, 529, 429, 401 und einem Abbruch, bevor ein Inhaltsblock fertig war, versucht Claude es selbst erneut, standardmässig zehnmal über rund 3 Minuten; so lange zeigt der Tab „arbeitet“. Gelingt eine Wiederholung, kommt `Stop` und kein Fehler. Einen Abbruch mitten in der Antwort (ein Block war schon da) wiederholt Claude nicht; `StopFailure` kommt sofort.
+- **Agenten:** `StopFailure` hat kein `background_tasks`; die Agenten bleiben, und der Fehler wartet wie „fertig“, bis keiner mehr läuft und keine Meldung über einen aussteht. Wie gemessen bekommt Claude danach die Meldung über den Agenten (`UserPromptSubmit` mit `<task-notification>`) und arbeitet weiter; dann entscheidet das nächste Ende, und der Fehler ist überholt.
+- **Platz:** Der Fehler-Hinweis teilt sich den Platz pro Tab mit „wartet“ und „fertig“ und ersetzt den „fertig“-Hinweis dieses Turns. Offene Punkte gibt es nach `StopFailure` nicht.
+- **Gruppen-Tab** (Regeln aus Ticket 40): Hat der gewählte Tab den Fehler, zeigt der Gruppen-Tab den roten Punkt, im Tooltip mit der Art. Hat ein anderer ihn, trägt der Pfeil einen roten Punkt: orange geht vor rot, rot vor grün.
+- **Laufzeit:** Der Fehler wird wie „fertig“ nicht gespeichert; nach einem Neustart ist er weg.
+
 **Hinweise im Fenster:**
 - Der Kern löst einen Hinweis aus, wenn ein nicht sichtbarer Tab in „wartet auf dich“ wechselt oder fertig wird. Pro Tab gibt es höchstens einen solchen Hinweis; ein neuer ersetzt den alten. Offene Punkte (siehe unten) haben einen eigenen Platz. Hinweise verschiedener Tabs stehen gleichzeitig übereinander; wird ein Tab angezeigt (auf welchem Weg auch immer), verschwindet nur dessen Hinweis.
 - „Fertig“ verschwindet nach etwa 6 Sekunden, in denen das Fenster sichtbar ist (bis Ticket 33: Vordergrundzeit), oder beim Anzeigen des Tabs.
 - „Wartet“ verschwindet beim Anzeigen des Tabs oder wenn der Tab wieder arbeitet.
+- Der Fehler-Hinweis (`claudeError`, Ticket 49) erscheint statt „fertig“, wenn die Antwort mit einem API-Fehler endete, rot markiert wie der Fehler beim Wachhalten und ohne Countdown. Er verschwindet wie „wartet“ beim Anzeigen des Tabs oder wenn Claude dort wieder arbeitet, ausserdem mit `×` und mit dem Tab.
 - Hinweise nehmen dem Terminal nie den Fokus.
 - Sind Hinweise in den Einstellungen abgeschaltet, löst der Kern keine aus. Die Status-Symbole bleiben.
 
@@ -696,7 +719,7 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
   - **Umbenennen:** Der Tab selbst wird zum Eingabefeld, in gleicher Grösse und Schrift, nur mit feinem Rahmen; kein separates Textfeld.
   - **Hinweise:** 320 px breit, Titel 14 px, Text 13 px. Die ganze Karte ist anklickbar und öffnet den Tab; es gibt keinen „Öffnen“-Button. Eine dezente Zeile „Zum Tab wechseln →“ zeigt, dass man klicken kann, und wird beim Überfahren hell. Das × zum Wegklicken erscheint beim Überfahren.
   - **Symbol-Platz links vom Tab-Namen:** Im Ruhezustand zeigt er gedämpft den Typ des Tabs (`>_` für ein normales Terminal, ein Stern für einen Claude-Tab), sonst den Status.
-  - **Status-Animationen:** „arbeitet“ = violetter Claude-Stern, der rotiert und pulsiert; „wartet auf dich“ = oranger Punkt mit Ping-Ring; „Prozesse laufen“ = blauer, ruhig atmender Punkt; „fertig“ = grüner Punkt; „pausiert“ = graues Pause-Symbol. Bei reduzierter Bewegung (Windows-Einstellung) stehen die Animationen still; nur der Claude-Stern dreht sich langsam weiter.
+  - **Status-Animationen:** „arbeitet“ = violetter Claude-Stern, der rotiert und pulsiert; „wartet auf dich“ = oranger Punkt mit Ping-Ring; „Prozesse laufen“ = blauer, ruhig atmender Punkt; „Fehler“ = roter Punkt (Ticket 49); „fertig“ = grüner Punkt; „pausiert“ = graues Pause-Symbol. Bei reduzierter Bewegung (Windows-Einstellung) stehen die Animationen still; nur der Claude-Stern dreht sich langsam weiter.
 - **Design-Variablen** (vom Nutzer am 2026-11-19 freigegeben, `--st-working` im dunklen Design am 2026-11-20 aufgehellt; vollständige Liste mit allen Werten in `prototype/styles.css`):
 
 | Zweck | Variable | Dunkel | Hell |

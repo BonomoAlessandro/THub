@@ -10,6 +10,7 @@ import { isOpen, LIST_COLORS, tooManyTermine, type ListColor } from '../../share
 import type {
   BusyReason,
   BusyTab,
+  ClaudeError,
   ClosedTabInfo,
   GroupSnapshot,
   RecentDir,
@@ -485,6 +486,11 @@ interface TabRuntime {
   claude: ClaudeStatus;
   /** „Fertig, noch nicht angeschaut“: Claude wurde fertig, während der Tab nicht sichtbar war. */
   finished: boolean;
+  /**
+   * Die Antwort endete mit diesem API-Fehler, während der Tab nicht sichtbar war, und er wurde seither nicht angeschaut
+   * (Ticket 49): roter Punkt statt grün. Entfällt beim Anzeigen und sobald Claude wieder arbeitet.
+   */
+  failed?: ClaudeError;
   /** Im Terminal laufen Prozesse, nach den Prozess-Regeln und der letzten Abfrage der Sonde. */
   processes: boolean;
   /** Läuft nach Esc: Kommt bis dahin kein Hook-Ereignis, ruht Claude. */
@@ -1995,6 +2001,33 @@ class WorkspaceCore implements Workspace {
     if (this.state.settings.notifications && !this.isVisible(tabId)) this.toasts.show(tabId, kind);
   }
 
+  /**
+   * Hinweis zum Ende einer Antwort in einem nicht sichtbaren Tab: „fertig“, oder, wenn sie mit einem API-Fehler endete,
+   * der Fehler-Hinweis an seiner Stelle (Ticket 49), unter denselben Bedingungen.
+   */
+  private notifyEnd(tabId: string, failure: ClaudeError | undefined): void {
+    if (!failure) {
+      this.notify(tabId, 'finished');
+      return;
+    }
+    if (this.state.settings.notifications && !this.isVisible(tabId)) this.toasts.show(tabId, 'claudeError', failure);
+  }
+
+  /**
+   * Die Antwort endete, während der Tab nicht sichtbar war: grün („fertig, noch nicht angeschaut“), oder rot mit dem
+   * API-Fehler (Ticket 49). Die neuere Antwort ersetzt, was die vorige hinterlassen hat.
+   */
+  private markUnseenEnd(runtime: TabRuntime, failure: ClaudeError | undefined): void {
+    runtime.finished = failure === undefined;
+    runtime.failed = failure && { ...failure };
+  }
+
+  /** Claude arbeitet wieder: Der API-Fehler der vorigen Antwort ist überholt, samt rotem Punkt und Hinweis (Ticket 49). */
+  private dropFailure(tab: PersistedTab, runtime: TabRuntime): void {
+    runtime.failed = undefined;
+    this.toasts.dismissTab(tab.id, ['claudeError']);
+  }
+
   /** Ein „wartet“-Hinweis gilt nur, solange Claude (oder einer seiner Agenten) im Tab auf dich wartet. */
   private dropStaleWaitingToast(tab: PersistedTab): void {
     const runtime = this.runtimes.get(tab.id);
@@ -2124,14 +2157,17 @@ class WorkspaceCore implements Workspace {
       const wasWaiting = shownActivity(runtime.claude) === 'waiting';
       const step = statusAfterHook(runtime.claude, hook, startsSession(previous, hook), this.ports.clock.now());
       runtime.claude = step.status;
+      // Claude arbeitet wieder: Ein API-Fehler der vorigen Antwort ist überholt, samt rotem Punkt und Hinweis (Ticket 49).
+      if (hook.event === 'UserPromptSubmit' && hook.agentId === undefined) this.dropFailure(tab, runtime);
       this.syncAgentReportWait(tab, runtime);
       const unseen = step.stopped && !this.isVisible(tab.id);
-      if (unseen) runtime.finished = true;
+      if (unseen) this.markUnseenEnd(runtime, step.failure);
       // Eine Antwort mit offenen Punkten zeigt sie an, auch im sichtbaren Tab, statt „fertig“; eine ohne lässt den
-      // bisherigen Hinweis mit offenen Punkten stehen. Offene Punkte kommen sofort, auch wenn noch Agenten laufen.
+      // bisherigen Hinweis mit offenen Punkten stehen. Offene Punkte kommen sofort, auch wenn noch Agenten laufen. Nach
+      // einem API-Fehler (`StopFailure`, Ticket 49) gibt es keine offenen Punkte, sondern den Fehler-Hinweis.
       const points = hook.event === 'Stop' ? this.openPointsIn(hook.lastAssistantMessage) : [];
       if (points.length > 0) this.showOpenPoints(tab, points);
-      else if (unseen) this.notify(tab.id, 'finished');
+      else if (unseen) this.notifyEnd(tab.id, step.failure);
       else if (!wasWaiting && shownActivity(step.status) === 'waiting') this.notify(tab.id, 'waiting');
     });
   }
@@ -2153,8 +2189,8 @@ class WorkspaceCore implements Workspace {
       this.updateTab(tab, () => {
         runtime.claude = step.status;
         if (step.stopped && !this.isVisible(tab.id)) {
-          runtime.finished = true;
-          this.notify(tab.id, 'finished');
+          this.markUnseenEnd(runtime, step.failure);
+          this.notifyEnd(tab.id, step.failure);
         }
       });
     });
@@ -2278,7 +2314,14 @@ class WorkspaceCore implements Workspace {
         if (this.runtimes.get(tabId) !== runtime || (now.activity === 'idle' && now.askingAgent === undefined)) return;
         // Ohne „fertig“: Der Nutzer hat selbst unterbrochen, auch wenn danach noch Agenten zu Ende rechnen.
         this.updateTab(tab, () => {
-          runtime.claude = { ...now, activity: 'idle', toolUnanswered: false, askingAgent: undefined, finishPending: false };
+          runtime.claude = {
+            ...now,
+            activity: 'idle',
+            toolUnanswered: false,
+            askingAgent: undefined,
+            finishPending: false,
+            failure: undefined,
+          };
           this.syncAgentReportWait(tab, runtime);
         });
       });
@@ -2385,6 +2428,7 @@ class WorkspaceCore implements Workspace {
         runtime.resuming = undefined;
         runtime.claude = IDLE_CLAUDE;
         runtime.finished = false;
+        runtime.failed = undefined;
         // Modell und Kosten gehören zur Claude-Zuordnung (Ticket 38).
         runtime.usage = undefined;
         this.cancelClaudeTimers(runtime);
@@ -2412,17 +2456,19 @@ class WorkspaceCore implements Workspace {
 
   /**
    * Der aktive Tab wird gerade angezeigt (Tab gewechselt, auf welchem Weg auch immer, oder Fenster nach vorne
-   * gekommen): Sein „fertig, noch nicht angeschaut“ entfällt, und seine Hinweise „wartet“ und „fertig“ verschwinden;
-   * offene Punkte bleiben, bis sie mit × geschlossen werden, die Hinweise der anderen Tabs ohnehin. Liefert, ob sich
-   * dabei der Status des Tabs geändert hat (die Hinweise meldet der Kern selbst).
+   * gekommen): Sein „fertig, noch nicht angeschaut“ und sein API-Fehler (Ticket 49) entfallen, und seine Hinweise
+   * „wartet“, „fertig“ und der Fehler-Hinweis verschwinden; offene Punkte bleiben, bis sie mit × geschlossen werden, die
+   * Hinweise der anderen Tabs ohnehin. Liefert, ob sich dabei der Status des Tabs geändert hat (die Hinweise meldet der
+   * Kern selbst).
    */
   private markShownTabSeen(): boolean {
     const id = this.state.activeTabId;
     if (!id || !this.isVisible(id)) return false;
     this.toasts.dismissTab(id, STATUS_TOASTS);
     const runtime = this.runtimes.get(id);
-    if (!runtime?.finished) return false;
+    if (!runtime || (!runtime.finished && !runtime.failed)) return false;
     runtime.finished = false;
+    runtime.failed = undefined;
     return true;
   }
 
@@ -2435,16 +2481,21 @@ class WorkspaceCore implements Workspace {
       // Mit den Agenten, die noch rechnen oder fragen (Ticket 37).
       activity: tab.claude ? shownActivity(runtime.claude) : 'idle',
       finished: runtime.finished,
+      failed: runtime.failed !== undefined,
       processes: runtime.processes,
     });
   }
 
   /**
-   * Führt `change` aus und meldet die Tabs, wenn sich dabei Art oder angezeigter Status des Tabs geändert haben. Wartet
-   * Claude danach nicht mehr, verschwindet ein „wartet“-Hinweis des Tabs.
+   * Führt `change` aus und meldet die Tabs, wenn sich dabei Art oder angezeigter Status des Tabs geändert haben, beim
+   * Status „Fehler“ auch der Fehler selbst (Ticket 49, für den Tooltip). Wartet Claude danach nicht mehr, verschwindet
+   * ein „wartet“-Hinweis des Tabs.
    */
   private updateTab(tab: PersistedTab, change: () => void): void {
-    const badge = () => `${tab.claude ? 'claude' : 'terminal'}:${this.tabStatus(tab)}`;
+    const badge = () => {
+      const failed = this.runtimes.get(tab.id)?.failed;
+      return `${tab.claude ? 'claude' : 'terminal'}:${this.tabStatus(tab)}:${failed ? JSON.stringify(failed) : ''}`;
+    };
     const before = badge();
     change();
     this.dropStaleWaitingToast(tab);
@@ -2634,6 +2685,8 @@ class WorkspaceCore implements Workspace {
       };
       if (tab.groupId !== undefined) snapshot.groupId = tab.groupId;
       if (tab.special) snapshot.special = tab.special;
+      const failed = this.runtimes.get(tab.id)?.failed;
+      if (snapshot.status === 'error' && failed) snapshot.error = { ...failed };
       return snapshot;
     });
   }

@@ -1,0 +1,16 @@
+{
+  "szenario": "api-fehler-429-retries2",
+  "pfad": "/hooks/StopFailure",
+  "nutzdaten": {
+    "session_id": "47efc2c1-3f19-48d3-aaf4-e836548397da",
+    "transcript_path": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\config\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-api-fehler-ws\\47efc2c1-3f19-48d3-aaf4-e836548397da.jsonl",
+    "cwd": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\ws",
+    "prompt_id": "bd0aed51-7a7c-4153-9246-b2ba1f829fd5",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "StopFailure",
+    "error": "rate_limit",
+    "last_assistant_message": "API Error: Request rejected (429) · This request would exceed the rate limit for your organization of 50 requests per minute."
+  }
+}

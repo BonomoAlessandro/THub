@@ -1,0 +1,16 @@
+{
+  "szenario": "api-fehler-abbruch-im-block",
+  "pfad": "/hooks/StopFailure",
+  "nutzdaten": {
+    "session_id": "cbb74d00-68ca-47e9-bc1f-a73bf9d021d4",
+    "transcript_path": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\config\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-api-fehler-ws\\cbb74d00-68ca-47e9-bc1f-a73bf9d021d4.jsonl",
+    "cwd": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\ws",
+    "prompt_id": "15d876c4-8d0f-4c41-8f27-0031649dcf58",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "StopFailure",
+    "error": "server_error",
+    "last_assistant_message": "API Error: Connection to the API was lost (ECONNRESET). This is usually temporary — try again."
+  }
+}
