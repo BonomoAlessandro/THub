@@ -1,6 +1,6 @@
 # 49 – API-Fehler von Claude als Fehler-Hinweis
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers am 2026-12-01. Bricht eine Antwort von Claude mit „● API Error: Connection lost mid-response. The response above may be incomplete.“ ab, soll THub das erkennen und einen Fehler-Hinweis zeigen.
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), neue User Stories ab 110, Abschnitte „Status am Tab“, „Hinweise im Fenster“ und „Claude-Status: Zustandsautomat pro Tab“
