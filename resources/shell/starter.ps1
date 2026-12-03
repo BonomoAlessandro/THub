@@ -14,7 +14,8 @@
 #   2. Aufruf einordnen: durchreichen oder Fall new / withId / withoutId
 #   3. POST /claude/launch (ohne Proxy, ca. 1 s Zeitlimit); ohne Antwort claude unveraendert starten
 #   4. --mcp-config=<Pfad> (Aufgaben-Werkzeuge), --settings, --session-id, -n ergaenzen
-#   5. Befehlszeile selbst bauen und mit geerbter Konsole starten; POST /claude/started
+#   5. Befehlszeile selbst bauen und mit geerbter Konsole starten, mit CLAUDE_CONFIG_DIR des Kontos nur fuer
+#      claude (Ticket 53, nur wenn THub einen Ordner nennt); POST /claude/started
 #   6. warten, POST /claude/exit, Exit-Code weitergeben
 #
 # Umgebung: THUB_TAB_ID, THUB_API (z.B. http://127.0.0.1:1234), THUB_TOKEN.
@@ -369,6 +370,8 @@ if ($env:THUB_STARTER_DRYRUN) {
 $added = @()
 $report = $false
 $sessionId = $null
+# Konfigurationsordner des Claude-Kontos (Ticket 53); ohne Angabe bleibt die geerbte Umgebung unveraendert.
+$configDir = $null
 
 if (-not $class.PassThrough -and $env:THUB_API -and $env:THUB_TAB_ID) {
     try {
@@ -390,12 +393,14 @@ if (-not $class.PassThrough -and $env:THUB_API -and $env:THUB_TAB_ID) {
                 $sessionId = [string]$launch.sessionId
             }
             if ($class.Case -eq 'new' -and -not $class.HasName -and $launch.tabName) { $added += '-n', [string]$launch.tabName }
+            if ($launch.configDir) { $configDir = [string]$launch.configDir }
         }
         if ($class.Case -eq 'withId') { $sessionId = $class.GivenId }
     } catch {
         # THub nicht erreichbar: claude unveraendert starten, nichts melden
         $added = @()
         $report = $false
+        $configDir = $null
     }
 }
 
@@ -426,8 +431,13 @@ if ($isCmd) {
     $psi.Arguments = $parts -join ' '
 }
 
+# Das Konto gilt nur fuer diesen Prozess und seine Kinder, nie fuer die Shell des Tabs (Ticket 53). Die Umgebung von
+# ProcessStartInfo beginnt als Kopie der eigenen; eine geerbte Variable ersetzt nur ein Ordner von THub.
+if ($configDir) { $psi.EnvironmentVariables['CLAUDE_CONFIG_DIR'] = $configDir }
+
 if ($env:THUB_STARTER_DEBUG) {
     [Console]::Error.WriteLine('THub-Starter: ' + $psi.FileName + ' ' + $psi.Arguments)
+    if ($configDir) { [Console]::Error.WriteLine('THub-Starter: CLAUDE_CONFIG_DIR=' + $configDir) }
 }
 
 $sid = 'null'

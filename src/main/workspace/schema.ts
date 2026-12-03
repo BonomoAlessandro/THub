@@ -2,6 +2,14 @@
 // Gelesen wird tolerant: Unbrauchbare Felder fallen auf Standardwerte zurück, statt den Start zu verhindern.
 
 import * as path from 'node:path';
+import {
+  accountNameProblem,
+  defaultAccountSettings,
+  extraAccountNumber,
+  hasAccount,
+  sameFolder,
+  type ClaudeAccountSettings,
+} from '../../shared/accounts';
 import { barEntries } from '../../shared/barEntries';
 import { DEFAULT_REMINDER_TIME, isTimeOfDay } from '../../shared/taskDates';
 import {
@@ -29,6 +37,12 @@ export interface PersistedClaudeLink {
   /** Per Hook bestätigt, im Gegensatz zu nur vom Starter erwartet. */
   confirmed: boolean;
   hadPrompt: boolean;
+  /**
+   * Das Claude-Konto der Session (Ticket 53), aufgelöst beim Start über `/claude/launch`. Fehlt es, lief die Session mit
+   * dem heutigen Konto (`standard`): Es steht nie darin, auch nicht in Zuordnungen von vor Ticket 53. Ein Konto, das es
+   * nicht mehr gibt, bleibt stehen; daran erkennt der Kern, dass sich die Session nicht mehr fortsetzen lässt.
+   */
+  accountId?: string;
 }
 
 export interface PersistedTab {
@@ -100,6 +114,8 @@ export interface TasksClaudeSession {
   hadPrompt: boolean;
   /** Claude hat die Session per Hook bestätigt. */
   confirmed: boolean;
+  /** Das Claude-Konto der Session (Ticket 53); fehlt es, das heutige (`standard`). */
+  accountId?: string;
 }
 
 /** Die Ansicht des Aufgaben-Tabs (Ticket 44), wie sie gespeichert wird: dazu seine gemerkte Claude-Session. */
@@ -205,6 +221,8 @@ export function normalizeSettings(raw: unknown): Settings {
     reminderTime: isTimeOfDay(s.reminderTime) ? s.reminderTime : DEFAULT_REMINDER_TIME,
     // Fehlt die Angabe (Zustand von vor Ticket 48), ist „Mit Windows starten“ aus, ohne neue Schema-Version.
     openAtLogin: typeof s.openAtLogin === 'boolean' ? s.openAtLogin : false,
+    // Fehlt die Angabe (Zustand von vor Ticket 53), gibt es nur das heutige Konto, ohne neue Schema-Version.
+    claudeAccounts: normalizeClaudeAccounts(s.claudeAccounts),
   };
   if (isNonEmptyString(s.defaultShellId)) settings.defaultShellId = s.defaultShellId;
   return settings;
@@ -213,13 +231,48 @@ export function normalizeSettings(raw: unknown): Settings {
 /**
  * Eine Änderung der Einstellungen aus der Oberfläche (Ticket 48): Eine ungültige Uhrzeit für „Erinnern ohne Uhrzeit um“
  * und ein „Mit Windows starten“, das weder an noch aus ist, fallen weg, statt die Einstellung auf den Standard zu setzen.
+ * Die Claude-Konten (Ticket 53) ändern sich nie so, nur über ihre eigenen Befehle.
  */
 export function usableSettingsPatch(patch: unknown): Partial<Settings> {
   if (!isRecord(patch)) return {};
   const usable: Record<string, unknown> = { ...patch };
   if ('reminderTime' in usable && !isTimeOfDay(usable.reminderTime)) delete usable.reminderTime;
   if ('openAtLogin' in usable && typeof usable.openAtLogin !== 'boolean') delete usable.openAtLogin;
+  delete usable.claudeAccounts;
   return usable as Partial<Settings>;
+}
+
+/**
+ * Die Claude-Konten in den Einstellungen (Ticket 53), tolerant gelesen wie die Gruppen. Ein Konto braucht eine Kennung
+ * `k<Nummer>` und einen Namen; Doppelte (Kennung) fallen weg, ein doppelter Name bekommt seine Kennung dazu. Eine Regel
+ * mit unbekanntem Konto oder einem Ordner, den es schon gibt, fällt weg. Ein unbekanntes Standard-Konto ist das heutige.
+ * Der Zähler ist mindestens die höchste Nummer im Bestand.
+ */
+export function normalizeClaudeAccounts(raw: unknown): ClaudeAccountSettings {
+  const r = isRecord(raw) ? raw : {};
+  const accounts = defaultAccountSettings();
+  if (isNonEmptyString(r.standardName)) accounts.standardName = r.standardName.trim();
+  let highest = 0;
+  for (const item of Array.isArray(r.extra) ? r.extra : []) {
+    if (!isRecord(item) || typeof item.id !== 'string' || !isNonEmptyString(item.name)) continue;
+    const number = extraAccountNumber(item.id);
+    if (number === null || accounts.extra.some((a) => a.id === item.id)) continue;
+    highest = Math.max(highest, number);
+    let name = item.name.trim();
+    if (accountNameProblem(accounts, null, name) !== null) name = `${name} (${item.id})`;
+    accounts.extra.push({ id: item.id, name, createdAt: isFiniteNumber(item.createdAt) ? item.createdAt : 0 });
+  }
+  if (typeof r.defaultId === 'string' && hasAccount(accounts, r.defaultId)) accounts.defaultId = r.defaultId;
+  for (const item of Array.isArray(r.rules) ? r.rules : []) {
+    if (!isRecord(item) || !isNonEmptyString(item.folder) || typeof item.accountId !== 'string') continue;
+    if (!hasAccount(accounts, item.accountId)) continue;
+    const folder = item.folder.trim();
+    if (accounts.rules.some((rule) => sameFolder(rule.folder, folder))) continue;
+    accounts.rules.push({ folder, accountId: item.accountId });
+  }
+  const counted = isFiniteNumber(r.lastNumber) ? Math.max(0, Math.floor(r.lastNumber)) : 0;
+  accounts.lastNumber = Math.max(counted, highest);
+  return accounts;
 }
 
 // ---------- Übernahme aus Version 1 ----------
@@ -378,7 +431,13 @@ export function clampClaudeWidth(width: number): number {
 
 function normalizeTasksClaude(raw: unknown): TasksClaudeSession | null {
   if (!isRecord(raw) || !isNonEmptyString(raw.sessionId)) return null;
-  return { sessionId: raw.sessionId, hadPrompt: raw.hadPrompt === true, confirmed: raw.confirmed === true };
+  const session: TasksClaudeSession = {
+    sessionId: raw.sessionId,
+    hadPrompt: raw.hadPrompt === true,
+    confirmed: raw.confirmed === true,
+  };
+  if (isNonEmptyString(raw.accountId)) session.accountId = raw.accountId;
+  return session;
 }
 
 /**
@@ -433,6 +492,8 @@ function normalizeClaudeLink(raw: unknown): PersistedClaudeLink | null {
     hadPrompt: raw.hadPrompt === true,
   };
   if (isNonEmptyString(raw.sessionId)) link.sessionId = raw.sessionId;
+  // Auch ein Konto, das es nicht mehr gibt: Der Kern setzt die Session dann nicht fort (Ticket 53).
+  if (isNonEmptyString(raw.accountId)) link.accountId = raw.accountId;
   return link;
 }
 

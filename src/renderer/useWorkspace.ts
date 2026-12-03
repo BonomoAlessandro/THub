@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type {
+  AccountLogin,
   BusyTab,
   GroupSnapshot,
   Settings,
@@ -36,6 +37,8 @@ export interface WorkspaceView {
   usage: UsageSnapshot;
   /** Listen, Aufgaben und die Ansicht des Aufgaben-Tabs (Ticket 44). */
   tasks: TasksSnapshot;
+  /** Der Anmeldestand der Claude-Konten (Ticket 53), nach Kennung. */
+  accountLogins: Record<string, AccountLogin>;
 }
 
 /** Eine offene Rückfrage des Kerns vor dem Schliessen: diese Tabs schliessen, in `busy` läuft noch etwas. */
@@ -128,6 +131,9 @@ export function useWorkspace(
         case 'tasks':
           setView((current) => current && { ...current, tasks: event.tasks });
           return;
+        case 'accountLogins':
+          setView((current) => current && { ...current, accountLogins: event.logins });
+          return;
         case 'settings':
           setView(
             (current) => current && { ...current, settings: event.settings, defaultShellId: event.defaultShellId },
@@ -176,6 +182,7 @@ export function useWorkspace(
         toasts: snapshot.toasts,
         usage: snapshot.usage,
         tasks: snapshot.tasks,
+        accountLogins: snapshot.accountLogins,
       });
     });
 

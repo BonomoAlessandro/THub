@@ -7,6 +7,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkExecutionPolicy, type ExecutionPolicyCheck } from '../../src/main/executionPolicy';
 import { createProcessProbe } from '../../src/main/processProbe';
+import { loginCommand } from '../../src/main/workspace/accountLogin';
 import { newSessionCommand, resumeCommand } from '../../src/main/workspace/resume';
 import type { WorkspaceEvent } from '../../src/shared/types';
 import { MemoryStorage } from '../support/fakes';
@@ -36,6 +37,10 @@ const TAB_NAME = 'Mein Tab äöü';
 const NEW_ID = '11111111-2222-4333-8444-555555555555';
 /** Kennung einer Session, die THub nach einem Neustart fortsetzt. */
 const RESUME_ID = '8c74988d-a942-4021-a698-4b97d7977f8b';
+/** Konfigurationsordner eines weiteren Claude-Kontos (Ticket 53), mit Leerzeichen und Umlauten. */
+const CONFIG_DIR = 'C:\\THub Daten äöü\\claude-konten\\k1';
+/** Ein CLAUDE_CONFIG_DIR, das der Nutzer selbst gesetzt hat. */
+const OWN_CONFIG_DIR = 'D:\\eigenes claude';
 
 type Flavor = 'ps' | 'cmd' | 'bash';
 
@@ -429,6 +434,58 @@ export function shellSuite(id: ShellId): void {
       });
     }
 
+    for (const variant of ['exe', 'cmd'] as Variant[]) {
+      const direct = variant === 'exe' ? 'claude.exe' : 'claude-impl.exe';
+
+      describe(`Claude-Konto: CLAUDE_CONFIG_DIR (claude.${variant}, Ticket 53)`, () => {
+        /** Ruft `run` auf, während THub in der Antwort von /claude/launch den Ordner eines weiteren Kontos nennt. */
+        const withConfigDir = async <T>(run: () => Promise<T>): Promise<T> => {
+          const saved = hub.launchResponse;
+          hub.launchResponse = { ...saved, configDir: CONFIG_DIR };
+          try {
+            return await run();
+          } finally {
+            hub.launchResponse = saved;
+          }
+        };
+
+        it('nennt THub einen Ordner, setzt der Starter ihn für claude; ohne Ordner und in der Shell selbst gibt es keinen', async () => {
+          const s = await start({ variant });
+          const withDir = await withConfigDir(() => call(s, 'claude'));
+          expect(withDir.records).toHaveLength(1);
+          expect(withDir.records[0].env.CLAUDE_CONFIG_DIR).toBe(CONFIG_DIR);
+          // Auch beim Fortsetzen; die Argumente bleiben dieselben.
+          const resumed = await withConfigDir(() => call(s, 'claude --resume x'));
+          expect(resumed.records[0].env.CLAUDE_CONFIG_DIR).toBe(CONFIG_DIR);
+          expect(resumed.records[0].argv).toEqual([`--mcp-config=${ws.mcpConfig}`, '--settings', ws.hookFile, '--resume', 'x']);
+
+          const without = await call(s, 'claude');
+          expect(without.records[0].env).not.toHaveProperty('CLAUDE_CONFIG_DIR');
+          // Die Shell des Tabs hat die Variable nie bekommen.
+          const shell = await call(s, `${direct} --version`);
+          expect(shell.records[0].env).not.toHaveProperty('CLAUDE_CONFIG_DIR');
+        });
+
+        it('eine geerbte Variable bleibt ohne Ordner unverändert; ein Ordner gilt nur für claude, die Shell behält ihre', async () => {
+          const s = await start({ variant, inherited: { CLAUDE_CONFIG_DIR: OWN_CONFIG_DIR } });
+          const without = await call(s, 'claude');
+          expect(without.records[0].env.CLAUDE_CONFIG_DIR).toBe(OWN_CONFIG_DIR);
+          const withDir = await withConfigDir(() => call(s, 'claude'));
+          expect(withDir.records[0].env.CLAUDE_CONFIG_DIR).toBe(CONFIG_DIR);
+          const shell = await call(s, `${direct} --version`);
+          expect(shell.records[0].env.CLAUDE_CONFIG_DIR).toBe(OWN_CONFIG_DIR);
+        });
+
+        it('Unterbefehle wie auth reicht der Starter ohne THub durch, also ohne Ordner', async () => {
+          const s = await start({ variant });
+          const r = await withConfigDir(() => call(s, 'claude auth status'));
+          expect(r.requests).toEqual([]);
+          expect(r.records[0].argv).toEqual(['auth', 'status']);
+          expect(r.records[0].env).not.toHaveProperty('CLAUDE_CONFIG_DIR');
+        });
+      });
+    }
+
     // Nur Bericht (TH_REPORT=1): Was kommt an, wenn man claude.cmd direkt aufruft? Der Ersatz liefert
     // bei claude.cmd die Argumente, die ein direkt aufgerufenes .exe bekaeme (siehe docs/spikes/starter.md).
     describe.runIf(process.env.TH_REPORT)('Bericht: direkter Aufruf von claude.cmd', () => {
@@ -736,6 +793,48 @@ export function shellSuite(id: ShellId): void {
         expect(hub.paths()).toEqual(['/claude/launch', '/claude/started', '/claude/exit']);
         expect(hub.requests[0].body).toMatchObject({ tabId: TAB_ID, case: 'new', sessionId: null });
         expect(hub.requests[2].body).toEqual({ tabId: TAB_ID, sessionId: NEW_ID, exitCode: 0 });
+      });
+
+      for (const variant of ['exe', 'cmd'] as Variant[]) {
+        it(`Anmelde-Tab (Ticket 53, claude.${variant}): claude auth login mit CLAUDE_CONFIG_DIR des Kontos, dann die Meldung an THub; die Shell bleibt ohne`, async () => {
+          clearStubRecords(ws);
+          hub.clear();
+          configureStub(ws, { exit: 0 });
+          const s = await start({ variant, startCommand: loginCommand(def.integration, 'Privat äöü', CONFIG_DIR) });
+          await hub.waitFor('/claude/login-exit');
+          await s.mark();
+
+          const records = readStubRecords(ws);
+          expect(records.map((r) => r.argv)).toEqual([['auth', 'login']]);
+          expect(records[0].env.CLAUDE_CONFIG_DIR).toBe(CONFIG_DIR);
+          expect(records[0].env.THUB_START_CMD).toBeUndefined();
+          // Kein /claude/launch: Unterbefehle laufen ohne Starter.
+          expect(hub.paths()).toEqual(['/claude/login-exit']);
+          expect(hub.requests[0]).toMatchObject({ token: hub.token, body: { tabId: TAB_ID, exitCode: 0 } });
+          expect(visibleText(s.output)).toContain('THub: Anmeldung für das Claude-Konto „Privat äöü“');
+
+          clearStubRecords(ws);
+          const direct = variant === 'exe' ? 'claude.exe' : 'claude-impl.exe';
+          await s.run(`${direct} --version`);
+          expect(readStubRecords(ws)[0].env).not.toHaveProperty('CLAUDE_CONFIG_DIR');
+        });
+      }
+
+      it('Anmelde-Tab für das heutige Konto: ohne CLAUDE_CONFIG_DIR, eine geerbte Variable bleibt; Abbruch mit 130 wird gemeldet', async () => {
+        clearStubRecords(ws);
+        hub.clear();
+        configureStub(ws, { exit: 130 });
+        try {
+          const s = await start({ startCommand: loginCommand(def.integration, 'Standard', undefined), inherited: { CLAUDE_CONFIG_DIR: OWN_CONFIG_DIR } });
+          await hub.waitFor('/claude/login-exit');
+          await s.mark();
+          const records = readStubRecords(ws);
+          expect(records.map((r) => r.argv)).toEqual([['auth', 'login']]);
+          expect(records[0].env.CLAUDE_CONFIG_DIR).toBe(OWN_CONFIG_DIR);
+          expect(hub.requests[0].body).toEqual({ tabId: TAB_ID, exitCode: 130 });
+        } finally {
+          configureStub(ws);
+        }
       });
 
       it('Aufgaben-Tab ohne THUB_STARTER (Gruppenrichtlinie): der Startbefehl ruft claude direkt ohne Argumente auf', async () => {

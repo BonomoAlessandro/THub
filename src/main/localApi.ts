@@ -4,9 +4,11 @@
 // Lädt nie Electron, damit die Kern-Tests ihn echt betreiben können.
 //
 // Endpunkte (alle POST, Token in der Kopfzeile `X-THub-Token`, sonst 403):
-// - /claude/launch   {tabId, case, sessionId?, cwd?} → 200 {tabName, sessionId?, hookFile}; 404 bei unbekanntem Tab
+// - /claude/launch   {tabId, case, sessionId?, cwd?} → 200 {tabName, sessionId?, hookFile, mcpConfig?, configDir?};
+//   404 bei unbekanntem Tab. `configDir` nur bei einem weiteren Claude-Konto (Ticket 53)
 // - /claude/started  {tabId, pid}                    → 200 leer
 // - /claude/exit     {tabId, sessionId?, exitCode}   → 200 leer
+// - /claude/login-exit {tabId, exitCode}            → 200 leer; `claude auth login` im Anmelde-Tab ist zu Ende (Ticket 53)
 // - /hooks/<Ereignis> Hook-Nutzdaten, Tab in `X-THub-Tab` → immer sofort 200, nie Entscheidungsfelder; leer, ausser
 //   SessionStart bei eingeschalteter Einstellung „Offene Punkte“: dann die Anweisung als zusätzlicher Kontext für
 //   Claude (Ticket 22). curl gibt sie unverändert an Claude weiter.
@@ -33,7 +35,7 @@ const TAB_HEADER = 'x-thub-tab';
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 /** Eine Anfrage, die so lange nicht vollständig ankommt, wird abgebrochen; Claude wartet ohnehin nur 2 s. */
 const REQUEST_TIMEOUT_MS = 10_000;
-const STARTER_PATHS = new Set(['/claude/launch', '/claude/started', '/claude/exit']);
+const STARTER_PATHS = new Set(['/claude/launch', '/claude/started', '/claude/exit', '/claude/login-exit']);
 /** Name, Titel und Version des MCP-Servers der Aufgaben, wie `initialize` sie nennt. */
 const MCP_SERVER = { name: 'thub', title: 'THub-Aufgaben', version: '1.0.0' };
 
@@ -214,6 +216,10 @@ export class LocalApiServer {
       case '/claude/exit':
         if (!Number.isInteger(body.exitCode)) return { status: 400 };
         receiver.claudeExit(tabId, optionalString(body.sessionId), body.exitCode as number);
+        return { status: 200 };
+      case '/claude/login-exit':
+        if (!Number.isInteger(body.exitCode)) return { status: 400 };
+        receiver.claudeLoginExit(tabId, body.exitCode as number);
         return { status: 200 };
       default:
         return { status: 404 };

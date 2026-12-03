@@ -5,6 +5,7 @@ import { TabIcon } from '../tabs/TabIcon';
 import { tabLabel } from '../tabs/tabLabel';
 import { focusTerminal } from '../terminal/terminalViews';
 import { CLAUDE_ERROR_TITLE, claudeErrorText } from './claudeErrorText';
+import { accountNoticeText } from '../settings/accountsText';
 import { keepAwakeErrorText } from './keepAwakeErrorText';
 import { ReminderBatchToastCard, ReminderToastCard } from './ReminderCards';
 import { taskDeletedText } from './taskDeletedText';
@@ -55,7 +56,7 @@ export function Toasts({ toasts, tabs, groups, activeTabId, reminderTime }: Toas
         .slice()
         .reverse()
         .map(({ toast, leaving }) => {
-          if (toast.kind === 'keepAwakeError' || toast.kind === 'tasksLoadError') {
+          if (toast.kind === 'keepAwakeError' || toast.kind === 'tasksLoadError' || toast.kind === 'accountNotice') {
             return <ErrorToastCard key={toast.id} toast={toast} leaving={leaving} onLeft={forget} />;
           }
           if (toast.kind === 'taskDeleted') {
@@ -141,17 +142,32 @@ function mergeToasts(shown: ShownToast[], next: ToastSnapshot[]): ShownToast[] {
   return result;
 }
 
-type ErrorToast = Extract<ToastSnapshot, { kind: 'keepAwakeError' | 'tasksLoadError' }>;
+type ErrorToast = Extract<ToastSnapshot, { kind: 'keepAwakeError' | 'tasksLoadError' | 'accountNotice' }>;
 type ClaudeErrorToast = Extract<ToastSnapshot, { kind: 'claudeError' }>;
 type TaskDeletedToast = Extract<ToastSnapshot, { kind: 'taskDeleted' }>;
 type ReminderToasts = Extract<ToastSnapshot, { kind: 'reminder' | 'reminderBatch' }>;
 type TabToast = Exclude<ToastSnapshot, ErrorToast | ClaudeErrorToast | TaskDeletedToast | ReminderToasts>;
 
 /**
- * Fehler beim Wachhalten (Ticket 31) oder unlesbare Aufgaben-Datei (Ticket 42), als Fehler markiert: Fehlersymbol und
- * Rand in der Fehlerfarbe, für Screenreader `role="alert"`. Er gehört zu keinem Tab; ein Klick oder das × schliesst ihn.
+ * Titel und Zeilen eines Hinweises ohne Tab: Fehler beim Wachhalten, unlesbare Aufgaben-Datei oder ein Hinweis zu den
+ * Claude-Konten (Ticket 53); nur die Warnung beim Abmelden ist kein Fehler.
  */
-function ErrorToastCard({
+function errorToastText(toast: ErrorToast): { title: string; lines: string[]; error: boolean } {
+  if (toast.kind === 'accountNotice') {
+    const { title, message, error } = accountNoticeText(toast.notice);
+    return { title, lines: [message], error };
+  }
+  const { title, reason, consequence } =
+    toast.kind === 'keepAwakeError' ? keepAwakeErrorText(toast.failure) : tasksLoadErrorText(toast.backup);
+  return { title, lines: [reason, consequence], error: true };
+}
+
+/**
+ * Fehler beim Wachhalten (Ticket 31), unlesbare Aufgaben-Datei (Ticket 42) oder ein Hinweis zu den Claude-Konten (Ticket
+ * 53), als Fehler markiert: Fehlersymbol und Rand in der Fehlerfarbe, für Screenreader `role="alert"`. Die Warnung beim
+ * Abmelden eines Kontos steht ohne diese Markierung da. Er gehört zu keinem Tab; ein Klick oder das × schliesst ihn.
+ */
+export function ErrorToastCard({
   toast,
   leaving,
   onLeft,
@@ -160,13 +176,13 @@ function ErrorToastCard({
   leaving: boolean;
   onLeft(toastId: string): void;
 }) {
-  const { title, reason, consequence } =
-    toast.kind === 'keepAwakeError' ? keepAwakeErrorText(toast.failure) : tasksLoadErrorText(toast.backup);
+  const { title, lines, error } = errorToastText(toast);
   const dismiss = () => api.send({ type: 'dismissToast', toastId: toast.id });
+  const className = ['toast', error && 'error', leaving && 'out'].filter(Boolean).join(' ');
   return (
     <div
-      className={leaving ? 'toast error out' : 'toast error'}
-      role="alert"
+      className={className}
+      role={error ? 'alert' : 'status'}
       title="Hinweis schliessen"
       data-toast-kind={toast.kind}
       // Nie den Fokus nehmen, wie bei den übrigen Hinweisen.
@@ -176,13 +192,16 @@ function ErrorToastCard({
         if (leaving && e.target === e.currentTarget) onLeft(toast.id);
       }}
     >
-      <span className="t-err" aria-hidden="true">
+      <span className={error ? 't-err' : 't-info'} aria-hidden="true">
         <AlertIcon />
       </span>
       <div className="t-body">
         <div className="t-title">{title}</div>
-        <div className="t-msg">{reason}</div>
-        <div className="t-msg">{consequence}</div>
+        {lines.map((line, i) => (
+          <div key={i} className="t-msg">
+            {line}
+          </div>
+        ))}
       </div>
       <button
         type="button"

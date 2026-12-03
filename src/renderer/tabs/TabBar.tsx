@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import type { ClaudeAccountSettings } from '../../shared/accounts';
 import { barEntries } from '../../shared/barEntries';
 import type { GroupSnapshot, KeepAwakeMode, RecentDir, ShellOption, TabSnapshot } from '../../shared/types';
 import { setKeepAwake } from '../commands';
@@ -13,8 +14,8 @@ import { GroupTab, type GroupRenaming } from './GroupTab';
 import { keepAwakeMenuEntries, KeepAwakeModeIcon, keepAwakeTooltip } from './keepAwakeMenu';
 import { newTabMenuEntries } from './newTabMenu';
 import { Tab } from './Tab';
-import { tabStatusText } from './TabIcon';
 import { tabMenuEntries } from './tabMenu';
+import { TabTipContent } from './TabTip';
 import { Tooltip } from './Tooltip';
 import { useTabDrag } from './useTabDrag';
 
@@ -54,6 +55,8 @@ interface TabBarProps {
   tasksDue: TasksDue;
   /** Der Knopf „Aufgaben“ öffnet den Aufgaben-Tab oder springt zu ihm. */
   onOpenTasks(): void;
+  /** Die Claude-Konten (Ticket 53): Ab zwei Konten nennt der Tooltip eines Claude-Tabs sein Konto. */
+  accounts: ClaudeAccountSettings;
 }
 
 /** Das offene Pfeil-Menü: die beim Öffnen abgefragten Ordner, und ob es per Tastatur geöffnet wurde. */
@@ -112,6 +115,7 @@ export function TabBar({
   tasksActive,
   tasksDue,
   onOpenTasks,
+  accounts,
 }: TabBarProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   const chevronRef = useRef<HTMLButtonElement>(null);
@@ -514,22 +518,14 @@ export function TabBar({
       {tip?.kind === 'tasks' && <Tooltip anchor={tip.anchor}>{tasksButtonTooltip(tasksDue)}</Tooltip>}
       {tip && tipTab && (
         <Tooltip anchor={tip.anchor}>
-          <b>{tipTab.name}</b>
-          <dl>
-            <dt>Ordner</dt>
-            <dd className="mono">{tipTab.cwd}</dd>
-            <dt>Shell</dt>
-            <dd>{tipTab.shellName}</dd>
-            <dt>Status</dt>
-            <dd>{tabStatusText(tipTab)}</dd>
-          </dl>
+          <TabTipContent tab={tipTab} accounts={accounts} />
         </Tooltip>
       )}
       {tip && tipGroup && tipSelected && (
         <Tooltip anchor={tip.anchor}>
           <b>{tipGroup.name}</b>
           <dl>
-            {groupTipRows(tipGroup, tipSelected, tabs).map((row, i) => (
+            {groupTipRows(tipGroup, tipSelected, tabs, accounts).map((row, i) => (
               <Fragment key={i}>
                 <dt>{row.label}</dt>
                 <dd className={row.mono ? 'mono' : undefined}>{row.value}</dd>

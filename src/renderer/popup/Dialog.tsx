@@ -5,6 +5,18 @@ import { usePopupOpen } from './popups';
 /** Was sich in einem Dialog mit Tab erreichen lässt. */
 const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
+/**
+ * Die offenen Dialoge, der zuletzt geöffnete hinten (Ticket 53: eine Rückfrage über den Einstellungen). Escape und Tab
+ * gehören nur dem obersten; sonst schlösse Escape beide.
+ */
+const openDialogs: object[] = [];
+
+/**
+ * Ein Feld, das Escape selbst behandelt (etwa „verwerfen“ beim Umbenennen eines Kontos, Ticket 53), trägt dieses
+ * Merkmal; Escape darin schliesst den Dialog nicht.
+ */
+export const OWN_ESCAPE = 'data-own-escape';
+
 interface DialogProps {
   title: string;
   /** Breitere Form, z.B. für die Einstellungen. */
@@ -34,9 +46,14 @@ export function Dialog({ title, wide = false, children, actions, onClose }: Dial
     target?.focus();
   }, []);
 
-  // In der Capture-Phase, vor den Tastenkürzeln der App und vor xterm.js.
+  // In der Capture-Phase, vor den Tastenkürzeln der App und vor xterm.js. Nur der oberste Dialog reagiert.
   useEffect(() => {
+    const token = {};
+    openDialogs.push(token);
     const onKeyDown = (e: KeyboardEvent) => {
+      if (openDialogs.at(-1) !== token) return;
+      const active = document.activeElement;
+      if (e.key === 'Escape' && active instanceof Element && active.closest(`[${OWN_ESCAPE}]`)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -46,7 +63,10 @@ export function Dialog({ title, wide = false, children, actions, onClose }: Dial
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      openDialogs.splice(openDialogs.indexOf(token), 1);
+    };
   }, []);
 
   return createPortal(

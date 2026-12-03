@@ -1,8 +1,10 @@
 // Texte am Gruppen-Tab (Tickets 36 und 40): Tooltip und Beschriftung des Pfeils. Reine Funktionen, damit sie sich ohne
 // Fenster prüfen lassen; den Status und den Punkt rechnet der Kern aus (`GroupSnapshot.status`, `GroupSnapshot.dot`).
 
+import type { ClaudeAccountSettings } from '../../shared/accounts';
 import type { GroupSnapshot, TabSnapshot } from '../../shared/types';
 import { STATUS_TEXT, tabStatusText } from './TabIcon';
+import { accountTipRow } from './TabTip';
 
 /** Eine Zeile im Tooltip: Bezeichnung links (leer, wenn die Zeile die vorige fortsetzt), Wert rechts. */
 export interface TipRow {
@@ -43,14 +45,22 @@ const DOT_TEXT: Record<DotTab['status'], string> = {
 /**
  * Tooltip am Gruppen-Tab: Zahl der Tabs, Name, Ordner und Shell des gewählten Tabs, als letzte Zeile sein Status
  * (Ticket 40). Trägt der Pfeil einen Punkt, nennen die Zeilen darunter die anderen Tabs, die warten, einen API-Fehler
- * haben oder fertig sind, etwa „web wartet auf dich“.
+ * haben oder fertig sind, etwa „web wartet auf dich“. Ist der gewählte Tab ein Claude-Tab, nennt eine Zeile ab zwei
+ * Konten sein Konto (Ticket 53).
  */
-export function groupTipRows(group: GroupSnapshot, selected: TabSnapshot, tabs: readonly TabSnapshot[]): TipRow[] {
+export function groupTipRows(
+  group: GroupSnapshot,
+  selected: TabSnapshot,
+  tabs: readonly TabSnapshot[],
+  accounts?: ClaudeAccountSettings,
+): TipRow[] {
+  const account = accountTipRow(selected, accounts);
   const rows: TipRow[] = [
     { label: 'Tabs', value: String(group.tabIds.length) },
     { label: 'Gewählt', value: selected.name },
     { label: 'Ordner', value: selected.cwd, mono: true },
     { label: 'Shell', value: selected.shellName },
+    ...(account ? [account] : []),
     // Hat der gewählte Tab einen API-Fehler, mit dessen Art wie im Tooltip des Tabs (Ticket 49).
     { label: 'Status', value: group.status === selected.status ? tabStatusText(selected) : STATUS_TEXT[group.status] },
   ];

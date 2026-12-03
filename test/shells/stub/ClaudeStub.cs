@@ -32,7 +32,8 @@ static class ClaudeStub
     static extern IntPtr LocalFree(IntPtr hMem);
 
     static readonly string[] EnvNames = {
-        "THUB_TAB_ID", "THUB_API", "THUB_TOKEN", "THUB_STARTER", "THUB_START_CMD", "NO_PROXY", "STUB_MARK"
+        "THUB_TAB_ID", "THUB_API", "THUB_TOKEN", "THUB_STARTER", "THUB_START_CMD", "NO_PROXY", "STUB_MARK",
+        "CLAUDE_CONFIG_DIR"
     };
 
     static int Main()

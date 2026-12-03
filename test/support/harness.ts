@@ -17,6 +17,7 @@ import { ApiClient } from './apiClient';
 import { McpClient } from './mcpClient';
 import {
   FakeAutostart,
+  FakeClaudeAccounts,
   FakeClock,
   FakeKeepAwake,
   FakeNotifications,
@@ -146,6 +147,11 @@ export class TestWorkspace {
   /** Der Eintrag „Mit Windows starten“ (Ticket 48): wie die Registry über Neustarts derselbe. */
   readonly autostart: FakeAutostart;
   /**
+   * Der Port „Claude-Konten“ (Ticket 53): Aufrufe aufgezeichnet, Anmeldestand einstellbar; wie die Ordner auf der Platte
+   * über Neustarts derselbe.
+   */
+  readonly accounts: FakeClaudeAccounts;
+  /**
    * Der Aufgaben-Ordner, wie ihn der Hauptprozess beim Start anlegt und dem Kern mitgibt (Ticket 42): unter dem
    * Datenordner im Benutzerordner. Das nachgemachte System führt ihn als vorhandenen Ordner.
    */
@@ -162,6 +168,7 @@ export class TestWorkspace {
     this.clock = new FakeClock(options.now);
     this.system = new FakeSystem(options);
     this.autostart = new FakeAutostart(options.autostart ?? null);
+    this.accounts = new FakeClaudeAccounts(`${this.system.homeDir()}\\AppData\\Roaming\\THub`);
     this.tasksFolder = `${this.system.homeDir()}\\AppData\\Roaming\\THub\\aufgaben`;
     this.system.addDirectory(this.tasksFolder);
     this.shells = options.shells ?? TEST_SHELLS;
@@ -333,6 +340,7 @@ export class TestWorkspace {
         notifications,
         window,
         autostart: this.autostart,
+        accounts: this.accounts,
       },
       { shells: this.shells, localApi: api?.info, tasksFolder: this.tasksFolder, managedMcpConfig: MANAGED_MCP_CONFIG },
     );
