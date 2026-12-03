@@ -200,6 +200,7 @@ Gemessen in der Vorprüfung (Ticket 52, [Spike](../spikes/claude-hooks.md#claude
 - Das eigene Skript des Installers bekommt beim Deinstallieren ein Häkchen „Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben und die weiteren Claude-Konten)“, anfangs aus. Lässt electron-builder kein Häkchen auf einer Seite des Deinstallers zu, ist es eine Rückfrage mit vorgewähltem „Nein“.
 - Gewählt, löscht der Deinstaller den Datenordner der installierten THub ganz.
 - Nie bei einem Update (`${isUpdated}`), nie bei einer stillen Deinstallation, nie den Ordner `.claude` oder einen anderen Ordner ausserhalb des Datenordners.
+- **Umsetzung (Ticket 55):** Es ist ein Häkchen, auf einer eigenen ersten Seite des Deinstallers, die die Willkommensseite ersetzt (Makro `customUnWelcomePage` von electron-builder). Gelöscht wird nur der Datenordner des an der Sitzung angemeldeten Kontos (im erhöhten Deinstaller über `UAC_AsUser_Call` bestimmt, sonst nur, wenn der Deinstaller unter diesem Konto läuft), mit `rmdir /s` von cmd, weil `RMDir /r` von NSIS Junctions folgt, und zwar nachdem electron-builder THub beendet hat, aber vor dem Entfernen der Programmdateien. Gründe in den Hinweisen aus der Umsetzung des Tickets.
 
 ### IPC
 

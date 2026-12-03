@@ -377,7 +377,7 @@ Erinnerungen kommen nur, solange THub läuft. Damit sie auch nach einem Neustart
 - **Ausgeschaltet** entfernt THub den Eintrag wieder.
 - **Im Task-Manager deaktiviert:** Deaktivierst du THub dort, bleibt das so; THub schaltet den Eintrag nie von sich aus wieder ein, auch nicht nach einem Neustart. Der Schalter in THub bleibt dabei an. Erst Aus- und wieder Einschalten in THub aktiviert den Eintrag wieder.
 - **Die Einstellung gilt:** Beim Start prüft THub den Eintrag und schreibt ihn nur, wenn er nicht zur Einstellung passt, etwa wenn er fehlt, obwohl der Schalter an ist, oder noch da ist, obwohl er aus ist.
-- **Update und Deinstallation:** Ein neuer Installer über die installierte THub lässt den Eintrag stehen. Die Deinstallation entfernt ihn.
+- **Update und Deinstallation:** Ein neuer Installer über die installierte THub lässt den Eintrag stehen. Die Deinstallation entfernt ihn (siehe [Update und Deinstallation](#update-und-deinstallation)).
 - **Neu installiert an einem anderen Ort:** Beim ersten Start trägt THub den neuen Ort ein. Hattest du den Eintrag im Task-Manager deaktiviert, ist er danach wieder aktiviert, weil THub den alten Eintrag nicht lesen kann.
 - **Entwicklungsstart** (`npm start`): Der Schalter setzt keinen Eintrag; das tut nur die installierte THub.
 
@@ -437,6 +437,7 @@ Legt Claude eine neue Aufgabe an, erscheint oben rechts im Fenster, unter der Ti
 - **Mehrere Termine und ältere THub:** Seit es mehrere Termine gibt, schreibt THub die Datei in einer neuen Form (Version 2). Eine Datei einer älteren THub übernimmt es beim Start mit allen Aufgaben und ihrem Termin. Wechselst du danach auf eine ältere THub (0.6.0) zurück, sieht sie die Termine nicht und speichert die Aufgaben ohne Termine; Frist, Titel, Notiz und Liste bleiben.
 - Ist die Datei beim Start unlesbar, legt THub sie als `aufgaben.json.corrupt-<Zeit>` beiseite, beginnt mit leeren Aufgaben und zeigt unten rechts einen rot markierten Hinweis „Aufgaben nicht lesbar“ mit dem Pfad. So lassen sich die Aufgaben notfalls retten. Der Hinweis gehört zu keinem Tab, erscheint auch, wenn „Hinweise im Fenster“ aus ist, und bleibt stehen, bis du ihn anklickst oder mit `×` schliesst.
 - Der Ordner `aufgaben` im Datenordner ist der Ordner der Liste „Allgemein“ und der Arbeitsordner von Claude im Aufgaben-Tab.
+- Ein Update und eine Deinstallation lassen die Aufgaben stehen, ausser du wählst beim Deinstallieren „Auch alle Daten von THub löschen“ (siehe [Update und Deinstallation](#update-und-deinstallation)).
 
 ## Claude Code in THub
 
@@ -523,6 +524,19 @@ THub funktioniert als normales Terminal-Fenster, ohne Fehlermeldung beim Start. 
 
 - Ist `"disableAllHooks": true` gesetzt oder gibst du ein eigenes `--settings` an, laufen keine THub-Hooks: Der Status fehlt, das Fortsetzen funktioniert über das Sicherheitsnetz trotzdem. Mit eigenem `--settings` fragt Claude ausserdem vor jedem Aufgaben-Werkzeug um Erlaubnis. Ob von Administratoren verwaltete Einstellungen mit `allowManagedHooksOnly` auch Hooks aus `--settings` sperren, ist nicht dokumentiert; das Sicherheitsnetz deckt das Fortsetzen ab.
 - `NO_PROXY` wird in jedem Terminal um `127.0.0.1,localhost` ergänzt, damit Claudes HTTP-Hooks nicht über einen Firmen-Proxy laufen; Starter und `curl.exe` fragen THub ohnehin ohne Proxy.
+
+## Update und Deinstallation
+
+THub legt alles, was es sich merkt, in seinem Datenordner `%APPDATA%\THub` ab: Tabs und ihren Verlauf, Einstellungen, Aufgaben samt Ordner `aufgaben`, die Dateien für Hooks und Aufgaben-Werkzeuge von Claude und die Ordner der weiteren Claude-Konten.
+
+- **Update:** Einen neuen Installer startest du einfach über die installierte THub. Er ersetzt nur das Programm. Ein Update löscht nie Daten: Tabs, Verlauf, Aufgaben, Einstellungen, Konten und „Mit Windows starten“ bleiben, obwohl der Installer dabei den Deinstaller der alten Version aufruft.
+- **Deinstallieren** über „Installierte Apps“ in den Einstellungen von Windows (Windows 10: „Apps & Features“). Läuft THub noch, fragt der Deinstaller, ob er es beenden darf. Seine erste Seite „THub deinstallieren“ hat das Häkchen **„Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben und die weiteren Claude-Konten)“**. Es ist anfangs aus.
+  - **Ohne Häkchen** bleibt der Datenordner stehen. Installierst du THub später wieder, sind Tabs, Verlauf, Aufgaben und Konten wieder da.
+  - **Mit Häkchen** löscht der Deinstaller den ganzen Datenordner, sobald THub beendet ist, auch die Ordner der weiteren Claude-Konten mit ihrer Anmeldung und ihren Gesprächen. Lässt sich ein Teil nicht löschen, etwa weil ein anderes Programm eine Datei darin offen hält, bleibt er liegen; die Deinstallation läuft trotzdem durch, und eine Meldung nennt den Ordner, in dem der Rest liegt.
+  - **Anderes Konto:** Der Deinstaller löscht nur den Datenordner des Kontos, mit dem du bei Windows angemeldet bist, nie den eines anderen Kontos, etwa des Administrators, mit dem du dich bei einer Installation für alle Benutzer ausweist. Läuft der Deinstaller ganz unter einem anderen Konto (etwa über „Als Administrator ausführen“ mit einem anderen Konto), lässt sich dein Ordner nicht bestimmen; dann löscht er nichts und sagt es. Lösche `%APPDATA%\THub` in diesem Fall selbst.
+  - **Immer unberührt** bleiben dein Ordner `.claude` und `.claude.json` (das Konto, mit dem Claude Code ausserhalb von THub läuft), deine Projekte und Arbeitsordner, der Datenordner der Entwicklung (`%APPDATA%\THub-dev`) und ein alter Ordner `%APPDATA%\TermHub` aus der Zeit vor der Umbenennung.
+  - **Ohne Fenster** (`/S`) löscht der Deinstaller nie Daten.
+  - Den Eintrag **„Mit Windows starten“** entfernt jede Deinstallation, mit oder ohne Häkchen (siehe [Mit Windows starten](#mit-windows-starten)).
 
 ## Bekannte Grenzen und bewusst weggelassen
 
