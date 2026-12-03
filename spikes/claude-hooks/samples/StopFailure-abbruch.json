@@ -1,0 +1,16 @@
+{
+  "szenario": "api-fehler-abbruch",
+  "pfad": "/hooks/StopFailure",
+  "nutzdaten": {
+    "session_id": "ec68467a-d4f6-4c83-98fe-c033e4f13e32",
+    "transcript_path": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\config\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-api-fehler-ws\\ec68467a-d4f6-4c83-98fe-c033e4f13e32.jsonl",
+    "cwd": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\ws",
+    "prompt_id": "edf867a9-46cc-4fee-8ac6-dee9660c7f21",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "StopFailure",
+    "error": "server_error",
+    "last_assistant_message": "API Error: Connection lost mid-response. The response above may be incomplete."
+  }
+}

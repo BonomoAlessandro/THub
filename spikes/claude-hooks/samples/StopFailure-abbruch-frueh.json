@@ -1,0 +1,16 @@
+{
+  "szenario": "api-fehler-abbruch-frueh-retries2",
+  "pfad": "/hooks/StopFailure",
+  "nutzdaten": {
+    "session_id": "5411839f-1d58-478c-ba54-4c6d5767429b",
+    "transcript_path": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\config\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-api-fehler-ws\\5411839f-1d58-478c-ba54-4c6d5767429b.jsonl",
+    "cwd": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\ws",
+    "prompt_id": "cf23856b-aa40-477f-bd3a-e2f1a3bf66b5",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "StopFailure",
+    "error": "server_error",
+    "last_assistant_message": "API Error: Connection dropped (ECONNRESET). Check the gateway set in ANTHROPIC_BASE_URL, then try again."
+  }
+}

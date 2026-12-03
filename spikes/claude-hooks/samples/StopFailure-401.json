@@ -1,0 +1,16 @@
+{
+  "szenario": "api-fehler-401-retries2",
+  "pfad": "/hooks/StopFailure",
+  "nutzdaten": {
+    "session_id": "1a44de01-75d3-4684-b567-a2132dbbb170",
+    "transcript_path": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\config\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-api-fehler-ws\\1a44de01-75d3-4684-b567-a2132dbbb170.jsonl",
+    "cwd": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\ws",
+    "prompt_id": "30329e86-ac0a-448b-b44a-6c3969b4c92f",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "StopFailure",
+    "error": "authentication_failed",
+    "last_assistant_message": "Invalid API key · Fix external API key"
+  }
+}

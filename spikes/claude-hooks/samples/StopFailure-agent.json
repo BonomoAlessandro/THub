@@ -1,0 +1,16 @@
+{
+  "szenario": "api-fehler-agent-retries2",
+  "pfad": "/hooks/StopFailure",
+  "nutzdaten": {
+    "session_id": "7d62ce7b-6007-4079-9662-dfbaaa8ce7a2",
+    "transcript_path": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\config\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-api-fehler-ws\\7d62ce7b-6007-4079-9662-dfbaaa8ce7a2.jsonl",
+    "cwd": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\ws",
+    "prompt_id": "de411cbc-e793-4669-af8f-26798c88eddc",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "StopFailure",
+    "error": "server_error",
+    "last_assistant_message": "API Error: Connection lost mid-response. The response above may be incomplete."
+  }
+}
