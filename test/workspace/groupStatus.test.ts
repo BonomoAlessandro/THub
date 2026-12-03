@@ -7,7 +7,7 @@ import type { TabStatus } from '../../src/shared/types';
 // in der Liste.
 
 /** Alle Status, die ein Tab zeigen kann. */
-const ALL: readonly TabStatus[] = ['paused', 'waiting', 'working', 'finished', 'processes', 'idle'];
+const ALL: readonly TabStatus[] = ['paused', 'waiting', 'working', 'error', 'finished', 'processes', 'idle'];
 
 describe('Status und Punkt einer Gruppe (Ticket 40)', () => {
   it('der Status ist genau der des gewählten Tabs, was auch immer die anderen zeigen', () => {
@@ -30,6 +30,15 @@ describe('Status und Punkt einer Gruppe (Ticket 40)', () => {
     // Orange geht vor, in welcher Reihenfolge die Tabs auch stehen.
     expect(groupDisplay('idle', ['waiting', 'finished'])).toEqual({ status: 'idle', dot: 'waiting' });
     expect(groupDisplay('idle', ['finished', 'waiting'])).toEqual({ status: 'idle', dot: 'waiting' });
+  });
+
+  it('API-Fehler (Ticket 49): am gewählten Tab der Status, an einem anderen ein roter Punkt; orange vor rot vor grün', () => {
+    expect(groupDisplay('error', ['idle'])).toEqual({ status: 'error', dot: 'none' });
+    expect(groupDisplay('idle', ['error'])).toEqual({ status: 'idle', dot: 'error' });
+    expect(groupDisplay('idle', ['finished', 'error'])).toEqual({ status: 'idle', dot: 'error' });
+    expect(groupDisplay('idle', ['error', 'finished'])).toEqual({ status: 'idle', dot: 'error' });
+    expect(groupDisplay('idle', ['error', 'waiting'])).toEqual({ status: 'idle', dot: 'waiting' });
+    expect(groupDisplay('finished', ['error'])).toEqual({ status: 'finished', dot: 'error' });
   });
 
   it('der gewählte Tab wartet, ein anderer ist fertig: Status wartet, Punkt grün', () => {

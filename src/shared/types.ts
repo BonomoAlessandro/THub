@@ -37,6 +37,26 @@ export interface KeepAwakeFailure {
   code?: number;
 }
 
+/**
+ * Art eines API-Fehlers, mit dem Claude eine Antwort beendet hat (Ticket 49), aus `error` und dem Text von `StopFailure`:
+ * - `connection`: Verbindung abgebrochen, mitten in der Antwort („Connection lost mid-response“) oder davor;
+ * - `overloaded`: die API ist überlastet (529);
+ * - `rateLimit`: ein Limit ist erreicht (429, Limit des Abos);
+ * - `auth`: die Anmeldung ist abgelaufen oder ungültig (401);
+ * - `other`: alles andere, etwa ein Fehler der API (500); der Hinweis zeigt dann Claudes Text.
+ */
+export type ClaudeErrorKind = 'connection' | 'overloaded' | 'rateLimit' | 'auth' | 'other';
+
+/** Ein API-Fehler, mit dem Claude eine Antwort beendet hat (Ticket 49). */
+export interface ClaudeError {
+  kind: ClaudeErrorKind;
+  /**
+   * Claudes Text, wie er im Terminal steht, etwa „API Error: Connection lost mid-response. The response above may be
+   * incomplete.“; leer, wenn Claude keinen mitschickt.
+   */
+  message: string;
+}
+
 export interface Settings {
   /** Standardordner für neue Tabs; leer heisst Benutzerordner. */
   defaultCwd: string;
@@ -159,11 +179,13 @@ export type SpecialTab = 'tasks';
  * - `paused`: Claude-Session nach einem Neustart noch nicht fortgesetzt (Ticket 12);
  * - `waiting`: Claude wartet auf dich;
  * - `working`: Claude arbeitet;
+ * - `error`: Claudes Antwort endete mit einem API-Fehler, der Tab wurde seither nicht angeschaut (Ticket 49; roter
+ *   Punkt statt des grünen);
  * - `finished`: Claude ist fertig, der Tab wurde seither nicht angeschaut;
  * - `processes`: im Terminal laufen Prozesse;
  * - `idle`: nichts davon; der Symbol-Platz zeigt dann gedämpft die Art des Tabs.
  */
-export type TabStatus = 'paused' | 'waiting' | 'working' | 'finished' | 'processes' | 'idle';
+export type TabStatus = 'paused' | 'waiting' | 'working' | 'error' | 'finished' | 'processes' | 'idle';
 
 /** Ein Tab, wie ihn der Renderer anzeigt. */
 export interface TabSnapshot {
@@ -187,6 +209,8 @@ export interface TabSnapshot {
   groupId?: string;
   /** Ein besonderer Tab (Ticket 44); fehlt bei jedem gewöhnlichen Tab. */
   special?: SpecialTab;
+  /** Der API-Fehler hinter dem Status `error` (Ticket 49), für den Tooltip; fehlt bei jedem anderen Status. */
+  error?: ClaudeError;
 }
 
 /**
@@ -214,11 +238,12 @@ export interface GroupSnapshot {
 
 /**
  * Punkt am Pfeil des Gruppen-Tabs (Ticket 40), nur für die anderen Tabs der Gruppe, nie für den gewählten:
- * - `waiting`: mindestens einer wartet auf dich (orange); geht vor `finished`;
+ * - `waiting`: mindestens einer wartet auf dich (orange); geht vor allen anderen;
+ * - `error`: mindestens einer hat einen API-Fehler und ist noch nicht angeschaut (rot, Ticket 49); geht vor `finished`;
  * - `finished`: mindestens einer ist fertig und noch nicht angeschaut (grün);
  * - `none`: keiner davon; andere Zustände (arbeitet, Prozesse laufen, pausiert) ergeben keinen Punkt.
  */
-export type GroupDot = 'waiting' | 'finished' | 'none';
+export type GroupDot = 'waiting' | 'error' | 'finished' | 'none';
 
 /**
  * Warum ein Tab vor dem Schliessen nachfragt, nach den eigentlichen Merkmalen, nicht nach dem angezeigten Symbol:
@@ -259,6 +284,9 @@ export interface ClosedTabInfo {
  *   das Fenster sichtbar ist (Ticket 33), oder beim Anzeigen des Tabs (Ticket 14);
  * - `openPoints`: Claudes letzte Antwort endet mit offenen Fragen oder Punkten; erscheint auch für den sichtbaren Tab
  *   und bleibt, bis er mit × geschlossen wird, auch über einen Neustart (Ticket 22).
+ * - `claudeError`: Claudes Antwort endete in einem nicht sichtbaren Tab mit einem API-Fehler (Ticket 49); als Fehler
+ *   markiert, ohne Countdown, statt „fertig“. Bleibt wie „wartet“, bis der Tab angezeigt wird, Claude dort wieder
+ *   arbeitet oder × ihn schliesst.
  *
  * - `keepAwakeError`: Das Wachhalten scheiterte (Ticket 31); gehört zu keinem Tab.
  * - `tasksLoadError`: Die Aufgaben-Datei war unlesbar und liegt beiseite (Ticket 42); gehört zu keinem Tab.
@@ -267,11 +295,13 @@ export interface ClosedTabInfo {
  * - `reminder`, `reminderBatch`: Erinnerung an eine Aufgabe bzw. Sammelhinweis mehrerer Erinnerungen (Ticket 47). Ohne
  *   Tab, ohne Countdown und unabhängig von „Hinweise im Fenster“; sie stehen, bis der Nutzer reagiert.
  *
- * „Wartet“ und „fertig“ teilen sich einen Platz pro Tab, offene Punkte haben einen eigenen und ersetzen dazu „fertig“.
+ * „Wartet“, „fertig“ und der API-Fehler teilen sich einen Platz pro Tab, offene Punkte haben einen eigenen und ersetzen
+ * dazu „fertig“.
  */
 export type ToastKind =
   | 'waiting'
   | 'finished'
+  | 'claudeError'
   | 'openPoints'
   | 'keepAwakeError'
   | 'tasksLoadError'
@@ -306,6 +336,11 @@ interface ToastBase {
 export type ToastSnapshot =
   | (ToastBase & { kind: 'waiting' })
   | (ToastBase & { kind: 'finished'; countdown: ToastCountdown })
+  /**
+   * Claudes Antwort endete mit einem API-Fehler (Ticket 49), als Fehler markiert: „API-Fehler · <Tab>“, darunter der
+   * Text zur Art. Ohne Countdown; ein Klick zeigt den Tab an.
+   */
+  | (ToastBase & { kind: 'claudeError'; error: ClaudeError })
   | (ToastBase & { kind: 'openPoints'; points: string[] })
   /**
    * Fehler beim Wachhalten (Ticket 31), als Fehler markiert. Er gehört zu keinem Tab, steht, bis `×` oder ein Klick ihn

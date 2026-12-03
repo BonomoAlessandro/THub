@@ -4,6 +4,7 @@ import { AlertIcon, ArrowRightIcon, CloseIcon, ListIcon, TrashIcon } from '../ic
 import { TabIcon } from '../tabs/TabIcon';
 import { tabLabel } from '../tabs/tabLabel';
 import { focusTerminal } from '../terminal/terminalViews';
+import { CLAUDE_ERROR_TITLE, claudeErrorText } from './claudeErrorText';
 import { keepAwakeErrorText } from './keepAwakeErrorText';
 import { ReminderBatchToastCard, ReminderToastCard } from './ReminderCards';
 import { taskDeletedText } from './taskDeletedText';
@@ -70,6 +71,18 @@ export function Toasts({ toasts, tabs, groups, activeTabId, reminderTime }: Toas
           }
           const tab = tabs.find((t) => t.id === toast.tabId);
           if (!tab) return null;
+          if (toast.kind === 'claudeError') {
+            return (
+              <ClaudeErrorToastCard
+                key={toast.id}
+                toast={toast}
+                tabName={tabLabel(tab, groups)}
+                active={tab.id === activeTabId}
+                leaving={leaving}
+                onLeft={forget}
+              />
+            );
+          }
           return (
             <ToastCard
               key={toast.id}
@@ -129,9 +142,10 @@ function mergeToasts(shown: ShownToast[], next: ToastSnapshot[]): ShownToast[] {
 }
 
 type ErrorToast = Extract<ToastSnapshot, { kind: 'keepAwakeError' | 'tasksLoadError' }>;
+type ClaudeErrorToast = Extract<ToastSnapshot, { kind: 'claudeError' }>;
 type TaskDeletedToast = Extract<ToastSnapshot, { kind: 'taskDeleted' }>;
 type ReminderToasts = Extract<ToastSnapshot, { kind: 'reminder' | 'reminderBatch' }>;
-type TabToast = Exclude<ToastSnapshot, ErrorToast | TaskDeletedToast | ReminderToasts>;
+type TabToast = Exclude<ToastSnapshot, ErrorToast | ClaudeErrorToast | TaskDeletedToast | ReminderToasts>;
 
 /**
  * Fehler beim Wachhalten (Ticket 31) oder unlesbare Aufgaben-Datei (Ticket 42), als Fehler markiert: Fehlersymbol und
@@ -178,6 +192,72 @@ function ErrorToastCard({
         onClick={(e) => {
           e.stopPropagation();
           dismiss();
+        }}
+      >
+        <CloseIcon />
+      </button>
+    </div>
+  );
+}
+
+interface ClaudeErrorToastCardProps {
+  toast: ClaudeErrorToast;
+  /** Name des Tabs, in einer Gruppe „Gruppenname › Tabname“ (Ticket 36). */
+  tabName: string;
+  /** Der Tab des Hinweises ist der aktive (etwa wenn das Fenster im Hintergrund war). */
+  active: boolean;
+  leaving: boolean;
+  onLeft(toastId: string): void;
+}
+
+/**
+ * Claudes Antwort endete mit einem API-Fehler (Ticket 49), als Fehler markiert wie der Fehler beim Wachhalten:
+ * Fehlersymbol, Rand in der Fehlerfarbe, `role="alert"`, Titel „API-Fehler · <Tab>“, darunter der Text zur Art und die
+ * dezente Zeile „Zum Tab wechseln →“. Ohne Countdown. Die ganze Karte zeigt den Tab an, wie bei „wartet“ und „fertig“;
+ * das × nimmt nur den Hinweis weg, der rote Punkt bleibt.
+ */
+export function ClaudeErrorToastCard({ toast, tabName, active, leaving, onLeft }: ClaudeErrorToastCardProps) {
+  const { reason, consequence } = claudeErrorText(toast.error);
+  // Der Kern zeigt den Tab an; ist er schon aktiv, bekommt nur sein Terminal den Fokus.
+  const open = () => {
+    api.send({ type: 'openToast', toastId: toast.id });
+    if (active) focusTerminal(toast.tabId);
+  };
+  return (
+    <div
+      className={leaving ? 'toast error out' : 'toast error'}
+      role="alert"
+      title={`„${tabName}“ öffnen`}
+      data-toast-kind="claudeError"
+      data-error-kind={toast.error.kind}
+      // Nie den Fokus nehmen, wie bei den übrigen Hinweisen.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={open}
+      onAnimationEnd={(e) => {
+        if (leaving && e.target === e.currentTarget) onLeft(toast.id);
+      }}
+    >
+      <span className="t-err" aria-hidden="true">
+        <AlertIcon />
+      </span>
+      <div className="t-body">
+        <div className="t-title">
+          {CLAUDE_ERROR_TITLE} · {tabName}
+        </div>
+        <div className="t-msg">{reason}</div>
+        {consequence && <div className="t-msg">{consequence}</div>}
+        <div className="t-hint">
+          Zum Tab wechseln <ArrowRightIcon />
+        </div>
+      </div>
+      <button
+        type="button"
+        className="t-close"
+        aria-label="Hinweis schliessen"
+        tabIndex={-1}
+        onClick={(e) => {
+          e.stopPropagation();
+          api.send({ type: 'dismissToast', toastId: toast.id });
         }}
       >
         <CloseIcon />

@@ -3,8 +3,9 @@
 // einem Claude-Tab laufen (Ticket 37). Zeitgeber (Esc, Frist nach dem Ende der Agenten), Sichtbarkeit, das Merkmal
 // „fertig, noch nicht angeschaut“ und die Prozess-Sonde führt der Workspace-Kern.
 
-import type { TabStatus } from '../../shared/types';
+import type { ClaudeError, TabStatus } from '../../shared/types';
 import type { HookFacts } from './claude';
+import { claudeError } from './claudeError';
 
 /** Was Claude in einem Claude-Tab gerade tut: ruht, arbeitet, wartet auf dich. */
 export type ClaudeActivity = 'idle' | 'working' | 'waiting';
@@ -39,6 +40,11 @@ export interface ClaudeStatus {
   askingAgent?: string;
   /** `Stop` kam, während noch Agenten liefen: Grün und der Hinweis „fertig“ stehen noch aus. */
   finishPending: boolean;
+  /**
+   * Der Turn, dessen Ende aussteht (`finishPending`), endete mit diesem API-Fehler (`StopFailure`, Ticket 49): Sobald
+   * alles ruht, gilt er statt „fertig“. Fehlt nach `Stop` und sobald Claude wieder arbeitet.
+   */
+  failure?: ClaudeError;
 }
 
 export const IDLE_CLAUDE: ClaudeStatus = {
@@ -54,6 +60,8 @@ export interface ClaudeStatusStep {
   status: ClaudeStatus;
   /** Claude ist mit der Antwort fertig (`Stop`, `StopFailure`), und kein Agent läuft mehr: Jetzt kommt „fertig“. */
   stopped: boolean;
+  /** Nur mit `stopped`: Die Antwort endete mit diesem API-Fehler (Ticket 49); statt „fertig“ kommt „Fehler“. */
+  failure?: ClaudeError;
 }
 
 /** `Notification`-Arten, die eine offene Rückfrage melden (nur als Rückfallebene, siehe `statusAfterHook`). */
@@ -85,7 +93,8 @@ export function awaitsAgentReports(status: ClaudeStatus): boolean {
  */
 export function statusAfterAgentReportsDue(status: ClaudeStatus): ClaudeStatusStep {
   if (!awaitsAgentReports(status)) return { status, stopped: false };
-  return { status: { ...status, reportsDue: [], finishPending: false }, stopped: status.finishPending };
+  const next: ClaudeStatus = { ...status, reportsDue: [], finishPending: false, failure: undefined };
+  return status.finishPending ? stoppedWith(next, status.failure) : { status: next, stopped: false };
 }
 
 /**
@@ -96,7 +105,7 @@ export function statusAfterAgentReportsDue(status: ClaudeStatus): ClaudeStatusSt
 function newSession(current: ClaudeStatus, hook: HookFacts): ClaudeStatus {
   const started = hook.event === 'SessionStart' && hook.source === 'startup';
   const agents: Partial<ClaudeStatus> = started ? { agents: [], reportsDue: [], askingAgent: undefined } : {};
-  return { ...current, ...agents, activity: 'idle', toolUnanswered: false, finishPending: false };
+  return { ...current, ...agents, activity: 'idle', toolUnanswered: false, finishPending: false, failure: undefined };
 }
 
 /**
@@ -124,7 +133,8 @@ export function statusAfterHook(
       // Auch ohne Tippen, wenn eine Hintergrund-Aufgabe endet (Prompt beginnt mit <task-notification>). Eine neue Runde
       // beginnt: Ihr Stop entscheidet über „fertig“. Die Meldung über einen Agenten zeigt, dass er fertig ist.
       const done = hook.taskNotificationId;
-      const working: ClaudeStatus = { ...next('working', false), promptAt: now, finishPending: false };
+      // Ein API-Fehler der vorigen Runde, der noch auf Agenten wartete, ist damit ebenfalls vorbei (Ticket 49).
+      const working: ClaudeStatus = { ...next('working', false), promptAt: now, finishPending: false, failure: undefined };
       if (done === undefined) return { status: working, stopped: false };
       return {
         status: { ...working, agents: without(status.agents, done), reportsDue: without(status.reportsDue, done) },
@@ -156,10 +166,15 @@ export function statusAfterHook(
     case 'StopFailure': {
       // Claude ruht. `background_tasks` sagt, welche Agenten im Hintergrund noch laufen; ein Agent, den es dort nicht
       // gibt, ist vorbei (etwa gestoppt, was ohne `SubagentStop` geschieht). Läuft noch einer, steht eine Meldung über
-      // einen aus oder fragt einer, kommt „fertig“ erst später.
+      // einen aus oder fragt einer, kommt „fertig“ erst später. `StopFailure` (Ticket 49) kommt statt `Stop`, wenn ein
+      // API-Fehler die Antwort beendet hat, ohne `background_tasks`: Die Agenten bleiben, und statt „fertig“ kommt der
+      // Fehler, sobald alles ruht.
+      const failure =
+        hook.event === 'StopFailure' ? claudeError(hook.error, hook.lastAssistantMessage, hook.errorDetails) : undefined;
       const idle: ClaudeStatus = { ...next('idle', false), agents: hook.runningAgents ?? status.agents };
       const done = shownActivity(idle) === 'idle';
-      return { status: { ...idle, finishPending: !done }, stopped: done };
+      if (done) return stoppedWith({ ...idle, finishPending: false, failure: undefined }, failure);
+      return { status: { ...idle, finishPending: true, failure }, stopped: false };
     }
     default:
       // SessionStart (schon oben: ruht), SessionEnd und unbekannte Ereignisse ändern den Status nicht. Bei `clear` und
@@ -209,10 +224,18 @@ function statusAfterAgentHook(status: ClaudeStatus, hook: HookFacts, agentId: st
   }
 }
 
-/** Ruht nach dem Ende eines Agenten alles, und kam vorher `Stop`, ist Claude jetzt fertig. */
+/**
+ * Ruht nach dem Ende eines Agenten alles, und kam vorher `Stop`, ist Claude jetzt fertig; kam `StopFailure`, mit dem
+ * API-Fehler (Ticket 49).
+ */
 function settle(status: ClaudeStatus): ClaudeStatusStep {
   if (!status.finishPending || shownActivity(status) !== 'idle') return { status, stopped: false };
-  return { status: { ...status, finishPending: false }, stopped: true };
+  return stoppedWith({ ...status, finishPending: false, failure: undefined }, status.failure);
+}
+
+/** Claude ist fertig, mit dem API-Fehler, falls die Antwort mit einem endete. */
+function stoppedWith(status: ClaudeStatus, failure: ClaudeError | undefined): ClaudeStatusStep {
+  return failure ? { status, stopped: true, failure } : { status, stopped: true };
 }
 
 function without(ids: readonly string[], id: string): readonly string[] {
@@ -261,15 +284,18 @@ export interface StatusFacts {
   activity: ClaudeActivity;
   /** „Fertig, noch nicht angeschaut“. */
   finished: boolean;
+  /** Die Antwort endete mit einem API-Fehler, noch nicht angeschaut (Ticket 49). */
+  failed: boolean;
   /** Im Terminal laufen Prozesse (nach den Prozess-Regeln). */
   processes: boolean;
 }
 
-/** Angezeigter Status mit Vorrang: pausiert → wartet → arbeitet → fertig → Prozesse laufen → nichts. */
+/** Angezeigter Status mit Vorrang: pausiert → wartet → arbeitet → Fehler → fertig → Prozesse laufen → nichts. */
 export function displayedStatus(facts: StatusFacts): TabStatus {
   if (facts.paused) return 'paused';
   if (facts.activity === 'waiting') return 'waiting';
   if (facts.activity === 'working') return 'working';
+  if (facts.failed) return 'error';
   if (facts.finished) return 'finished';
   if (facts.processes) return 'processes';
   return 'idle';

@@ -173,7 +173,18 @@ export type HookSample =
   | 'PostToolUse-Agent'
   | 'PreToolUse-Bash-aus-agent'
   | 'PostToolUse-Bash-aus-agent'
-  | 'PermissionRequest-aus-agent';
+  | 'PermissionRequest-aus-agent'
+  // API-Fehler (Ticket 49, Claude Code 2.1.335 gegen den nachgemachten API-Server):
+  | 'StopFailure-abbruch'
+  | 'StopFailure-abbruch-fin'
+  | 'StopFailure-abbruch-frueh'
+  | 'StopFailure-abbruch-im-block'
+  | 'StopFailure-500'
+  | 'StopFailure-529'
+  | 'StopFailure-429'
+  | 'StopFailure-401'
+  | 'StopFailure-agent'
+  | 'Stop-nach-wiederholung';
 
 const SAMPLES_DIR = new URL('../../spikes/claude-hooks/samples/', import.meta.url);
 

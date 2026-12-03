@@ -5,15 +5,19 @@ import { classifyInput, displayedStatus, type StatusFacts } from '../../src/main
 // für den Status bedeutet. Das Zusammenspiel mit Hooks, Uhr und Sonde prüfen claudeStatus und processStatus.
 
 describe('angezeigter Status', () => {
-  const none: StatusFacts = { paused: false, activity: 'idle', finished: false, processes: false };
+  const none: StatusFacts = { paused: false, activity: 'idle', finished: false, failed: false, processes: false };
 
   it.each<[string, Partial<StatusFacts>, string]>([
     ['nichts', {}, 'idle'],
     ['nur Prozesse', { processes: true }, 'processes'],
     ['grün plus blau', { finished: true, processes: true }, 'finished'],
+    ['API-Fehler plus blau (Ticket 49)', { failed: true, processes: true }, 'error'],
+    ['API-Fehler vor grün', { failed: true, finished: true }, 'error'],
+    ['arbeitet vor dem API-Fehler', { activity: 'working', failed: true }, 'working'],
+    ['wartet vor dem API-Fehler', { activity: 'waiting', failed: true }, 'waiting'],
     ['arbeitet plus grün und blau', { activity: 'working', finished: true, processes: true }, 'working'],
     ['wartet plus grün und blau', { activity: 'waiting', finished: true, processes: true }, 'waiting'],
-    ['pausiert vor allem anderen', { paused: true, activity: 'waiting', finished: true, processes: true }, 'paused'],
+    ['pausiert vor allem anderen', { paused: true, activity: 'waiting', finished: true, failed: true, processes: true }, 'paused'],
   ])('%s', (_label, facts, expected) => {
     expect(displayedStatus({ ...none, ...facts })).toBe(expected);
   });

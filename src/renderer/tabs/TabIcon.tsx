@@ -1,5 +1,6 @@
-import type { SpecialTab, TabKind, TabStatus } from '../../shared/types';
+import type { SpecialTab, TabKind, TabSnapshot, TabStatus } from '../../shared/types';
 import { GroupTypeIcon, PauseIcon, SparkIcon, TasksIcon, TerminalTypeIcon } from '../icons';
+import { claudeErrorTooltip } from '../toasts/claudeErrorText';
 
 /** Status als Text, für den Tooltip des Tabs (Wortlaut aus dem Prototyp). */
 export const STATUS_TEXT: Record<TabStatus, string> = {
@@ -7,9 +8,19 @@ export const STATUS_TEXT: Record<TabStatus, string> = {
   working: 'Claude arbeitet',
   waiting: 'Claude wartet auf dich',
   processes: 'Prozesse laufen',
+  error: 'API-Fehler',
   finished: 'Claude ist fertig (noch nicht angeschaut)',
   paused: 'Pausiert, wird beim Öffnen fortgesetzt',
 };
+
+/**
+ * Status eines Tabs als Text für seinen Tooltip; beim API-Fehler (Ticket 49) mit der Art, etwa „API-Fehler: Verbindung
+ * während der Antwort verloren“.
+ */
+export function tabStatusText(tab: Pick<TabSnapshot, 'status' | 'error'>): string {
+  if (tab.status === 'error' && tab.error) return claudeErrorTooltip(tab.error);
+  return STATUS_TEXT[tab.status];
+}
 
 interface TabIconProps {
   kind: TabKind;
@@ -21,7 +32,8 @@ interface TabIconProps {
 /**
  * Symbol-Platz links vom Tab-Namen, wie im Prototyp. Im Ruhezustand zeigt er gedämpft die Art des Tabs (`>_` bzw.
  * Claude-Stern), sonst den Status: violetter Stern, der rotiert und pulsiert (arbeitet); oranger Punkt mit
- * Ping-Ring (wartet); blauer, atmender Punkt (Prozesse laufen); grüner Punkt (fertig); graues Pause-Symbol.
+ * Ping-Ring (wartet); blauer, atmender Punkt (Prozesse laufen); roter Punkt (API-Fehler, Ticket 49); grüner Punkt
+ * (fertig); graues Pause-Symbol.
  * Die Animationen stehen im CSS (`.st[data-s=…]`).
  */
 export function TabIcon({ kind, status, special }: TabIconProps) {
@@ -62,6 +74,7 @@ function StatusGlyph({ kind, status, special }: TabIconProps) {
     case 'paused':
       return <PauseIcon />;
     case 'processes':
+    case 'error':
     case 'finished':
       return <span className="st-dot" />;
   }

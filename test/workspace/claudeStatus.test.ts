@@ -653,14 +653,27 @@ describe('Claude-Status am Tab', () => {
       expect(c.status()).toBe('idle');
     });
 
-    it('StopFailure wirkt wie Stop', async () => {
+    it('StopFailure beendet die Antwort wie Stop, aber mit dem API-Fehler: rot statt grün (Ticket 49)', async () => {
       const c = await startClaude({ otherTab: true });
       await c.send('UserPromptSubmit');
       c.h.workspace.activateTab(c.otherTabId);
 
-      await c.sendAs('StopFailure', 'Stop', { error: 'rate_limit' });
+      await c.send('StopFailure-429');
 
-      expect(c.status()).toBe('finished');
+      expect(c.status()).toBe('error');
+      expect(c.tab().error).toMatchObject({ kind: 'rateLimit' });
+      // Angeschaut verschwindet der rote Punkt wie der grüne.
+      c.h.workspace.activateTab(c.tabId);
+      expect(c.status()).toBe('idle');
+    });
+
+    it('StopFailure im sichtbaren Tab: Claude ruht, ohne roten Punkt', async () => {
+      const c = await startClaude();
+      await c.send('UserPromptSubmit');
+
+      await c.send('StopFailure-abbruch');
+
+      expect(c.status()).toBe('idle');
     });
 
     it('Ende einer Hintergrund-Aufgabe: UserPromptSubmit mit <task-notification> und Stop → kurz arbeitet, dann grün', async () => {

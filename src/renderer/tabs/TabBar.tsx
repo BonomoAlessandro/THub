@@ -13,7 +13,7 @@ import { GroupTab, type GroupRenaming } from './GroupTab';
 import { keepAwakeMenuEntries, KeepAwakeModeIcon, keepAwakeTooltip } from './keepAwakeMenu';
 import { newTabMenuEntries } from './newTabMenu';
 import { Tab } from './Tab';
-import { STATUS_TEXT } from './TabIcon';
+import { tabStatusText } from './TabIcon';
 import { tabMenuEntries } from './tabMenu';
 import { Tooltip } from './Tooltip';
 import { useTabDrag } from './useTabDrag';
@@ -521,7 +521,7 @@ export function TabBar({
             <dt>Shell</dt>
             <dd>{tipTab.shellName}</dd>
             <dt>Status</dt>
-            <dd>{STATUS_TEXT[tipTab.status]}</dd>
+            <dd>{tabStatusText(tipTab)}</dd>
           </dl>
         </Tooltip>
       )}
