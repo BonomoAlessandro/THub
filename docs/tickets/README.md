@@ -1,6 +1,6 @@
 # Tickets für THub 2
 
-Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, die sich einzeln umsetzen lassen. Die Tickets 41 bis 48 setzen die eigene Spezifikation der [Aufgaben](../specs/aufgaben.md) um (siehe [unten](#aufgaben)). Jedes Ticket ist ein durchgehender Schnitt (Kern, Oberfläche, Tests) und lässt sich für sich prüfen.
+Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, die sich einzeln umsetzen lassen. Die Tickets 41 bis 48 setzen die eigene Spezifikation der [Aufgaben](../specs/aufgaben.md) um (siehe [unten](#aufgaben)). Die Tickets 52 bis 55 setzen die Spezifikation [Mehrere Claude-Konten](../specs/claude-konten.md) um (siehe [unten](#claude-konten)). Jedes Ticket ist ein durchgehender Schnitt (Kern, Oberfläche, Tests) und lässt sich für sich prüfen.
 
 ## Spielregeln
 
@@ -157,3 +157,28 @@ flowchart LR
 - **Abweichungen von der Reihenfolge der Spezifikation:**
   - Die gemeinsame Zeitleiste kommt schon mit Ticket 42, weil die Werkzeuge nach ihr gruppieren.
   - Der Aufgaben-Tab mit Claude (44) kommt vor der Übersicht (45), damit es nie einen Aufgaben-Tab ohne Shell gibt.
+
+## Claude-Konten
+
+Die Tickets 52 bis 55 setzen die [Spezifikation „Mehrere Claude-Konten“](../specs/claude-konten.md) um: weitere Claude-Konten mit eigenem Konfigurationsordner, Zuordnung über Standard-Konto und Regeln nach Ordner, Anzeige und Wechsel in der Leiste unten, Limits pro Konto und auf Wunsch alle Daten beim Deinstallieren löschen. Die Spielregeln oben gelten unverändert, dazu:
+
+- **Konfiguration des Nutzers:** Den Ordner `.claude` und `.claude.json` nie ändern; die Datei mit der Anmeldung nie lesen oder kopieren. Nur lesende Aufrufe wie `claude auth status` sind für den heutigen Ordner erlaubt.
+- **Keine echte Anmeldung:** Agenten melden kein echtes Konto an oder ab. Prompts nur gegen den nachgemachten API-Server aus Ticket 49 mit eigenem `CLAUDE_CONFIG_DIR` und Platzhalter-Schlüssel. Die Anmeldung eines Abos im Browser macht der Nutzer in der Abnahme.
+- **Keine echte Deinstallation:** Agenten deinstallieren THub nie.
+
+| Nr. | Ticket | Typ | Blockiert durch | Stand |
+|---|---|---|---|---|
+| 52 | [Vorprüfung: Claude-Konten mit echtem Claude Code](52-vorpruefung-claude-konten.md) | AFK | – | in Arbeit |
+| 53 | [Claude-Konten verwalten und Claude mit dem richtigen Konto starten](53-claude-konten-und-start.md) | AFK | 52 | offen |
+| 54 | [Konto in der Leiste: anzeigen, wechseln und Limits pro Konto](54-konto-in-der-leiste.md) | AFK | 53 | offen |
+| 55 | [Deinstaller: auf Wunsch alle Daten löschen](55-deinstaller-alle-daten-loeschen.md) | AFK | – | in Arbeit |
+
+```mermaid
+flowchart LR
+  T52[52 Vorprüfung] --> T53[53 Konten + Start]
+  T53 --> T54[54 Leiste + Wechsel]
+  T55[55 Deinstaller]
+```
+
+- **Parallel möglich:** 55 neben allen anderen; es berührt nur das Skript des Installers.
+- **Ab Ticket 53** laufen Tabs nach Regeln mit dem richtigen Konto, **ab 54** siehst und wechselst du das Konto in der Leiste.
