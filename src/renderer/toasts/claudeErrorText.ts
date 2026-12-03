@@ -29,9 +29,14 @@ export function claudeErrorText(error: ClaudeError): ClaudeErrorText {
     case 'overloaded':
       return { reason: 'Die API ist überlastet.', consequence: 'Die Nachricht später nochmals senden.' };
     case 'rateLimit':
-      return { reason: 'Ein Limit ist erreicht.', consequence: 'Weiter geht es, sobald es zurückgesetzt ist.' };
+      // Claude macht nicht von selbst weiter, wenn das Limit zurückgesetzt ist.
+      return { reason: 'Ein Limit ist erreicht.', consequence: 'Die Nachricht nochmals senden, sobald es zurückgesetzt ist.' };
     case 'auth':
-      return { reason: 'Die Anmeldung ist abgelaufen oder ungültig.', consequence: 'Claude neu anmelden, etwa mit /login.' };
+      // Mit Abo meldet Claude eine abgelaufene Anmeldung, mit API-Schlüssel „Invalid API key · Fix external API key“.
+      return {
+        reason: 'Die Anmeldung ist abgelaufen oder der API-Schlüssel ungültig.',
+        consequence: 'Mit /login neu anmelden oder den API-Schlüssel prüfen.',
+      };
     case 'other':
       return { reason: claudesText(error.message) || 'Claude hat die Antwort mit einem Fehler beendet.' };
   }

@@ -2388,24 +2388,33 @@ kbd {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Termin mit Glocke und Frist mit Fähnchen wie in der Übersicht. Passen beide nicht nebeneinander (etwa mit Jahr und
+   Uhrzeit), rückt die Frist in eine zweite Zeile; ein Text, der allein nicht in die Zeile passt, endet mit „…“. Als
+   eine Zeile mit `text-overflow` verschwand der Text der Frist hinter „…“, und nur ihr Fähnchen blieb stehen, weil
+   `.t-date` ein Block in der Zeile ist. */
 .t-dates {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
   margin-top: 1px;
   font-size: 12px;
   color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-/* Termin mit Glocke und Frist mit Fähnchen wie in der Übersicht. */
 .t-date {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
 }
-.t-date + .t-date {
-  margin-left: 12px;
+.t-date-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .t-date svg.i {
+  flex: none;
   width: 12px;
   height: 12px;
 }

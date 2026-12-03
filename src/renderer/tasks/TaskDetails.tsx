@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { reminderAt } from '../../shared/reminders';
 import { DEFAULT_REMINDER_TIME, formatMoment, isTaskDate } from '../../shared/taskDates';
-import { MAX_TERMINE, normalizeTermine, type Task, type TaskList } from '../../shared/tasks';
+import type { Task, TaskList } from '../../shared/tasks';
 import type { TaskEdit } from '../../shared/types';
 import { TrashIcon } from '../icons';
+import { changedTermine, termineRows } from './termineRows';
 
 /** Was die aufgeklappte Aufgabe zum Bearbeiten braucht (Ticket 46). */
 export interface TaskEditing {
@@ -146,7 +147,7 @@ interface TermineFieldProps {
  * Ohne Termin steht eine leere Zeile da. „+ Termin“ fügt eine leere Zeile an und setzt den Fokus in ihr Datum; eine
  * Zeile ohne Datum fällt beim Verlassen ohne Änderung weg. Ab `MAX_TERMINE` fehlt der Knopf. Jede Änderung schickt die
  * ganze neue Liste; der Kern sortiert sie. Gilt sie mit Enter, bleibt der Fokus in der Zeile des neuen Werts, auch wenn
- * sie dabei an eine andere Stelle rückt.
+ * sie dabei an eine andere Stelle rückt. Zeilen und Listen rechnet `termineRows.ts`.
  */
 function TermineField({ termine, past, onCommit }: TermineFieldProps) {
   const [adding, setAdding] = useState(false);
@@ -162,40 +163,40 @@ function TermineField({ termine, past, onCommit }: TermineFieldProps) {
     row?.querySelector<HTMLInputElement>('input[type="date"]')?.focus();
   }, [key]);
 
-  const commit = (next: string[], value: string | null) => {
-    const normalized = normalizeTermine(next);
-    if (normalized.join('|') === key) return;
-    focusAfter.current = value !== null && ref.current?.contains(document.activeElement) ? value : null;
-    onCommit(normalized);
+  /** Eine Zeile gilt: von ihrem bisherigen Termin `from` (leere Zeile `null`) zu `to` (entfernt `null`). */
+  const commit = (from: string | null, to: string | null) => {
+    const next = changedTermine(termine, from, to);
+    if (next === null) return;
+    focusAfter.current = to !== null && ref.current?.contains(document.activeElement) ? to : null;
+    onCommit(next);
   };
-  const showEmpty = adding || termine.length === 0;
-  const rows = termine.length + (showEmpty ? 1 : 0);
-  const label = (i: number) => (rows > 1 ? `Termin ${i + 1}` : 'Termin');
+  const { rows, canAdd } = termineRows(termine, past, adding);
   return (
     <div className="task-termine" ref={ref}>
-      {termine.map((value, i) => (
-        <DateField
-          key={value}
-          label={label(i)}
-          value={value}
-          past={past.includes(value)}
-          onCommit={(next) => commit(next === null ? termine.filter((v) => v !== value) : termine.map((v) => (v === value ? next : v)), next)}
-        />
-      ))}
-      {showEmpty && (
-        <DateField
-          key="neu"
-          label={label(termine.length)}
-          value={null}
-          autoFocus={adding}
-          onCommit={(next) => {
-            setAdding(false);
-            if (next !== null) commit([...termine, next], next);
-          }}
-          onLeaveEmpty={() => setAdding(false)}
-        />
+      {rows.map((row) =>
+        row.value === null ? (
+          <DateField
+            key={row.key}
+            label={row.label}
+            value={null}
+            autoFocus={adding}
+            onCommit={(next) => {
+              setAdding(false);
+              commit(null, next);
+            }}
+            onLeaveEmpty={() => setAdding(false)}
+          />
+        ) : (
+          <DateField
+            key={row.key}
+            label={row.label}
+            value={row.value}
+            past={row.past}
+            onCommit={(next) => commit(row.value, next)}
+          />
+        ),
       )}
-      {!showEmpty && termine.length < MAX_TERMINE && (
+      {canAdd && (
         <button type="button" className="task-add" onClick={() => setAdding(true)}>
           + Termin
         </button>
@@ -286,6 +287,9 @@ function DateField({ label, value, onCommit, past = false, autoFocus = false, on
           type="button"
           className="task-remove"
           aria-label={`${label} entfernen`}
+          // Der Fokus bleibt, wo er war. Sonst verliesse ihn beim Drücken eine leere Zeile aus „+ Termin“, sie verschwände,
+          // alles darunter rückte hoch, und das Loslassen träfe „Entfernen“ der Frist nicht mehr.
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             setDraft({ date: '', time: '' });
             onCommit(null);

@@ -42,7 +42,7 @@ export interface KeepAwakeFailure {
  * - `connection`: Verbindung abgebrochen, mitten in der Antwort („Connection lost mid-response“) oder davor;
  * - `overloaded`: die API ist überlastet (529);
  * - `rateLimit`: ein Limit ist erreicht (429, Limit des Abos);
- * - `auth`: die Anmeldung ist abgelaufen oder ungültig (401);
+ * - `auth`: die Anmeldung ist abgelaufen oder der API-Schlüssel ungültig (401);
  * - `other`: alles andere, etwa ein Fehler der API (500); der Hinweis zeigt dann Claudes Text.
  */
 export type ClaudeErrorKind = 'connection' | 'overloaded' | 'rateLimit' | 'auth' | 'other';

@@ -33,19 +33,13 @@ export const TIMELINE_GROUP_TITLES: Record<TimelineGroupId, string> = {
 /** Die Texte für Termine und Frist einer Aufgabe, wie Zeile und Kurzmeldung sie zeigen. */
 export interface TaskDateTexts {
   /**
-   * Text für den massgeblichen Termin (`leadingTermin`): heute nur die Uhrzeit („08:00“), sonst Wochentag und Datum
-   * („Mo 30.11.“, mit Uhrzeit falls gesetzt, in einem anderen Jahr mit Jahr). `null` ohne Termin und für einen Termin
-   * heute ohne Uhrzeit.
+   * Text für den massgeblichen Termin (`leadingTermin`): heute nur die Uhrzeit („08:00“), ohne Uhrzeit „heute“, sonst
+   * Wochentag und Datum („Mo 30.11.“, mit Uhrzeit falls gesetzt, in einem anderen Jahr mit Jahr). `null` ohne Termin.
    */
   terminText: string | null;
   /** Wie viele Termine ausser dem massgeblichen noch nicht quittiert sind; „+N“ hinter dem Termin (Ticket 51). */
   moreTermine: number;
-  /**
-   * Alle Termine in ihrer Reihenfolge, je wie `terminText`, ein Termin heute ohne Uhrzeit als „heute“; für den Tooltip
-   * (Ticket 51).
-   */
-  termineTexts: string[];
-  /** Text für die Frist, wie beim Termin mit „bis“ davor („bis 14:00“, „bis Fr 04.12.“); heute ohne Uhrzeit „bis heute“. */
+  /** Text für die Frist, wie beim Termin mit „bis“ davor („bis 14:00“, „bis Fr 04.12.“, „bis heute“). */
   fristText: string | null;
 }
 
@@ -169,15 +163,9 @@ export function taskDateTexts(task: TaskDates, reminderTime: string, now: number
   const frist = parseTaskDate(task.frist);
   const acked = task.acknowledged?.termine ?? [];
   const open = task.termine.filter((v) => isValidDate(v) && !acked.includes(v));
-  const termineTexts: string[] = [];
-  for (const value of task.termine) {
-    const parts = parseTaskDate(value);
-    if (parts) termineTexts.push(dateText(parts, today, year, false) ?? 'heute');
-  }
   return {
     terminText: termin && dateText(termin, today, year, false),
     moreTermine: leading !== null && open.includes(leading) ? open.length - 1 : 0,
-    termineTexts,
     fristText: frist && dateText(frist, today, year, true),
   };
 }
@@ -199,11 +187,15 @@ function fristEnd(frist: TaskDateParts): number {
   return frist.time ? taskDateTime(frist, '00:00') : addDays(taskDateDay(frist), 1);
 }
 
-function dateText(parts: TaskDateParts, today: number, year: number, isFrist: boolean): string | null {
+/**
+ * Text eines Werts: an einem anderen Tag Wochentag und Datum, heute nur die Uhrzeit, heute ohne Uhrzeit „heute“; bei der
+ * Frist mit „bis“ davor. Vor der Glocke braucht auch ein Termin heute ohne Uhrzeit einen Text; die Gruppe „Heute“ allein
+ * erklärt ihn nicht.
+ */
+function dateText(parts: TaskDateParts, today: number, year: number, isFrist: boolean): string {
   const prefix = isFrist ? 'bis ' : '';
   if (taskDateDay(parts) !== today) return prefix + formatTaskDateShort(parts, year);
-  if (parts.time) return prefix + formatTime(parts.time);
-  return isFrist ? 'bis heute' : null;
+  return prefix + (parts.time ? formatTime(parts.time) : 'heute');
 }
 
 function compareEntries(a: TimelineEntry, b: TimelineEntry): number {

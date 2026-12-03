@@ -37,9 +37,7 @@ export function taskCapturedText(
   reminderTime: string = DEFAULT_REMINDER_TIME,
 ): TaskCapturedText {
   const { terminText, moreTermine, fristText } = taskDateTexts(capture, reminderTime, now);
-  // Ein Termin heute ohne Uhrzeit hat in der Zeitleiste keinen Text, dort sagt es die Gruppe „Heute“; hier fehlte er.
-  const leading = capture.termine.length > 0 && terminText === null ? 'heute' : terminText;
-  const termin = leading !== null && moreTermine > 0 ? `${leading} +${moreTermine}` : leading;
+  const termin = terminText !== null && moreTermine > 0 ? `${terminText} +${moreTermine}` : terminText;
   return {
     heading: 'Aufgabe erfasst',
     list: capture.listCreated ? `neue Liste ${capture.list.name}` : capture.list.name,

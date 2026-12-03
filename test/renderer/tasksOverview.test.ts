@@ -160,18 +160,29 @@ describe('Tooltips von Termin und Frist', () => {
     expect(terminTooltip(['2026-12-04'], NOW)).toBe('Erinnerung am Fr 04.12.');
     expect(terminTooltip(['2026-12-01'], NOW)).toBe('Erinnerung heute');
     expect(terminTooltip(['2026-12-01T14:00'], NOW)).toBe('Erinnerung heute um 14:00');
-    expect(terminTooltip(['2026-12-07', '2026-12-09T09:00'], NOW)).toBe(
-      'Erinnerung am Mo 07.12. und am Mi 09.12. um 09:00',
-    );
     expect(terminTooltip(['2027-01-05'], NOW)).toBe('Erinnerung am Di 05.01.2027');
   });
 
-  it('Frist: „erledigt sein bis“, überfällig „überschritten“', () => {
+  it('mehrere Termine: „Erinnerungen“, der Tag mehrerer am selben Tag nur einmal', () => {
+    expect(terminTooltip(['2026-12-07', '2026-12-09T09:00'], NOW)).toBe(
+      'Erinnerungen am Mo 07.12. und am Mi 09.12. um 09:00',
+    );
+    expect(terminTooltip(['2026-12-01', '2026-12-01T14:00'], NOW)).toBe('Erinnerungen heute und um 14:00');
+    expect(terminTooltip(['2026-12-07', '2026-12-07T14:00'], NOW)).toBe('Erinnerungen am Mo 07.12. und um 14:00');
+    expect(terminTooltip(['2026-12-07T08:00', '2026-12-07T12:00', '2026-12-07T14:00', '2026-12-08'], NOW)).toBe(
+      'Erinnerungen am Mo 07.12. um 08:00, um 12:00, um 14:00 und am Di 08.12.',
+    );
+    // Ungültige Werte zählen nicht.
+    expect(terminTooltip(['kaputt', '2026-12-04'], NOW)).toBe('Erinnerung am Fr 04.12.');
+  });
+
+  it('Frist: „erledigt sein bis“, überfällig „vorbei: sollte bis … erledigt sein“', () => {
     expect(fristTooltip(null, false, NOW)).toBeUndefined();
     expect(fristTooltip('2026-12-11', false, NOW)).toBe('Frist: erledigt sein bis Fr 11.12.');
     expect(fristTooltip('2026-12-11T17:00', false, NOW)).toBe('Frist: erledigt sein bis Fr 11.12. um 17:00');
     expect(fristTooltip('2026-12-01', false, NOW)).toBe('Frist: erledigt sein bis heute');
-    expect(fristTooltip('2026-11-30', true, NOW)).toBe('Frist überschritten: erledigt sein bis Mo 30.11.');
+    expect(fristTooltip('2026-11-30', true, NOW)).toBe('Frist vorbei: sollte bis Mo 30.11. erledigt sein');
+    expect(fristTooltip('2026-12-01T09:00', true, NOW)).toBe('Frist vorbei: sollte bis heute um 09:00 erledigt sein');
   });
 });
 
@@ -199,12 +210,12 @@ describe('Zeile der Zeitleiste', () => {
     expect(text(html)).toBe('Installer testen THub Mi 02.12. 09:00 bis Fr 04.12.');
   });
 
-  it('eine überfällige Frist ist rot markiert, ihr Tooltip sagt „überschritten“', () => {
+  it('eine überfällige Frist ist rot markiert, ihr Tooltip sagt „vorbei“', () => {
     const tl = timeline([task('t1', 'Zertifikat erneuern', { listId: 'l2', frist: '2026-11-30' })], '09:00', NOW);
     const html = rowHtml(entryOf(tl, 't1'));
 
     expect(html).toContain(
-      '<span class="task-frist" data-due="overdue" title="Frist überschritten: erledigt sein bis Mo 30.11.">',
+      '<span class="task-frist" data-due="overdue" title="Frist vorbei: sollte bis Mo 30.11. erledigt sein">',
     );
     expect(dateCell(html, 'task-frist').text).toBe('bis Mo 30.11.');
     expect(html).toContain('style="background:var(--list-amber)"');
@@ -239,7 +250,7 @@ describe('Zeile der Zeitleiste', () => {
     const html = rowHtml(entryOf(tl, 't6'));
 
     expect(html).toContain('<span>Mo 07.12.<span class="task-more"> +2</span></span>');
-    expect(dateCell(html, 'task-termin').title).toBe('Erinnerung am Mo 07.12., am Mi 09.12. um 09:00 und am Do 10.12.');
+    expect(dateCell(html, 'task-termin').title).toBe('Erinnerungen am Mo 07.12., am Mi 09.12. um 09:00 und am Do 10.12.');
     expect(text(html)).toBe('Bericht abgeben THub Mo 07.12. +2 bis Fr 11.12.');
   });
 
@@ -248,7 +259,7 @@ describe('Zeile der Zeitleiste', () => {
     const tl = timeline([task('t6', 'Bericht abgeben', { termine, acked: ['2026-11-30'] })], '09:00', NOW);
 
     expect(dateCell(rowHtml(entryOf(tl, 't6')), 'task-termin')).toEqual({
-      title: 'Erinnerung am Mo 30.11. und am Do 03.12.',
+      title: 'Erinnerungen am Mo 30.11. und am Do 03.12.',
       icon: 'bell',
       text: 'Do 03.12.',
     });
@@ -258,7 +269,7 @@ describe('Zeile der Zeitleiste', () => {
     const tl = timeline([task('t6', 'Bericht abgeben', { termine: ['2026-12-01', '2026-12-03'] })], '09:00', NOW);
 
     expect(dateCell(rowHtml(entryOf(tl, 't6')), 'task-termin')).toEqual({
-      title: 'Erinnerung heute und am Do 03.12.',
+      title: 'Erinnerungen heute und am Do 03.12.',
       icon: 'bell',
       text: 'heute +1',
     });

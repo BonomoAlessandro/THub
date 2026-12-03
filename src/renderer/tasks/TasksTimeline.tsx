@@ -150,17 +150,15 @@ interface TaskRowProps {
 export function TaskRow({ entry, list, now, onSetDone, expanded = false, onToggle, edit }: TaskRowProps) {
   const { task } = entry;
   const due = entry.overdue ? 'overdue' : entry.dueToday ? 'today' : undefined;
-  // Neben der Glocke braucht auch ein Termin heute ohne Uhrzeit einen Text; die Gruppe „Heute“ allein erklärt ihn nicht.
-  const terminText = entry.terminText ?? (entry.termineTexts.length > 0 ? 'heute' : null);
   return (
     <RowFrame task={task} done={false} expanded={expanded} onToggle={onToggle} edit={edit} onSetDone={onSetDone}>
       <ListCell list={list} />
       <span className="task-termin" title={terminTooltip(task.termine, now)}>
-        {terminText !== null && (
+        {entry.terminText !== null && (
           <>
             <BellIcon />
             <span>
-              {terminText}
+              {entry.terminText}
               {entry.moreTermine > 0 && <span className="task-more"> +{entry.moreTermine}</span>}
             </span>
           </>

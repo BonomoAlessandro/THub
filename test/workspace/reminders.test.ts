@@ -788,6 +788,66 @@ describe('Mehrere Termine (Ticket 51)', () => {
     ]);
   });
 
+  it('ein Termin wird fällig, während nur die Erinnerung zur Frist steht: eigene Karte „Aufgabe fällig“', async () => {
+    const h = await start();
+    const id = await add(h, 'Bericht abgeben', { frist: FIRST, termine: [SECOND] });
+    advanceTo(h, at(1, 10, 20));
+    const [fristToast] = reminders(h);
+    expect(fristToast.reminder).toBe('frist');
+
+    advanceTo(h, at(1, 10, 40));
+
+    expect(reminders(h).map((t) => [t.taskId, t.reminder])).toEqual([
+      [id, 'frist'],
+      [id, 'termin'],
+    ]);
+    expect(h.notifications.shown.map((n) => [n.title, n.closed])).toEqual([
+      ['Frist erreicht', false],
+      ['Aufgabe fällig', false],
+    ]);
+    // Schliessen der Termin-Karte quittiert nur den Termin; die Frist-Erinnerung steht weiter.
+    const terminToast = reminders(h).find((t) => t.reminder === 'termin') as ReminderToast;
+    h.workspace.reminderAction(terminToast.id, 'dismiss');
+    expect(storedTask(h, id)?.acknowledged).toEqual({ termine: [SECOND], frist: null });
+    expect(reminders(h)).toEqual([fristToast]);
+    expect(openNotifications(h)).toEqual(['Frist erreicht – Bericht abgeben · Allgemein']);
+  });
+
+  it('„Später“ an der eigenen Termin-Karte neben einer Frist-Erinnerung ersetzt nur den Termin', async () => {
+    const h = await start();
+    const id = await add(h, 'Bericht abgeben', { frist: FIRST, termine: [SECOND] });
+    advanceTo(h, at(1, 10, 20));
+    advanceTo(h, at(1, 10, 40));
+    const terminToast = reminders(h).find((t) => t.reminder === 'termin') as ReminderToast;
+
+    h.workspace.reminderAction(terminToast.id, 'later', 'hour');
+
+    expect(storedTask(h, id)).toMatchObject({
+      termine: ['2026-12-01T11:40'],
+      frist: FIRST,
+      acknowledged: { termine: [], frist: null },
+    });
+    expect(reminders(h).map((t) => t.reminder)).toEqual(['frist']);
+  });
+
+  it('ein weiterer Termin kommt zur Frist-Erinnerung, die schon zu einem früheren Termin gehört', async () => {
+    const h = await start();
+    const id = await add(h, 'Bericht abgeben', { frist: FIRST, termine: [FIRST, SECOND] });
+    advanceTo(h, at(1, 10, 20));
+    const [toast] = reminders(h);
+    expect(toast.reminder).toBe('frist');
+
+    advanceTo(h, at(1, 10, 40));
+
+    expect(reminders(h)).toEqual([toast]);
+    expect(h.notifications.shown.map((n) => [n.title, n.closed])).toEqual([
+      ['Frist erreicht', true],
+      ['Frist erreicht', false],
+    ]);
+    h.workspace.reminderAction(toast.id, 'dismiss');
+    expect(storedTask(h, id)?.acknowledged).toEqual({ termine: [FIRST, SECOND], frist: FIRST });
+  });
+
   it('verpasste Termine nach einem Neustart als eine Erinnerung pro Aufgabe', async () => {
     const h = await start();
     const id = await add(h, 'Bericht abgeben', { termine: [FIRST, SECOND, '2026-12-01T12:00'] });
