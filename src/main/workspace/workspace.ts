@@ -52,6 +52,8 @@ import {
   readHook,
   sameLink,
   startsSession,
+  type ClaudeAccountRequest,
+  type ClaudeAccountResponse,
   type ClaudeLaunchRequest,
   type ClaudeLaunchResponse,
   type ClaudeReceiver,
@@ -148,6 +150,11 @@ const AGENT_REPORT_QUIET_MS = 3000;
  * Schnittstelle ist nicht erreichbar. Grosszügig bemessen, weil ein langsames Profil den Startbefehl verzögert.
  */
 const RESUME_LAUNCH_GRACE_MS = 30_000;
+/**
+ * So viele Nummern überspringt das Anlegen eines Claude-Kontos höchstens, deren Ordner es schon gibt (Ticket 53). Danach
+ * scheitert der Port am vorhandenen Ordner, statt ihn zu übernehmen.
+ */
+const MAX_SKIPPED_ACCOUNT_FOLDERS = 1000;
 
 export interface WorkspaceOptions {
   /** Die erkannten Shells (Shell-Erkennung), in der Reihenfolge des Pfeil-Menüs; mindestens eine. */
@@ -575,6 +582,11 @@ interface TabRuntime {
    * der Kern den Anmeldestand des Kontos neu.
    */
   loginRunning?: string;
+  /**
+   * Das Konto der Claude-Session, deren Zuordnung eben weggefallen ist (Ticket 53), bis sein Anmeldestand neu geholt ist:
+   * Bei `/exit` und zweimal Ctrl+C fällt die Zuordnung schon mit `SessionEnd` weg, vor der Ende-Meldung des Starters.
+   */
+  endedAccount?: string;
   /**
    * Von THub gestartetes Fortsetzen dieser Session, von dem Claude sich noch nicht gemeldet hat (kein Hook-Ereignis
    * ausser `SessionEnd`). Solange entscheidet erst die Ende-Meldung des Starters, ob der Tab normal wird.
@@ -1089,7 +1101,12 @@ class WorkspaceCore implements Workspace {
     if (!this.acceptsName(accounts, null, name)) return '';
     const next = structuredClone(accounts);
     // Die Nummer ist vergeben, auch wenn das Anlegen des Ordners scheitert: Ein halb angelegter Ordner kommt nie wieder.
+    // Ein Ordner, den es schon gibt, gehört einem früheren Konto (etwa nach einer beiseitegelegten state.json) und wird
+    // nie übernommen: Seine Nummer wird übersprungen.
     next.lastNumber = accounts.lastNumber + 1;
+    for (let tries = 0; tries < MAX_SKIPPED_ACCOUNT_FOLDERS && this.ports.accounts.exists(`k${next.lastNumber}`); tries++) {
+      next.lastNumber++;
+    }
     const id = `k${next.lastNumber}`;
     try {
       this.ports.accounts.create(id, copySettings === true ? accounts.defaultId : undefined);
@@ -1255,12 +1272,17 @@ class WorkspaceCore implements Workspace {
     this.emit({ type: 'settings', settings: structuredClone(this.state.settings), defaultShellId: this.defaultShell().id });
   }
 
-  /** Ob ein Name für ein Konto geht; sonst zeigt der Kern den Hinweis dazu. */
+  /**
+   * Ob ein Name für ein Konto geht; sonst zeigt der Kern den Hinweis dazu.
+   * @param accountId das Konto, das umbenannt wird; `null` beim Anlegen
+   */
   private acceptsName(accounts: ClaudeAccountSettings, accountId: string | null, name: string): boolean {
     const problem: AccountNameProblem | null = accountNameProblem(accounts, accountId, name);
-    if (problem === 'empty') this.toasts.showAccountNotice({ kind: 'nameEmpty' });
+    const action = accountId === null ? 'create' : 'rename';
+    if (problem === 'empty') this.toasts.showAccountNotice({ kind: 'nameEmpty', action });
     if (problem === 'taken') {
-      this.toasts.showAccountNotice({ kind: 'nameTaken', name: accountWithName(accounts, accountId, name)?.name ?? name.trim() });
+      const taken = accountWithName(accounts, accountId, name)?.name ?? name.trim();
+      this.toasts.showAccountNotice({ kind: 'nameTaken', action, name: taken });
     }
     return problem === null;
   }
@@ -1328,8 +1350,19 @@ class WorkspaceCore implements Workspace {
     const accounts = this.accounts();
     if (accountId === undefined || !shell.integration || !hasAccount(accounts, accountId)) return undefined;
     runtime.loginRunning = accountId;
-    const configDir = accountId === STANDARD_ACCOUNT_ID ? undefined : this.ports.accounts.folder(accountId);
+    const configDir = this.ports.accounts.authDir(accountId);
     return loginCommand(shell.integration, accountName(accounts, accountId), configDir);
+  }
+
+  /**
+   * Eine Claude-Session ist zu Ende (SessionEnd oder Ende-Meldung des Starters): In ihr kann sich die Anmeldung geändert
+   * haben (`/login`, `/logout`), also holt der Kern den Stand ihres Kontos neu, einmal. Gezeigt wird er erst ab zwei Konten
+   * (Leiste) und in den Einstellungen, die ihn beim Öffnen ohnehin holen; mit einem Konto fragt der Kern deshalb nicht.
+   */
+  private refreshEndedAccount(runtime: TabRuntime): void {
+    const accountId = runtime.endedAccount;
+    runtime.endedAccount = undefined;
+    if (accountId !== undefined && hasSeveralAccounts(this.accounts())) this.refreshLogin(accountId);
   }
 
   /** Die Anmeldung im Tab ist zu Ende (Meldung, Ende der Shell oder Schliessen): Der Stand des Kontos wird neu geholt. */
@@ -2486,6 +2519,7 @@ class WorkspaceCore implements Workspace {
     const cwd = reported || (tab.lastCwd ?? tab.startCwd);
     // Das Konto für diesen Start (Ticket 53); es gilt für die ganze Session und steht in der Zuordnung.
     const accountId = this.launchAccountFor(tab, request.case === 'withId' ? sessionId : undefined, cwd, previous);
+    if (runtime) runtime.endedAccount = undefined;
     this.updateTab(tab, () => {
       this.setClaudeLink(tab, linkAfterLaunch(previous, sessionId, cwd, accountId));
       // Ein neu gestartetes Claude ruht, auch wenn das vorige ohne Ende-Meldung verschwunden ist. Die Start-Meldung
@@ -2510,6 +2544,16 @@ class WorkspaceCore implements Workspace {
     return response;
   }
 
+  claudeAccount(request: ClaudeAccountRequest): ClaudeAccountResponse | null {
+    const tab = this.claudeTab(request.tabId);
+    if (!tab || !this.localApi) return null;
+    // Wie bei einem Start: bekannte Session, Regel für den Ordner, Standard-Konto; der Tab bleibt, was er ist.
+    const reported = request.cwd ? this.normalizeDir(request.cwd) : '';
+    const cwd = reported || (tab.lastCwd ?? tab.startCwd);
+    const accountId = this.launchAccountFor(tab, request.sessionId, cwd, tab.claude);
+    return accountId === STANDARD_ACCOUNT_ID ? {} : { configDir: this.ports.accounts.folder(accountId) };
+  }
+
   claudeStarted(tabId: string, pid: number): void {
     const runtime = this.runtimes.get(tabId);
     if (this.claudeTab(tabId)?.claude && runtime) runtime.claudePid = pid;
@@ -2521,12 +2565,10 @@ class WorkspaceCore implements Workspace {
     const runtime = this.runtimes.get(tabId);
     const resuming = runtime?.resuming;
     if (runtime) runtime.resuming = undefined;
-    const ended = tab.claude;
     // Claude hat sich beendet, auch ohne SessionEnd (etwa nach einem Absturz): normales Terminal.
     this.updateTab(tab, () => this.setClaudeLink(tab, undefined));
-    // In der Session kann sich die Anmeldung geändert haben (`/login`, `/logout`; Ticket 53). Gezeigt wird der Stand erst
-    // ab zwei Konten (Leiste) und in den Einstellungen, die ihn beim Öffnen ohnehin neu holen.
-    if (ended && hasSeveralAccounts(this.accounts())) this.refreshLogin(this.linkAccount(ended));
+    // In der Session kann sich die Anmeldung geändert haben (Ticket 53); kam SessionEnd vorher, ist das schon geschehen.
+    if (runtime) this.refreshEndedAccount(runtime);
     // Ein von THub gestartetes Fortsetzen, von dem Claude sich nie gemeldet hat, endet mit einem Fehler: unbekannte
     // Kennung oder abgelehnter Vertrauensdialog. `/exit` und zweimal Ctrl+C enden mit 0. Der Tab bleibt offen.
     if (resuming !== undefined && exitCode !== 0 && (sessionId === undefined || sessionId === resuming)) {
@@ -2555,6 +2597,8 @@ class WorkspaceCore implements Workspace {
       const previous = tab.claude;
       const link = linkAfterHook(previous, hook, (raw) => this.normalizeDir(raw));
       this.setClaudeLink(tab, link);
+      // `/exit` und zweimal Ctrl+C enden mit SessionEnd vor der Ende-Meldung des Starters (Ticket 53).
+      if (!link && runtime) this.refreshEndedAccount(runtime);
       if (!link || !runtime) return;
       // Jedes Hook-Ereignis zeigt, dass Claude nach Esc oder einer Antwort weitermacht. Ausgenommen sind
       // Benachrichtigungen: Sie kommen verzögert (Rückfrage nach etwa 6 s, idle_prompt nach etwa 60 s) und sagen darüber
@@ -2830,6 +2874,8 @@ class WorkspaceCore implements Workspace {
       tab.claude = link;
       this.rememberTasksSession(tab, link);
     } else {
+      // Das Konto der beendeten Session, damit SessionEnd bzw. die Ende-Meldung seinen Anmeldestand neu holt (Ticket 53).
+      if (runtime && tab.claude) runtime.endedAccount = this.linkAccount(tab.claude);
       delete tab.claude;
       const hadUsage = runtime?.usage !== undefined;
       if (runtime) {

@@ -374,11 +374,11 @@ describe('Claude-Konten', () => {
       create(h, 'Privat');
 
       expect(create(h, 'PRIVAT')).toBe('');
-      expect(notices(h)).toEqual([{ kind: 'nameTaken', name: 'Privat' }]);
+      expect(notices(h)).toEqual([{ kind: 'nameTaken', action: 'create', name: 'Privat' }]);
       expect(create(h, ' standard ')).toBe('');
-      expect(notices(h)).toEqual([{ kind: 'nameTaken', name: 'Standard' }]);
+      expect(notices(h)).toEqual([{ kind: 'nameTaken', action: 'create', name: 'Standard' }]);
       expect(create(h, '   ')).toBe('');
-      expect(notices(h)).toEqual([{ kind: 'nameEmpty' }]);
+      expect(notices(h)).toEqual([{ kind: 'nameEmpty', action: 'create' }]);
 
       expect(h.accounts.callsOf('create')).toHaveLength(1);
       expect(accounts(h).extra.map((a) => a.name)).toEqual(['Privat']);
@@ -394,9 +394,9 @@ describe('Claude-Konten', () => {
       expect(accounts(h)).toMatchObject({ standardName: 'Firma', extra: [{ id: privat, name: 'Hobby' }] });
 
       h.workspace.accountRename(privat, 'firma');
-      expect(notices(h)).toEqual([{ kind: 'nameTaken', name: 'Firma' }]);
+      expect(notices(h)).toEqual([{ kind: 'nameTaken', action: 'rename', name: 'Firma' }]);
       h.workspace.accountRename(STANDARD_ACCOUNT_ID, '');
-      expect(notices(h)).toEqual([{ kind: 'nameEmpty' }]);
+      expect(notices(h)).toEqual([{ kind: 'nameEmpty', action: 'rename' }]);
       // Nur Gross- und Kleinschreibung des eigenen Namens ändern geht.
       h.workspace.accountRename(privat, 'HOBBY');
       expect(accounts(h)).toMatchObject({ standardName: 'Firma', extra: [{ name: 'HOBBY' }] });
@@ -460,6 +460,18 @@ describe('Claude-Konten', () => {
       // Das heutige Konto lässt sich nicht entfernen.
       h.workspace.accountRemove(STANDARD_ACCOUNT_ID);
       expect(accounts(h).standardName).toBe('Standard');
+    });
+
+    it('ein Ordner, den es schon gibt (etwa nach einer beiseitegelegten state.json), wird übersprungen, nie übernommen', async () => {
+      const h = await setup();
+      h.accounts.folders.add(folderOf('k1'));
+      h.accounts.folders.add(folderOf('k2'));
+      h.accounts.folders.add(folderOf('k4'));
+
+      expect(create(h, 'Privat')).toBe('k3');
+      expect(create(h, 'Kunde')).toBe('k5');
+      expect(h.accounts.callsOf('create').map((c) => c.accountId)).toEqual(['k3', 'k5']);
+      expect(accounts(h).lastNumber).toBe(5);
     });
 
     it('Kennungen kommen nie wieder, auch nicht nach einem Neustart oder einem gescheiterten Anlegen', async () => {
@@ -640,6 +652,82 @@ describe('Claude-Konten', () => {
       await settle();
       expect(h.accounts.callsOf('status')).toEqual([{ call: 'status', accountId: privat }]);
     });
+
+    it.each([
+      ['/exit', 'SessionEnd-prompt_input_exit'],
+      ['zweimal Ctrl+C', 'SessionEnd-other'],
+    ] as const)('auch wenn SessionEnd vor der Ende-Meldung kommt (%s): einmal, für das Konto der Session', async (_name, sample) => {
+      const h = await setup();
+      const privat = privatWithRule(h);
+      const tab = h.activeTab()!.id;
+      const { id } = await claudeWithPrompt(h, tab, CUSTOM);
+      await settle();
+      h.accounts.calls.length = 0;
+
+      await hook(h, tab, sample, { session_id: id, cwd: CUSTOM });
+      await settle();
+      expect(h.activeTab()?.kind).toBe('terminal');
+      expect(h.accounts.callsOf('status')).toEqual([{ call: 'status', accountId: privat }]);
+
+      await h.api.exit(tab, id, 0);
+      await settle();
+      expect(h.accounts.callsOf('status')).toEqual([{ call: 'status', accountId: privat }]);
+    });
+
+    it('ein /clear (SessionEnd clear) beendet die Session nicht und holt nichts', async () => {
+      const h = await setup();
+      privatWithRule(h);
+      const tab = h.activeTab()!.id;
+      const { id } = await claudeWithPrompt(h, tab, CUSTOM);
+      await settle();
+      h.accounts.calls.length = 0;
+
+      await hook(h, tab, 'SessionEnd-clear', { session_id: id, cwd: CUSTOM });
+      await settle();
+
+      expect(h.accounts.callsOf('status')).toEqual([]);
+    });
+  });
+
+  describe('Durchgereichte Aufrufe mit Session (/claude/account)', () => {
+    async function account(h: TestWorkspace, body: Record<string, unknown>): Promise<{ status: number; json?: unknown }> {
+      const res = await h.api.post('/claude/account', body);
+      return res.status === 200 ? { status: 200, json: JSON.parse(res.body) } : { status: res.status };
+    }
+
+    it('nennt den Ordner des Kontos nach der Regel für den Ordner, ohne eine Claude-Zuordnung anzulegen', async () => {
+      const h = await setup();
+      const privat = privatWithRule(h);
+      const tab = h.activeTab()!.id;
+
+      expect(await account(h, { tabId: tab, cwd: THUB })).toEqual({ status: 200, json: { configDir: folderOf(privat) } });
+      expect(await account(h, { tabId: tab, cwd: PROJ })).toEqual({ status: 200, json: {} });
+      expect(h.activeTab()).toMatchObject({ kind: 'terminal' });
+      expect(h.storedTab(tab)).not.toHaveProperty('claude');
+      expect(h.terminal.writes).toEqual([]);
+    });
+
+    it('eine bekannte Session aus --resume behält ihr Konto, auch gegen die Regel; ein Standard-Konto gilt ohne Regel', async () => {
+      const h = await setup();
+      const privat = privatWithRule(h);
+      const tab = h.activeTab()!.id;
+      const { id } = await claudeWithPrompt(h, tab, CUSTOM);
+      h.workspace.accountRuleRemove(CUSTOM);
+      const other = h.workspace.createTab({ cwd: PROJ });
+      h.workspace.viewReady(other, 80, 24);
+
+      expect(await account(h, { tabId: other, sessionId: id, cwd: PROJ })).toEqual({ status: 200, json: { configDir: folderOf(privat) } });
+      h.workspace.accountSetDefault(privat);
+      expect(await account(h, { tabId: other, cwd: PROJ })).toEqual({ status: 200, json: { configDir: folderOf(privat) } });
+      // Die Claude-Zuordnung des anderen Tabs bleibt, wie sie war.
+      expect(h.storedTab(tab)?.claude).toMatchObject({ sessionId: id, accountId: privat });
+    });
+
+    it('ein unbekannter Tab bekommt 404, eine Anfrage ohne Tab 400', async () => {
+      const h = await setup();
+      expect((await h.api.post('/claude/account', { tabId: 'gibt-es-nicht', cwd: PROJ })).status).toBe(404);
+      expect((await h.api.post('/claude/account', { cwd: PROJ })).status).toBe(400);
+    });
   });
 
   describe('Abmelden', () => {
@@ -707,6 +795,18 @@ describe('Claude-Konten', () => {
       expect(script).toContain(`$env:CLAUDE_CONFIG_DIR = '${folderOf(privat)}'`);
       expect(script).toContain('& $claude auth login');
       expect(script).toContain("'/claude/login-exit'");
+    });
+
+    it('für das heutige Konto mit dem Ordner, den der Port für claude auth nennt (im Testmodus unter dem Test-Datenordner)', async () => {
+      const h = await setup();
+      h.accounts.standardAuthDir = `${DATA}\\claude-konten\\standard-testmodus`;
+
+      const tab = h.workspace.accountLogin(STANDARD_ACCOUNT_ID);
+      h.workspace.viewReady(tab, 80, 24);
+
+      expect(loginScript(h.terminal.startsFor(tab)[0].order.startCommand)).toContain(
+        `$env:CLAUDE_CONFIG_DIR = '${DATA}\\claude-konten\\standard-testmodus'`,
+      );
     });
 
     it('für das heutige Konto ohne CLAUDE_CONFIG_DIR, in cmd als Aufruf von Windows PowerShell', async () => {

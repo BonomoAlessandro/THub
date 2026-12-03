@@ -62,13 +62,20 @@ interface RecordedRun {
   timeoutMs: number;
 }
 
-/** Ein Dateisystem, das Anlegen und Kopieren aufzeichnet; vorhanden sind nur die Dateien in `existing`. */
+/**
+ * Ein Dateisystem, das Anlegen und Kopieren aufzeichnet; vorhanden sind nur die Dateien in `existing` und die angelegten
+ * Ordner.
+ */
 class RecordingFiles implements AccountFiles {
   readonly mkdirs: string[] = [];
   readonly copies: { from: string; to: string }[] = [];
   constructor(readonly existing = new Set<string>()) {}
   mkdir(dir: string): void {
     this.mkdirs.push(dir);
+    this.existing.add(dir);
+  }
+  exists(file: string): boolean {
+    return this.existing.has(file);
   }
   copyFile(from: string, to: string): void {
     this.copies.push({ from, to });
@@ -114,6 +121,16 @@ describe('Port „Claude-Konten“', () => {
         expect(() => port.folder(id)).toThrow();
       },
     );
+
+    it('einen Ordner, den es schon gibt, übernimmt ein neues Konto nie: Anlegen scheitert, ohne etwas zu kopieren', () => {
+      const old = `${DATA}\\claude-konten\\k1`;
+      const { port, files } = setup({ existing: [old, `${STANDARD_DIR}\\settings.json`] });
+      expect(port.exists('k1')).toBe(true);
+      expect(port.exists('k2')).toBe(false);
+      expect(() => port.create('k1', 'standard')).toThrow(`Den Ordner ${old} gibt es schon.`);
+      expect(files.mkdirs).toEqual([]);
+      expect(files.copies).toEqual([]);
+    });
 
     it('Anlegen ohne Übernehmen legt nur den Ordner an', () => {
       const { port, files } = setup({ existing: [`${STANDARD_DIR}\\settings.json`] });
@@ -289,15 +306,59 @@ describe('Port „Claude-Konten“', () => {
       expect(runs[0].env).toEqual(ENV);
     });
 
-    it('im Testmodus wird das heutige Konto nie abgemeldet; claude läuft dann gar nicht', async () => {
-      const { port, runs, log } = setup({ testMode: true });
-      expect(await port.logout('standard')).toEqual({ ok: false, message: 'Im Testmodus meldet THub das heutige Konto nie ab.' });
-      expect(runs).toEqual([]);
-      expect(log).toEqual(['Testmodus: Das heutige Claude-Konto wird nie abgemeldet.']);
-      // Ein weiteres Konto im Ordner unter dem Test-Datenordner schon.
-      await port.logout('k1');
-      expect(runs.map((r) => r.args)).toEqual([['auth', 'logout']]);
-      expect(log.at(-1)).toBe('Testmodus: claude auth logout (k1) → Exit-Code 0.');
+  });
+
+  describe('Testmodus: nie der echte Ordner .claude', () => {
+    const TEST_STANDARD = `${DATA}\\claude-konten\\standard-testmodus`;
+
+    it('das heutige Konto läuft für Anmeldestand und Abmelden mit einem Ordner unter dem Test-Datenordner', async () => {
+      const { port, runs, log } = setup({ testMode: true, result: { exitCode: 1, stdout: statusSample('nur-konto').stdout } });
+      expect(port.authDir('standard')).toBe(TEST_STANDARD);
+
+      expect(await port.status('standard')).toEqual({ loggedIn: false });
+      await port.logout('standard');
+
+      expect(runs.map((r) => [r.args.join(' '), r.env.CLAUDE_CONFIG_DIR])).toEqual([
+        ['auth status --json', TEST_STANDARD],
+        ['auth logout', TEST_STANDARD],
+      ]);
+      expect(log).toEqual([
+        'Testmodus: claude auth status --json (standard) → Exit-Code 1.',
+        'Testmodus: claude auth logout (standard) → Exit-Code 1.',
+      ]);
+      for (const r of runs) expect(isInside(DATA, r.env.CLAUDE_CONFIG_DIR)).toBe(true);
+    });
+
+    it('auch ein CLAUDE_CONFIG_DIR aus der Umgebung der Test-App wird ersetzt, gleich wie es geschrieben ist', async () => {
+      const runs: RecordedRun[] = [];
+      const port = createClaudeAccounts({
+        dataDir: DATA,
+        standardDir: STANDARD_DIR,
+        env: () => ({ ...ENV, claude_config_dir: STANDARD_DIR }),
+        testMode: true,
+        run: (file, args, { env, timeoutMs }) => {
+          runs.push({ file, args, env, timeoutMs });
+          return Promise.resolve({ exitCode: 0, stdout: statusSample('beide').stdout, stderr: '', timedOut: false });
+        },
+        files: new RecordingFiles(),
+        findClaude: () => CLAUDE,
+        log: () => {},
+      });
+      await port.status('standard');
+      expect(runs[0].env).toEqual({ ...ENV, CLAUDE_CONFIG_DIR: TEST_STANDARD });
+    });
+
+    it('Übernehmen vom heutigen Konto liest im Testmodus aus diesem Ordner, nicht aus .claude', () => {
+      const existing = ['settings.json', 'CLAUDE.md'].flatMap((f) => [`${STANDARD_DIR}\\${f}`, `${TEST_STANDARD}\\${f}`]);
+      const { port, files } = setup({ testMode: true, existing });
+      port.create('k1', 'standard');
+      expect(files.copies.map((c) => c.from)).toEqual([`${TEST_STANDARD}\\settings.json`, `${TEST_STANDARD}\\CLAUDE.md`]);
+    });
+
+    it('im Betrieb nennt der Port für das heutige Konto keinen Ordner, für weitere ihren', () => {
+      const { port } = setup();
+      expect(port.authDir('standard')).toBeUndefined();
+      expect(port.authDir('k2')).toBe(`${DATA}\\claude-konten\\k2`);
     });
   });
 
@@ -308,6 +369,13 @@ describe('Port „Claude-Konten“', () => {
       expect(findClaudeInPath('C:\\leer;;"C:\\npm";C:\\bin', isFile)).toBe('C:\\npm\\claude.cmd');
       expect(findClaudeInPath('C:\\both;C:\\npm', isFile)).toBe('C:\\both\\claude.exe');
       expect(findClaudeInPath('C:\\leer', isFile)).toBeNull();
+    });
+
+    it('setzt %NAME% im PATH aus der Umgebung ein, wie der Starter (ohne Unterschied von Gross- und Kleinschreibung)', () => {
+      const isFile = (f: string) => f === 'C:\\Users\\tester\\.local\\bin\\claude.exe';
+      const env = { UserProfile: 'C:\\Users\\tester' };
+      expect(findClaudeInPath('%USERPROFILE%\\.local\\bin;C:\\x', isFile, env)).toBe('C:\\Users\\tester\\.local\\bin\\claude.exe');
+      expect(findClaudeInPath('%GIBT_ES_NICHT%\\bin', isFile, env)).toBeNull();
     });
   });
 

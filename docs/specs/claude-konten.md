@@ -146,6 +146,7 @@ THub führt mehrere Claude-Konten nebeneinander, jedes unter einem Namen, den ic
 
 - Der Kern hält das aufgelöste Konto in der Claude-Zuordnung fest, sobald die Session bestätigt ist (wie die Kennung heute).
 - **Starter:** Enthält die Antwort einen Ordner, setzt er `CLAUDE_CONFIG_DIR` für den Claude-Prozess; sonst lässt er die geerbte Umgebung unverändert. Ohne Antwort von THub (THub nicht erreichbar) startet er Claude unverändert. Startet Claude ohne Starter, gilt das Standard-Konto.
+- **Durchgereichte Aufrufe mit eigener Session** (`-p`/`--print`, `--bg`/`--background`, `--cloud`; Nacharbeit zu Ticket 53): Der Starter fragt THub nur nach dem Konto (`/claude/account`, gleiche Auflösung, ohne Claude-Zuordnung) und setzt `CLAUDE_CONFIG_DIR` wie oben. Unterbefehle (`auth`, `mcp`, `plugin` …), `--version`, `--help` und `--desktop` gehen ohne Anfrage durch und gelten dem heutigen Konto bzw. der geerbten Umgebung.
 - **Fortsetzen nach einem Neustart:** Der Startbefehl zum Fortsetzen geht wie heute über den Starter; das Konto kommt über `/claude/launch` aus Schritt 1.
 - **Wiederöffnen eines geschlossenen Tabs** eines entfernten Kontos: neue Session mit Standard-Konto und Regeln, nicht Fortsetzen.
 

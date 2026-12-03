@@ -38,18 +38,27 @@ function classify(tail: string): any {
 }
 
 describe('Einordnung', () => {
-  const cases: [string, { pass?: boolean; case?: string; id?: string | null; settings?: boolean; name?: boolean }][] = [
+  // account: durchgereicht, aber mit eigener Session; der Starter fragt nur nach dem Claude-Konto (Ticket 53)
+  const cases: [
+    string,
+    { pass?: boolean; case?: string; id?: string | null; settings?: boolean; name?: boolean; account?: boolean },
+  ][] = [
     ['', { pass: false, case: 'new' }],
     ['"fix the bug"', { pass: false, case: 'new' }],
-    ['-p "x"', { pass: true }],
-    ['--print', { pass: true }],
-    ['"prompt" -p', { pass: true }],
-    ['-pc', { pass: true }],
-    ['-v', { pass: true }],
-    ['--version', { pass: true }],
-    ['-h', { pass: true }],
-    ['--help', { pass: true }],
-    ['mcp list', { pass: true }],
+    ['-p "x"', { pass: true, account: true }],
+    ['--print', { pass: true, account: true }],
+    ['"prompt" -p', { pass: true, account: true }],
+    ['-pc', { pass: true, account: true }],
+    ['-p --resume x "weiter"', { pass: true, account: true, id: 'x' }],
+    ['-p --version', { pass: true, account: false }],
+    ['-ph', { pass: true, account: false }],
+    ['-v', { pass: true, account: false }],
+    ['--version', { pass: true, account: false }],
+    ['-h', { pass: true, account: false }],
+    ['--help', { pass: true, account: false }],
+    ['mcp list', { pass: true, account: false }],
+    ['auth login', { pass: true, account: false }],
+    ['mcp list -p', { pass: true, account: false }],
     ['plugins', { pass: true }],
     ['--model opus mcp list', { pass: true }],
     ['--model=opus mcp list', { pass: true }],
@@ -78,12 +87,12 @@ describe('Einordnung', () => {
     ['--teleport', { case: 'withoutId', id: null }],
     ['--teleport abc', { case: 'withoutId', id: null }],
     // Session laeuft nicht in diesem Terminal: durchreichen
-    ['--bg', { pass: true }],
-    ['--background "fix it"', { pass: true }],
-    ['--model opus --bg', { pass: true }],
-    ['--desktop', { pass: true }],
-    ['--cloud', { pass: true }],
-    ['--cloud "fix the bug"', { pass: true }],
+    ['--bg', { pass: true, account: true }],
+    ['--background "fix it"', { pass: true, account: true }],
+    ['--model opus --bg', { pass: true, account: true }],
+    ['--desktop', { pass: true, account: false }],
+    ['--cloud', { pass: true, account: true }],
+    ['--cloud "fix the bug"', { pass: true, account: true }],
     // --fork-session mit --resume: Die neue Session bekommt eine eigene Kennung
     ['--fork-session --resume x', { case: 'withoutId', id: null }],
     ['-r x --fork-session', { case: 'withoutId', id: null }],
@@ -117,6 +126,9 @@ describe('Einordnung', () => {
     if (want.id !== undefined) expect(c.GivenId).toBe(want.id);
     if (want.settings !== undefined) expect(c.HasSettings).toBe(want.settings);
     if (want.name !== undefined) expect(c.HasName).toBe(want.name);
+    if (want.account !== undefined) expect(c.AccountOnly).toBe(want.account);
+    // Ein interaktiver Aufruf fragt nie nur nach dem Konto.
+    if (!c.PassThrough) expect(c.AccountOnly).toBe(false);
   });
 
   it('liest den Rest der Befehlszeile roh, auch hinter einem Skriptpfad mit Leerzeichen', () => {

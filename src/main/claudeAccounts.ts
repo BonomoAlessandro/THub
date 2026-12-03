@@ -22,6 +22,11 @@ export const ACCOUNTS_FOLDER_NAME = 'claude-konten';
 export const STATUS_TIMEOUT_MS = 10_000;
 /** So lange darf `claude auth logout` brauchen; es versucht dabei, die Anmeldung bei Anthropic zu widerrufen. */
 export const LOGOUT_TIMEOUT_MS = 30_000;
+/**
+ * Im Testmodus der Ordner des heutigen Kontos unter `claude-konten` des Test-Datenordners: `claude auth` (Anmeldestand,
+ * Anmelden, Abmelden) und das Übernehmen laufen dort, nie gegen den echten `.claude` des Nutzers.
+ */
+export const TEST_STANDARD_FOLDER_NAME = 'standard-testmodus';
 /** Was „Einstellungen und persönliche CLAUDE.md übernehmen“ kopiert, sonst nichts. */
 export const COPIED_FILES: readonly string[] = ['settings.json', 'CLAUDE.md'];
 
@@ -46,6 +51,8 @@ export type RunProcess = (
 export interface AccountFiles {
   /** Legt einen Ordner samt fehlenden Elternordnern an. */
   mkdir(dir: string): void;
+  /** Ob es diesen Ordner (oder eine Datei dieses Namens) gibt. */
+  exists(path: string): boolean;
   copyFile(from: string, to: string): void;
   isFile(file: string): boolean;
 }
@@ -56,12 +63,15 @@ export interface ClaudeAccountsOptions {
   /**
    * Der heutige Konfigurationsordner: `CLAUDE_CONFIG_DIR` aus der Umgebung von THub, sonst `%USERPROFILE%\.claude`.
    * Aus ihm übernimmt der Port settings.json und CLAUDE.md, wenn das heutige Konto das Standard-Konto ist; er ändert dort
-   * nie etwas.
+   * nie etwas. Im Testmodus gilt stattdessen `claude-konten\standard-testmodus` im Test-Datenordner.
    */
   standardDir: string;
   /** Die Umgebung für `claude`, wie sie auch die Shells bekommen. */
   env: () => Record<string, string>;
-  /** Testmodus: Das heutige Konto wird nie abgemeldet; jeder Aufruf steht in der Ausgabe. */
+  /**
+   * Testmodus: Das heutige Konto läuft für `claude auth` und das Übernehmen mit einem Ordner unter dem Test-Datenordner
+   * (`TEST_STANDARD_FOLDER_NAME`); jeder Aufruf steht in der Ausgabe.
+   */
   testMode: boolean;
   /** Prozessaufruf; Standard: `runProcess`. */
   run?: RunProcess;
@@ -79,6 +89,8 @@ export function createClaudeAccounts(options: ClaudeAccountsOptions): ClaudeAcco
 
 class ProcessClaudeAccounts implements ClaudeAccounts {
   private readonly root: string;
+  /** Der heutige Ordner, aus dem das Übernehmen liest; im Testmodus der unter dem Test-Datenordner. */
+  private readonly standardDir: string;
   private readonly run: RunProcess;
   private readonly files: AccountFiles;
   private readonly findClaude: (env: Record<string, string>) => string | null;
@@ -86,9 +98,10 @@ class ProcessClaudeAccounts implements ClaudeAccounts {
 
   constructor(private readonly options: ClaudeAccountsOptions) {
     this.root = path.win32.join(options.dataDir, ACCOUNTS_FOLDER_NAME);
+    this.standardDir = options.testMode ? path.win32.join(this.root, TEST_STANDARD_FOLDER_NAME) : options.standardDir;
     this.run = options.run ?? runProcess;
     this.files = options.files ?? nodeFiles;
-    this.findClaude = options.findClaude ?? ((env) => findClaudeInPath(pathOf(env), (f) => fs.existsSync(f)));
+    this.findClaude = options.findClaude ?? ((env) => findClaudeInPath(pathOf(env), (f) => fs.existsSync(f), env));
     this.log = options.log ?? ((line) => console.log(line));
   }
 
@@ -100,12 +113,23 @@ class ProcessClaudeAccounts implements ClaudeAccounts {
     return folder;
   }
 
+  exists(accountId: string): boolean {
+    return this.files.exists(this.folder(accountId));
+  }
+
+  authDir(accountId: string): string | undefined {
+    if (accountId !== STANDARD_ACCOUNT_ID) return this.folder(accountId);
+    return this.options.testMode ? this.standardDir : undefined;
+  }
+
   create(accountId: string, copyFrom?: string): void {
     const target = this.folder(accountId);
+    // Nie einen Ordner übernehmen, den es schon gibt: Er gehörte einem früheren Konto, samt Anmeldung und Verlauf.
+    if (this.files.exists(target)) throw new Error(`Den Ordner ${target} gibt es schon.`);
     this.files.mkdir(target);
     const copied: string[] = [];
     if (copyFrom !== undefined) {
-      const source = copyFrom === STANDARD_ACCOUNT_ID ? this.options.standardDir : this.folder(copyFrom);
+      const source = copyFrom === STANDARD_ACCOUNT_ID ? this.standardDir : this.folder(copyFrom);
       for (const name of COPIED_FILES) {
         const from = path.win32.join(source, name);
         if (!this.files.isFile(from)) continue;
@@ -126,10 +150,6 @@ class ProcessClaudeAccounts implements ClaudeAccounts {
   }
 
   async logout(accountId: string): Promise<LogoutResult> {
-    if (this.options.testMode && accountId === STANDARD_ACCOUNT_ID) {
-      this.log('Testmodus: Das heutige Claude-Konto wird nie abgemeldet.');
-      return { ok: false, message: 'Im Testmodus meldet THub das heutige Konto nie ab.' };
-    }
     const result = await this.claude(accountId, ['auth', 'logout'], LOGOUT_TIMEOUT_MS);
     if (!result) return { ok: false, message: 'claude wurde nicht gefunden.' };
     if (result.timedOut) return { ok: false, message: `Claude hat nicht innert ${LOGOUT_TIMEOUT_MS / 1000} s geantwortet.` };
@@ -137,12 +157,17 @@ class ProcessClaudeAccounts implements ClaudeAccounts {
   }
 
   /**
-   * Ruft `claude` mit diesen Argumenten auf: für ein weiteres Konto mit `CLAUDE_CONFIG_DIR` auf seinen Ordner, für das
-   * heutige mit unveränderter Umgebung. `null`, wenn es `claude` nicht gibt.
+   * Ruft `claude` mit diesen Argumenten auf, mit `CLAUDE_CONFIG_DIR` aus `authDir`: für ein weiteres Konto sein Ordner,
+   * für das heutige die unveränderte Umgebung (im Testmodus der Ordner unter dem Test-Datenordner). `null`, wenn es
+   * `claude` nicht gibt.
    */
   private async claude(accountId: string, args: string[], timeoutMs: number): Promise<ProcessResult | null> {
     const env = { ...this.options.env() };
-    if (accountId !== STANDARD_ACCOUNT_ID) env.CLAUDE_CONFIG_DIR = this.folder(accountId);
+    const dir = this.authDir(accountId);
+    if (dir !== undefined) {
+      for (const key of Object.keys(env)) if (key.toUpperCase() === 'CLAUDE_CONFIG_DIR') delete env[key];
+      env.CLAUDE_CONFIG_DIR = dir;
+    }
     const claude = this.findClaude(env);
     if (!claude) {
       if (this.options.testMode) this.log(`Testmodus: claude ${args.join(' ')} (${accountId}): claude wurde nicht gefunden.`);
@@ -212,12 +237,17 @@ function parseJsonObject(text: string): Record<string, unknown> | null {
 }
 
 /**
- * `claude` im PATH wie der Starter: in jedem Ordner zuerst claude.exe, dann claude.cmd, nie claude.ps1.
+ * `claude` im PATH wie der Starter: in jedem Ordner zuerst claude.exe, dann claude.cmd, nie claude.ps1; `%NAME%` in einem
+ * Eintrag wird aus `env` eingesetzt.
  * @param isFile ob es diese Datei gibt
  */
-export function findClaudeInPath(pathValue: string, isFile: (file: string) => boolean): string | null {
+export function findClaudeInPath(
+  pathValue: string,
+  isFile: (file: string) => boolean,
+  env: Record<string, string> = {},
+): string | null {
   for (const entry of pathValue.split(';')) {
-    const dir = entry.trim().replace(/^"|"$/g, '');
+    const dir = expandVariables(entry.trim().replace(/^"|"$/g, ''), env);
     if (!dir) continue;
     for (const name of ['claude.exe', 'claude.cmd']) {
       const candidate = path.win32.join(dir, name);
@@ -225,6 +255,17 @@ export function findClaudeInPath(pathValue: string, isFile: (file: string) => bo
     }
   }
   return null;
+}
+
+/**
+ * Setzt `%NAME%` aus der Umgebung ein, ohne Unterschied von Gross- und Kleinschreibung, wie `ExpandEnvironmentVariables`
+ * im Starter; unbekannte Namen bleiben stehen.
+ */
+function expandVariables(text: string, env: Record<string, string>): string {
+  return text.replace(/%([^%]+)%/g, (whole, name: string) => {
+    const key = Object.keys(env).find((k) => k.toUpperCase() === name.toUpperCase());
+    return key === undefined ? whole : env[key];
+  });
 }
 
 /** Der PATH einer Umgebung; unter Windows heisst die Variable meist `Path`. */
@@ -241,6 +282,7 @@ export function isInside(parent: string, child: string): boolean {
 
 const nodeFiles: AccountFiles = {
   mkdir: (dir) => fs.mkdirSync(dir, { recursive: true }),
+  exists: (file) => fs.existsSync(file),
   copyFile: (from, to) => fs.copyFileSync(from, to),
   isFile: (file) => {
     try {

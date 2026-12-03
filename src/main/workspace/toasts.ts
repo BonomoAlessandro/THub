@@ -258,7 +258,7 @@ export class ToastBoard {
     const now = this.clock.now();
     return this.toasts.map(({ id, tabId = '', kind, points, error, failure, backup, task, reminder, notice, countdown }): ToastSnapshot => {
       if (kind === 'reminder' || kind === 'reminderBatch') return { id, ...structuredClone(reminder as ReminderToastContent) };
-      if (kind === 'accountNotice') return { id, kind, notice: structuredClone(notice ?? { kind: 'nameEmpty' }) };
+      if (kind === 'accountNotice') return { id, kind, notice: structuredClone(notice ?? { kind: 'nameEmpty', action: 'rename' }) };
       if (kind === 'keepAwakeError') return { id, kind, failure: { ...(failure ?? { action: 'on', reason: 'other' }) } };
       if (kind === 'tasksLoadError') return { id, kind, backup: backup ?? '' };
       if (kind === 'openPoints') return { id, tabId, kind, points: [...(points ?? [])] };

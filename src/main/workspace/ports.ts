@@ -331,16 +331,28 @@ export interface ClaudeAccounts {
   /** Der Konfigurationsordner eines weiteren Kontos: im Datenordner unter `claude-konten\<Kennung>`. */
   folder(accountId: string): string;
   /**
+   * Ob es den Ordner eines weiteren Kontos schon gibt, etwa von einem früheren Konto nach einer beiseitegelegten
+   * state.json. Ein neues Konto bekommt nie einen solchen Ordner.
+   */
+  exists(accountId: string): boolean;
+  /**
    * Legt den Ordner eines neuen Kontos an. Mit `copyFrom` kopiert er dessen settings.json und persönliche CLAUDE.md
-   * (`standard`: aus dem heutigen Ordner), sonst nichts. Wirft, wenn sich der Ordner nicht anlegen lässt.
+   * (`standard`: aus dem heutigen Ordner), sonst nichts. Wirft, wenn sich der Ordner nicht anlegen lässt oder es ihn schon
+   * gibt.
    */
   create(accountId: string, copyFrom?: string): void;
   /**
-   * Der Anmeldestand über `claude auth status --json`: für ein weiteres Konto mit `CLAUDE_CONFIG_DIR` auf seinen Ordner,
-   * für das heutige mit unveränderter Umgebung. `null`, wenn er unbekannt bleibt (Zeitgrenze, unlesbare Ausgabe).
+   * Der Ordner, mit dem `claude auth` (Anmeldestand, Anmelden, Abmelden) für dieses Konto läuft, als `CLAUDE_CONFIG_DIR`:
+   * bei einem weiteren Konto sein Ordner, beim heutigen keiner (unveränderte Umgebung). Im Testmodus auch beim heutigen
+   * ein Ordner unter dem Test-Datenordner, damit nie der echte `.claude` gefragt wird.
+   */
+  authDir(accountId: string): string | undefined;
+  /**
+   * Der Anmeldestand über `claude auth status --json`, mit `CLAUDE_CONFIG_DIR` aus `authDir`. `null`, wenn er unbekannt
+   * bleibt (Zeitgrenze, unlesbare Ausgabe).
    */
   status(accountId: string): Promise<AccountStatus | null>;
-  /** Meldet das Konto über `claude auth logout` ab, wie `status` mit dem Ordner des Kontos. */
+  /** Meldet das Konto über `claude auth logout` ab, wie `status` mit `authDir`. */
   logout(accountId: string): Promise<LogoutResult>;
 }
 

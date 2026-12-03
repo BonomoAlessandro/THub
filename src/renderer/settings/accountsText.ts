@@ -77,12 +77,20 @@ export function removeQuestion(accountName: string, rules: readonly AccountRule[
   return { title: `Konto „${accountName}“ entfernen?`, text };
 }
 
-/** Die Rückfrage vor dem Abmelden. */
-export function logoutQuestion(accountName: string): { title: string; text: string } {
-  return {
-    title: `Konto „${accountName}“ abmelden?`,
-    text: 'Claude meldet das Konto auf diesem Rechner ab. Laufende Sessions mit diesem Konto merken es erst bei der nächsten Anfrage.',
-  };
+/**
+ * Die Rückfrage vor dem Abmelden. Das heutige Konto ist der Ordner, den Claude auch ausserhalb von THub benutzt: Danach
+ * ist Claude auch dort abgemeldet.
+ */
+export function logoutQuestion(accountName: string, isStandard: boolean): { title: string; text: string[] } {
+  const text = [
+    'Claude meldet das Konto auf diesem Rechner ab. Laufende Sessions mit diesem Konto merken es erst bei der nächsten Anfrage.',
+  ];
+  if (isStandard) {
+    text.push(
+      'Es ist dein heutiges Konto, das Claude auch ausserhalb von THub benutzt: Danach ist Claude auch dort abgemeldet, bis du dich wieder anmeldest.',
+    );
+  }
+  return { title: `Konto „${accountName}“ abmelden?`, text };
 }
 
 /** Wortlaut eines Hinweises zu den Konten: Titel, Text, und ob er als Fehler markiert ist. */
@@ -92,12 +100,15 @@ export interface AccountNoticeText {
   error: boolean;
 }
 
+/** Titel, wenn ein Name abgelehnt ist: beim Anlegen bzw. beim Umbenennen. */
+const NAME_REJECTED = { create: 'Konto nicht angelegt', rename: 'Konto nicht umbenannt' } as const;
+
 export function accountNoticeText(notice: AccountNotice): AccountNoticeText {
   switch (notice.kind) {
     case 'nameEmpty':
-      return { title: 'Konto nicht geändert', message: 'Der Name darf nicht leer sein.', error: true };
+      return { title: NAME_REJECTED[notice.action], message: 'Der Name darf nicht leer sein.', error: true };
     case 'nameTaken':
-      return { title: 'Konto nicht geändert', message: `Ein Konto „${notice.name}“ gibt es schon.`, error: true };
+      return { title: NAME_REJECTED[notice.action], message: `Ein Konto „${notice.name}“ gibt es schon.`, error: true };
     case 'inUse':
       return { title: `Konto „${notice.account}“ nicht entfernt`, message: inUseText(notice.account, notice.tabs), error: true };
     case 'ruleExists':

@@ -6,6 +6,8 @@
 // Endpunkte (alle POST, Token in der Kopfzeile `X-THub-Token`, sonst 403):
 // - /claude/launch   {tabId, case, sessionId?, cwd?} → 200 {tabName, sessionId?, hookFile, mcpConfig?, configDir?};
 //   404 bei unbekanntem Tab. `configDir` nur bei einem weiteren Claude-Konto (Ticket 53)
+// - /claude/account  {tabId, sessionId?, cwd?}       → 200 {configDir?}; 404 bei unbekanntem Tab. Nur das Konto für einen
+//   durchgereichten Aufruf mit Claude-Session (`-p`, `--bg`, `--cloud`; Ticket 53), ohne Claude-Zuordnung
 // - /claude/started  {tabId, pid}                    → 200 leer
 // - /claude/exit     {tabId, sessionId?, exitCode}   → 200 leer
 // - /claude/login-exit {tabId, exitCode}            → 200 leer; `claude auth login` im Anmelde-Tab ist zu Ende (Ticket 53)
@@ -35,7 +37,7 @@ const TAB_HEADER = 'x-thub-tab';
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 /** Eine Anfrage, die so lange nicht vollständig ankommt, wird abgebrochen; Claude wartet ohnehin nur 2 s. */
 const REQUEST_TIMEOUT_MS = 10_000;
-const STARTER_PATHS = new Set(['/claude/launch', '/claude/started', '/claude/exit', '/claude/login-exit']);
+const STARTER_PATHS = new Set(['/claude/launch', '/claude/account', '/claude/started', '/claude/exit', '/claude/login-exit']);
 /** Name, Titel und Version des MCP-Servers der Aufgaben, wie `initialize` sie nennt. */
 const MCP_SERVER = { name: 'thub', title: 'THub-Aufgaben', version: '1.0.0' };
 
@@ -207,6 +209,15 @@ export class LocalApiServer {
         if (!LAUNCH_CASES.includes(launchCase) || (launchCase === 'withId' && !sessionId)) return { status: 400 };
         const response = receiver.claudeLaunch({ tabId, case: launchCase, sessionId, cwd: optionalString(body.cwd) });
         // Unbekannter Tab: Der Starter startet claude dann unverändert, wie ohne THub.
+        return response ? { status: 200, json: response } : { status: 404 };
+      }
+      case '/claude/account': {
+        const response = receiver.claudeAccount({
+          tabId,
+          sessionId: optionalString(body.sessionId),
+          cwd: optionalString(body.cwd),
+        });
+        // Unbekannter Tab: Der Starter lässt die Umgebung dann unverändert, wie ohne THub.
         return response ? { status: 200, json: response } : { status: 404 };
       }
       case '/claude/started':

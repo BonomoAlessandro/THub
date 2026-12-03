@@ -48,6 +48,23 @@ export interface ClaudeLaunchResponse {
 }
 
 /**
+ * Anfrage des Starters bei einem durchgereichten Aufruf, der trotzdem eine Claude-Session hat (Ticket 53): `-p`/`--print`,
+ * `--bg`/`--background`, `--cloud`. Er fragt nur nach dem Konto; eine Claude-Zuordnung entsteht dabei nicht.
+ */
+export interface ClaudeAccountRequest {
+  tabId: string;
+  /** Kennung aus `--resume <Kennung>` bzw. `--session-id`, falls der Aufruf eine Session fortsetzt. */
+  sessionId?: string;
+  /** Aktueller Ordner der Shell; fehlt er, gilt der Ordner des Tabs. */
+  cwd?: string;
+}
+
+/** Das Konto für einen durchgereichten Aufruf: der Ordner eines weiteren Kontos, beim heutigen keiner. */
+export interface ClaudeAccountResponse {
+  configDir?: string;
+}
+
+/**
  * Eingänge von Starter und Claude Code, wie sie die lokale Schnittstelle an den Kern weitergibt.
  * Meldungen zu unbekannten Tabs ignoriert der Kern, ebenso alle Meldungen, sobald die Zuordnungen
  * eingefroren sind.
@@ -55,6 +72,11 @@ export interface ClaudeLaunchResponse {
 export interface ClaudeReceiver {
   /** Der Starter will Claude starten. Liefert die Startparameter; `null` heisst: unbekannter Tab. */
   claudeLaunch(request: ClaudeLaunchRequest): ClaudeLaunchResponse | null;
+  /**
+   * Der Starter fragt bei einem durchgereichten Aufruf mit Claude-Session nur nach dem Konto (Ticket 53), aufgelöst wie
+   * bei `claudeLaunch`, ohne Zuordnung, Status oder Meldungen. `null` heisst: unbekannter Tab.
+   */
+  claudeAccount(request: ClaudeAccountRequest): ClaudeAccountResponse | null;
   /** Claude läuft, mit dieser Prozess-ID. */
   claudeStarted(tabId: string, pid: number): void;
   /** Claude hat sich beendet; Session-Kennung, soweit der Starter sie kennt. */

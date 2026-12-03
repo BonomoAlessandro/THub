@@ -192,6 +192,8 @@ export class FakeTHub {
   readonly token = randomUUID();
   readonly requests: RecordedRequest[] = [];
   mode: 'ok' | 'hang' = 'ok';
+  /** Antwort auf `/claude/account` (Ticket 53): ohne Ordner das heutige Konto. */
+  accountResponse: { configDir?: string } = {};
   private server?: http.Server;
   private sockets = new Set<Socket>();
   port = 0;
@@ -216,7 +218,10 @@ export class FakeTHub {
         }
         this.requests.push({ path: req.url ?? '', token: req.headers['x-thub-token'] as string | undefined, body, at: Date.now() });
         if (this.mode === 'hang') return; // nie antworten
-        if (req.url === '/claude/launch') {
+        if (req.url === '/claude/account') {
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify(this.accountResponse));
+        } else if (req.url === '/claude/launch') {
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
           res.end(JSON.stringify(this.launchResponse));
         } else {

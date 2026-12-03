@@ -345,19 +345,21 @@ export function shellSuite(id: ShellId): void {
           s = await start({ variant });
         });
 
-        const cases: [string, string[]][] = [
-          [flavor === 'ps' ? `-p 'hello world'` : `-p "hello world"`, ['-p', 'hello world']],
-          ['--print x', ['--print', 'x']],
-          ['mcp list', ['mcp', 'list']],
-          ['--version', ['--version']],
-          ['-v', ['-v']],
-          ['--help', ['--help']],
-          ['--model opus mcp list', ['--model', 'opus', 'mcp', 'list']],
+        // Druck- und Hintergrundaufrufe fragen seit Ticket 53 nur nach dem Claude-Konto (/claude/account), ohne Zuordnung.
+        const cases: [string, string[], string[]][] = [
+          [flavor === 'ps' ? `-p 'hello world'` : `-p "hello world"`, ['-p', 'hello world'], ['/claude/account']],
+          ['--print x', ['--print', 'x'], ['/claude/account']],
+          ['mcp list', ['mcp', 'list'], []],
+          ['--version', ['--version'], []],
+          ['-v', ['-v'], []],
+          ['--help', ['--help'], []],
+          ['-p --version', ['-p', '--version'], []],
+          ['--model opus mcp list', ['--model', 'opus', 'mcp', 'list'], []],
         ];
 
-        it.each(cases)('claude %s', async (args, expected) => {
+        it.each(cases)('claude %s', async (args, expected, paths) => {
           const r = await call(s, `claude ${args}`);
-          expect(r.requests).toEqual([]);
+          expect(r.requests.map((x) => x.path)).toEqual(paths);
           expect(r.records).toHaveLength(1);
           expect(r.records[0].argv).toEqual(expected);
         });
@@ -474,6 +476,46 @@ export function shellSuite(id: ShellId): void {
           expect(withDir.records[0].env.CLAUDE_CONFIG_DIR).toBe(CONFIG_DIR);
           const shell = await call(s, `${direct} --version`);
           expect(shell.records[0].env.CLAUDE_CONFIG_DIR).toBe(OWN_CONFIG_DIR);
+        });
+
+        /** Ruft `run` auf, während THub auf `/claude/account` den Ordner eines weiteren Kontos nennt. */
+        const withAccountDir = async <T>(run: () => Promise<T>): Promise<T> => {
+          hub.accountResponse = { configDir: CONFIG_DIR };
+          try {
+            return await run();
+          } finally {
+            hub.accountResponse = {};
+          }
+        };
+
+        it('Druck- und Hintergrundaufrufe folgen dem Konto: nur /claude/account, ohne Zuordnung und ohne Meldungen', async () => {
+          const s = await start({ variant });
+          for (const line of ['claude -p hallo', 'claude --print hallo', 'claude --bg hallo', 'claude --background hallo', 'claude --cloud hallo']) {
+            const r = await withAccountDir(() => call(s, line));
+            expect(r.records).toHaveLength(1);
+            expect(r.records[0].env.CLAUDE_CONFIG_DIR).toBe(CONFIG_DIR);
+            expect(r.requests.map((x) => x.path)).toEqual(['/claude/account']);
+            expect(r.requests[0].body).toEqual({ tabId: TAB_ID, sessionId: null, cwd: expect.any(String) });
+            expect(r.requests[0].token).toBe(hub.token);
+          }
+          // Setzt der Aufruf eine Session fort, fragt er mit ihrer Kennung.
+          const resumed = await withAccountDir(() => call(s, 'claude -p --resume x hallo'));
+          expect(resumed.requests[0].body).toMatchObject({ sessionId: 'x' });
+          expect(resumed.records[0].argv).toEqual(['-p', '--resume', 'x', 'hallo']);
+          // Ohne Ordner in der Antwort (heutiges Konto) bleibt die Umgebung unverändert.
+          const standard = await call(s, 'claude -p hallo');
+          expect(standard.records[0].env).not.toHaveProperty('CLAUDE_CONFIG_DIR');
+          // Die Shell hat die Variable nie bekommen.
+          const shell = await call(s, `${direct} --version`);
+          expect(shell.records[0].env).not.toHaveProperty('CLAUDE_CONFIG_DIR');
+        });
+
+        it('ohne Antwort von THub laufen Druckaufrufe unverändert, eine geerbte Variable bleibt', async () => {
+          const s = await start({ variant, api: `http://127.0.0.1:${await closedPort()}`, inherited: { CLAUDE_CONFIG_DIR: OWN_CONFIG_DIR } });
+          const r = await call(s, 'claude -p hallo');
+          expect(r.records).toHaveLength(1);
+          expect(r.records[0].env.CLAUDE_CONFIG_DIR).toBe(OWN_CONFIG_DIR);
+          expect(r.exitCode).toBe(0);
         });
 
         it('Unterbefehle wie auth reicht der Starter ohne THub durch, also ohne Ordner', async () => {

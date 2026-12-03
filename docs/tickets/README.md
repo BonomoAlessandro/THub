@@ -165,6 +165,7 @@ Die Tickets 52 bis 55 setzen die [Spezifikation „Mehrere Claude-Konten“](../
 - **Konfiguration des Nutzers:** Den Ordner `.claude` und `.claude.json` nie ändern; die Datei mit der Anmeldung nie lesen oder kopieren. Nur lesende Aufrufe wie `claude auth status` sind für den heutigen Ordner erlaubt.
 - **Keine echte Anmeldung:** Agenten melden kein echtes Konto an oder ab. Prompts nur gegen den nachgemachten API-Server aus Ticket 49 mit eigenem `CLAUDE_CONFIG_DIR` und Platzhalter-Schlüssel. Die Anmeldung eines Abos im Browser macht der Nutzer in der Abnahme.
 - **Keine echte Deinstallation:** Agenten deinstallieren THub nie.
+- **Konten in der Test-App** (seit Ticket 53): Im Testmodus laufen Anmeldestand, Anmelden und Abmelden des heutigen Kontos mit einem eigenen Ordner unter dem Test-Datenordner (`claude-konten\standard-testmodus`), nie gegen `%USERPROFILE%\.claude`; ebenso liest „übernehmen“ dort. Claude-Sessions im Tab (Starter) erben dagegen die Umgebung der Test-App: Den Ordner von `claude.exe` deshalb weiterhin aus dem PATH nehmen und ein nachgemachtes `claude` vorne einsetzen.
 
 | Nr. | Ticket | Typ | Blockiert durch | Stand |
 |---|---|---|---|---|

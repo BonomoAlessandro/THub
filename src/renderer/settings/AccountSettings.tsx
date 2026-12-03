@@ -68,6 +68,21 @@ export function AccountSettings({
   const [adding, setAdding] = useState(initialAdding);
   const [question, setQuestion] = useState<Question | null>(null);
   const entries = accountEntries(accounts);
+  /** Der Knopf, der die Rückfrage geöffnet hat; danach bekommt er den Fokus zurück. */
+  const questionFrom = useRef<HTMLElement | null>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const ask = (next: Question) => {
+    questionFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setQuestion(next);
+  };
+  // Nach der Rückfrage geht der Fokus zurück zum auslösenden Knopf; ist er weg (Konto entfernt), zu „+ Konto hinzufügen“.
+  useEffect(() => {
+    if (question) return;
+    const from = questionFrom.current;
+    questionFrom.current = null;
+    if (from?.isConnected && from !== document.body) from.focus();
+    else if (from) addButton.current?.focus();
+  }, [question]);
 
   const login = (accountId: string) => {
     send({ type: 'accountLogin', accountId });
@@ -75,7 +90,7 @@ export function AccountSettings({
   };
   const remove = (accountId: string) => {
     const users = accountUsers(tabs, accountId).map((t) => t.name);
-    setQuestion(users.length > 0 ? { kind: 'inUse', accountId, tabs: users } : { kind: 'remove', accountId });
+    ask(users.length > 0 ? { kind: 'inUse', accountId, tabs: users } : { kind: 'remove', accountId });
   };
   const addRule = () => {
     void pickFolder().then((folder) => {
@@ -91,7 +106,7 @@ export function AccountSettings({
       <h4>Claude-Konten</h4>
       <p className="set-desc acct-intro">
         Jedes weitere Konto hat einen eigenen Ordner mit Anmeldung, Einstellungen und Verlauf. Neue Claude-Sessions starten
-        mit dem Standard-Konto (◉) oder nach den Regeln.
+        mit dem Konto der passenden Regel, sonst mit dem Standard-Konto (◉).
       </p>
       <div className="acct-list" role="radiogroup" aria-label="Standard-Konto">
         {entries.map((entry) => (
@@ -103,7 +118,7 @@ export function AccountSettings({
             isDefault={accounts.defaultId === entry.id}
             send={send}
             onLogin={() => login(entry.id)}
-            onLogout={() => setQuestion({ kind: 'logout', accountId: entry.id })}
+            onLogout={() => ask({ kind: 'logout', accountId: entry.id })}
             onRemove={() => remove(entry.id)}
           />
         ))}
@@ -111,7 +126,7 @@ export function AccountSettings({
       {adding ? (
         <AccountAddForm accounts={accounts} send={send} onDone={() => setAdding(false)} />
       ) : (
-        <button type="button" className="btn sm acct-add" onClick={() => setAdding(true)}>
+        <button type="button" ref={addButton} className="btn sm acct-add" onClick={() => setAdding(true)}>
           + Konto hinzufügen
         </button>
       )}
@@ -128,7 +143,18 @@ export function AccountSettings({
       </button>
 
       {notice && <AccountNoticeLine toast={notice} send={send} />}
-      {question && <AccountQuestion question={question} accounts={accounts} send={send} onClose={() => setQuestion(null)} />}
+      {question && (
+        <AccountQuestion
+          question={question}
+          accounts={accounts}
+          send={(command) => {
+            // Mit dem Konto verschwindet sein „Entfernen“: Der Fokus geht dann zu „+ Konto hinzufügen“.
+            if (command.type === 'accountRemove') questionFrom.current = addButton.current;
+            send(command);
+          }}
+          onClose={() => setQuestion(null)}
+        />
+      )}
     </section>
   );
 }
@@ -403,10 +429,9 @@ function AccountQuestion({
       </Dialog>
     );
   }
-  const logout = logoutQuestion(name);
   const { title, text } =
     question.kind === 'logout'
-      ? { title: logout.title, text: [logout.text] }
+      ? logoutQuestion(name, question.accountId === STANDARD_ACCOUNT_ID)
       : removeQuestion(name, rulesOf(accounts, question.accountId));
   const confirm = () => {
     send(

@@ -124,7 +124,7 @@ export interface AccountLogin {
 /**
  * Ein Hinweis zu den Claude-Konten (Ticket 53): ein abgelehnter Befehl oder ein gescheiterter Schritt (als Fehler
  * markiert) oder die Warnung beim Abmelden. Den Wortlaut setzt die Oberfläche ein.
- * - `nameEmpty`, `nameTaken`: Anlegen oder Umbenennen mit leerem bzw. vergebenem Namen;
+ * - `nameEmpty`, `nameTaken`: Anlegen (`create`) oder Umbenennen (`rename`) mit leerem bzw. vergebenem Namen;
  * - `inUse`: Entfernen eines Kontos, das offene Tabs nutzen, mit ihren Namen;
  * - `ruleExists`: eine Regel für diesen Ordner gibt es schon;
  * - `folderFailed`: der Ordner eines neuen Kontos liess sich nicht anlegen;
@@ -132,8 +132,8 @@ export interface AccountLogin {
  * - `logoutUnconfirmed`: abgemeldet, aber Anthropic hat den Widerruf nicht bestätigt (kein Fehler), mit Claudes Text.
  */
 export type AccountNotice =
-  | { kind: 'nameEmpty' }
-  | { kind: 'nameTaken'; name: string }
+  | { kind: 'nameEmpty'; action: 'create' | 'rename' }
+  | { kind: 'nameTaken'; action: 'create' | 'rename'; name: string }
   | { kind: 'inUse'; account: string; tabs: string[] }
   | { kind: 'ruleExists'; folder: string }
   | { kind: 'folderFailed'; account: string; message: string }

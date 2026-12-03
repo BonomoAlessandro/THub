@@ -508,6 +508,11 @@ export class FakeClaudeAccounts implements ClaudeAccounts {
   logoutResult: LogoutResult = { ok: true };
   /** Anlegen scheitert mit diesem Fehler. */
   createError: Error | null = null;
+  /**
+   * Der Ordner, mit dem `claude auth` für das heutige Konto läuft; ohne Angabe keiner (unveränderte Umgebung). Der Port
+   * im Testmodus nennt hier einen Ordner unter dem Test-Datenordner.
+   */
+  standardAuthDir: string | undefined = undefined;
   private held: (() => void)[] | null = null;
 
   constructor(readonly dataDir = 'C:\\Users\\tester\\AppData\\Roaming\\THub') {}
@@ -516,9 +521,19 @@ export class FakeClaudeAccounts implements ClaudeAccounts {
     return `${this.dataDir}\\claude-konten\\${accountId}`;
   }
 
+  exists(accountId: string): boolean {
+    return this.folders.has(this.folder(accountId));
+  }
+
+  authDir(accountId: string): string | undefined {
+    return accountId === 'standard' ? this.standardAuthDir : this.folder(accountId);
+  }
+
   create(accountId: string, copyFrom?: string): void {
     this.calls.push(copyFrom === undefined ? { call: 'create', accountId } : { call: 'create', accountId, copyFrom });
     if (this.createError) throw this.createError;
+    // Wie der echte Port: Einen Ordner, den es schon gibt, übernimmt ein neues Konto nie.
+    if (this.exists(accountId)) throw new Error(`Den Ordner ${this.folder(accountId)} gibt es schon.`);
     this.folders.add(this.folder(accountId));
   }
 

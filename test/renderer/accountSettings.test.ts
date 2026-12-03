@@ -97,7 +97,7 @@ describe('Abschnitt „Claude-Konten“', () => {
     expect(html).toMatch(/^<section class="set-section accounts" aria-label="Claude-Konten"><h4>Claude-Konten<\/h4>/);
     expect(text(html)).toBe(
       'Claude-Konten Jedes weitere Konto hat einen eigenen Ordner mit Anmeldung, Einstellungen und Verlauf. Neue ' +
-        'Claude-Sessions starten mit dem Standard-Konto (◉) oder nach den Regeln. Anmelden nicht angemeldet ' +
+        'Claude-Sessions starten mit dem Konto der passenden Regel, sonst mit dem Standard-Konto (◉). Anmelden nicht angemeldet ' +
         '+ Konto hinzufügen Regeln (Ordner → Konto) Gilt für neue Sessions in diesem Ordner und darunter; die genaueste ' +
         'Regel gewinnt. + Regel hinzufügen',
     );
@@ -217,16 +217,29 @@ describe('Texte zu den Konten', () => {
     expect(removeQuestion('X', THREE.rules).text[0]).toBe(
       'Mit dem Konto verschwinden die Regeln für „C:\\workspace\\custom“ und „C:\\workspace\\custom\\kunde“.',
     );
-    expect(logoutQuestion('Privat').title).toBe('Konto „Privat“ abmelden?');
+    expect(logoutQuestion('Privat', false)).toEqual({
+      title: 'Konto „Privat“ abmelden?',
+      text: [
+        'Claude meldet das Konto auf diesem Rechner ab. Laufende Sessions mit diesem Konto merken es erst bei der nächsten Anfrage.',
+      ],
+    });
+    // Das heutige Konto: Claude ist danach auch ausserhalb von THub abgemeldet.
+    expect(logoutQuestion('Firma', true).text[1]).toBe(
+      'Es ist dein heutiges Konto, das Claude auch ausserhalb von THub benutzt: Danach ist Claude auch dort abgemeldet, bis du dich wieder anmeldest.',
+    );
   });
 
   it('Hinweise: abgelehnte Befehle als Fehler, die Warnung beim Abmelden ohne', () => {
-    expect(accountNoticeText({ kind: 'nameEmpty' })).toEqual({
-      title: 'Konto nicht geändert',
+    expect(accountNoticeText({ kind: 'nameEmpty', action: 'create' })).toEqual({
+      title: 'Konto nicht angelegt',
       message: 'Der Name darf nicht leer sein.',
       error: true,
     });
-    expect(accountNoticeText({ kind: 'nameTaken', name: 'Privat' }).message).toBe('Ein Konto „Privat“ gibt es schon.');
+    expect(accountNoticeText({ kind: 'nameTaken', action: 'rename', name: 'Privat' })).toEqual({
+      title: 'Konto nicht umbenannt',
+      message: 'Ein Konto „Privat“ gibt es schon.',
+      error: true,
+    });
     expect(accountNoticeText({ kind: 'ruleExists', folder: 'C:\\proj' }).message).toBe(
       'Für C:\\proj gibt es schon eine Regel. Ändere dort das Konto.',
     );
