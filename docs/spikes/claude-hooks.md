@@ -8,7 +8,9 @@ Nachtrag 2026-11-27 (Ticket 38): die Statuszeile (`statusLine`) für den Verbrau
 
 Nachtrag 2026-12-01 (Ticket 41): die Aufgaben-Werkzeuge über einen MCP-Server, gemessen mit Claude Code 2.1.333, im Abschnitt [MCP-Werkzeuge (Ticket 41)](#mcp-werkzeuge-ticket-41).
 
-Nachtrag 2026-12-03 (Ticket 49): Was Claude Code meldet, wenn ein API-Fehler eine Antwort beendet, gemessen mit Claude Code 2.1.335 gegen einen nachgemachten API-Server, im Abschnitt [API-Fehler (Ticket 49)](#api-fehler-ticket-49) am Ende.
+Nachtrag 2026-12-03 (Ticket 49): Was Claude Code meldet, wenn ein API-Fehler eine Antwort beendet, gemessen mit Claude Code 2.1.335 gegen einen nachgemachten API-Server, im Abschnitt [API-Fehler (Ticket 49)](#api-fehler-ticket-49).
+
+Nachtrag 2026-12-03 (Ticket 52): Claude-Konten über einen eigenen Konfigurationsordner (`CLAUDE_CONFIG_DIR`): Anmeldestand, Anmelden, Abmelden und ein fremder Ordner im Betrieb, gemessen mit Claude Code 2.1.335, im Abschnitt [Claude-Konten (Ticket 52)](#claude-konten-ticket-52) am Ende.
 
 Dieser Spike prüft mit dem installierten Claude Code, ob die Annahmen der Spezifikation (`docs/specs/termhub-v2.md`, Abschnitte „Shell-Integration“ Punkt 2, „Hook-Empfänger und lokale Schnittstelle“, „Claude-Status: Zustandsautomat pro Tab“ und „Weitere Hinweise“) stimmen. Am Ende stehen konkrete Korrekturen für die Spezifikation.
 
@@ -789,3 +791,123 @@ Bei 429 (`samples/StopFailure-429.json`) ebenso mit `"error": "rate_limit"`, bei
 - Die Zwischenspeicherung der Werkzeuglisten (`MCP_DISCOVERY_CACHE`, laut Dokumentation schrittweise eingeführt) war nicht aktiv: Claude verband sich bei jedem Start. Mit ihr verbände sich Claude erst beim ersten Aufruf eines Werkzeugs.
 - Was ein Prompt tut, während der Server noch verbindet oder hängt, ist nicht gemessen.
 - Verwaltete Einstellungen nur aus der Dokumentation (siehe oben); `strictPluginOnlyCustomization` und `allowManagedHooksOnly` sagen zu `--mcp-config` bzw. `--settings` nichts Ausdrückliches.
+
+## Claude-Konten (Ticket 52)
+
+Stand: 2026-12-03 · Claude Code 2.1.335 · Windows 11 · Skript `spikes/claude-konten/konten.mjs`, Abläufe aller Läufe in `spikes/claude-konten/befunde-konten.json`, redigierte Ausgaben in `spikes/claude-konten/samples/` (`status-leer`, `status-attrappe`, `logout`, `login-leer`, `start-leer`, `betrieb`, `fortsetzen`).
+
+Fragen aus Ticket 52: Wie meldet Claude Code den Anmeldestand eines Konfigurationsordners, und lässt er sich ebenso gut aus den Dateien lesen? Meldet `claude auth login` ein Abo an? Was tut `claude auth logout`? Laufen Hook-Datei, MCP-Konfiguration und Statuszeile mit einem fremden `CLAUDE_CONFIG_DIR`? Wo steht das Vertrauen, und findet `--resume` eine Session aus einem anderen Ordner?
+
+### Kurzfassung
+
+**Der Plan gilt, mit zwei Festlegungen für Ticket 53:** Den Anmeldestand holt THub mit `claude auth status --json`, nicht aus den Dateien. Angemeldet wird mit `claude auth login` ohne Option. Neu für Ticket 53: Der Starter reicht `claude auth …` ohne `/claude/launch` durch; THub muss `CLAUDE_CONFIG_DIR` für den Anmelde-Tab also selbst setzen.
+
+1. **Anmeldestand, leerer Ordner:** `claude auth status` gibt ohne Option JSON aus (dasselbe wie `--json`), mit Exit-Code 1:
+
+   ```json
+   { "loggedIn": false, "authMethod": "none", "apiProvider": "firstParty", "analyticsDisabled": true,
+     "projectsDirectory": "<Konto>\\projects", "configDirectory": "<Konto>", "loginExpiresAt": null,
+     "consoleProfileSignInOffered": true }
+   ```
+
+   - `--text` gibt „Not logged in. Run claude auth login to authenticate.“ aus, ebenfalls auf stdout und mit Exit-Code 1. Mit gesetztem Proxy steht davor eine Zeile „Proxy: …“. stderr bleibt leer.
+   - **Dauer:** 250 bis 290 ms, der erste Aufruf in einem Ordner 410 bis 450 ms (27 Aufrufe).
+   - **Netz:** keines. Der Proxy, der alles ablehnt, sah keinen einzigen Versuch, auch ohne `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`.
+   - **Dateien:** Der erste Aufruf legt `.claude.json` (`firstStartTime`, `firstStartVersion`, `machineID`, Stand der Migrationen, ohne Telemetrie-Sperre auch `userID`) und `backups/` an, einen fehlenden Ordner gleich mit. Weitere Aufrufe ändern die Datei nicht mehr (gleiche Prüfsumme nach jedem Aufruf). Die Doku sagt das ausdrücklich: `.claude.json` entsteht, wenn sie fehlt, auch bei „a subcommand such as `claude auth status`“.
+2. **Anmeldestand, heutiger Ordner** (nur gelesen; die Ausgabe ist nirgends gespeichert, hier steht nur ihre Form): Exit-Code 0, 275 bis 305 ms, `configDirectory` ist `%USERPROFILE%\.claude`.
+
+   ```json
+   { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false,
+     "projectsDirectory": "<Pfad>", "configDirectory": "<Pfad>", "loginExpiresAt": "<Zeitpunkt (ISO)>",
+     "consoleProfileSignInOffered": true, "email": "<E-Mail-Adresse>", "orgId": "<UUID>",
+     "orgName": "<Name der Organisation>", "subscriptionType": "<Art des Abos>", "storedClaudeAiLogin": true,
+     "planTier": "<Stufe des Abos>", "storedLoginOrganizationUuid": "<UUID>" }
+   ```
+
+   - **E-Mail-Adresse** steht in `email`, die **Organisation** in `orgName` (Kennung in `orgId`), die **Art des Abos** in `subscriptionType` (laut Programm etwa `pro`, `max`, `team`, `enterprise`) und `planTier`.
+   - Diese Felder gibt es laut Programm nur bei `authMethod: "claude.ai"` (E-Mail-Adresse und Organisation auch bei einem Schlüssel, den `/login` für die Console angelegt hat). Die Doku nennt sie nicht.
+   - `--text` hat die Zeilen „Login method: …“, „Organization: …“, „Email: …“ und „Sign-in ends: …“.
+3. **Dateien statt Aufruf:** Im heutigen Ordner gibt es `%USERPROFILE%\.claude\.credentials.json` (nur geprüft, ob die Datei existiert). In `%USERPROFILE%\.claude.json` hat `oauthAccount` diese Felder (nur die Namen): `accountUuid`, `emailAddress`, `organizationUuid`, `hasExtraUsageEnabled`, `billingType`, `accountCreatedAt`, `subscriptionCreatedAt`, `ccOnboardingFlags`, `claudeCodeTrialEndsAt`, `claudeCodeTrialDurationDays`, `seatTier`, `displayName`, `fullName`, `profileFetchedAt`, `organizationRole`, `workspaceRole`, `organizationName`, `organizationType`, `organizationRateLimitTier`, `userRateLimitTier`. Einen Ordner `%APPDATA%\Anthropic` (Profile der Console, liegen ausserhalb von `CLAUDE_CONFIG_DIR`) gibt es nicht.
+   - `claude auth status` liest genau diese Dateien. In einem Test-Ordner mit nachgemachter Anmeldung (`.credentials.json` mit `claudeAiOauth` und Platzhalter-Token) und nachgemachtem `oauthAccount` kamen `email`, `orgName` und `orgId` aus `oauthAccount`, `subscriptionType` aus `.credentials.json`, ohne Netz in 260 ms (Lauf `status-attrappe`).
+   - **Aber die Dateien sind nicht gleich zuverlässig:**
+
+     | Dateien im Test-Ordner | `loggedIn` | Exit-Code | `email` |
+     |---|---|---|---|
+     | Anmeldung und `oauthAccount` | `true` | 0 | aus `oauthAccount` |
+     | nur Anmeldung | `true` | 0 | `null`; Claude versucht dabei, `api.anthropic.com` zu erreichen |
+     | nur `oauthAccount` | `false` | 1 | – |
+     | Anmeldung abgelaufen (`expiresAt` vorbei) | **`true`** | 0 | aus `oauthAccount`; Claude versucht `platform.claude.com` (vermutlich die Erneuerung) |
+     | `.credentials.json` kaputt | `false` | 1 | – (keine Fehlermeldung) |
+
+   - Das Lesen der Dateien müsste diese Regeln nachbauen, auf einem Format, das nicht dokumentiert ist: Die Doku nennt den Ort von `.credentials.json` (mit `CLAUDE_CONFIG_DIR` darunter) und sagt, `.claude.json` halte „account details“; `oauthAccount`, `claudeAiOauth` und ihre Felder nennt sie nicht.
+   - **Anmeldeverwaltung von Windows:** Laut Programm kann Claude Code die Anmeldung unter Windows statt in `.credentials.json` in der Anmeldeverwaltung von Windows ablegen (Eintrag „Claude Code-credentials“, bei eigenem `CLAUDE_CONFIG_DIR` mit einem Kürzel aus dem Pfad). Das steuert ein Feature-Flag aus dem Zwischenspeicher in `.claude.json` oder `CLAUDE_CODE_FORCE_WINDOWS_CREDMAN=1`. Dann gibt es keine Datei, und `claude auth status` meldet trotzdem richtig. Nicht dokumentiert; auf diesem Rechner nicht aktiv (die Datei liegt vor).
+   - Eine Anmeldung aus der Umgebung (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`) zählt für `claude auth status`, in den Dateien steht sie nicht.
+   - **Dauer:** rund 0,3 s pro Aufruf. Die Dateien wären schneller gelesen; nötig ist das nicht.
+4. **Anmelden:** `claude auth login` ohne Option meldet direkt ein **Abo** an; eine Auswahl im Terminal gibt es nicht. Die Hilfe nennt `--claudeai` (Standard), `--console`, `--sso` und `--email <Adresse>`.
+   - **Ausgabe** (Lauf `login-leer`): „Opening browser to sign in…“, „If the browser didn't open, visit:“ mit einer Adresse `https://claude.ai/oauth/authorize?<…>`, darunter die Eingabe „Paste code here if prompted >“. Mit `--console` geht die Adresse an `https://platform.claude.com/oauth/authorize?<…>`.
+   - Bis dahin braucht der Aufruf kein Netz. Den Browser öffnet Claude über `BROWSER` (im Lauf `where.exe`, es ging nichts auf), sonst mit `rundll32`. Ctrl+C beendet mit Exit-Code 130; im Ordner steht danach nur der erste Start in `.claude.json`.
+   - Nach einer Anmeldung schreibt Claude „Login successful.“ und endet mit 0, ein Fehler endet mit „Couldn't log in: …“ und 1 (im Programm nachgelesen, nicht gemessen).
+   - **Zum Vergleich ein interaktives `claude` im leeren Ordner** (Lauf `start-leer`):
+     - Zuerst prüft Claude die Verbindung zu `api.anthropic.com` und `platform.claude.com`. Ohne Verbindung endet es nach 1,8 s mit Exit-Code 1: „Unable to connect to Anthropic services · Failed to connect to api.anthropic.com: ERR_PROXY_TUNNEL …“.
+     - Mit Verbindung (der Proxy liess nur diese beiden Ziele durch) kommt erst „Let's get started. Choose the text style that looks best with your terminal“ (das Design; gespeichert als `theme` in `settings.json` des Ordners), dann „Select login method:“ mit „1. Claude account with subscription · Individual, Team, or Enterprise“, „2. Anthropic Console account · API usage billing“ und „3. 3rd-party platform · Bedrock, Microsoft Foundry, Google Vertex AI“.
+     - Ctrl+C beendete diese Auswahl nicht; der Lauf beendete den Prozess. Das Vertrauen kommt erst nach der Anmeldung.
+5. **Abmelden:** `claude auth logout` im leeren Ordner: „Successfully logged out from your Anthropic account.“ auf stdout, Exit-Code 0, 0,5 s.
+   - Im Ordner mit nachgemachter Anmeldung löscht er `.credentials.json` und `oauthAccount` aus `.claude.json`; `hasCompletedOnboarding` bleibt. Danach meldet `claude auth status` `loggedIn: false`.
+   - Er versucht, die Anmeldung bei `platform.claude.com` zu widerrufen. Ohne Netz schreibt er „Logged out on this computer, but Anthropic didn't confirm the login was revoked. It may still work until you revoke it at https://claude.ai/settings/claude-code“ und endet trotzdem mit 0.
+   - Scheitert das Schreiben, endet er laut Programm mit „Couldn't log out: …“ und Exit-Code 1.
+6. **Fremder Ordner im Betrieb** (Lauf `betrieb`, gegen den nachgemachten API-Server aus Ticket 49 mit Platzhalter-Schlüssel, ein Prompt ohne Kosten): Alles läuft wie mit dem normalen Ordner.
+   - **Hooks** aus `--settings`: `SessionStart` (curl), `UserPromptSubmit`, `Stop`, `SessionEnd`, jeweils mit Tab und Token in den Kopfzeilen.
+   - **MCP** aus `--mcp-config=<Pfad>`: `server/discover`, `initialize` (`2025-11-25`), `notifications/initialized`, `GET` (405), `tools/list`, ohne Rückfrage; `${SPIKE_TOKEN}` ersetzt. Debug-Log: „MCP server "thub": Successfully connected (transport: http)“.
+   - **Statuszeile:** `/claude/statusline` beim Start und nach der Antwort, mit Tab und Token; ohne `rate_limits`, weil mit Schlüssel statt Abo.
+   - **`CLAUDE_CONFIG_DIR` aus der Umgebung des Prozesses wirkt:** Einstellungen des Nutzers aus `<Konto>\settings.json`, Transkript unter `<Konto>\projects\<Ordner>\<Session>.jsonl`, dazu `history.jsonl`, `session-env/`, `sessions/`, `backups/` und `plugins/marketplaces/` im Ordner des Kontos.
+   - **Nichts aus dem HOME:** Köder in `~/.claude/settings.json` (ein Hook und eine Statuszeile) und `~/.claude.json` des umgeleiteten HOME wirkten nicht und blieben unverändert.
+   - **Ausserhalb des Kontos:** Die MCP-Protokolle schreibt Claude nach `%LOCALAPPDATA%\claude-cli-nodejs\Cache\<Ordner>\mcp-logs-thub\`, für alle Konten gemeinsam.
+   - **Neu im Konto:** Beim ersten Start versucht Claude, den offiziellen Plugin-Marktplatz zu holen (`github.com`, `downloads.claude.ai`; im Lauf abgelehnt), auch mit `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`. Ein neues Konto startet im Modus „auto“ („Auto mode is now Claude Code's default permission mode“).
+7. **Vertrauensfrage:** Ja. Im neuen Konto fragte Claude für den Arbeitsordner wieder („Accessing workspace: … Quick safety check …“, vorgewählt „No, exit“). Die Antwort steht in `<Konto>\.claude.json` unter `projects["C:/…/ws"].hasTrustDialogAccepted: true` (Pfad mit `/`); die Doku nennt „per-project trust decisions“ in `.claude.json`.
+8. **Fortsetzen:** Wie die Doku sagt. `--resume <Kennung>` mit einem anderen `CLAUDE_CONFIG_DIR` endet nach 2,5 s mit Exit-Code 1 und „No conversation found with session ID: <Kennung>“; es kommt nur `SessionEnd` (`reason: "other"`), kein `SessionStart`. Mit dem Ordner der Session geht es (`SessionStart` mit `source: "resume"` und derselben Kennung).
+
+### Aufbau
+
+- Das installierte `claude.exe` (2.1.335), Konfigurations-, Arbeits- und HOME-Ordner im Temp-Ordner, ohne die geerbten `CLAUDE*`-, `ANTHROPIC*`- und `THUB_*`-Variablen. HOME, USERPROFILE, APPDATA und LOCALAPPDATA zeigten ausser in `status-heute` und `dateien-heute` auf ein eigenes HOME, damit nichts den normalen Ordner `.claude` berührt.
+- Ein eigener Proxy auf `127.0.0.1` (`HTTPS_PROXY`) protokollierte jeden Versuch nach aussen und lehnte ihn ab. Nur in `start-leer` liess er für die Prüfung der Verbindung `api.anthropic.com:443` und `platform.claude.com:443` durch (verschlüsselt, ohne Anmeldung und ohne Schlüssel). `BROWSER` zeigte auf `where.exe`, damit sich kein Browser öffnet.
+- Aufrufe ohne Terminal (wie später der Port) mit einer Zeitgrenze von 30 s; Läufe im Terminal in node-pty mit einer harten Zeitgrenze von 150 s (danach `taskkill /T` auf die eigene Prozess-ID), von aussen zusätzlich `timeout`.
+- **Der heutige Ordner** nur mit `claude auth status` (4 Aufrufe) und für `oauthAccount` nur die Namen der Felder; die Datei mit der Anmeldung nur auf ihr Vorhandensein geprüft. Nichts davon ist gespeichert oder eingecheckt; `samples` lässt diese Läufe aus.
+- Kein echtes Konto an- oder abgemeldet. Ein Prompt, nur an den nachgemachten Server; keine Kosten.
+
+| Lauf | Was er prüft |
+|---|---|
+| `status-leer` | `claude auth status` (ohne Option, `--json`, `--text`, je dreimal) mit leerem und fehlendem Ordner, mit und ohne Telemetrie-Sperre |
+| `status-heute` | dasselbe für den heutigen Ordner, nur die Form |
+| `dateien-heute` | Anmeldung vorhanden? Felder von `oauthAccount` (nur die Namen) |
+| `status-attrappe` | nachgemachte Anmeldung im Test-Ordner: beide Dateien, nur eine, abgelaufen, kaputt; ändert der Aufruf die Dateien? |
+| `logout` | `claude auth logout` im leeren Ordner und mit nachgemachter Anmeldung |
+| `login-leer` | `claude auth login` und `claude auth login --console` bis zur Anzeige, dann Ctrl+C |
+| `start-leer` | interaktives `claude` im leeren Ordner ohne Netz und mit Prüfung der Verbindung, bis zur Wahl der Anmeldung |
+| `betrieb` | Hook-Datei, MCP-Konfiguration, Statuszeile und Vertrauen in einem neuen Konto; HOME mit Ködern |
+| `fortsetzen` | `--resume` der Session aus `betrieb` mit einem anderen und mit demselben Ordner |
+
+Reproduzieren: `npm ci` im Wurzelordner, dann im Wurzelordner zum Beispiel `node spikes/claude-konten/konten.mjs status-leer` (Lauf nach Wahl; `fortsetzen` braucht vorher `betrieb`) und danach `node spikes/claude-konten/konten.mjs samples`.
+
+### Folgen für THub (Ticket 53)
+
+- **Anmeldestand über `claude auth status --json`.** Dokumentiert sind JSON, Exit-Code 0 bzw. 1, `configDirectory`, `authMethod` und `loginExpiresAt`.
+  - Für ein weiteres Konto mit `CLAUDE_CONFIG_DIR` auf seinen Ordner, für das heutige Konto mit unveränderter Umgebung.
+  - Das JSON auch bei Exit-Code 1 lesen. Angemeldet heisst `loggedIn: true`; E-Mail-Adresse aus `email`, Organisation aus `orgName`, beide optional.
+  - Zeitgrenze (etwa 10 s); danach oder bei unlesbarer Ausgabe gilt der Stand als unbekannt.
+  - `loggedIn` heisst nur, dass eine Anmeldung gespeichert ist. Dass sie abgelaufen ist, merkt Claude erst bei der Nutzung.
+  - Der erste Aufruf legt im Ordner eines neuen Kontos `.claude.json` an; das schadet nicht.
+- **Anmelden über `claude auth login` ohne Option**, mit `CLAUDE_CONFIG_DIR` des Kontos nur für diesen Aufruf. Er endet nach der Anmeldung von selbst (0, „Login successful.“), bei Abbruch mit 130; danach holt THub den Stand neu. Ein interaktives `claude` endet nach der Anmeldung nicht und fragt vorher nach Design und Art der Anmeldung.
+- **Der Starter reicht Unterbefehle durch** (`auth`, `mcp`, `plugin` usw.; `PassThrough` in `resources/shell/starter.ps1`), ohne `/claude/launch`.
+  - Darum setzt THub `CLAUDE_CONFIG_DIR` für den Anmelde-Tab selbst, ohne dass die Shell des Tabs die Variable behält (etwa über einen Kindprozess).
+  - Unterbefehle, die der Nutzer in einem Tab tippt (etwa `claude mcp add …`), gelten dem Standard-Konto bzw. der geerbten Umgebung. Das gehört ins Handbuch.
+- **Abmelden über `claude auth logout`:** Exit-Code 0 auch, wenn der Widerruf nicht bestätigt ist; die Warnung dazu steht auf stdout und gehört als Hinweis zu THub. Ein anderer Exit-Code ist ein Fehler.
+- **Fremder Ordner:** Hook-Datei, MCP-Konfiguration und Statuszeile laufen unverändert; der Starter muss nur `CLAUDE_CONFIG_DIR` setzen.
+- **Fortsetzen:** Das Konto muss stimmen, sonst endet Claude mit „No conversation found with session ID“ und Exit-Code 1.
+
+### Grenzen
+
+- Keine echte Anmeldung: Was `claude auth login` nach dem Browser in den Ordner schreibt (`.credentials.json`, `oauthAccount`), stammt aus Programm und Doku. Die Abnahme von Ticket 53 prüft es.
+- Im heutigen Ordner liess sich nicht messen, ob `claude auth status` etwas schreibt: Laufende Sessions des Nutzers ändern `.claude.json` ständig. Im Test-Ordner schrieb nur der erste Aufruf. Laut Programm versucht der Aufruf bei abgelaufener Anmeldung eine Erneuerung, die `.credentials.json` neu schriebe, wie jeder Start von Claude.
+- Die Anmeldeverwaltung von Windows nur aus dem Programm; auf diesem Rechner nicht aktiv.
+- Ein Abo im Betrieb (Limits in der Statuszeile) ist nicht gemessen; mit Schlüssel fehlt `rate_limits`, wie in Ticket 38.
+- Laut Programm legt Claude `.device-keys.json` (für die Fernsteuerung von Geräten) immer unter `%USERPROFILE%\.claude` ab, auch mit `CLAUDE_CONFIG_DIR`. In keinem Lauf entstand die Datei.

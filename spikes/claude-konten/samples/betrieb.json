@@ -1,0 +1,443 @@
+{
+  "lauf": "betrieb",
+  "version": "2.1.335 (Claude Code)",
+  "vertrauensfrage": "\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n Accessing workspace:\n\n <SPIKE>\\raw\\betrieb\\ws\n\n Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source\n project, or work from your team). If not, take a moment to review what's in this folder first.\n\n Claude Code'll be able to read, edit, and execute files here.\n\n Security guide\n\n ❯ No, exit\n   Yes, I trust this folder\n\n Enter to confirm · Esc to cancel",
+  "sessionId": "ed28174c-3c4b-4735-b9d3-ead181dec6ce",
+  "vertrauenNachStart": {
+    "felder": [
+      "numStartups",
+      "customApiKeyResponses",
+      "hasCompletedOnboarding",
+      "lastOnboardingVersion",
+      "firstStartTime",
+      "firstStartVersion",
+      "machineID",
+      "opusProMigrationComplete",
+      "seenNotifications",
+      "hasResetAutoModeOptInForDefaultOffer",
+      "migrationVersion",
+      "projects",
+      "userID",
+      "fullscreenBootPending",
+      "pluginUsage",
+      "lastClawdEntranceVersion",
+      "lastReleaseNotesSeen",
+      "hasSeenAutoDefaultNotice"
+    ],
+    "projekte": {
+      "<SPIKE>/raw/betrieb/ws": {
+        "hasTrustDialogAccepted": true
+      }
+    }
+  },
+  "bereit": "\n ▐▛███▛█   Claude Code v2.1.335\n▝▜██████▀  Haiku 5.5 · API Usage Billing\n ▝▝   ▝▝   <SPIKE>\\raw\\betrieb\\ws\n\n▎ Auto mode is now Claude Code's default permission mode.\n▎ Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and     \n▎ prompt injection before executing, runs the ones it assesses as lower-risk, and blocks the rest.\n▎ https://code.claude.com/docs/en/permission-modes\n  1 more notice hidden (ctrl+o to expand)\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n                                                                                                    ◐ medium · /effort  \n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n❯  \n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents",
+  "nachAntwort": "\n ▐▛███▛█   Claude Code v2.1.335\n▝▜██████▀  Haiku 5.5 · API Usage Billing\n ▝▝   ▝▝   <SPIKE>\\raw\\betrieb\\ws\n\n▎ Auto mode is now Claude Code's default permission mode.\n▎ Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and     \n▎ prompt injection before executing, runs the ones it assesses as lower-risk, and blocks the rest.\n▎ https://code.claude.com/docs/en/permission-modes\n  1 more notice hidden (ctrl+o to expand)\n\n❯ MARKER-MAIN Sag bitte Hallo.                                                                                          \n\n● Hallo! Das ist die Antwort des nachgemachten Servers. Sie kommt in mehreren Stuecken an und endet normal.\n\n✻ Sautéed for 2s · done 16:13\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n                                                                                                    ◐ medium · /effort  \n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n❯  \n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents",
+  "exitCode": 0,
+  "konfigDir": "<SPIKE>\\raw\\betrieb\\konto-a",
+  "ws": "<SPIKE>\\raw\\betrieb\\ws",
+  "hookFile": "<SPIKE>\\raw\\betrieb\\claude-hooks.json",
+  "mcpFile": "<SPIKE>\\raw\\betrieb\\claude-mcp.json",
+  "ereignisse": [
+    {
+      "t": 2509,
+      "method": "POST",
+      "url": "/hooks/SessionStart",
+      "headers": {
+        "tab": "tab-cc084b77-ef2d-44c2-8cae-0dedbb6d7f8c",
+        "tokenOk": true,
+        "token": "<token>"
+      },
+      "body": {
+        "session_id": "ed28174c-3c4b-4735-b9d3-ead181dec6ce",
+        "transcript_path": "<SPIKE>\\raw\\betrieb\\konto-a\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws\\ed28174c-3c4b-4735-b9d3-ead181dec6ce.jsonl",
+        "cwd": "<SPIKE>\\raw\\betrieb\\ws",
+        "hook_event_name": "SessionStart",
+        "source": "startup",
+        "model": "claude-haiku-5-5"
+      }
+    },
+    {
+      "t": 2991,
+      "method": "POST",
+      "url": "/mcp",
+      "headers": {
+        "tab": "tab-cc084b77-ef2d-44c2-8cae-0dedbb6d7f8c",
+        "tokenOk": true,
+        "token": "<token>"
+      },
+      "body": {
+        "jsonrpc": "2.0",
+        "id": "server-discover-probe-1",
+        "method": "server/discover",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {
+              "name": "claude-code",
+              "title": "Claude Code",
+              "version": "2.1.335",
+              "description": "Anthropic's agentic coding tool",
+              "websiteUrl": "https://claude.com/claude-code"
+            },
+            "io.modelcontextprotocol/clientCapabilities": {
+              "roots": {
+                "listChanged": true
+              },
+              "elicitation": {
+                "form": {},
+                "url": {}
+              },
+              "extensions": {
+                "io.modelcontextprotocol/tasks": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "t": 3076,
+      "method": "POST",
+      "url": "/claude/statusline",
+      "headers": {
+        "tab": "tab-cc084b77-ef2d-44c2-8cae-0dedbb6d7f8c",
+        "tokenOk": true,
+        "token": "<token>"
+      },
+      "body": {
+        "session_id": "ed28174c-3c4b-4735-b9d3-ead181dec6ce",
+        "transcript_path": "<SPIKE>\\raw\\betrieb\\konto-a\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws\\ed28174c-3c4b-4735-b9d3-ead181dec6ce.jsonl",
+        "cwd": "<SPIKE>\\raw\\betrieb\\ws",
+        "effort": {
+          "level": "medium"
+        },
+        "model": {
+          "id": "claude-haiku-5-5",
+          "display_name": "Haiku 5.5"
+        },
+        "workspace": {
+          "current_dir": "<SPIKE>\\raw\\betrieb\\ws",
+          "project_dir": "<SPIKE>\\raw\\betrieb\\ws",
+          "added_dirs": []
+        },
+        "version": "2.1.335",
+        "output_style": {
+          "name": "default"
+        },
+        "cost": {
+          "total_cost_usd": 0,
+          "total_duration_ms": 1920,
+          "total_api_duration_ms": 0,
+          "total_lines_added": 0,
+          "total_lines_removed": 0
+        },
+        "context_window": {
+          "total_input_tokens": 0,
+          "total_output_tokens": 0,
+          "context_window_size": 1000000,
+          "current_usage": null,
+          "used_percentage": null,
+          "remaining_percentage": null
+        },
+        "exceeds_200k_tokens": false,
+        "fast_mode": false,
+        "thinking": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "t": 3150,
+      "method": "POST",
+      "url": "/mcp",
+      "headers": {
+        "tab": "tab-cc084b77-ef2d-44c2-8cae-0dedbb6d7f8c",
+        "tokenOk": true,
+        "token": "<token>"
+      },
+      "body": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {
+            "roots": {
+              "listChanged": true
+            },
+            "elicitation": {
+              "form": {},
+              "url": {}
+            }
+          },
+          "clientInfo": {
+            "name": "claude-code",
+            "title": "Claude Code",
+            "version": "2.1.335",
+            "description": "Anthropic's agentic coding tool",
+            "websiteUrl": "https://claude.com/claude-code"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      }
+    },
+    {
+      "t": 3164,
+      "method": "POST",
+      "url": "/mcp",
+      "headers": {
+        "tab": "tab-cc084b77-ef2d-44c2-8cae-0dedbb6d7f8c",
+        "tokenOk": true,
+        "token": "<token>"
+      },
+      "body": {
+        "jsonrpc": "2.0",
+        "method": "notifications/initialized"
+      }
+    },
+    {
+      "t": 3204,
+      "method": "GET",
+      "url": "/mcp",
+      "headers": {
+        "tab": "tab-cc084b77-ef2d-44c2-8cae-0dedbb6d7f8c",
+        "tokenOk": true,
+        "token": "<token>"
+      },
+      "body": null
+    },
+    {
+      "t": 3212,
+      "method": "POST",
+      "url": "/mcp",
+      "headers": {
+        "tab": "tab-cc084b77-ef2d-44c2-8cae-0dedbb6d7f8c",
+        "tokenOk": true,
+        "token": "<token>"
+      },
+      "body": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      }
+    },
+    {
+      "t": 6099,
+      "method": "POST",
+      "url": "/hooks/UserPromptSubmit",
+      "headers": {
+        "tab": "tab-cc084b77-ef2d-44c2-8cae-0dedbb6d7f8c",
+        "tokenOk": true,
+        "token": "<token>"
+      },
+      "body": {
+        "session_id": "ed28174c-3c4b-4735-b9d3-ead181dec6ce",
+        "transcript_path": "<SPIKE>\\raw\\betrieb\\konto-a\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws\\ed28174c-3c4b-4735-b9d3-ead181dec6ce.jsonl",
+        "cwd": "<SPIKE>\\raw\\betrieb\\ws",
+        "prompt_id": "bf07ecf3-3490-4506-9d36-6abd2a136bcb",
+        "permission_mode": "auto",
+        "hook_event_name": "UserPromptSubmit",
+        "prompt": "MARKER-MAIN Sag bitte Hallo."
+      }
+    },
+    {
+      "t": 8945,
+      "method": "POST",
+      "url": "/hooks/Stop",
+      "headers": {
+        "tab": "tab-cc084b77-ef2d-44c2-8cae-0dedbb6d7f8c",
+        "tokenOk": true,
+        "token": "<token>"
+      },
+      "body": {
+        "session_id": "ed28174c-3c4b-4735-b9d3-ead181dec6ce",
+        "transcript_path": "<SPIKE>\\raw\\betrieb\\konto-a\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws\\ed28174c-3c4b-4735-b9d3-ead181dec6ce.jsonl",
+        "cwd": "<SPIKE>\\raw\\betrieb\\ws",
+        "prompt_id": "bf07ecf3-3490-4506-9d36-6abd2a136bcb",
+        "permission_mode": "auto",
+        "effort": {
+          "level": "medium"
+        },
+        "hook_event_name": "Stop",
+        "stop_hook_active": false,
+        "last_assistant_message": "Hallo! Das ist die Antwort des nachgemachten Servers. Sie kommt in mehreren Stuecken an und endet normal.",
+        "background_tasks": [],
+        "session_crons": []
+      }
+    },
+    {
+      "t": 9462,
+      "method": "POST",
+      "url": "/claude/statusline",
+      "headers": {
+        "tab": "tab-cc084b77-ef2d-44c2-8cae-0dedbb6d7f8c",
+        "tokenOk": true,
+        "token": "<token>"
+      },
+      "body": {
+        "session_id": "ed28174c-3c4b-4735-b9d3-ead181dec6ce",
+        "transcript_path": "<SPIKE>\\raw\\betrieb\\konto-a\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws\\ed28174c-3c4b-4735-b9d3-ead181dec6ce.jsonl",
+        "cwd": "<SPIKE>\\raw\\betrieb\\ws",
+        "prompt_id": "bf07ecf3-3490-4506-9d36-6abd2a136bcb",
+        "effort": {
+          "level": "medium"
+        },
+        "model": {
+          "id": "claude-haiku-5-5",
+          "display_name": "Haiku 5.5"
+        },
+        "workspace": {
+          "current_dir": "<SPIKE>\\raw\\betrieb\\ws",
+          "project_dir": "<SPIKE>\\raw\\betrieb\\ws",
+          "added_dirs": []
+        },
+        "version": "2.1.335",
+        "output_style": {
+          "name": "default"
+        },
+        "cost": {
+          "total_cost_usd": 0.000024,
+          "total_duration_ms": 8420,
+          "total_api_duration_ms": 2721,
+          "total_lines_added": 0,
+          "total_lines_removed": 0
+        },
+        "context_window": {
+          "total_input_tokens": 120,
+          "total_output_tokens": 24,
+          "context_window_size": 1000000,
+          "current_usage": {
+            "input_tokens": 120,
+            "output_tokens": 24,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0
+          },
+          "used_percentage": 0,
+          "remaining_percentage": 100
+        },
+        "exceeds_200k_tokens": false,
+        "prompt_cache": {
+          "warm": false,
+          "caching_observed": false,
+          "ttl": "5m",
+          "expires_at": null,
+          "requests": 1,
+          "misses": 0,
+          "expected_rebuilds": 0,
+          "hit_ratio": 0,
+          "cache_write_tokens": 0,
+          "miss_recache_tokens": 0,
+          "last_miss_at": null,
+          "last_miss_cause": null,
+          "miss_causes": {},
+          "recache_tokens_if_cold": 120
+        },
+        "fast_mode": false,
+        "thinking": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "t": 12533,
+      "method": "POST",
+      "url": "/hooks/SessionEnd",
+      "headers": {
+        "tab": "tab-cc084b77-ef2d-44c2-8cae-0dedbb6d7f8c",
+        "tokenOk": true,
+        "token": "<token>"
+      },
+      "body": {
+        "session_id": "ed28174c-3c4b-4735-b9d3-ead181dec6ce",
+        "transcript_path": "<SPIKE>\\raw\\betrieb\\konto-a\\projects\\C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws\\ed28174c-3c4b-4735-b9d3-ead181dec6ce.jsonl",
+        "cwd": "<SPIKE>\\raw\\betrieb\\ws",
+        "prompt_id": "88c3f73f-8758-4315-8bc2-5e35061d3190",
+        "hook_event_name": "SessionEnd",
+        "reason": "prompt_input_exit"
+      }
+    }
+  ],
+  "apiAnfragen": [
+    {
+      "t": 8716,
+      "path": "/v1/messages?beta=true",
+      "role": "main",
+      "outcome": "complete",
+      "model": "claude-haiku-5-5"
+    }
+  ],
+  "netz": [
+    "connect downloads.claude.ai:443",
+    "connect github.com:443"
+  ],
+  "koederVorher": {
+    "settings": "d1877f64733f5456",
+    "claudeJson": "925d0cbcef9d3bcd"
+  },
+  "koederNachher": {
+    "settings": "d1877f64733f5456",
+    "claudeJson": "925d0cbcef9d3bcd"
+  },
+  "dateienKonfig": [
+    ".claude.json (3957 B)",
+    "backups/",
+    "backups/.claude.json.backup.1796310776320 (200 B)",
+    "history.jsonl (439 B)",
+    "plugins/",
+    "plugins/marketplaces/",
+    "projects/",
+    "projects/C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws/",
+    "projects/C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws/ed28174c-3c4b-4735-b9d3-ead181dec6ce.jsonl (179887 B)",
+    "projects/C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws/memory/",
+    "session-env/",
+    "session-env/ed28174c-3c4b-4735-b9d3-ead181dec6ce/",
+    "sessions/"
+  ],
+  "dateienHome": [
+    ".claude.json (55 B)",
+    ".claude/",
+    ".claude/settings.json (377 B)",
+    "AppData/",
+    "AppData/Local/",
+    "AppData/Local/claude-cli-nodejs/",
+    "AppData/Local/claude-cli-nodejs/Cache/",
+    "AppData/Local/claude-cli-nodejs/Cache/C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws/",
+    "AppData/Local/claude-cli-nodejs/Cache/C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws/mcp-logs-thub/",
+    "AppData/Local/claude-cli-nodejs/Cache/C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws/mcp-logs-thub/2026-12-03T15-12-58-194Z.jsonl (4514 B)",
+    "AppData/Roaming/"
+  ],
+  "vertrauenNachEnde": {
+    "felder": [
+      "numStartups",
+      "customApiKeyResponses",
+      "tipsHistory",
+      "hasCompletedOnboarding",
+      "lastOnboardingVersion",
+      "firstStartTime",
+      "firstStartVersion",
+      "machineID",
+      "opusProMigrationComplete",
+      "seenNotifications",
+      "hasResetAutoModeOptInForDefaultOffer",
+      "migrationVersion",
+      "projects",
+      "userID",
+      "pluginUsage",
+      "lastClawdEntranceVersion",
+      "lastReleaseNotesSeen",
+      "hasSeenAutoDefaultNotice",
+      "lowerAutoWindowAskedOf",
+      "officialMarketplaceAutoInstallAttempted",
+      "officialMarketplaceAutoInstalled",
+      "officialMarketplaceAutoInstallFailReason",
+      "officialMarketplaceAutoInstallRetryCount",
+      "officialMarketplaceAutoInstallLastAttemptTime",
+      "officialMarketplaceAutoInstallNextRetryTime",
+      "tipLifetimeShownCounts"
+    ],
+    "projekte": {
+      "<SPIKE>/raw/betrieb/ws": {
+        "hasTrustDialogAccepted": true
+      }
+    }
+  }
+}

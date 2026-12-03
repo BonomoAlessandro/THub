@@ -1,0 +1,824 @@
+{
+  "status-leer": [
+    {
+      "variante": "leer-ruhig",
+      "aufrufe": [
+        {
+          "args": "auth status",
+          "exitCode": 1,
+          "ms": 423,
+          "netz": []
+        },
+        {
+          "args": "auth status",
+          "exitCode": 1,
+          "ms": 271,
+          "netz": []
+        },
+        {
+          "args": "auth status",
+          "exitCode": 1,
+          "ms": 266,
+          "netz": []
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 1,
+          "ms": 273,
+          "netz": []
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 1,
+          "ms": 278,
+          "netz": []
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 1,
+          "ms": 261,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 1,
+          "ms": 269,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 1,
+          "ms": 268,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 1,
+          "ms": 286,
+          "netz": []
+        }
+      ],
+      "dateienKonfig": [
+        ".claude.json (304 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310553410 (84 B)"
+      ]
+    },
+    {
+      "variante": "leer-normal",
+      "aufrufe": [
+        {
+          "args": "auth status",
+          "exitCode": 1,
+          "ms": 446,
+          "netz": []
+        },
+        {
+          "args": "auth status",
+          "exitCode": 1,
+          "ms": 257,
+          "netz": []
+        },
+        {
+          "args": "auth status",
+          "exitCode": 1,
+          "ms": 271,
+          "netz": []
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 1,
+          "ms": 269,
+          "netz": []
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 1,
+          "ms": 267,
+          "netz": []
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 1,
+          "ms": 262,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 1,
+          "ms": 271,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 1,
+          "ms": 272,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 1,
+          "ms": 273,
+          "netz": []
+        }
+      ],
+      "dateienKonfig": [
+        ".claude.json (384 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310556039 (84 B)"
+      ]
+    },
+    {
+      "variante": "fehlt",
+      "aufrufe": [
+        {
+          "args": "auth status",
+          "exitCode": 1,
+          "ms": 408,
+          "netz": []
+        },
+        {
+          "args": "auth status",
+          "exitCode": 1,
+          "ms": 258,
+          "netz": []
+        },
+        {
+          "args": "auth status",
+          "exitCode": 1,
+          "ms": 259,
+          "netz": []
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 1,
+          "ms": 255,
+          "netz": []
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 1,
+          "ms": 254,
+          "netz": []
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 1,
+          "ms": 259,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 1,
+          "ms": 263,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 1,
+          "ms": 265,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 1,
+          "ms": 266,
+          "netz": []
+        }
+      ],
+      "dateienKonfig": [
+        ".claude.json (304 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310558623 (84 B)"
+      ]
+    }
+  ],
+  "status-attrappe": [
+    {
+      "variante": "beide",
+      "aufrufe": [
+        {
+          "args": "auth status --json",
+          "exitCode": 0,
+          "ms": 462,
+          "netz": []
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 0,
+          "ms": 263,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 0,
+          "ms": 272,
+          "netz": []
+        }
+      ],
+      "dateienKonfig": [
+        ".claude.json (1295 B)",
+        ".credentials.json (496 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310568178 (886 B)"
+      ],
+      "unveraendert": {
+        "credentials": true,
+        "config": false
+      }
+    },
+    {
+      "variante": "nur-anmeldung",
+      "aufrufe": [
+        {
+          "args": "auth status --json",
+          "exitCode": 0,
+          "ms": 464,
+          "netz": [
+            "connect api.anthropic.com:443"
+          ]
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 0,
+          "ms": 255,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 0,
+          "ms": 265,
+          "netz": [
+            "connect api.anthropic.com:443"
+          ]
+        }
+      ],
+      "dateienKonfig": [
+        ".claude.json (464 B)",
+        ".credentials.json (496 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310569200 (55 B)"
+      ],
+      "unveraendert": {
+        "credentials": true,
+        "config": false
+      }
+    },
+    {
+      "variante": "nur-konto",
+      "aufrufe": [
+        {
+          "args": "auth status --json",
+          "exitCode": 1,
+          "ms": 418,
+          "netz": []
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 1,
+          "ms": 254,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 1,
+          "ms": 281,
+          "netz": []
+        }
+      ],
+      "dateienKonfig": [
+        ".claude.json (1249 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310570177 (886 B)"
+      ],
+      "unveraendert": {
+        "credentials": true,
+        "config": false
+      }
+    },
+    {
+      "variante": "abgelaufen",
+      "aufrufe": [
+        {
+          "args": "auth status --json",
+          "exitCode": 0,
+          "ms": 468,
+          "netz": [
+            "connect platform.claude.com:443"
+          ]
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 0,
+          "ms": 254,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 0,
+          "ms": 258,
+          "netz": []
+        }
+      ],
+      "dateienKonfig": [
+        ".claude.json (1295 B)",
+        ".credentials.json (496 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310571181 (886 B)"
+      ],
+      "unveraendert": {
+        "credentials": true,
+        "config": false
+      }
+    },
+    {
+      "variante": "kaputt",
+      "aufrufe": [
+        {
+          "args": "auth status --json",
+          "exitCode": 1,
+          "ms": 431,
+          "netz": []
+        },
+        {
+          "args": "auth status --json",
+          "exitCode": 1,
+          "ms": 265,
+          "netz": []
+        },
+        {
+          "args": "auth status --text",
+          "exitCode": 1,
+          "ms": 253,
+          "netz": []
+        }
+      ],
+      "dateienKonfig": [
+        ".claude.json (1249 B)",
+        ".credentials.json (36 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310572158 (886 B)"
+      ],
+      "unveraendert": {
+        "credentials": true,
+        "config": false
+      }
+    }
+  ],
+  "login-leer": [
+    {
+      "variante": "standard",
+      "adresse": "https://claude.ai/oauth/authorize?<…>",
+      "exitCodeNachCtrlC": 130,
+      "netz": [],
+      "dateienKonfig": [
+        ".claude.json (384 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310638696 (84 B)"
+      ]
+    },
+    {
+      "variante": "console",
+      "adresse": "https://platform.claude.com/oauth/authorize?<…>",
+      "exitCodeNachCtrlC": 130,
+      "netz": [],
+      "dateienKonfig": [
+        ".claude.json (384 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310641909 (84 B)"
+      ]
+    }
+  ],
+  "start-leer": [
+    {
+      "variante": "ohne-netz",
+      "durchgelassen": [],
+      "bildschirme": [
+        [
+          "Welcome to Claude Code v2.1.335",
+          " Unable to connect to Anthropic services",
+          " Failed to connect to api.anthropic.com: ERR_PROXY_TUNNEL",
+          " A proxy is configured via https_proxy. Check that it allows connections to the host above. See",
+          " https://code.claude.com/docs/en/network-config",
+          " Check your internet connection and network settings.",
+          " Claude Code might not be available in your country. Check supported countries at",
+          " https://anthropic.com/supported-countries"
+        ]
+      ],
+      "exitCode": 1,
+      "netz": [
+        "connect api.anthropic.com:443",
+        "connect platform.claude.com:443"
+      ],
+      "dateienKonfig": [
+        ".claude.json (304 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310745457 (84 B)",
+        "sessions/"
+      ],
+      "claudeJson": {
+        "felder": [
+          "firstStartTime",
+          "firstStartVersion",
+          "machineID",
+          "opusProMigrationComplete",
+          "seenNotifications",
+          "hasResetAutoModeOptInForDefaultOffer",
+          "migrationVersion"
+        ],
+        "theme": null,
+        "hasCompletedOnboarding": null
+      }
+    },
+    {
+      "variante": "nur-verbindungspruefung",
+      "durchgelassen": [
+        "api.anthropic.com:443",
+        "platform.claude.com:443"
+      ],
+      "bildschirme": [
+        [
+          "Welcome to Claude Code v2.1.335",
+          " Let's get started.",
+          " Choose the text style that looks best with your terminal",
+          " To change this later, run /theme",
+          " ❯ ✔ Auto (match terminal)",
+          "     Dark mode",
+          "     Light mode",
+          "     Dark mode (colorblind-friendly)",
+          "     Light mode (colorblind-friendly)",
+          "     Dark mode (ANSI colors only)",
+          "     Light mode (ANSI colors only)",
+          " ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+          "  1  function greet() {",
+          "  2 -  console.log(\"Hello, World!\");",
+          "  2 +  console.log(\"Hello, Claude!\");",
+          "  3  }",
+          " ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+          "  Syntax theme: Monokai Extended (ctrl+t to disable)"
+        ],
+        [
+          "Welcome to Claude Code v2.1.335",
+          " Claude Code can be used with your Claude subscription or billed based on API usage through your Console account.",
+          " Select login method:",
+          " ❯ 1. Claude account with subscription · Individual, Team, or Enterprise",
+          "   2. Anthropic Console account · API usage billing",
+          "   3. 3rd-party platform · Bedrock, Microsoft Foundry, Google Vertex AI"
+        ]
+      ],
+      "exitCode": null,
+      "netz": [
+        "connect (durchgelassen) api.anthropic.com:443",
+        "connect (durchgelassen) platform.claude.com:443"
+      ],
+      "dateienKonfig": [
+        ".claude.json (304 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310747363 (84 B)",
+        "sessions/",
+        "sessions/43684.<token><token>.key (114 B)",
+        "settings.json (22 B)"
+      ],
+      "claudeJson": {
+        "felder": [
+          "firstStartTime",
+          "firstStartVersion",
+          "machineID",
+          "opusProMigrationComplete",
+          "seenNotifications",
+          "hasResetAutoModeOptInForDefaultOffer",
+          "migrationVersion"
+        ],
+        "theme": null,
+        "hasCompletedOnboarding": null
+      }
+    }
+  ],
+  "logout": [
+    {
+      "variante": "leer",
+      "logout": {
+        "args": "auth logout",
+        "exitCode": 0,
+        "ms": 519,
+        "netz": [
+          "connect api.anthropic.com:443"
+        ]
+      },
+      "ausgabe": "Successfully logged out from your Anthropic account.",
+      "dateienVorher": [],
+      "dateienNachher": [
+        ".claude.json (384 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310596297 (84 B)",
+        "telemetry/",
+        "telemetry/1p_failed_events.9d2f6f7e-8871-443f-a9f8-ee76ed58ad54.5fed2541-bb6e-45e6-a249-172dee98602b.json (11914 B)"
+      ],
+      "claudeJsonNachher": {
+        "felder": [
+          "firstStartTime",
+          "firstStartVersion",
+          "machineID",
+          "opusProMigrationComplete",
+          "seenNotifications",
+          "hasResetAutoModeOptInForDefaultOffer",
+          "migrationVersion",
+          "userID"
+        ],
+        "oauthAccount": "fehlt"
+      },
+      "statusNachher": {
+        "args": "auth status --json",
+        "exitCode": 1,
+        "ms": 258,
+        "netz": []
+      }
+    },
+    {
+      "variante": "attrappe",
+      "logout": {
+        "args": "auth logout",
+        "exitCode": 0,
+        "ms": 488,
+        "netz": [
+          "connect platform.claude.com:443",
+          "connect platform.claude.com:443",
+          "connect api.anthropic.com:443"
+        ]
+      },
+      "ausgabe": "Logged out on this computer, but Anthropic didn't confirm the login was revoked. It may still work until you revoke it at https://claude.ai/settings/claude-code",
+      "dateienVorher": [
+        ".claude.json (886 B)",
+        ".credentials.json (496 B)"
+      ],
+      "dateienNachher": [
+        ".claude.json (464 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310597054 (886 B)",
+        "telemetry/",
+        "telemetry/1p_failed_events.3ff3978f-3d14-4e93-b96a-fb61829b1c2b.cfe2bae5-75c5-4da4-bc7d-7269be41312d.json (16719 B)"
+      ],
+      "claudeJsonNachher": {
+        "felder": [
+          "hasCompletedOnboarding",
+          "firstStartTime",
+          "firstStartVersion",
+          "machineID",
+          "opusProMigrationComplete",
+          "opusProMigrationTimestamp",
+          "seenNotifications",
+          "hasResetAutoModeOptInForDefaultOffer",
+          "migrationVersion",
+          "userID"
+        ],
+        "oauthAccount": "fehlt"
+      },
+      "statusNachher": {
+        "args": "auth status --json",
+        "exitCode": 1,
+        "ms": 264,
+        "netz": []
+      }
+    }
+  ],
+  "betrieb": {
+    "hooks": [
+      {
+        "t": 2509,
+        "ereignis": "SessionStart",
+        "source": "startup",
+        "tab": true,
+        "tokenOk": true
+      },
+      {
+        "t": 6099,
+        "ereignis": "UserPromptSubmit",
+        "tab": true,
+        "tokenOk": true
+      },
+      {
+        "t": 8945,
+        "ereignis": "Stop",
+        "tab": true,
+        "tokenOk": true
+      },
+      {
+        "t": 12533,
+        "ereignis": "SessionEnd",
+        "tab": true,
+        "tokenOk": true
+      }
+    ],
+    "koederHooks": 0,
+    "statuszeile": [
+      {
+        "t": 3076,
+        "felder": [
+          "session_id",
+          "transcript_path",
+          "cwd",
+          "effort",
+          "model",
+          "workspace",
+          "version",
+          "output_style",
+          "cost",
+          "context_window",
+          "exceeds_200k_tokens",
+          "fast_mode",
+          "thinking"
+        ],
+        "tokenOk": true
+      },
+      {
+        "t": 9462,
+        "felder": [
+          "session_id",
+          "transcript_path",
+          "cwd",
+          "prompt_id",
+          "effort",
+          "model",
+          "workspace",
+          "version",
+          "output_style",
+          "cost",
+          "context_window",
+          "exceeds_200k_tokens",
+          "prompt_cache",
+          "fast_mode",
+          "thinking"
+        ],
+        "tokenOk": true
+      }
+    ],
+    "mcp": [
+      {
+        "t": 2991,
+        "method": "POST",
+        "rpc": "server/discover",
+        "tokenOk": true,
+        "tab": true
+      },
+      {
+        "t": 3150,
+        "method": "POST",
+        "rpc": "initialize",
+        "tokenOk": true,
+        "tab": true
+      },
+      {
+        "t": 3164,
+        "method": "POST",
+        "rpc": "notifications/initialized",
+        "tokenOk": true,
+        "tab": true
+      },
+      {
+        "t": 3204,
+        "method": "GET",
+        "tokenOk": true,
+        "tab": true
+      },
+      {
+        "t": 3212,
+        "method": "POST",
+        "rpc": "tools/list",
+        "tokenOk": true,
+        "tab": true
+      }
+    ],
+    "apiAnfragen": [
+      {
+        "t": 8716,
+        "path": "/v1/messages?beta=true",
+        "role": "main",
+        "outcome": "complete",
+        "model": "claude-haiku-5-5"
+      }
+    ],
+    "netz": [
+      "connect downloads.claude.ai:443",
+      "connect github.com:443"
+    ],
+    "koederUnveraendert": true,
+    "vertrauen": {
+      "felder": [
+        "numStartups",
+        "customApiKeyResponses",
+        "tipsHistory",
+        "hasCompletedOnboarding",
+        "lastOnboardingVersion",
+        "firstStartTime",
+        "firstStartVersion",
+        "machineID",
+        "opusProMigrationComplete",
+        "seenNotifications",
+        "hasResetAutoModeOptInForDefaultOffer",
+        "migrationVersion",
+        "projects",
+        "userID",
+        "pluginUsage",
+        "lastClawdEntranceVersion",
+        "lastReleaseNotesSeen",
+        "hasSeenAutoDefaultNotice",
+        "lowerAutoWindowAskedOf",
+        "officialMarketplaceAutoInstallAttempted",
+        "officialMarketplaceAutoInstalled",
+        "officialMarketplaceAutoInstallFailReason",
+        "officialMarketplaceAutoInstallRetryCount",
+        "officialMarketplaceAutoInstallLastAttemptTime",
+        "officialMarketplaceAutoInstallNextRetryTime",
+        "tipLifetimeShownCounts"
+      ],
+      "projekte": {
+        "<SPIKE>/raw/betrieb/ws": {
+          "hasTrustDialogAccepted": true
+        }
+      }
+    },
+    "dateienKonfig": [
+      ".claude.json (3957 B)",
+      "backups/",
+      "backups/.claude.json.backup.1796310776320 (200 B)",
+      "history.jsonl (439 B)",
+      "plugins/",
+      "plugins/marketplaces/",
+      "projects/",
+      "projects/C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws/",
+      "projects/C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws/ed28174c-3c4b-4735-b9d3-ead181dec6ce.jsonl (179887 B)",
+      "projects/C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws/memory/",
+      "session-env/",
+      "session-env/ed28174c-3c4b-4735-b9d3-ead181dec6ce/",
+      "sessions/"
+    ],
+    "dateienHome": [
+      ".claude.json (55 B)",
+      ".claude/",
+      ".claude/settings.json (377 B)",
+      "AppData/",
+      "AppData/Local/",
+      "AppData/Local/claude-cli-nodejs/",
+      "AppData/Local/claude-cli-nodejs/Cache/",
+      "AppData/Local/claude-cli-nodejs/Cache/C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws/",
+      "AppData/Local/claude-cli-nodejs/Cache/C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws/mcp-logs-thub/",
+      "AppData/Local/claude-cli-nodejs/Cache/C--Users-<USER-1>-AppData-Local-Temp-thub-spike-konten-raw-betrieb-ws/mcp-logs-thub/2026-12-03T15-12-58-194Z.jsonl (4514 B)",
+      "AppData/Roaming/"
+    ]
+  },
+  "fortsetzen": [
+    {
+      "versuch": "anderer-ordner",
+      "exitCode": 1,
+      "sessionStart": null,
+      "ereignisse": [
+        {
+          "t": 1441,
+          "url": "/hooks/SessionEnd",
+          "event": "SessionEnd",
+          "reason": "other"
+        }
+      ],
+      "bildschirm": [
+        "No conversation found with session ID: ed28174c-3c4b-4735-b9d3-ead181dec6ce"
+      ]
+    },
+    {
+      "versuch": "gleicher-ordner",
+      "exitCode": 0,
+      "sessionStart": {
+        "source": "resume",
+        "session_id": "ed28174c-3c4b-4735-b9d3-ead181dec6ce",
+        "gleicheKennung": true
+      },
+      "ereignisse": [
+        {
+          "t": 5219,
+          "url": "/hooks/SessionStart",
+          "event": "SessionStart",
+          "source": "resume"
+        },
+        {
+          "t": 5582,
+          "url": "/claude/statusline"
+        },
+        {
+          "t": 8211,
+          "url": "/hooks/SessionEnd",
+          "event": "SessionEnd",
+          "reason": "prompt_input_exit"
+        }
+      ],
+      "bildschirm": [
+        "❯ MARKER-MAIN Sag bitte Hallo.                                                                                          ",
+        "● Hallo! Das ist die Antwort des nachgemachten Servers. Sie kommt in mehreren Stuecken an und endet normal.",
+        "✻ Sautéed for 2s · done 16:13",
+        "                                                                                                    ◐ medium · /effort  ",
+        "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+        "❯  ",
+        "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+        "  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents"
+      ]
+    }
+  ]
+}

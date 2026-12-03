@@ -1,0 +1,371 @@
+{
+  "lauf": "status-attrappe",
+  "version": "2.1.335 (Claude Code)",
+  "konto": {
+    "accountUuid": "00000000-0000-4000-8000-00000000a001",
+    "emailAddress": "privat@example.com",
+    "organizationUuid": "00000000-0000-4000-8000-00000000b001",
+    "hasExtraUsageEnabled": false,
+    "billingType": "stripe_subscription",
+    "accountCreatedAt": "2026-01-01T00:00:00.000Z",
+    "subscriptionCreatedAt": "2026-01-01T00:00:00.000Z",
+    "ccOnboardingFlags": {},
+    "claudeCodeTrialEndsAt": null,
+    "claudeCodeTrialDurationDays": null,
+    "seatTier": null,
+    "displayName": "Beispiel",
+    "fullName": "Beispiel Person",
+    "profileFetchedAt": 1796256000000,
+    "organizationRole": "admin",
+    "workspaceRole": null,
+    "organizationName": "Beispiel GmbH",
+    "organizationType": "claude_pro",
+    "organizationRateLimitTier": "default_claude_ai",
+    "userRateLimitTier": null
+  },
+  "varianten": [
+    {
+      "name": "beide",
+      "dateien": {},
+      "aufrufe": [
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 0,
+          "ms": 462,
+          "stdout": "{\n  \"loggedIn\": true,\n  \"authMethod\": \"claude.ai\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\beide\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\beide\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true,\n  \"email\": \"privat@example.com\",\n  \"orgId\": \"00000000-0000-4000-8000-00000000b001\",\n  \"orgName\": \"Beispiel GmbH\",\n  \"subscriptionType\": \"pro\",\n  \"storedClaudeAiLogin\": true,\n  \"planTier\": \"pro\"\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "0ad8c7f7868943f3",
+          "credentialsNachher": "d6cef10333ecc1f0"
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 0,
+          "ms": 263,
+          "stdout": "{\n  \"loggedIn\": true,\n  \"authMethod\": \"claude.ai\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\beide\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\beide\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true,\n  \"email\": \"privat@example.com\",\n  \"orgId\": \"00000000-0000-4000-8000-00000000b001\",\n  \"orgName\": \"Beispiel GmbH\",\n  \"subscriptionType\": \"pro\",\n  \"storedClaudeAiLogin\": true,\n  \"planTier\": \"pro\"\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "0ad8c7f7868943f3",
+          "credentialsNachher": "d6cef10333ecc1f0"
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 0,
+          "ms": 272,
+          "stdout": "Login method: Claude Pro account\nOrganization: Beispiel GmbH\nEmail: privat@example.com\nProxy: http://127.0.0.1:49907\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "0ad8c7f7868943f3",
+          "credentialsNachher": "d6cef10333ecc1f0"
+        }
+      ],
+      "unveraendert": {
+        "credentials": true,
+        "config": false
+      },
+      "dateienKonfig": [
+        ".claude.json (1295 B)",
+        ".credentials.json (496 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310568178 (886 B)"
+      ],
+      "dateienHome": [
+        "AppData/",
+        "AppData/Local/",
+        "AppData/Roaming/"
+      ]
+    },
+    {
+      "name": "nur-anmeldung",
+      "dateien": {
+        "account": false
+      },
+      "aufrufe": [
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 0,
+          "ms": 464,
+          "stdout": "{\n  \"loggedIn\": true,\n  \"authMethod\": \"claude.ai\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\nur-anmeldung\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\nur-anmeldung\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true,\n  \"email\": null,\n  \"orgId\": null,\n  \"orgName\": null,\n  \"subscriptionType\": \"pro\",\n  \"storedClaudeAiLogin\": true,\n  \"planTier\": \"pro\"\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [
+            "connect api.anthropic.com:443"
+          ],
+          "claudeJsonNachher": "c17b5513e6aeb0a3",
+          "credentialsNachher": "97063478bb8190a3"
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 0,
+          "ms": 255,
+          "stdout": "{\n  \"loggedIn\": true,\n  \"authMethod\": \"claude.ai\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\nur-anmeldung\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\nur-anmeldung\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true,\n  \"email\": null,\n  \"orgId\": null,\n  \"orgName\": null,\n  \"subscriptionType\": \"pro\",\n  \"storedClaudeAiLogin\": true,\n  \"planTier\": \"pro\"\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "c17b5513e6aeb0a3",
+          "credentialsNachher": "97063478bb8190a3"
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 0,
+          "ms": 265,
+          "stdout": "Login method: Claude Pro account\nProxy: http://127.0.0.1:49907\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [
+            "connect api.anthropic.com:443"
+          ],
+          "claudeJsonNachher": "c17b5513e6aeb0a3",
+          "credentialsNachher": "97063478bb8190a3"
+        }
+      ],
+      "unveraendert": {
+        "credentials": true,
+        "config": false
+      },
+      "dateienKonfig": [
+        ".claude.json (464 B)",
+        ".credentials.json (496 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310569200 (55 B)"
+      ],
+      "dateienHome": [
+        "AppData/",
+        "AppData/Local/",
+        "AppData/Roaming/"
+      ]
+    },
+    {
+      "name": "nur-konto",
+      "dateien": {
+        "credentials": false
+      },
+      "aufrufe": [
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 1,
+          "ms": 418,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\nur-konto\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\nur-konto\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "609f9692475beca9",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 1,
+          "ms": 254,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\nur-konto\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\nur-konto\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "609f9692475beca9",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 1,
+          "ms": 281,
+          "stdout": "Proxy: http://127.0.0.1:49907\nNot logged in. Run claude auth login to authenticate.\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "609f9692475beca9",
+          "credentialsNachher": null
+        }
+      ],
+      "unveraendert": {
+        "credentials": true,
+        "config": false
+      },
+      "dateienKonfig": [
+        ".claude.json (1249 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310570177 (886 B)"
+      ],
+      "dateienHome": [
+        "AppData/",
+        "AppData/Local/",
+        "AppData/Roaming/"
+      ]
+    },
+    {
+      "name": "abgelaufen",
+      "dateien": {
+        "expired": true
+      },
+      "aufrufe": [
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 0,
+          "ms": 468,
+          "stdout": "{\n  \"loggedIn\": true,\n  \"authMethod\": \"claude.ai\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\abgelaufen\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\abgelaufen\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true,\n  \"email\": \"privat@example.com\",\n  \"orgId\": \"00000000-0000-4000-8000-00000000b001\",\n  \"orgName\": \"Beispiel GmbH\",\n  \"subscriptionType\": \"pro\",\n  \"storedClaudeAiLogin\": true,\n  \"planTier\": \"pro\"\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [
+            "connect platform.claude.com:443"
+          ],
+          "claudeJsonNachher": "4a032278f7ef296e",
+          "credentialsNachher": "83a6f4598e2ba244"
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 0,
+          "ms": 254,
+          "stdout": "{\n  \"loggedIn\": true,\n  \"authMethod\": \"claude.ai\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\abgelaufen\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\abgelaufen\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true,\n  \"email\": \"privat@example.com\",\n  \"orgId\": \"00000000-0000-4000-8000-00000000b001\",\n  \"orgName\": \"Beispiel GmbH\",\n  \"subscriptionType\": \"pro\",\n  \"storedClaudeAiLogin\": true,\n  \"planTier\": \"pro\"\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "4a032278f7ef296e",
+          "credentialsNachher": "83a6f4598e2ba244"
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 0,
+          "ms": 258,
+          "stdout": "Login method: Claude Pro account\nOrganization: Beispiel GmbH\nEmail: privat@example.com\nProxy: http://127.0.0.1:49907\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "4a032278f7ef296e",
+          "credentialsNachher": "83a6f4598e2ba244"
+        }
+      ],
+      "unveraendert": {
+        "credentials": true,
+        "config": false
+      },
+      "dateienKonfig": [
+        ".claude.json (1295 B)",
+        ".credentials.json (496 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310571181 (886 B)"
+      ],
+      "dateienHome": [
+        "AppData/",
+        "AppData/Local/",
+        "AppData/Roaming/"
+      ]
+    },
+    {
+      "name": "kaputt",
+      "dateien": {
+        "broken": true
+      },
+      "aufrufe": [
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 1,
+          "ms": 431,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\kaputt\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\kaputt\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "858068937a63ba52",
+          "credentialsNachher": "c87a9d5efd487a95"
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 1,
+          "ms": 265,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\kaputt\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-attrappe\\\\ordner\\\\kaputt\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "858068937a63ba52",
+          "credentialsNachher": "c87a9d5efd487a95"
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 1,
+          "ms": 253,
+          "stdout": "Proxy: http://127.0.0.1:49907\nNot logged in. Run claude auth login to authenticate.\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "858068937a63ba52",
+          "credentialsNachher": "c87a9d5efd487a95"
+        }
+      ],
+      "unveraendert": {
+        "credentials": true,
+        "config": false
+      },
+      "dateienKonfig": [
+        ".claude.json (1249 B)",
+        ".credentials.json (36 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310572158 (886 B)"
+      ],
+      "dateienHome": [
+        "AppData/",
+        "AppData/Local/",
+        "AppData/Roaming/"
+      ]
+    }
+  ]
+}

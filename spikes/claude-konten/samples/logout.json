@@ -1,0 +1,125 @@
+{
+  "lauf": "logout",
+  "version": "2.1.335 (Claude Code)",
+  "varianten": [
+    {
+      "name": "leer",
+      "dateienVorher": [],
+      "logout": {
+        "args": [
+          "auth",
+          "logout"
+        ],
+        "exitCode": 0,
+        "ms": 519,
+        "stdout": "Successfully logged out from your Anthropic account.\n",
+        "stderr": "",
+        "timedOut": false,
+        "netz": [
+          "connect api.anthropic.com:443"
+        ]
+      },
+      "dateienNachher": [
+        ".claude.json (384 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310596297 (84 B)",
+        "telemetry/",
+        "telemetry/1p_failed_events.9d2f6f7e-8871-443f-a9f8-ee76ed58ad54.5fed2541-bb6e-45e6-a249-172dee98602b.json (11914 B)"
+      ],
+      "claudeJsonNachher": {
+        "felder": [
+          "firstStartTime",
+          "firstStartVersion",
+          "machineID",
+          "opusProMigrationComplete",
+          "seenNotifications",
+          "hasResetAutoModeOptInForDefaultOffer",
+          "migrationVersion",
+          "userID"
+        ],
+        "oauthAccount": "fehlt"
+      },
+      "statusNachher": {
+        "args": [
+          "auth",
+          "status",
+          "--json"
+        ],
+        "exitCode": 1,
+        "ms": 258,
+        "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\logout\\\\ordner\\\\leer\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\logout\\\\ordner\\\\leer\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+        "stderr": "",
+        "timedOut": false,
+        "netz": []
+      },
+      "dateienHome": [
+        "AppData/",
+        "AppData/Local/",
+        "AppData/Roaming/"
+      ]
+    },
+    {
+      "name": "attrappe",
+      "dateienVorher": [
+        ".claude.json (886 B)",
+        ".credentials.json (496 B)"
+      ],
+      "logout": {
+        "args": [
+          "auth",
+          "logout"
+        ],
+        "exitCode": 0,
+        "ms": 488,
+        "stdout": "Logged out on this computer, but Anthropic didn't confirm the login was revoked. It may still work until you revoke it at https://claude.ai/settings/claude-code\n",
+        "stderr": "",
+        "timedOut": false,
+        "netz": [
+          "connect platform.claude.com:443",
+          "connect platform.claude.com:443",
+          "connect api.anthropic.com:443"
+        ]
+      },
+      "dateienNachher": [
+        ".claude.json (464 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310597054 (886 B)",
+        "telemetry/",
+        "telemetry/1p_failed_events.3ff3978f-3d14-4e93-b96a-fb61829b1c2b.cfe2bae5-75c5-4da4-bc7d-7269be41312d.json (16719 B)"
+      ],
+      "claudeJsonNachher": {
+        "felder": [
+          "hasCompletedOnboarding",
+          "firstStartTime",
+          "firstStartVersion",
+          "machineID",
+          "opusProMigrationComplete",
+          "opusProMigrationTimestamp",
+          "seenNotifications",
+          "hasResetAutoModeOptInForDefaultOffer",
+          "migrationVersion",
+          "userID"
+        ],
+        "oauthAccount": "fehlt"
+      },
+      "statusNachher": {
+        "args": [
+          "auth",
+          "status",
+          "--json"
+        ],
+        "exitCode": 1,
+        "ms": 264,
+        "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\logout\\\\ordner\\\\attrappe\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\logout\\\\ordner\\\\attrappe\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+        "stderr": "",
+        "timedOut": false,
+        "netz": []
+      },
+      "dateienHome": [
+        "AppData/",
+        "AppData/Local/",
+        "AppData/Roaming/"
+      ]
+    }
+  ]
+}

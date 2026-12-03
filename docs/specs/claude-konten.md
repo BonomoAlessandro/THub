@@ -163,9 +163,21 @@ THub führt mehrere Claude-Konten nebeneinander, jedes unter einem Namen, den ic
 
 ### Anmeldestand, Anmelden und Abmelden
 
-- **Anmeldestand:** Der Port fragt Claude Code mit dem Konfigurationsordner des Kontos (dokumentiert: `claude auth status`). Ob das Lesen der Dateien von Claude (Anmeldung im Ordner, `oauthAccount` mit E-Mail-Adresse und Organisation in `.claude.json`) gleich zuverlässig und schneller ist, klärt die Vorprüfung. Der Stand wird zwischengespeichert und neu geholt: beim Öffnen der Einstellungen und der Auswahl, nach dem Ende einer Claude-Session in diesem Konto und nach dem Ende des Anmelde-Tabs.
-- **Anmelden:** öffnet einen neuen Tab „Anmeldung · <Name>“ im Standardordner für neue Tabs, in dem Claude für dieses Konto seine Anmeldung zeigt (über `claude auth login` oder, falls das ein Abo nicht anmeldet, über Claude selbst; klärt die Vorprüfung). Danach holt THub den Anmeldestand neu.
+Gemessen in der Vorprüfung (Ticket 52, [Spike](../spikes/claude-hooks.md#claude-konten-ticket-52)):
+
+- **Anmeldestand:** Der Port ruft `claude auth status --json` auf, für ein weiteres Konto mit `CLAUDE_CONFIG_DIR` auf seinen Ordner, für das heutige Konto mit unveränderter Umgebung.
+  - Er liest das JSON auch bei Exit-Code 1 (nicht angemeldet): angemeldet heisst `loggedIn: true`, die E-Mail-Adresse steht in `email`, die Organisation in `orgName`; beide können fehlen.
+  - Rund 0,3 s pro Konto, ohne Netz. Mit Zeitgrenze; läuft sie ab oder ist die Ausgabe unlesbar, gilt der Stand als unbekannt.
+  - **Nicht aus den Dateien:** Ihr Format (`.credentials.json`, `oauthAccount` in `.claude.json`) ist nicht dokumentiert, und unter Windows kann die Anmeldung auch in der Anmeldeverwaltung von Windows liegen. `claude auth status` deckt beides ab, dazu eine Anmeldung aus der Umgebung.
+  - `loggedIn` heisst nur, dass eine Anmeldung gespeichert ist; eine abgelaufene merkt Claude erst bei der Nutzung.
+  - Der Stand wird zwischengespeichert und neu geholt: beim Öffnen der Einstellungen und der Auswahl, nach dem Ende einer Claude-Session in diesem Konto und nach dem Ende des Anmelde-Tabs.
+- **Anmelden:** öffnet einen neuen Tab „Anmeldung · <Name>“ im Standardordner für neue Tabs und führt darin `claude auth login` ohne Option aus, mit `CLAUDE_CONFIG_DIR` des Kontos nur für diesen Aufruf.
+  - Der Befehl meldet direkt ein Abo (claude.ai) im Browser an, ohne Auswahl im Terminal. Er zeigt die Adresse und „Paste code here if prompted >“ und endet nach der Anmeldung mit „Login successful.“ (Exit-Code 0), bei Abbruch mit 130.
+  - Der Starter reicht Unterbefehle wie `auth` ohne `/claude/launch` durch. THub setzt die Variable deshalb selbst, ohne dass die Shell des Tabs sie behält.
+  - Endet der Aufruf, holt THub den Anmeldestand neu. Ein interaktives `claude` wäre schlechter: Es fragt zuerst nach Design und Art der Anmeldung und endet nach der Anmeldung nicht.
 - **Abmelden:** über Claude Code für diesen Ordner (`claude auth logout`), ohne Tab, nach einer kurzen Rückfrage.
+  - Er löscht die Anmeldung und `oauthAccount` im Ordner und versucht, die Anmeldung bei Anthropic zu widerrufen.
+  - Exit-Code 0 auch, wenn der Widerruf nicht bestätigt ist; dann steht eine Warnung auf stdout („Logged out on this computer, but Anthropic didn't confirm the login was revoked …“), die THub als Hinweis zeigt. Ein anderer Exit-Code ist ein Fehler.
 
 ### Einstellungen
 
@@ -211,7 +223,7 @@ Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen,
 
 ### Vorprüfung mit echtem Claude
 
-Ein kurzer Spike vor der Umsetzung, Befunde in den Spike-Notizen zu den Hooks:
+Ein kurzer Spike vor der Umsetzung, Befunde in den Spike-Notizen zu den Hooks (erledigt mit Ticket 52, Abschnitt [Claude-Konten (Ticket 52)](../spikes/claude-hooks.md#claude-konten-ticket-52)):
 
 - Was `claude auth status` (Text und JSON, falls es das gibt) mit einem leeren Konfigurationsordner meldet, ohne Netz und ohne Anmeldung, und was es für den heutigen Ordner des Nutzers meldet (nur lesen, nichts ändern).
 - Ob die Dateien von Claude den Anmeldestand und `oauthAccount` gleich zuverlässig zeigen.
@@ -245,7 +257,7 @@ Mit den nachgemachten Ports aus der Testunterstützung und einem nachgemachten P
 
 ### Teststelle 1, Hauptprozess
 
-- Port „Claude-Konten“ mit hineingereichtem Dateisystem und Prozessaufruf: Ordner anlegen, Übernehmen nur von settings.json und CLAUDE.md, Anmeldestand aus der Ausgabe von Claude bzw. aus den Dateien, nie ein Ordner ausserhalb des Datenordners (ausser dem Lesen des heutigen Kontos).
+- Port „Claude-Konten“ mit hineingereichtem Dateisystem und Prozessaufruf: Ordner anlegen, Übernehmen nur von settings.json und CLAUDE.md, Anmeldestand aus der Ausgabe von `claude auth status --json` (angemeldet mit und ohne E-Mail-Adresse, nicht angemeldet, unlesbar, Zeitgrenze), Abmelden mit und ohne Warnung, nie ein Ordner ausserhalb des Datenordners (ausser dem Lesen des heutigen Kontos).
 - Claude im Tab beenden: nur der gemeldete Prozess und seine Kinder.
 - Deinstaller: Das Skript enthält den Schritt mit Häkchen bzw. Rückfrage, nur in `${ifNot} ${isUpdated}`, und löscht nur den Datenordner. Vorbild: der Test zum Schritt „Mit Windows starten“ (Ticket 48).
 
@@ -275,7 +287,13 @@ Mit den nachgemachten Ports aus der Testunterstützung und einem nachgemachten P
   - Die Statuszeile meldet `rate_limits` nur für Abos und nennt kein Konto. THub ordnet die Limits deshalb über die Session zu.
   - `--resume <Kennung>` sucht nur im aktiven Konfigurationsordner. Darum lässt sich ein Gespräch nicht im anderen Konto fortsetzen, und das Konto muss beim Fortsetzen stimmen.
   - Keine verwalteten Einstellungen (`forceLoginOrgUUID`, `forceLoginMethod`) auf dem Rechner des Nutzers am 2026-12-03; mit ihnen liesse sich ein privates Konto nicht anmelden. Das Handbuch erwähnt das.
-- **Vertrauensfrage:** In einem neuen Konto fragt Claude beim ersten Start in jedem Ordner wieder, ob es ihm vertraut, weil das Vertrauen in `.claude.json` des Kontos steht.
+- **Befunde aus der Vorprüfung** (Ticket 52, Claude Code 2.1.335, [Spike](../spikes/claude-hooks.md#claude-konten-ticket-52)):
+  - Hook-Datei (`--settings`), MCP-Konfiguration (`--mcp-config=`) und Statuszeile laufen mit einem fremden `CLAUDE_CONFIG_DIR` unverändert. Einstellungen, Verlauf und Transkripte kommen aus dem Ordner des Kontos; aus `~/.claude` wirkt nichts.
+  - `--resume <Kennung>` mit dem falschen Ordner endet mit „No conversation found with session ID“ und Exit-Code 1.
+  - **Unterbefehle im Tab:** Der Starter reicht `claude auth …`, `claude mcp …`, `claude plugin …` usw. ohne `/claude/launch` durch. Tippt der Nutzer sie in einem Tab, gelten sie dem Standard-Konto bzw. der geerbten Umgebung, auch in einem Ordner mit Regel. Das Handbuch nennt das.
+  - Ein neues Konto versucht beim ersten Start, den offiziellen Plugin-Marktplatz zu holen (`plugins/marketplaces/` im Ordner des Kontos).
+  - Ausserhalb des Ordners eines Kontos fand die Vorprüfung nur Zwischenspeicher, für alle Konten gemeinsam (MCP-Protokolle unter `%LOCALAPPDATA%\claude-cli-nodejs`). Profile der Console ohne Schlüssel lägen unter `%APPDATA%\Anthropic` (auf dem Rechner des Nutzers keine).
+- **Vertrauensfrage:** In einem neuen Konto fragt Claude beim ersten Start in jedem Ordner wieder, ob es ihm vertraut, weil das Vertrauen in `.claude.json` des Kontos steht (`projects["<Ordner>"].hasTrustDialogAccepted`, in der Vorprüfung bestätigt).
 - **Eigene Statuszeile:** Weil der Verbrauchsbalken immer an ist, zeigt Claude in THub nie die eigene Statuszeile des Nutzers; ausserhalb von THub bleibt sie.
 - **Reihenfolge der Umsetzung:**
   1. Vorprüfung mit echtem Claude.

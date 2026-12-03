@@ -49,11 +49,18 @@ Anzeige und Wechsel in der Leiste unten und die Limits pro Konto kommen mit Tick
    - Ohne Antwort von THub startet er Claude unverändert wie heute.
 5. **Port „Claude-Konten“** (neu, im Betrieb im Hauptprozess, Electron und Prozessaufruf hineingereicht):
    - Ordner eines Kontos anlegen (im Datenordner, Unterordner für Claude-Konten, benannt nach der Kennung); auf Wunsch settings.json und die persönliche CLAUDE.md aus dem heutigen Ordner bzw. dem Ordner des Standard-Kontos kopieren, sonst nichts.
-   - Anmeldestand lesen (angemeldet ja/nein, E-Mail-Adresse, Organisation) auf dem Weg, den Ticket 52 festlegt, mit dem Ergebnis zwischengespeichert.
-   - Abmelden über Claude Code für den Ordner.
-   - Nie einen Ordner ausserhalb des Datenordners anlegen, ändern oder löschen; den heutigen Ordner nur lesen (und daraus kopieren).
-   - **Testmodus:** wie im Betrieb, aber Claude kommt aus dem PATH der Test-App (dort das nachgemachte `claude`).
-6. **Anmelden:** „Anmelden“ öffnet einen neuen Tab „Anmeldung · <Name>“ im Standardordner für neue Tabs, in dem Claude für dieses Konto seine Anmeldung zeigt (Weg nach Ticket 52). Endet der Prozess im Tab, holt THub den Anmeldestand neu. Der Tab bleibt danach ein normales Terminal.
+   - Anmeldestand lesen (angemeldet ja/nein, E-Mail-Adresse, Organisation) mit `claude auth status --json` (Weg aus Ticket 52), mit dem Ergebnis zwischengespeichert:
+     - für ein weiteres Konto mit `CLAUDE_CONFIG_DIR` auf seinen Ordner, für das heutige Konto mit unveränderter Umgebung;
+     - das JSON auch bei Exit-Code 1 lesen (1 heisst nicht angemeldet): `loggedIn`, `email`, `orgName`; `email` und `orgName` können fehlen oder `null` sein;
+     - Zeitgrenze von etwa 10 s; läuft sie ab oder ist die Ausgabe kein JSON, gilt der Stand als unbekannt;
+     - nicht die Dateien von Claude lesen (`.credentials.json`, `oauthAccount`): Ihr Format ist nicht dokumentiert, und unter Windows kann die Anmeldung in der Anmeldeverwaltung von Windows liegen.
+   - Abmelden mit `claude auth logout` und `CLAUDE_CONFIG_DIR` des Kontos. Exit-Code 0 heisst abgemeldet, auch mit der Warnung „Logged out on this computer, but Anthropic didn't confirm the login was revoked …“ auf stdout; die zeigt THub als Hinweis. Ein anderer Exit-Code ist ein Fehler-Hinweis mit Claudes Text. Danach den Anmeldestand neu holen.
+   - Nie einen Ordner ausserhalb des Datenordners anlegen, ändern oder löschen; den heutigen Ordner nur lesen (und daraus kopieren). Der erste `claude auth status` legt im Ordner eines neuen Kontos `.claude.json` an; das ist erwartet.
+   - **Testmodus:** wie im Betrieb, aber Claude kommt aus dem PATH der Test-App (dort das nachgemachte `claude`). Das nachgemachte `claude` kennt dafür `auth status --json`, `auth logout` und `auth login` mit den Ausgaben aus `spikes/claude-konten/samples/` (`status-leer`, `status-attrappe`, `logout`, `login-leer`).
+6. **Anmelden:** „Anmelden“ öffnet einen neuen Tab „Anmeldung · <Name>“ im Standardordner für neue Tabs und führt darin `claude auth login` ohne Option aus (Weg aus Ticket 52):
+   - Der Befehl meldet direkt ein Abo (claude.ai) im Browser an, ohne Auswahl im Terminal. Er zeigt die Adresse und „Paste code here if prompted >“ und endet nach der Anmeldung mit „Login successful.“ (Exit-Code 0), bei Abbruch mit 130.
+   - `CLAUDE_CONFIG_DIR` des Kontos gilt nur für diesen Aufruf. Der Starter reicht Unterbefehle wie `auth` ohne `/claude/launch` durch; THub setzt die Variable deshalb selbst, ohne dass die Shell des Tabs sie behält (etwa über einen Kindprozess).
+   - Endet der Prozess im Tab, holt THub den Anmeldestand neu. Der Tab bleibt danach ein normales Terminal.
 7. **Anmeldestand neu holen:** beim Öffnen der Einstellungen, nach dem Ende einer Claude-Session in diesem Konto und nach dem Ende des Anmelde-Tabs.
 8. **Einstellungen, Abschnitt „Claude-Konten“** (Skizze oben):
    - Liste: heutiges Konto zuerst, dann die weiteren in der Reihenfolge der Erstellung. Name direkt umbenennbar (Enter oder Verlassen übernimmt, Escape verwirft, ein ungültiger Name zeigt eine Meldung unter dem Feld wie beim Umbenennen einer Liste). Auswahl des Standard-Kontos. Anmeldestand mit E-Mail-Adresse bzw. Organisation oder „nicht angemeldet“. „Anmelden“ bzw. „Abmelden“ (mit Rückfrage). „Entfernen“ bei allen ausser dem heutigen Konto.
@@ -62,7 +69,7 @@ Anzeige und Wechsel in der Leiste unten und die Limits pro Konto kommen mit Tick
    - **Entfernen:** Nutzt ein offener Tab das Konto (laufende oder fortzusetzende Session), nennt THub die Tabs und entfernt nichts. Sonst eine Rückfrage, die die Regeln nennt, die mitgehen; danach verschwinden Konto und Regeln, der Ordner bleibt liegen, und war es das Standard-Konto, wird das heutige Konto wieder Standard.
 9. **Tab:** Der Tooltip eines Claude-Tabs nennt sein Konto, sobald es mehr als ein Konto gibt.
 10. **IPC:** Befehle zum Anlegen, Umbenennen, Standard setzen, Entfernen, Anmelden, Abmelden, Anmeldestand neu holen und für Regeln; im Zustand die Konten samt Anmeldestand, die Regeln und je Tab das Konto. Abgelehnte Befehle als Fehler-Hinweis wie andere abgelehnte Änderungen.
-11. **Doku:** Handbuch (Abschnitt „Claude-Konten“ mit dem Hinweis auf verwaltete Einstellungen, die eine Anmeldung auf eine Organisation beschränken können, und auf die Vertrauensfrage in neuen Konten), Spezifikation von THub 2 (Verweis), `docs/entwicklung.md` (Module, Testmodus: Konten in der Test-App), Changelog (ergänzt der Koordinator).
+11. **Doku:** Handbuch (Abschnitt „Claude-Konten“ mit dem Hinweis auf verwaltete Einstellungen, die eine Anmeldung auf eine Organisation beschränken können, auf die Vertrauensfrage in neuen Konten und darauf, dass Unterbefehle wie `claude mcp add …` im Tab dem Standard-Konto gelten), Spezifikation von THub 2 (Verweis), `docs/entwicklung.md` (Module, Testmodus: Konten in der Test-App), Changelog (ergänzt der Koordinator).
 
 ## Akzeptanzkriterien
 
@@ -75,7 +82,7 @@ Anzeige und Wechsel in der Leiste unten und die Limits pro Konto kommen mit Tick
   - Aufgaben-Tab mit Standard-Konto;
   - Verwalten: Anlegen mit und ohne Übernehmen (Port aufgezeichnet), doppelter und leerer Name abgelehnt, Umbenennen auch des heutigen Kontos, Standard wechseln, Entfernen mit offenem Tab abgelehnt (Tabs genannt) und ohne (Regeln weg, Standard zurück, Ordner nicht gelöscht), Kennungen nie wiederverwendet;
   - alles übersteht einen Neustart; eine beschädigte Angabe in `state.json` fällt tolerant zurück.
-- [ ] Tests des Ports (`test/main/`, Dateisystem und Prozessaufruf hineingereicht): Ordner im richtigen Unterordner, Übernehmen nur von settings.json und CLAUDE.md, Anmeldestand aus den Ausgaben bzw. Dateien aus Ticket 52 (angemeldet, nicht angemeldet, unlesbar), Abmelden, nie ausserhalb des Datenordners schreiben.
+- [ ] Tests des Ports (`test/main/`, Dateisystem und Prozessaufruf hineingereicht): Ordner im richtigen Unterordner, Übernehmen nur von settings.json und CLAUDE.md, Anmeldestand aus der Ausgabe von `claude auth status --json` wie in Ticket 52 (angemeldet mit und ohne E-Mail-Adresse, nicht angemeldet mit Exit-Code 1, unlesbar, Zeitgrenze), `CLAUDE_CONFIG_DIR` nur für weitere Konten, Abmelden (mit und ohne Warnung, Fehler), nie ausserhalb des Datenordners schreiben.
 - [ ] Shell-Tests (`npm run test:shells`) mit dem nachgemachten `claude`, das seine Umgebung ausgibt: Der Starter setzt `CLAUDE_CONFIG_DIR` mit Ordner in der Antwort und lässt es ohne Ordner unverändert, auch eine geerbte Variable; die Shell bekommt die Variable nicht. In PowerShell, cmd und Git Bash.
 - [ ] Markup (`renderToStaticMarkup`): Abschnitt „Claude-Konten“ mit einem und mit drei Konten, angemeldet und nicht angemeldet, Formular zum Anlegen mit Häkchen (aus), Regeln, kein „Entfernen“ beim heutigen Konto, Meldung bei ungültigem Namen; Tooltip eines Claude-Tabs mit Konto.
 - [ ] In der Test-App über CDP auf der eigenen Seite (Ordner von `claude.exe` aus dem PATH genommen, eigenes `claude.cmd` vorne, das `CLAUDE_CONFIG_DIR` ausgibt; Ordner-Dialog über `THUB_TEST_PICK_DIR`):
@@ -101,7 +108,10 @@ Anzeige und Wechsel in der Leiste unten und die Limits pro Konto kommen mit Tick
 
 - **Ausserhalb dieses Tickets:** Kontoname, Auswahl und Wechsel in der Leiste, von Hand gewähltes Konto eines Tabs, Limits pro Konto, Verbrauchsbalken immer an (alles Ticket 54); Deinstaller (Ticket 55).
 - Die Spielregeln aus [`README.md`](README.md) gelten, besonders: geerbte `THUB_*` entfernen, Testmodus, nie in eine PowerShell mit echtem Profil tippen. Den Ordner `.claude` des Nutzers nie ändern; die Datei mit seiner Anmeldung nie lesen.
-- Den Befund aus Ticket 52 zum Anmeldestand und zum Anmelden vor Beginn lesen; weicht er vom Plan hier ab, gilt er.
+- Den Befund aus Ticket 52 zum Anmeldestand und zum Anmelden vor Beginn lesen; weicht er vom Plan hier ab, gilt er. Befunde in `docs/spikes/claude-hooks.md`, Abschnitt „Claude-Konten (Ticket 52)“; die Festlegungen stehen oben in den Punkten 5 und 6. Kurz:
+  - Hook-Datei, MCP-Konfiguration und Statuszeile laufen mit einem fremden `CLAUDE_CONFIG_DIR` unverändert; der Starter setzt nur die Variable.
+  - `--resume <Kennung>` mit dem falschen Ordner endet mit „No conversation found with session ID“ und Exit-Code 1; das Konto beim Fortsetzen muss also stimmen.
+  - `loggedIn: true` heisst nur, dass eine Anmeldung gespeichert ist, nicht, dass sie noch gilt.
 - Fundstellen:
   - Start über den Starter: `resources/shell/starter.ps1` (Abfrage `/claude/launch`, Start mit `ProcessStartInfo`), die Bash-Integration in `resources/shell/integration.bash`, die Antwort in `src/main/localApi.ts` und `claudeLaunch` im Workspace-Kern (`src/main/workspace/workspace.ts`);
   - Fortsetzen und Startbefehle: `src/main/workspace/resume.ts`; Claude-Zuordnung: `src/main/workspace/claude.ts`, Schema in `src/main/workspace/schema.ts`;
