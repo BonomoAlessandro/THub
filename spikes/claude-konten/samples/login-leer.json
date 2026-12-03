@@ -1,0 +1,51 @@
+{
+  "lauf": "login-leer",
+  "version": "2.1.335 (Claude Code)",
+  "varianten": [
+    {
+      "name": "standard",
+      "args": [
+        "auth",
+        "login"
+      ],
+      "bildschirm": "Opening browser to sign in…\nIf the browser didn't open, visit:\nhttps://claude.ai/oauth/authorize?<…>\nPaste code here if prompted >",
+      "adresse": "https://claude.ai/oauth/authorize?<…>",
+      "adresseHost": "claude.ai",
+      "exitCodeNachCtrlC": 130,
+      "netz": [],
+      "dateienKonfig": [
+        ".claude.json (384 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310638696 (84 B)"
+      ],
+      "dateienHome": [
+        "AppData/",
+        "AppData/Local/",
+        "AppData/Roaming/"
+      ]
+    },
+    {
+      "name": "console",
+      "args": [
+        "auth",
+        "login",
+        "--console"
+      ],
+      "bildschirm": "Opening browser to sign in…\nIf the browser didn't open, visit:\nhttps://platform.claude.com/oauth/authorize?<…>\nPaste code here if prompted >",
+      "adresse": "https://platform.claude.com/oauth/authorize?<…>",
+      "adresseHost": "platform.claude.com",
+      "exitCodeNachCtrlC": 130,
+      "netz": [],
+      "dateienKonfig": [
+        ".claude.json (384 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310641909 (84 B)"
+      ],
+      "dateienHome": [
+        "AppData/",
+        "AppData/Local/",
+        "AppData/Roaming/"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,459 @@
+{
+  "lauf": "status-leer",
+  "version": "2.1.335 (Claude Code)",
+  "varianten": [
+    {
+      "name": "leer-ruhig",
+      "create": true,
+      "quiet": true,
+      "configDir": "<SPIKE>\\raw\\status-leer\\ordner\\leer-ruhig\\config",
+      "home": "<SPIKE>\\raw\\status-leer\\ordner\\leer-ruhig\\home",
+      "aufrufe": [
+        {
+          "args": [
+            "auth",
+            "status"
+          ],
+          "exitCode": 1,
+          "ms": 423,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": true,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-ruhig\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-ruhig\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "5ab18e00aa5615d1",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status"
+          ],
+          "exitCode": 1,
+          "ms": 271,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": true,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-ruhig\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-ruhig\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "5ab18e00aa5615d1",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status"
+          ],
+          "exitCode": 1,
+          "ms": 266,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": true,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-ruhig\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-ruhig\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "5ab18e00aa5615d1",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 1,
+          "ms": 273,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": true,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-ruhig\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-ruhig\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "5ab18e00aa5615d1",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 1,
+          "ms": 278,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": true,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-ruhig\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-ruhig\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "5ab18e00aa5615d1",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 1,
+          "ms": 261,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": true,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-ruhig\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-ruhig\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "5ab18e00aa5615d1",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 1,
+          "ms": 269,
+          "stdout": "Proxy: http://127.0.0.1:50946\nNot logged in. Run claude auth login to authenticate.\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "5ab18e00aa5615d1",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 1,
+          "ms": 268,
+          "stdout": "Proxy: http://127.0.0.1:50946\nNot logged in. Run claude auth login to authenticate.\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "5ab18e00aa5615d1",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 1,
+          "ms": 286,
+          "stdout": "Proxy: http://127.0.0.1:50946\nNot logged in. Run claude auth login to authenticate.\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "5ab18e00aa5615d1",
+          "credentialsNachher": null
+        }
+      ],
+      "dateienKonfig": [
+        ".claude.json (304 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310553410 (84 B)"
+      ],
+      "dateienHome": [
+        "AppData/",
+        "AppData/Local/",
+        "AppData/Roaming/"
+      ]
+    },
+    {
+      "name": "leer-normal",
+      "create": true,
+      "quiet": false,
+      "configDir": "<SPIKE>\\raw\\status-leer\\ordner\\leer-normal\\config",
+      "home": "<SPIKE>\\raw\\status-leer\\ordner\\leer-normal\\home",
+      "aufrufe": [
+        {
+          "args": [
+            "auth",
+            "status"
+          ],
+          "exitCode": 1,
+          "ms": 446,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-normal\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-normal\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "da3230d6be4b932d",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status"
+          ],
+          "exitCode": 1,
+          "ms": 257,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-normal\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-normal\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "da3230d6be4b932d",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status"
+          ],
+          "exitCode": 1,
+          "ms": 271,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-normal\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-normal\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "da3230d6be4b932d",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 1,
+          "ms": 269,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-normal\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-normal\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "da3230d6be4b932d",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 1,
+          "ms": 267,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-normal\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-normal\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "da3230d6be4b932d",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 1,
+          "ms": 262,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": false,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-normal\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\leer-normal\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "da3230d6be4b932d",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 1,
+          "ms": 271,
+          "stdout": "Proxy: http://127.0.0.1:50946\nNot logged in. Run claude auth login to authenticate.\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "da3230d6be4b932d",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 1,
+          "ms": 272,
+          "stdout": "Proxy: http://127.0.0.1:50946\nNot logged in. Run claude auth login to authenticate.\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "da3230d6be4b932d",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 1,
+          "ms": 273,
+          "stdout": "Proxy: http://127.0.0.1:50946\nNot logged in. Run claude auth login to authenticate.\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "da3230d6be4b932d",
+          "credentialsNachher": null
+        }
+      ],
+      "dateienKonfig": [
+        ".claude.json (384 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310556039 (84 B)"
+      ],
+      "dateienHome": [
+        "AppData/",
+        "AppData/Local/",
+        "AppData/Roaming/"
+      ]
+    },
+    {
+      "name": "fehlt",
+      "create": false,
+      "quiet": true,
+      "configDir": "<SPIKE>\\raw\\status-leer\\ordner\\fehlt\\config",
+      "home": "<SPIKE>\\raw\\status-leer\\ordner\\fehlt\\home",
+      "aufrufe": [
+        {
+          "args": [
+            "auth",
+            "status"
+          ],
+          "exitCode": 1,
+          "ms": 408,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": true,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\fehlt\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\fehlt\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "26d8692f2da2fafd",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status"
+          ],
+          "exitCode": 1,
+          "ms": 258,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": true,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\fehlt\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\fehlt\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "26d8692f2da2fafd",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status"
+          ],
+          "exitCode": 1,
+          "ms": 259,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": true,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\fehlt\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\fehlt\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "26d8692f2da2fafd",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 1,
+          "ms": 255,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": true,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\fehlt\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\fehlt\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "26d8692f2da2fafd",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 1,
+          "ms": 254,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": true,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\fehlt\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\fehlt\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "26d8692f2da2fafd",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--json"
+          ],
+          "exitCode": 1,
+          "ms": 259,
+          "stdout": "{\n  \"loggedIn\": false,\n  \"authMethod\": \"none\",\n  \"apiProvider\": \"firstParty\",\n  \"analyticsDisabled\": true,\n  \"projectsDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\fehlt\\\\config\\\\projects\",\n  \"configDirectory\": \"<SPIKE>\\\\raw\\\\status-leer\\\\ordner\\\\fehlt\\\\config\",\n  \"loginExpiresAt\": null,\n  \"consoleProfileSignInOffered\": true\n}\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "26d8692f2da2fafd",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 1,
+          "ms": 263,
+          "stdout": "Proxy: http://127.0.0.1:50946\nNot logged in. Run claude auth login to authenticate.\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "26d8692f2da2fafd",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 1,
+          "ms": 265,
+          "stdout": "Proxy: http://127.0.0.1:50946\nNot logged in. Run claude auth login to authenticate.\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "26d8692f2da2fafd",
+          "credentialsNachher": null
+        },
+        {
+          "args": [
+            "auth",
+            "status",
+            "--text"
+          ],
+          "exitCode": 1,
+          "ms": 266,
+          "stdout": "Proxy: http://127.0.0.1:50946\nNot logged in. Run claude auth login to authenticate.\n",
+          "stderr": "",
+          "timedOut": false,
+          "netz": [],
+          "claudeJsonNachher": "26d8692f2da2fafd",
+          "credentialsNachher": null
+        }
+      ],
+      "dateienKonfig": [
+        ".claude.json (304 B)",
+        "backups/",
+        "backups/.claude.json.backup.1796310558623 (84 B)"
+      ],
+      "dateienHome": [
+        "AppData/",
+        "AppData/Local/",
+        "AppData/Roaming/"
+      ]
+    }
+  ]
+}

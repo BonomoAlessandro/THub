@@ -1,0 +1,55 @@
+{
+  "lauf": "fortsetzen",
+  "version": "2.1.335 (Claude Code)",
+  "sessionId": "ed28174c-3c4b-4735-b9d3-ead181dec6ce",
+  "versuche": [
+    {
+      "name": "anderer-ordner",
+      "bildschirm": "No conversation found with session ID: ed28174c-3c4b-4735-b9d3-ead181dec6ce",
+      "sessionStart": null,
+      "exitCode": 1,
+      "ereignisse": [
+        {
+          "t": 1441,
+          "url": "/hooks/SessionEnd",
+          "event": "SessionEnd",
+          "reason": "other"
+        }
+      ]
+    },
+    {
+      "name": "gleicher-ordner",
+      "bildschirm": "\n ▐▛███▛█   Claude Code v2.1.335\n▝▜██████▀  Haiku 5.5 · API Usage Billing\n ▝▝   ▝▝   <SPIKE>\\raw\\betrieb\\ws\n\n\n❯ MARKER-MAIN Sag bitte Hallo.                                                                                          \n\n● Hallo! Das ist die Antwort des nachgemachten Servers. Sie kommt in mehreren Stuecken an und endet normal.\n\n✻ Sautéed for 2s · done 16:13\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n                                                                                                    ◐ medium · /effort  \n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n❯  \n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents",
+      "sessionStart": {
+        "source": "resume",
+        "session_id": "ed28174c-3c4b-4735-b9d3-ead181dec6ce",
+        "gleicheKennung": true
+      },
+      "exitCode": 0,
+      "ereignisse": [
+        {
+          "t": 5219,
+          "url": "/hooks/SessionStart",
+          "event": "SessionStart",
+          "source": "resume"
+        },
+        {
+          "t": 5582,
+          "url": "/claude/statusline"
+        },
+        {
+          "t": 8211,
+          "url": "/hooks/SessionEnd",
+          "event": "SessionEnd",
+          "reason": "prompt_input_exit"
+        }
+      ]
+    }
+  ],
+  "dateienKontoB": [
+    ".claude.json (2589 B)",
+    "backups/",
+    "backups/.claude.json.backup.1796310808708 (1030 B)",
+    "sessions/"
+  ]
+}
