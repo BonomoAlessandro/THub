@@ -22,7 +22,6 @@ import { isTaskDate } from '../../shared/taskDates';
 import { isOpen, LIST_COLORS, tooManyTermine, type ListColor } from '../../shared/tasks';
 import type {
   AccountLogin,
-  AccountNotice,
   BusyReason,
   BusyTab,
   ClaudeError,

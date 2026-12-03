@@ -169,7 +169,7 @@ Die Tickets 52 bis 55 setzen die [Spezifikation „Mehrere Claude-Konten“](../
 | Nr. | Ticket | Typ | Blockiert durch | Stand |
 |---|---|---|---|---|
 | 52 | [Vorprüfung: Claude-Konten mit echtem Claude Code](52-vorpruefung-claude-konten.md) | AFK | – | erledigt |
-| 53 | [Claude-Konten verwalten und Claude mit dem richtigen Konto starten](53-claude-konten-und-start.md) | AFK | 52 | in Arbeit |
+| 53 | [Claude-Konten verwalten und Claude mit dem richtigen Konto starten](53-claude-konten-und-start.md) | AFK | 52 | erledigt |
 | 54 | [Konto in der Leiste: anzeigen, wechseln und Limits pro Konto](54-konto-in-der-leiste.md) | AFK | 53 | offen |
 | 55 | [Deinstaller: auf Wunsch alle Daten löschen](55-deinstaller-alle-daten-loeschen.md) | AFK | – | in Arbeit |
 
