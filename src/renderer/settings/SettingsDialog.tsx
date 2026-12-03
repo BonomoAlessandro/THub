@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { FONT_SIZE, type Settings, type ShellOption, type Theme } from '../../shared/types';
+import {
+  FONT_SIZE,
+  type AccountLogin,
+  type Settings,
+  type ShellOption,
+  type TabSnapshot,
+  type Theme,
+  type ToastSnapshot,
+} from '../../shared/types';
 import { copyVersion, pickDefaultFolder } from '../commands';
 import { Dialog } from '../popup/Dialog';
 import { versionLabel } from '../version';
+import { AccountSettings } from './AccountSettings';
 import { TaskSettings } from './TaskSettings';
 
 const api = window.thub;
@@ -22,6 +31,12 @@ interface SettingsDialogProps {
   shells: ShellOption[];
   /** Die Standard-Shell, wie sie der Kern aus der Einstellung ableitet. */
   defaultShellId: string;
+  /** Der Anmeldestand der Claude-Konten (Ticket 53). */
+  accountLogins: Record<string, AccountLogin>;
+  /** Die offenen Tabs: Welche nutzen ein Konto, das entfernt werden soll? */
+  tabs: TabSnapshot[];
+  /** Die Hinweise des Kerns; einer zu den Konten steht zusätzlich im Abschnitt „Claude-Konten“. */
+  toasts: ToastSnapshot[];
   onClose(): void;
   /** „Alle Tastenkürzel …“ öffnet die Übersicht der Tastenkürzel. */
   onShowShortcuts(): void;
@@ -29,16 +44,31 @@ interface SettingsDialogProps {
 
 /**
  * Einstellungen, geöffnet über das Zahnrad: Standardordner, Standard-Shell, Design, Schriftgrösse, Verbrauchsbalken
- * (Ticket 38), Hinweise im Fenster, offene Punkte aus Claudes Antworten und der Abschnitt „Aufgaben“ (Ticket 48); weitere
- * Felder kommen mit späteren Tickets dazu, je als eigene Zeile in ihrem Abschnitt.
+ * (Ticket 38), Hinweise im Fenster, offene Punkte aus Claudes Antworten, der Abschnitt „Aufgaben“ (Ticket 48) und der
+ * Abschnitt „Claude-Konten“ (Ticket 53), dessen Anmeldestand der Kern beim Öffnen neu holt; weitere Felder kommen mit
+ * späteren Tickets dazu, je als eigene Zeile in ihrem Abschnitt.
  * Jede Änderung geht sofort an den Kern und wirkt ohne „Fertig“; der Dialog zeigt, was der Kern meldet.
  */
-export function SettingsDialog({ settings, homeDir, shells, defaultShellId, onClose, onShowShortcuts }: SettingsDialogProps) {
+export function SettingsDialog({
+  settings,
+  homeDir,
+  shells,
+  defaultShellId,
+  accountLogins,
+  tabs,
+  toasts,
+  onClose,
+  onShowShortcuts,
+}: SettingsDialogProps) {
   const changeRef = useRef<HTMLButtonElement>(null);
   const folder = settings.defaultCwd;
   const { theme, fontSize, notifications, openPoints, usageBar } = settings;
 
   const update = (patch: Partial<Settings>) => api.send({ type: 'updateSettings', patch });
+
+  // Beim Öffnen den Anmeldestand der Claude-Konten neu holen (Ticket 53).
+  useEffect(() => api.send({ type: 'accountsRefresh' }), []);
+  const accountNotice = toasts.findLast((t) => t.kind === 'accountNotice') ?? null;
 
   // Versionszeile (Ticket 30): beim Öffnen abgefragt; ein Klick kopiert sie und meldet das kurz.
   const [version, setVersion] = useState<string | null>(null);
@@ -235,6 +265,15 @@ export function SettingsDialog({ settings, homeDir, shells, defaultShellId, onCl
       </section>
 
       <TaskSettings reminderTime={settings.reminderTime} openAtLogin={settings.openAtLogin} onChange={update} />
+      <AccountSettings
+        accounts={settings.claudeAccounts}
+        logins={accountLogins}
+        tabs={tabs}
+        notice={accountNotice?.kind === 'accountNotice' ? accountNotice : null}
+        send={(command) => api.send(command)}
+        pickFolder={() => api.pickDirectory('accountRule')}
+        onLoginOpened={onClose}
+      />
       {version && (
         <div className="set-version">
           <button

@@ -1,9 +1,11 @@
 // Nachgemachte Ports für die Kern-Tests. Nachgemacht wird nur an den Systemgrenzen, nie im Kern.
 
 import type {
+  AccountStatus,
   AppWindow,
   Autostart,
   CancelTimer,
+  ClaudeAccounts,
   Clock,
   CloseNotification,
   DisplayInfo,
@@ -12,6 +14,7 @@ import type {
   KeepAwakeLevel,
   LoginItem,
   LoginItemOrder,
+  LogoutResult,
   NotificationContent,
   Notifications,
   ProcessInfo,
@@ -478,6 +481,94 @@ export class FakeKeepAwake implements KeepAwake {
     this.levels.push(level);
     const err = this.fail?.(level);
     return err ? Promise.reject(err) : Promise.resolve();
+  }
+}
+
+// ---------- Claude-Konten ----------
+
+/** Ein Aufruf des Ports „Claude-Konten“, wie ihn der nachgemachte Port aufzeichnet (Ticket 53). */
+export type RecordedAccountCall =
+  | { call: 'create'; accountId: string; copyFrom?: string }
+  | { call: 'status'; accountId: string }
+  | { call: 'logout'; accountId: string };
+
+/**
+ * Nachgemachter Port „Claude-Konten“ (Ticket 53): Der Ordner eines Kontos liegt unter einem festen Datenordner, Anlegen,
+ * Abfragen und Abmelden werden aufgezeichnet. Den Anmeldestand je Konto stellt der Test ein (ohne Angabe nicht
+ * angemeldet); mit `holdStatus` bleiben Abfragen hängen, bis `releaseStatus` sie beantwortet. Wie die Ordner auf der
+ * Platte überdauern die angelegten einen Neustart.
+ */
+export class FakeClaudeAccounts implements ClaudeAccounts {
+  readonly calls: RecordedAccountCall[] = [];
+  /** Die angelegten Ordner; ein entferntes Konto lässt seinen liegen. */
+  readonly folders = new Set<string>();
+  /** Anmeldestand je Konto; `null` heisst unbekannt (Zeitgrenze, unlesbar). */
+  readonly statuses = new Map<string, AccountStatus | null>();
+  /** Was `logout` liefert; ohne Angabe abgemeldet ohne Warnung. */
+  logoutResult: LogoutResult = { ok: true };
+  /** Anlegen scheitert mit diesem Fehler. */
+  createError: Error | null = null;
+  /**
+   * Der Ordner, mit dem `claude auth` für das heutige Konto läuft; ohne Angabe keiner (unveränderte Umgebung). Der Port
+   * im Testmodus nennt hier einen Ordner unter dem Test-Datenordner.
+   */
+  standardAuthDir: string | undefined = undefined;
+  private held: (() => void)[] | null = null;
+
+  constructor(readonly dataDir = 'C:\\Users\\tester\\AppData\\Roaming\\THub') {}
+
+  folder(accountId: string): string {
+    return `${this.dataDir}\\claude-konten\\${accountId}`;
+  }
+
+  exists(accountId: string): boolean {
+    return this.folders.has(this.folder(accountId));
+  }
+
+  authDir(accountId: string): string | undefined {
+    return accountId === 'standard' ? this.standardAuthDir : this.folder(accountId);
+  }
+
+  create(accountId: string, copyFrom?: string): void {
+    this.calls.push(copyFrom === undefined ? { call: 'create', accountId } : { call: 'create', accountId, copyFrom });
+    if (this.createError) throw this.createError;
+    // Wie der echte Port: Einen Ordner, den es schon gibt, übernimmt ein neues Konto nie.
+    if (this.exists(accountId)) throw new Error(`Den Ordner ${this.folder(accountId)} gibt es schon.`);
+    this.folders.add(this.folder(accountId));
+  }
+
+  status(accountId: string): Promise<AccountStatus | null> {
+    this.calls.push({ call: 'status', accountId });
+    const answer = () => {
+      const status = this.statuses.has(accountId) ? this.statuses.get(accountId)! : { loggedIn: false };
+      return status && { ...status };
+    };
+    if (!this.held) return Promise.resolve(answer());
+    const held = this.held;
+    return new Promise((resolve) => held.push(() => resolve(answer())));
+  }
+
+  logout(accountId: string): Promise<LogoutResult> {
+    this.calls.push({ call: 'logout', accountId });
+    if (this.logoutResult.ok) this.statuses.set(accountId, { loggedIn: false });
+    return Promise.resolve({ ...this.logoutResult });
+  }
+
+  /** Abfragen des Anmeldestands bleiben ab jetzt hängen. */
+  holdStatus(): void {
+    this.held ??= [];
+  }
+
+  /** Beantwortet hängende Abfragen mit dem jetzt eingestellten Stand; danach antwortet der Port wieder sofort. */
+  releaseStatus(): void {
+    const held = this.held ?? [];
+    this.held = null;
+    for (const answer of held) answer();
+  }
+
+  /** Die aufgezeichneten Aufrufe einer Art. */
+  callsOf<T extends RecordedAccountCall['call']>(call: T): Extract<RecordedAccountCall, { call: T }>[] {
+    return this.calls.filter((c): c is Extract<RecordedAccountCall, { call: T }> => c.call === call);
   }
 }
 

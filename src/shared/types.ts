@@ -2,6 +2,7 @@
 // Der Kern im Hauptprozess ist die einzige Quelle der Wahrheit: Der Renderer bekommt einen
 // Schnappschuss und danach Änderungsereignisse und schickt nur Befehle.
 
+import type { ClaudeAccountSettings } from './accounts';
 import type { LaterChoice, ReminderKind } from './reminders';
 import type { ListColor, Task, TaskList } from './tasks';
 
@@ -98,7 +99,46 @@ export interface Settings {
    * nach einem Neustart des Rechners kommen. Die Einstellung gilt; den Eintrag unter `Run` gleicht THub beim Start ab.
    */
   openAtLogin: boolean;
+  /**
+   * Die Claude-Konten (Ticket 53): die weiteren Konten, der Name des heutigen, das Standard-Konto und die Regeln nach
+   * Ordner. Ändern lassen sie sich nur über die Befehle der Konten (`accountCreate` usw.); `updateSettings` übergeht sie.
+   */
+  claudeAccounts: ClaudeAccountSettings;
 }
+
+/**
+ * Anmeldestand eines Claude-Kontos (Ticket 53), wie `claude auth status --json` ihn meldet. `loggedIn` heisst nur, dass
+ * eine Anmeldung gespeichert ist; ob sie noch gilt, merkt Claude erst bei der Nutzung.
+ */
+export interface AccountLogin {
+  /** `unknown`: noch nicht geholt, die Zeitgrenze ist abgelaufen, oder die Ausgabe war unlesbar. */
+  state: 'loggedIn' | 'loggedOut' | 'unknown';
+  /** Die E-Mail-Adresse, wie Claude sie meldet; nur angemeldet und nur, wenn Claude sie kennt. */
+  email?: string;
+  /** Die Organisation, wie Claude sie meldet; ebenso. */
+  orgName?: string;
+  /** Der Stand wird gerade geholt, oder das Konto wird gerade abgemeldet. */
+  checking: boolean;
+}
+
+/**
+ * Ein Hinweis zu den Claude-Konten (Ticket 53): ein abgelehnter Befehl oder ein gescheiterter Schritt (als Fehler
+ * markiert) oder die Warnung beim Abmelden. Den Wortlaut setzt die Oberfläche ein.
+ * - `nameEmpty`, `nameTaken`: Anlegen (`create`) oder Umbenennen (`rename`) mit leerem bzw. vergebenem Namen;
+ * - `inUse`: Entfernen eines Kontos, das offene Tabs nutzen, mit ihren Namen;
+ * - `ruleExists`: eine Regel für diesen Ordner gibt es schon;
+ * - `folderFailed`: der Ordner eines neuen Kontos liess sich nicht anlegen;
+ * - `logoutFailed`: `claude auth logout` endete mit einem Fehler, mit Claudes Text;
+ * - `logoutUnconfirmed`: abgemeldet, aber Anthropic hat den Widerruf nicht bestätigt (kein Fehler), mit Claudes Text.
+ */
+export type AccountNotice =
+  | { kind: 'nameEmpty'; action: 'create' | 'rename' }
+  | { kind: 'nameTaken'; action: 'create' | 'rename'; name: string }
+  | { kind: 'inUse'; account: string; tabs: string[] }
+  | { kind: 'ruleExists'; folder: string }
+  | { kind: 'folderFailed'; account: string; message: string }
+  | { kind: 'logoutFailed'; account: string; message: string }
+  | { kind: 'logoutUnconfirmed'; account: string; message: string };
 
 /**
  * Ein Limit des Claude-Kontos (Ticket 38), wie es Claude Code seiner Statuszeile mitgibt (`rate_limits`): verbrauchter
@@ -211,6 +251,11 @@ export interface TabSnapshot {
   special?: SpecialTab;
   /** Der API-Fehler hinter dem Status `error` (Ticket 49), für den Tooltip; fehlt bei jedem anderen Status. */
   error?: ClaudeError;
+  /**
+   * Das Konto der Claude-Session (Ticket 53), nur bei Claude-Tabs: das heutige (`standard`) oder ein weiteres. Fehlt
+   * bei normalen Terminals.
+   */
+  accountId?: string;
 }
 
 /**
@@ -294,6 +339,8 @@ export interface ClosedTabInfo {
  *   (8 Sekunden mit sichtbarem Fenster). Gehört zu keinem Tab und kommt unabhängig von „Hinweise im Fenster“.
  * - `reminder`, `reminderBatch`: Erinnerung an eine Aufgabe bzw. Sammelhinweis mehrerer Erinnerungen (Ticket 47). Ohne
  *   Tab, ohne Countdown und unabhängig von „Hinweise im Fenster“; sie stehen, bis der Nutzer reagiert.
+ * - `accountNotice`: ein Hinweis zu den Claude-Konten (Ticket 53), etwa ein abgelehnter Befehl; ohne Tab, ohne Countdown,
+ *   unabhängig von „Hinweise im Fenster“, bis `×` oder ein Klick ihn schliesst.
  *
  * „Wartet“, „fertig“ und der API-Fehler teilen sich einen Platz pro Tab, offene Punkte haben einen eigenen und ersetzen
  * dazu „fertig“.
@@ -307,7 +354,8 @@ export type ToastKind =
   | 'tasksLoadError'
   | 'taskDeleted'
   | 'reminder'
-  | 'reminderBatch';
+  | 'reminderBatch'
+  | 'accountNotice';
 
 /**
  * Countdown eines Hinweises, der von selbst verschwindet („fertig“, gelöschte Aufgabe). Er läuft nur, solange das Fenster
@@ -406,7 +454,12 @@ export type ToastSnapshot =
       titles: string[];
       /** Alle darin waren beim Start schon fällig, weil THub geschlossen war. */
       missed: boolean;
-    };
+    }
+  /**
+   * Ein Hinweis zu den Claude-Konten (Ticket 53): ein abgelehnter Befehl oder ein gescheiterter Schritt, als Fehler
+   * markiert, oder die Warnung beim Abmelden. Gehört zu keinem Tab; `×` oder ein Klick schliesst ihn.
+   */
+  | { id: string; kind: 'accountNotice'; tabId?: undefined; notice: AccountNotice };
 
 /**
  * Reaktion auf eine Erinnerung (Ticket 47): „Erledigt“, „Später“ (mit einer Zeit), „Öffnen“ bzw. „Übersicht öffnen“ und
@@ -523,6 +576,11 @@ export interface WorkspaceSnapshot {
   usage: UsageSnapshot;
   /** Listen, Aufgaben und die Ansicht des Aufgaben-Tabs (Ticket 44). */
   tasks: TasksSnapshot;
+  /**
+   * Der Anmeldestand jedes Claude-Kontos (Ticket 53), nach Kennung. Die Konten selbst stehen in
+   * `settings.claudeAccounts`, das Konto eines Claude-Tabs in `TabSnapshot.accountId`.
+   */
+  accountLogins: Record<string, AccountLogin>;
 }
 
 /** Änderungsereignisse vom Kern an den Renderer. */
@@ -559,6 +617,8 @@ export type WorkspaceEvent =
   | { type: 'taskCaptured'; capture: TaskCapture }
   /** Die Einstellungen haben sich geändert; dazu die daraus folgende Standard-Shell (siehe `WorkspaceSnapshot`). */
   | { type: 'settings'; settings: Settings; defaultShellId: string }
+  /** Der Anmeldestand eines Claude-Kontos hat sich geändert (Ticket 53): der ganze neue Stand aller Konten. */
+  | { type: 'accountLogins'; logins: Record<string, AccountLogin> }
   /** Rohe Ausgabe der Shell eines Tabs. */
   | { type: 'output'; tabId: string; data: string }
   /** Die Shell eines Tabs hat sich beendet. */
@@ -701,6 +761,33 @@ export type WorkspaceCommand =
    */
   | { type: 'reminderAction'; toastId: string; action: ReminderAction; later?: LaterChoice }
   /**
+   * Ein weiteres Claude-Konto anlegen (Ticket 53): Name (getrimmt, nicht leer, eindeutig ohne Gross/Klein) und ob
+   * settings.json und die persönliche CLAUDE.md vom Standard-Konto übernommen werden. Ein ungültiger Name ergibt den
+   * Hinweis `accountNotice`.
+   */
+  | { type: 'accountCreate'; name: string; copySettings: boolean }
+  /** Ein Konto umbenennen, auch das heutige (`standard`); ein ungültiger Name ergibt den Hinweis `accountNotice`. */
+  | { type: 'accountRename'; accountId: string; name: string }
+  /** Dieses Konto zum Standard-Konto machen. */
+  | { type: 'accountSetDefault'; accountId: string }
+  /**
+   * Ein weiteres Konto entfernen, samt seinen Regeln; der Ordner bleibt liegen. Die Rückfrage stellt die Oberfläche.
+   * Nutzt ein offener Tab das Konto, entfernt der Kern nichts und nennt die Tabs (`accountNotice`).
+   */
+  | { type: 'accountRemove'; accountId: string }
+  /** „Anmelden“: ein neuer Tab „Anmeldung · <Name>“ mit `claude auth login` für dieses Konto. */
+  | { type: 'accountLogin'; accountId: string }
+  /** „Abmelden“ ohne Tab (`claude auth logout`); die Rückfrage stellt die Oberfläche. */
+  | { type: 'accountLogout'; accountId: string }
+  /** Den Anmeldestand aller Konten neu holen, etwa beim Öffnen der Einstellungen. */
+  | { type: 'accountsRefresh' }
+  /** Eine Regel „Ordner → Konto“ anlegen; gibt es den Ordner schon, ändert sich nichts (`accountNotice`). */
+  | { type: 'accountRuleAdd'; folder: string; accountId: string }
+  /** Das Konto einer bestehenden Regel ändern. */
+  | { type: 'accountRuleChange'; folder: string; accountId: string }
+  /** Eine Regel entfernen. */
+  | { type: 'accountRuleRemove'; folder: string }
+  /**
    * Schriftgrösse einen Schritt grösser (1) oder kleiner (-1). Der Kern rechnet vom eigenen Stand aus,
    * damit bei schnellen Schritten (Mausrad, gehaltene Taste) keiner verloren geht.
    */
@@ -709,7 +796,7 @@ export type WorkspaceCommand =
 export type Unsubscribe = () => void;
 
 /** Wofür der Ordner-Dialog einen Ordner wählt; davon hängen Titel und Startordner des Dialogs ab. */
-export type DirectoryPurpose = 'newTab' | 'defaultCwd';
+export type DirectoryPurpose = 'newTab' | 'defaultCwd' | 'accountRule';
 
 /** Die API, die der Preload-Skript dem Renderer unter `window.thub` bereitstellt. */
 /** Version der laufenden App (Ticket 30), für die Versionszeile im Einstellungsdialog. */

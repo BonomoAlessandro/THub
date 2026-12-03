@@ -218,6 +218,7 @@ export function App() {
         onOpenTasks={openTasks}
         keepAwake={view.settings.keepAwake}
         keepAwakeMode={view.settings.keepAwakeMode}
+        accounts={view.settings.claudeAccounts}
       />
       <TerminalArea
         tabs={view.tabs}
@@ -261,6 +262,9 @@ export function App() {
           homeDir={view.homeDir}
           shells={view.shells}
           defaultShellId={view.defaultShellId}
+          accountLogins={view.accountLogins}
+          tabs={view.tabs}
+          toasts={view.toasts}
           onClose={closeSettings}
           onShowShortcuts={showShortcutsFromSettings}
         />

@@ -1,8 +1,10 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, Notification, shell } from 'electron';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { IPC, type DirectoryPurpose, type WorkspaceCommand } from '../shared/types';
 import { createAutostart } from './autostart';
+import { createClaudeAccounts } from './claudeAccounts';
 import { dataFolders, takeOverLegacyData, type DataFolders } from './dataFolder';
 import { checkExecutionPolicy, type ExecutionPolicyCheck } from './executionPolicy';
 import { writeHookFiles } from './hookFile';
@@ -10,6 +12,7 @@ import { LocalApiServer } from './localApi';
 import { openTabFolder } from './openFolder';
 import { openWebLink } from './openLink';
 import { PtyManager } from './ptyManager';
+import { shellEnv } from './shellEnv';
 import { shellIntegrationDir } from './shellLaunch';
 import { detectShells } from './shells';
 import { STATE_FILE_NAME, StateStore } from './store';
@@ -109,6 +112,15 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
       window: { bringToFront: bringWindowToFront },
       // „Mit Windows starten“ (Ticket 48); im Testmodus und im Entwicklungsstart nur eine Zeile in der Ausgabe.
       autostart: createAutostart({ testMode: TEST_HIDDEN, app }),
+      // Claude-Konten (Ticket 53): Ordner im Datenordner, Anmeldestand und Abmelden über `claude auth`, mit `claude` aus
+      // dem PATH von THub (im Testmodus das nachgemachte der Test-App) und der Umgebung der Shells. Der heutige Ordner ist
+      // der, den Claude ohne THub benutzt.
+      accounts: createClaudeAccounts({
+        dataDir: app.getPath('userData'),
+        standardDir: process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'),
+        env: () => shellEnv(),
+        testMode: TEST_HIDDEN,
+      }),
     },
     {
       shells,
@@ -348,8 +360,47 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
       // Der Kern übergeht unbrauchbare Werte.
       ws.reminderAction(command.toastId, command.action, command.later);
       return;
+    // Claude-Konten (Ticket 53); der Kern übergeht unbrauchbare Werte.
+    case 'accountCreate':
+      ws.accountCreate(command.name, command.copySettings === true);
+      return;
+    case 'accountRename':
+      ws.accountRename(command.accountId, command.name);
+      return;
+    case 'accountSetDefault':
+      ws.accountSetDefault(command.accountId);
+      return;
+    case 'accountRemove':
+      ws.accountRemove(command.accountId);
+      return;
+    case 'accountLogin':
+      ws.accountLogin(command.accountId);
+      return;
+    case 'accountLogout':
+      ws.accountLogout(command.accountId);
+      return;
+    case 'accountsRefresh':
+      ws.accountsRefresh();
+      return;
+    case 'accountRuleAdd':
+      ws.accountRuleAdd(command.folder, command.accountId);
+      return;
+    case 'accountRuleChange':
+      ws.accountRuleChange(command.folder, command.accountId);
+      return;
+    case 'accountRuleRemove':
+      ws.accountRuleRemove(command.folder);
+      return;
   }
 }
+
+/** Titel des Ordner-Dialogs je Zweck. */
+const DIALOG_TITLES: Record<DirectoryPurpose, string> = {
+  newTab: 'Ordner für das neue Terminal wählen',
+  defaultCwd: 'Standardordner wählen',
+  // Regel „Ordner → Konto“ der Claude-Konten (Ticket 53).
+  accountRule: 'Ordner für die Regel wählen',
+};
 
 /** Eine Liste von Kennungen aus dem Renderer; alles andere als Zeichenketten fällt weg. */
 function stringList(value: unknown): string[] {
@@ -373,7 +424,7 @@ function registerIpc(ws: Workspace): void {
     if (!mainWindow) return null;
     const defaultCwd = ws.snapshot().settings.defaultCwd;
     const result = await dialog.showOpenDialog(mainWindow, {
-      title: purpose === 'defaultCwd' ? 'Standardordner wählen' : 'Ordner für das neue Terminal wählen',
+      title: DIALOG_TITLES[purpose] ?? DIALOG_TITLES.newTab,
       defaultPath: defaultCwd && hostSystem.directoryExists(defaultCwd) ? defaultCwd : hostSystem.homeDir(),
       properties: ['openDirectory'],
     });

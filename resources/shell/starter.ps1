@@ -12,9 +12,11 @@
 # Schritte (siehe docs/specs/termhub-v2.md, "Shell-Integration", Punkt 2):
 #   1. echtes claude im PATH finden (ohne den Ordner des Starters; claude.exe vor claude.cmd; nie .ps1)
 #   2. Aufruf einordnen: durchreichen oder Fall new / withId / withoutId
-#   3. POST /claude/launch (ohne Proxy, ca. 1 s Zeitlimit); ohne Antwort claude unveraendert starten
+#   3. POST /claude/launch (ohne Proxy, ca. 1 s Zeitlimit); ohne Antwort claude unveraendert starten. Durchgereichte
+#      Aufrufe mit eigener Session (-p, --bg, --cloud) fragen nur POST /claude/account nach dem Konto (Ticket 53)
 #   4. --mcp-config=<Pfad> (Aufgaben-Werkzeuge), --settings, --session-id, -n ergaenzen
-#   5. Befehlszeile selbst bauen und mit geerbter Konsole starten; POST /claude/started
+#   5. Befehlszeile selbst bauen und mit geerbter Konsole starten, mit CLAUDE_CONFIG_DIR des Kontos nur fuer
+#      claude (Ticket 53, nur wenn THub einen Ordner nennt); POST /claude/started
 #   6. warten, POST /claude/exit, Exit-Code weitergeben
 #
 # Umgebung: THUB_TAB_ID, THUB_API (z.B. http://127.0.0.1:1234), THUB_TOKEN.
@@ -60,6 +62,10 @@ $script:Subcommands = @(
 )
 # Optionen, mit denen die Session nicht in diesem Terminal laeuft: durchreichen wie -p
 $script:PassThroughOptions = @('--print', '--version', '--help', '--bg', '--background', '--desktop', '--cloud')
+# Durchgereichte Aufrufe mit eigener Claude-Session (Ticket 53): Sie folgen dem Claude-Konto (nur /claude/account)
+$script:AccountOptions = @('--print', '--bg', '--background', '--cloud')
+# Nur Auskunft, ohne Session und ohne Konto
+$script:InfoOptions = @('--version', '--help')
 
 # --- Befehlszeile zerlegen ---------------------------------------------------------------------
 
@@ -199,9 +205,11 @@ function Find-Claude {
 #   withoutId  --resume <x> mit --fork-session (die neue Session bekommt eine eigene Kennung), --continue / -c,
 #              --resume ohne Wert, --from-pr, --teleport
 #   new        sonst; --remote-control aendert den Fall nicht
+# AccountOnly: durchgereicht, aber mit eigener Session (-p/--print, --bg/--background, --cloud; nicht mit --version,
+#   --help oder als Unterbefehl): THub nennt nur das Claude-Konto (Ticket 53).
 function Get-Classification([string[]]$Argv) {
     $c = @{
-        PassThrough = $false; Case = 'new'; GivenId = $null
+        PassThrough = $false; Case = 'new'; GivenId = $null; AccountOnly = $false; Session = $false; Info = $false
         HasSettings = $false; HasName = $false; Continue = $false; ResumePick = $false
         ResumeId = $null; SessionId = $null; Fork = $false
     }
@@ -225,7 +233,12 @@ function Get-Classification([string[]]$Argv) {
             while ($j -lt $a.Length) {
                 $long = $script:ShortOptions[[string]$a[$j]]
                 if ($long -eq $null) { break }
-                if ($long -eq '--print' -or $long -eq '--version' -or $long -eq '--help') { $c.PassThrough = $true; $j++; continue }
+                if ($long -eq '--print' -or $long -eq '--version' -or $long -eq '--help') {
+                    $c.PassThrough = $true
+                    if ($long -eq '--print') { $c.Session = $true } else { $c.Info = $true }
+                    $j++
+                    continue
+                }
                 if ($long -eq '--continue') { $c.Continue = $true; $j++; continue }
                 # Optionen mit Wert: der Rest des Arguments ist der Wert
                 $opt = $long
@@ -240,6 +253,8 @@ function Get-Classification([string[]]$Argv) {
         }
 
         if ($script:PassThroughOptions -ccontains $opt) { $c.PassThrough = $true }
+        if ($script:AccountOptions -ccontains $opt) { $c.Session = $true }
+        if ($script:InfoOptions -ccontains $opt) { $c.Info = $true }
         switch -CaseSensitive ($opt) {
             '--continue' { $c.Continue = $true }
             '--settings' { $c.HasSettings = $true }
@@ -269,7 +284,9 @@ function Get-Classification([string[]]$Argv) {
         }
         $i++
     }
-    if ($first -ne $null -and $script:Subcommands -ccontains $first) { $c.PassThrough = $true }
+    $subcommand = $first -ne $null -and $script:Subcommands -ccontains $first
+    if ($subcommand) { $c.PassThrough = $true }
+    $c.AccountOnly = $c.PassThrough -and $c.Session -and -not $c.Info -and -not $subcommand
 
     if ($c.SessionId -ne $null) { $c.Case = 'withId'; $c.GivenId = $c.SessionId }
     elseif ($c.ResumeId -ne $null -and -not $c.Fork) { $c.Case = 'withId'; $c.GivenId = $c.ResumeId }
@@ -369,6 +386,8 @@ if ($env:THUB_STARTER_DRYRUN) {
 $added = @()
 $report = $false
 $sessionId = $null
+# Konfigurationsordner des Claude-Kontos (Ticket 53); ohne Angabe bleibt die geerbte Umgebung unveraendert.
+$configDir = $null
 
 if (-not $class.PassThrough -and $env:THUB_API -and $env:THUB_TAB_ID) {
     try {
@@ -390,12 +409,30 @@ if (-not $class.PassThrough -and $env:THUB_API -and $env:THUB_TAB_ID) {
                 $sessionId = [string]$launch.sessionId
             }
             if ($class.Case -eq 'new' -and -not $class.HasName -and $launch.tabName) { $added += '-n', [string]$launch.tabName }
+            if ($launch.configDir) { $configDir = [string]$launch.configDir }
         }
         if ($class.Case -eq 'withId') { $sessionId = $class.GivenId }
     } catch {
         # THub nicht erreichbar: claude unveraendert starten, nichts melden
         $added = @()
         $report = $false
+        $configDir = $null
+    }
+} elseif ($class.AccountOnly -and $env:THUB_API -and $env:THUB_TAB_ID) {
+    # Druck- und Hintergrundaufrufe (Ticket 53): nur das Claude-Konto erfragen, ohne Claude-Zuordnung und ohne Meldungen.
+    # Setzt der Aufruf eine Session fort, gilt deren Konto.
+    $knownId = $null
+    if ($class.Case -eq 'withId') { $knownId = $class.GivenId }
+    try {
+        $account = Invoke-THub '/claude/account' @{
+            tabId = $env:THUB_TAB_ID
+            sessionId = $knownId
+            cwd = [Environment]::CurrentDirectory
+        }
+        if ($account -ne $null -and $account.configDir) { $configDir = [string]$account.configDir }
+    } catch {
+        # THub nicht erreichbar: claude unveraendert starten
+        $configDir = $null
     }
 }
 
@@ -426,8 +463,13 @@ if ($isCmd) {
     $psi.Arguments = $parts -join ' '
 }
 
+# Das Konto gilt nur fuer diesen Prozess und seine Kinder, nie fuer die Shell des Tabs (Ticket 53). Die Umgebung von
+# ProcessStartInfo beginnt als Kopie der eigenen; eine geerbte Variable ersetzt nur ein Ordner von THub.
+if ($configDir) { $psi.EnvironmentVariables['CLAUDE_CONFIG_DIR'] = $configDir }
+
 if ($env:THUB_STARTER_DEBUG) {
     [Console]::Error.WriteLine('THub-Starter: ' + $psi.FileName + ' ' + $psi.Arguments)
+    if ($configDir) { [Console]::Error.WriteLine('THub-Starter: CLAUDE_CONFIG_DIR=' + $configDir) }
 }
 
 $sid = 'null'

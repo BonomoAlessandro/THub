@@ -6,7 +6,7 @@
 // er geht, entscheidet der Workspace-Kern, bei den Erinnerungen deren Teil des Aufgaben-Kerns (`taskReminders.ts`).
 
 import type { Task } from '../../shared/tasks';
-import type { ClaudeError, KeepAwakeFailure, ToastCountdown, ToastKind, ToastSnapshot } from '../../shared/types';
+import type { AccountNotice, ClaudeError, KeepAwakeFailure, ToastCountdown, ToastKind, ToastSnapshot } from '../../shared/types';
 import type { CancelTimer, Clock } from './ports';
 
 /** So lange steht ein „fertig“-Hinweis, gezählt nur, solange das Fenster sichtbar ist. */
@@ -44,6 +44,8 @@ const REPLACES: Record<ToastKind, readonly ToastKind[]> = {
   // Welche Erinnerungen stehen, führt der Aufgaben-Kern selbst (`showReminder`, `updateReminder`).
   reminder: [],
   reminderBatch: [],
+  // Ein Hinweis zu den Konten ersetzt den vorigen (Ticket 53, `showAccountNotice`).
+  accountNotice: ['accountNotice'],
 };
 
 /** Was ein Hinweis zu Erinnerungen zeigt (Ticket 47): eine einzelne oder ein Sammelhinweis, ohne Kennung. */
@@ -68,6 +70,8 @@ interface Toast {
   task?: Task;
   /** Nur bei Erinnerungen: was der Hinweis zeigt. */
   reminder?: ReminderToastContent;
+  /** Nur bei Hinweisen zu den Claude-Konten (Ticket 53). */
+  notice?: AccountNotice;
   /** Nur bei Hinweisen, die von selbst verschwinden. */
   countdown?: Countdown;
 }
@@ -161,6 +165,16 @@ export class ToastBoard {
   }
 
   /**
+   * Zeigt einen Hinweis zu den Claude-Konten (Ticket 53), etwa einen abgelehnten Befehl: ohne Tab, ohne Countdown, bis `×`
+   * oder ein Klick ihn schliesst. Er ersetzt den vorigen.
+   */
+  showAccountNotice(notice: AccountNotice): void {
+    this.drop((t) => t.kind === 'accountNotice');
+    this.toasts.push({ id: `toast-${this.nextId++}`, kind: 'accountNotice', notice: structuredClone(notice) });
+    this.changed();
+  }
+
+  /**
    * Zeigt eine Erinnerung oder einen Sammelhinweis (Ticket 47): ohne Tab, ohne Countdown, bis der Aufgaben-Kern ihn
    * wegnimmt (`dismiss`). Liefert die Kennung des Hinweises.
    */
@@ -242,8 +256,9 @@ export class ToastBoard {
 
   snapshot(): ToastSnapshot[] {
     const now = this.clock.now();
-    return this.toasts.map(({ id, tabId = '', kind, points, error, failure, backup, task, reminder, countdown }): ToastSnapshot => {
+    return this.toasts.map(({ id, tabId = '', kind, points, error, failure, backup, task, reminder, notice, countdown }): ToastSnapshot => {
       if (kind === 'reminder' || kind === 'reminderBatch') return { id, ...structuredClone(reminder as ReminderToastContent) };
+      if (kind === 'accountNotice') return { id, kind, notice: structuredClone(notice ?? { kind: 'nameEmpty', action: 'rename' }) };
       if (kind === 'keepAwakeError') return { id, kind, failure: { ...(failure ?? { action: 'on', reason: 'other' }) } };
       if (kind === 'tasksLoadError') return { id, kind, backup: backup ?? '' };
       if (kind === 'openPoints') return { id, tabId, kind, points: [...(points ?? [])] };

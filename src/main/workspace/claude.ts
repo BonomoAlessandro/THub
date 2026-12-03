@@ -4,6 +4,7 @@
 // (arbeitet, wartet, ruht) stehen in `tabStatus.ts`. Der Workspace-Kern wendet beides an.
 
 import * as path from 'node:path';
+import { STANDARD_ACCOUNT_ID } from '../../shared/accounts';
 import type { PersistedClaudeLink } from './schema';
 import type { ToolResult } from './taskTools';
 
@@ -39,6 +40,28 @@ export interface ClaudeLaunchResponse {
    * `managed-mcp.json` vorliegt: Claude bräche mit `--mcp-config` sonst beim Start ab.
    */
   mcpConfig?: string;
+  /**
+   * Der Konfigurationsordner des Kontos, mit dem Claude startet (Ticket 53): Der Starter setzt damit `CLAUDE_CONFIG_DIR`
+   * nur für den Claude-Prozess. Fehlt beim heutigen Konto; dann bleibt die geerbte Umgebung unverändert.
+   */
+  configDir?: string;
+}
+
+/**
+ * Anfrage des Starters bei einem durchgereichten Aufruf, der trotzdem eine Claude-Session hat (Ticket 53): `-p`/`--print`,
+ * `--bg`/`--background`, `--cloud`. Er fragt nur nach dem Konto; eine Claude-Zuordnung entsteht dabei nicht.
+ */
+export interface ClaudeAccountRequest {
+  tabId: string;
+  /** Kennung aus `--resume <Kennung>` bzw. `--session-id`, falls der Aufruf eine Session fortsetzt. */
+  sessionId?: string;
+  /** Aktueller Ordner der Shell; fehlt er, gilt der Ordner des Tabs. */
+  cwd?: string;
+}
+
+/** Das Konto für einen durchgereichten Aufruf: der Ordner eines weiteren Kontos, beim heutigen keiner. */
+export interface ClaudeAccountResponse {
+  configDir?: string;
 }
 
 /**
@@ -49,6 +72,11 @@ export interface ClaudeLaunchResponse {
 export interface ClaudeReceiver {
   /** Der Starter will Claude starten. Liefert die Startparameter; `null` heisst: unbekannter Tab. */
   claudeLaunch(request: ClaudeLaunchRequest): ClaudeLaunchResponse | null;
+  /**
+   * Der Starter fragt bei einem durchgereichten Aufruf mit Claude-Session nur nach dem Konto (Ticket 53), aufgelöst wie
+   * bei `claudeLaunch`, ohne Zuordnung, Status oder Meldungen. `null` heisst: unbekannter Tab.
+   */
+  claudeAccount(request: ClaudeAccountRequest): ClaudeAccountResponse | null;
   /** Claude läuft, mit dieser Prozess-ID. */
   claudeStarted(tabId: string, pid: number): void;
   /** Claude hat sich beendet; Session-Kennung, soweit der Starter sie kennt. */
@@ -72,6 +100,11 @@ export interface ClaudeReceiver {
    * Claude geht.
    */
   claudeToolCall(tabId: string | undefined, name: string, args: unknown): ToolResult;
+  /**
+   * `claude auth login` im Anmelde-Tab ist zu Ende (Ticket 53), mit seinem Exit-Code (0 angemeldet, 130 abgebrochen).
+   * Der Kern holt dann den Anmeldestand des Kontos neu.
+   */
+  claudeLoginExit(tabId: string, exitCode: number): void;
 }
 
 /** Die laufende lokale Schnittstelle, wie der Kern sie an Terminals und Starter weitergibt. */
@@ -182,13 +215,20 @@ export function startsSession(link: PersistedClaudeLink | undefined, hook: HookF
   return hook.event === 'SessionStart' || hook.sessionId !== link?.sessionId;
 }
 
-/** Zuordnung nach dem Start durch den Starter: Claude-Tab, unbestätigt. */
+/**
+ * Zuordnung nach dem Start durch den Starter: Claude-Tab, unbestätigt, mit dem Konto, mit dem Claude startet (Ticket 53).
+ * Das heutige Konto steht nicht darin: Ohne Angabe gilt es, so bleibt die Zuordnung mit nur einem Konto wie bisher.
+ */
 export function linkAfterLaunch(
   previous: PersistedClaudeLink | undefined,
   sessionId: string | undefined,
   cwd: string,
+  accountId: string,
 ): PersistedClaudeLink {
-  return withSession(previous, sessionId, cwd, false);
+  const link = withSession(previous, sessionId, cwd, false);
+  if (accountId === STANDARD_ACCOUNT_ID) delete link.accountId;
+  else link.accountId = accountId;
+  return link;
 }
 
 /**
@@ -221,7 +261,13 @@ export function linkAfterHook(
 
 export function sameLink(a: PersistedClaudeLink | undefined, b: PersistedClaudeLink | undefined): boolean {
   if (!a || !b) return a === b;
-  return a.sessionId === b.sessionId && a.cwd === b.cwd && a.confirmed === b.confirmed && a.hadPrompt === b.hadPrompt;
+  return (
+    a.sessionId === b.sessionId &&
+    a.cwd === b.cwd &&
+    a.confirmed === b.confirmed &&
+    a.hadPrompt === b.hadPrompt &&
+    a.accountId === b.accountId
+  );
 }
 
 /**
@@ -250,6 +296,8 @@ function withSession(
     hadPrompt: sessionId !== undefined && previous?.sessionId === sessionId && previous.hadPrompt,
   };
   if (sessionId) link.sessionId = sessionId;
+  // Das Konto gehört zum Claude-Prozess (Ticket 53): Auch eine neue Kennung (`/clear`) läuft im selben Ordner weiter.
+  if (previous?.accountId !== undefined) link.accountId = previous.accountId;
   return link;
 }
 

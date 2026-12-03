@@ -38,7 +38,7 @@ import type {
 } from '../../src/main/workspace/ports';
 import type { PersistedClaudeLink, PersistedState } from '../../src/main/workspace/schema';
 import { createWorkspace as createCore, type Workspace as Core } from '../../src/main/workspace/workspace';
-import { MemoryStorage, MemoryTaskStorage } from '../support/fakes';
+import { FakeClaudeAccounts, MemoryStorage, MemoryTaskStorage } from '../support/fakes';
 
 export const REPO = path.resolve(__dirname, '..', '..');
 export const SYSTEM_ROOT = process.env.SystemRoot ?? 'C:\\Windows';
@@ -184,12 +184,16 @@ export interface LaunchResponse {
   hookFile: string;
   /** Fehlt, wenn THub keine MCP-Konfiguration nennt (verwaltete managed-mcp.json, Ticket 42). */
   mcpConfig?: string;
+  /** Konfigurationsordner eines weiteren Claude-Kontos (Ticket 53); fehlt beim heutigen Konto. */
+  configDir?: string;
 }
 
 export class FakeTHub {
   readonly token = randomUUID();
   readonly requests: RecordedRequest[] = [];
   mode: 'ok' | 'hang' = 'ok';
+  /** Antwort auf `/claude/account` (Ticket 53): ohne Ordner das heutige Konto. */
+  accountResponse: { configDir?: string } = {};
   private server?: http.Server;
   private sockets = new Set<Socket>();
   port = 0;
@@ -214,7 +218,10 @@ export class FakeTHub {
         }
         this.requests.push({ path: req.url ?? '', token: req.headers['x-thub-token'] as string | undefined, body, at: Date.now() });
         if (this.mode === 'hang') return; // nie antworten
-        if (req.url === '/claude/launch') {
+        if (req.url === '/claude/account') {
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify(this.accountResponse));
+        } else if (req.url === '/claude/launch') {
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
           res.end(JSON.stringify(this.launchResponse));
         } else {
@@ -808,6 +815,8 @@ export class CoreShell {
      */
     readonly claudeLinks: (PersistedClaudeLink | undefined)[],
     private readonly api: RunningLocalApi | null,
+    /** Der nachgemachte Port „Claude-Konten“ (Ticket 53). */
+    readonly accounts: FakeClaudeAccounts,
   ) {}
 
   /**
@@ -860,6 +869,7 @@ export class CoreShell {
       processes: extra.realProcesses ? processes : undefined,
     });
     const orders: StartOrder[] = [];
+    const accounts = new FakeClaudeAccounts(path.join(ws.root, 'Daten äöü'));
     const recording: TerminalBackend = {
       start: (tabId, order, listener) => {
         orders.push(structuredClone(order));
@@ -906,6 +916,8 @@ export class CoreShell {
         notifications: { show: () => () => {} },
         window: { bringToFront: () => {} },
         autostart: { read: () => null, write: () => {} },
+        // Claude-Konten (Ticket 53) nachgemacht: Ordner im Datenordner des Tests, kein echtes `claude auth`.
+        accounts,
       },
       {
         shells: [shell],
@@ -914,7 +926,7 @@ export class CoreShell {
         tasksFolder: path.join(ws.root, 'Daten äöü', 'aufgaben'),
       },
     );
-    const s = new CoreShell(def, ws, storage, core, orders, savedLinks, api);
+    const s = new CoreShell(def, ws, storage, core, orders, savedLinks, api, accounts);
     // Wie main.ts: Erst wenn der Kern laeuft, gehen die Anfragen an ihn.
     api?.server.connect(core);
     core.subscribe((event) => {

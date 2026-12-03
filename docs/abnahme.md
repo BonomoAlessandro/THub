@@ -452,6 +452,25 @@ Ein echter Verbindungsabbruch lässt sich schlecht herbeiführen. Abgenommen wir
 - [ ] Aussehen hell und dunkel: Rand und Symbol rot wie beim Fehler „Rechner wach halten“, Text gut lesbar. (T49)
 - [ ] Versucht Claude es selbst erneut („retrying in … · attempt …/10“ im Terminal), bleibt der Tab violett; gelingt es, kommt grün und „fertig“, kein Fehler. (T49)
 
+## Claude-Konten verwalten und mit dem richtigen Konto starten (Ticket 53)
+
+Mit dem Installer oder `npm start` (eigener Datenordner `%APPDATA%\THub-dev`, also eigene Konten). Bereithalten: das private Abo (Anmeldung im Browser) und einen privaten Projektordner. Dein Ordner `.claude` bleibt das heutige Konto; THub legt dort nichts an und kopiert nichts hinein. Anmelden und Abmelden beim heutigen Konto gehen über Claude und gelten auch ausserhalb von THub. Die weiteren Konten liegen im Datenordner unter `claude-konten` (installiert `%APPDATA%\THub\claude-konten`, mit `npm start` `%APPDATA%\THub-dev\claude-konten`). Wie es gedacht ist, steht im [Handbuch](handbuch.md#claude-konten).
+
+- [ ] **[Claude]** Einstellungen öffnen: Unter „Claude-Konten“ steht das heutige Konto „Standard“ mit deiner E-Mail-Adresse (bzw. Organisation) und „angemeldet“, ohne „Entfernen“. (T53)
+- [ ] **[Claude]** „+ Konto hinzufügen“, Name „Privat“, Häkchen aus, „Konto anlegen“: Privat steht da, „nicht angemeldet“. Unter `claude-konten\k1` im Datenordner liegt ein neuer Ordner. (T53)
+- [ ] **[Claude]** „Anmelden“ bei Privat: Die Einstellungen gehen zu, ein Tab „Anmeldung · Privat“ öffnet den Browser für claude.ai. Mit dem privaten Abo anmelden: Im Tab steht „Login successful.“, in den Einstellungen bei Privat „angemeldet“ und die private E-Mail-Adresse. Der Tab bleibt ein normales Terminal; `echo $env:CLAUDE_CONFIG_DIR` (PowerShell) bzw. `echo %CLAUDE_CONFIG_DIR%` (cmd) zeigt darin nichts. (T53)
+- [ ] Das heutige Konto im Namensfeld in „Firma“ umbenennen (Enter): Die E-Mail-Adresse daneben stimmt weiter. Ein Name, den es schon gibt, zeigt eine Meldung unter dem Feld; Escape stellt den alten wieder her, ohne die Einstellungen zu schliessen. (T53)
+- [ ] **[Claude]** „+ Regel hinzufügen“, den privaten Projektordner wählen, daneben „Privat“: Ein neuer Claude-Tab dort (oder in einem Unterordner, auch nach `cd`) läuft mit dem privaten Konto: In Claude zeigt `/status` die private E-Mail-Adresse. Der Tooltip des Tabs nennt „Konto Privat“. Ein Claude-Tab ausserhalb der Regel läuft mit dem Firmenkonto. (T53)
+- [ ] **[Claude]** In einem neuen Konto fragt Claude beim ersten Start im Ordner nach Vertrauen; das ist erwartet. (T53)
+- [ ] **[Claude]** THub neu starten: Die Claude-Tabs setzen ihre Sessions mit ihren Konten fort (`/status`), auch nachdem du die Regel vor dem Neustart auf „Firma“ geändert hast. (T53)
+- [ ] „Privat“ als Standard-Konto wählen (◉): Ein neuer Claude-Tab ohne passende Regel und der Aufgaben-Tab (neu geöffnet, ohne gemerkte Session) laufen mit Privat. Danach wieder „Firma“ wählen. (T53)
+- [ ] „Entfernen“ bei Privat, solange ein Claude-Tab damit offen ist: THub nennt den Tab und entfernt nichts. Tab schliessen, nochmals „Entfernen“: Die Rückfrage nennt die Regeln, die mitgehen; danach sind Konto und Regeln weg, der Ordner `claude-konten\k1` liegt noch da. (T53)
+- [ ] Ein weiteres Test-Konto mit Häkchen „Einstellungen und persönliche CLAUDE.md vom Standard-Konto übernehmen“: Im neuen Ordner liegen nur `settings.json` und `CLAUDE.md` (soweit es sie in `.claude` gibt), nach der ersten Anzeige des Anmeldestands dazu `.claude.json` und `backups\` von Claude, sonst nichts. Danach entfernen. (T53)
+- [ ] **[Claude]** „Abmelden“ bei einem Test-Konto (nicht bei deinem echten): Rückfrage, danach „nicht angemeldet“; bestätigt Anthropic den Widerruf nicht, steht Claudes Warnung als Hinweis da. Die Rückfrage beim heutigen Konto (nur ansehen, abbrechen) sagt, dass Claude damit auch ausserhalb von THub abgemeldet wäre; danach hat der Knopf „Abmelden“ wieder den Fokus. (T53)
+- [ ] **[Claude]** In einem Tab im Ordner mit Regel `claude -p "Sag kurz Hallo"`: läuft mit dem Konto der Regel (die Session steht danach unter `claude-konten\k1\projects\…`, nicht in `.claude`), der Tab bleibt ein normales Terminal. `claude auth status` im selben Tab zeigt dagegen das heutige Konto. (T53)
+- [ ] Ein vorhandener Ordner `claude-konten\k<n>` (etwa nach einer beiseitegelegten `state.json`) wird nie übernommen: Ein neues Konto bekommt die nächste freie Nummer. (T53)
+- [ ] Aussehen des Abschnitts hell und dunkel, mit offenem Formular und mit einer Rückfrage über den Einstellungen. (T53)
+
 ## Deinstaller: alle Daten löschen (Ticket 55)
 
 Mit dem Installer. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#update-und-deinstallation). **Vorher sichern:** THub beenden und `%APPDATA%\THub` an einen anderen Ort kopieren; die Prüfung mit Häkchen löscht ihn wirklich, samt Aufgaben. Danach zurückkopieren. Ein Update ruft immer den Deinstaller der installierten Version auf; das Häkchen gibt es also erst, wenn diese Version installiert ist.

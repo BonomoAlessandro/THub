@@ -303,6 +303,59 @@ export interface Autostart {
   write(order: LoginItemOrder): void;
 }
 
+// ---------- Claude-Konten ----------
+
+/**
+ * Was `claude auth status --json` über ein Konto meldet (Ticket 53): angemeldet oder nicht, dazu E-Mail-Adresse und
+ * Organisation, soweit Claude sie kennt.
+ */
+export interface AccountStatus {
+  loggedIn: boolean;
+  email?: string;
+  orgName?: string;
+}
+
+/**
+ * Wie `claude auth logout` endete (Ticket 53): abgemeldet, auf Wunsch mit Claudes Warnung, dass Anthropic den Widerruf
+ * nicht bestätigt hat (Exit-Code 0); sonst ein Fehler mit Claudes Text.
+ */
+export type LogoutResult = { ok: true; warning?: string } | { ok: false; message: string };
+
+/**
+ * Die Claude-Konten auf der Platte und in Claude Code (Ticket 53). Im Betrieb legt der Port die Ordner der weiteren
+ * Konten im Datenordner an und ruft `claude auth status` und `claude auth logout` auf; Electron, Dateisystem und
+ * Prozessaufruf bekommt er hineingereicht. Er ändert nie etwas ausserhalb des Datenordners; den heutigen Ordner liest er
+ * höchstens (beim Übernehmen der Einstellungen).
+ */
+export interface ClaudeAccounts {
+  /** Der Konfigurationsordner eines weiteren Kontos: im Datenordner unter `claude-konten\<Kennung>`. */
+  folder(accountId: string): string;
+  /**
+   * Ob es den Ordner eines weiteren Kontos schon gibt, etwa von einem früheren Konto nach einer beiseitegelegten
+   * state.json. Ein neues Konto bekommt nie einen solchen Ordner.
+   */
+  exists(accountId: string): boolean;
+  /**
+   * Legt den Ordner eines neuen Kontos an. Mit `copyFrom` kopiert er dessen settings.json und persönliche CLAUDE.md
+   * (`standard`: aus dem heutigen Ordner), sonst nichts. Wirft, wenn sich der Ordner nicht anlegen lässt oder es ihn schon
+   * gibt.
+   */
+  create(accountId: string, copyFrom?: string): void;
+  /**
+   * Der Ordner, mit dem `claude auth` (Anmeldestand, Anmelden, Abmelden) für dieses Konto läuft, als `CLAUDE_CONFIG_DIR`:
+   * bei einem weiteren Konto sein Ordner, beim heutigen keiner (unveränderte Umgebung). Im Testmodus auch beim heutigen
+   * ein Ordner unter dem Test-Datenordner, damit nie der echte `.claude` gefragt wird.
+   */
+  authDir(accountId: string): string | undefined;
+  /**
+   * Der Anmeldestand über `claude auth status --json`, mit `CLAUDE_CONFIG_DIR` aus `authDir`. `null`, wenn er unbekannt
+   * bleibt (Zeitgrenze, unlesbare Ausgabe).
+   */
+  status(accountId: string): Promise<AccountStatus | null>;
+  /** Meldet das Konto über `claude auth logout` ab, wie `status` mit `authDir`. */
+  logout(accountId: string): Promise<LogoutResult>;
+}
+
 /** Alle Ports zusammen, wie sie der Kern beim Erzeugen bekommt. */
 export interface WorkspacePorts {
   terminal: TerminalBackend;
@@ -319,4 +372,6 @@ export interface WorkspacePorts {
   window: AppWindow;
   /** „Mit Windows starten“ (Ticket 48). */
   autostart: Autostart;
+  /** Die Claude-Konten (Ticket 53). */
+  accounts: ClaudeAccounts;
 }
