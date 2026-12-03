@@ -6,6 +6,8 @@
   !include nsDialogs.nsh
   Var thubAlleDatenLoeschen
   Var thubAlleDatenHaekchen
+  ; Der Ordner, den der Deinstaller mit Häkchen löscht; leer, wenn er sich nicht bestimmen liess.
+  Var thubDatenordner
 !endif
 
 ; Erste Seite des Deinstallers (Ticket 55). Sie ersetzt die Willkommensseite von electron-builder, die sonst an dieser
@@ -39,6 +41,34 @@
 
   Function un.thubSeiteDatenVerlassen
     ${NSD_GetState} $thubAlleDatenHaekchen $thubAlleDatenLoeschen
+    StrCpy $thubDatenordner ""
+    ${if} $thubAlleDatenLoeschen == ${BST_CHECKED}
+      Push $0
+      StrCpy $0 ""
+      ; Für alle Benutzer installiert, läuft diese Seite im erhöhten Deinstaller, womöglich unter einem anderen Konto
+      ; (Administrator). Den Ordner liefert dann der nicht erhöhte Deinstaller der Person, die deinstalliert; er
+      ; wartet, solange der erhöhte läuft. Scheitert das, bleibt $0 leer, und gelöscht wird nichts.
+      ${if} ${UAC_IsInnerInstance}
+        !insertmacro UAC_AsUser_Call Function un.thubDatenordnerDesBenutzers ${UAC_SYNCREGISTERS}
+      ${else}
+        Call un.thubDatenordnerDesBenutzers
+      ${endIf}
+      StrCpy $thubDatenordner $0
+      Pop $0
+    ${endIf}
+  FunctionEnd
+
+  ; $0 = Datenordner der installierten THub (%APPDATA%\THub) des Kontos, unter dem dieser Prozess läuft; leer, wenn
+  ; %APPDATA% unbekannt ist. Electron legt die Daten immer beim Benutzer ab, auch bei einer Installation für alle.
+  Function un.thubDatenordnerDesBenutzers
+    SetShellVarContext current
+    StrCpy $0 ""
+    ${if} $APPDATA != ""
+      StrCpy $0 "$APPDATA\THub"
+    ${endIf}
+    ${if} $installMode == "all"
+      SetShellVarContext all
+    ${endIf}
   FunctionEnd
 !macroend
 
@@ -61,34 +91,38 @@
   ${andIf} $thubAlleDatenLoeschen == ${BST_CHECKED}
     Push $0
     Push $1
-    ; Electron legt die Daten immer beim Benutzer ab, auch bei einer Installation für alle Benutzer.
-    ${if} $installMode == "all"
-      SetShellVarContext current
+    ; Den Ordner hat die erste Seite bestimmt (un.thubSeiteDatenVerlassen). Die Details des Deinstallers zeigt
+    ; electron-builder nie (ShowUninstDetails nevershow); was der Nutzer wissen muss, sagt deshalb eine MessageBox.
+    ${if} $thubDatenordner == ""
+      MessageBox MB_ICONEXCLAMATION|MB_OK "Die Daten von THub wurden nicht gelöscht: Der Datenordner des angemeldeten Benutzers liess sich nicht bestimmen." /SD IDOK
     ${endIf}
-    ${if} $APPDATA != ""
-    ${andIf} ${FileExists} "$APPDATA\THub\*.*"
-      DetailPrint "Lösche alle Daten von THub: $APPDATA\THub"
+    ${if} $thubDatenordner != ""
+    ${andIf} ${FileExists} "$thubDatenordner\*.*"
+      DetailPrint "Lösche alle Daten von THub: $thubDatenordner"
+      ; Den Ordner bekommt cmd über eine Umgebungsvariable und ohne verzögerte Erweiterung (/v:off, auch gegen
+      ; DelayedExpansion in der Registry): Stünde er in der Befehlszeile, ersetzte cmd darin %NAME% und !NAME!, und
+      ; beides darf in einem Benutzernamen vorkommen. Den Wert einer Variablen wertet cmd nicht nochmals aus.
+      StrCpy $0 $thubDatenordner
+      System::Call 'kernel32::SetEnvironmentVariable(t "THUB_DATENORDNER_LOESCHEN", t r0)'
       StrCpy $1 0
       ${do}
         IntOp $1 $1 + 1
         ; rmdir /s von cmd statt RMDir /r: RMDir /r von NSIS 3.0.4.1 folgt Junctions und löscht den Inhalt ihres
         ; Ziels mit, auch ausserhalb des Datenordners. rmdir /s entfernt nur die Junction selbst. Was sich nicht
         ; löschen lässt (etwa eine gesperrte Datei), bleibt liegen, ohne dass die Deinstallation scheitert.
-        nsExec::Exec '"$SYSDIR\cmd.exe" /d /c rmdir /s /q "$APPDATA\THub"'
+        nsExec::Exec '"$SYSDIR\cmd.exe" /d /v:off /c rmdir /s /q "%THUB_DATENORDNER_LOESCHEN%"'
         Pop $0
-        ${ifNot} ${FileExists} "$APPDATA\THub\*.*"
+        ${ifNot} ${FileExists} "$thubDatenordner\*.*"
           ${exitDo}
         ${endIf}
         ${if} $1 >= 3
-          DetailPrint "Nicht alle Daten von THub liessen sich löschen; der Rest bleibt in $APPDATA\THub."
+          MessageBox MB_ICONEXCLAMATION|MB_OK "Nicht alle Daten von THub liessen sich löschen. Der Rest liegt in:$\r$\n$thubDatenordner" /SD IDOK
           ${exitDo}
         ${endIf}
         ; Eben beendete Prozesse von THub (etwa die Shells der Tabs) halten womöglich noch Dateien: kurz warten.
         Sleep 1000
       ${loop}
-    ${endIf}
-    ${if} $installMode == "all"
-      SetShellVarContext all
+      System::Call 'kernel32::SetEnvironmentVariable(t "THUB_DATENORDNER_LOESCHEN", p 0)'
     ${endIf}
     Pop $1
     Pop $0

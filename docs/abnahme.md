@@ -462,6 +462,7 @@ Mit dem Installer. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#u
 - [ ] Deinstallieren mit Häkchen, während THub läuft: Der Deinstaller fragt nach dem Beenden; danach ist `%APPDATA%\THub` weg. `.claude` und `.claude.json` in deinem Benutzerordner sind noch da und vollständig (Claude Code ausserhalb von THub startet mit deiner Anmeldung und deinen Einstellungen), `%APPDATA%\THub-dev` und `%APPDATA%\TermHub` stehen noch, falls es sie gab. (T55)
 - [ ] Junction im Datenordner: Vor einer Deinstallation mit Häkchen in cmd `mklink /J "%APPDATA%\THub\junction-test" C:\Temp\junction-ziel` anlegen (mit einer Datei in `C:\Temp\junction-ziel`). Danach ist die Junction weg, `C:\Temp\junction-ziel` samt Datei steht noch. (T55)
 - [ ] Gesicherten Datenordner zurückkopieren und THub neu installieren: Tabs, Verlauf und Aufgaben sind wieder da. (T55)
+- [ ] Nur falls du THub einmal für alle Benutzer installierst (ein Agent konnte das nicht prüfen, es braucht die Rückfrage von Windows): Deinstallieren mit Häkchen löscht dein `%APPDATA%\THub`, auch wenn du dich mit einem anderen Konto als Administrator ausweist; der Ordner dieses Kontos bleibt. (T55)
 
 ## Gefundene Abweichungen
 

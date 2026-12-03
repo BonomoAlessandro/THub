@@ -61,8 +61,11 @@ function enclosingConditions(lines: string[], at: number): string[][] {
   return stack;
 }
 
-/** Befehle, die Dateien oder Ordner löschen oder verschieben oder ein Programm starten. */
-const DELETING = /^(RMDir|Delete|Rename|CopyFiles|nsExec::|ExecWait|Exec|ExecShell|ExecShellWait)\b/i;
+/**
+ * Befehle, die Dateien oder Ordner löschen oder verschieben, ein Programm starten oder eine beliebige Funktion von
+ * Windows aufrufen.
+ */
+const DELETING = /^(RMDir|Delete|Rename|CopyFiles|nsExec::|ExecWait|Exec|ExecShell|ExecShellWait|System::)\b/i;
 
 describe('Deinstaller: alle Daten löschen', () => {
   it('package.json bindet das Skript über `build.nsis.include` ein, mit eigener erster Seite und eigenem Schritt', () => {
@@ -103,7 +106,7 @@ describe('Deinstaller: alle Daten löschen', () => {
     });
 
     it('die Wahl gilt erst beim Verlassen der Seite und kommt nur aus dem Häkchen', () => {
-      expect(functionLines(page, leave)).toEqual([`\${NSD_GetState} ${CHECKBOX_VAR} ${CHECKED_VAR}`]);
+      expect(functionLines(page, leave)[0]).toBe(`\${NSD_GetState} ${CHECKBOX_VAR} ${CHECKED_VAR}`);
 
       // Sonst setzt nichts im Skript die Wahl, etwa auf einen Wert von der Befehlszeile.
       const writes = codeLines(script).filter(
@@ -113,56 +116,114 @@ describe('Deinstaller: alle Daten löschen', () => {
     });
   });
 
-  describe('Löschen', () => {
-    const lines = codeLines(script);
-    const deleting = lines.flatMap((line, i) => (DELETING.test(line) ? [i] : []));
+  describe('Datenordner der Person, die deinstalliert', () => {
+    const page = macroLines('customUnWelcomePage');
+    const [, , leave] = /^UninstPage custom (\S+) (\S+)$/.exec(page[0]) ?? [];
+    const leaving = functionLines(page, leave);
+    const own = functionLines(page, 'un.thubDatenordnerDesBenutzers');
 
-    it('das ganze Skript löscht nur an einer Stelle: den Datenordner der installierten THub, ohne `RMDir /r`', () => {
+    it('ist `%APPDATA%\\THub` des Kontos, unter dem der Prozess läuft, nie `THub-dev`, sonst leer', () => {
       const folder = path.basename(dataFolders('C:\\Users\\ich\\AppData\\Roaming', true).current);
 
       expect(folder).toBe('THub');
-      expect(deleting.map((i) => lines[i])).toEqual([
-        `nsExec::Exec '"$SYSDIR\\cmd.exe" /d /c rmdir /s /q "$APPDATA\\${folder}"'`,
-      ]);
-      // Nie der Ordner der Entwicklungs-THub; `.claude` steht nur im Hinweis auf der Seite.
+      const writes = own.filter((line) => /^StrCpy \$0 /.test(line));
+      expect(writes).toEqual(['StrCpy $0 ""', `StrCpy $0 "$APPDATA\\${folder}"`]);
+      const at = own.indexOf(writes[1]);
+      expect(enclosingConditions(own, at)).toEqual([['${if} $APPDATA != ""']]);
+      // Electron legt die Daten beim Benutzer ab, auch bei einer Installation für alle.
+      expect(own.indexOf('SetShellVarContext current')).toBeGreaterThanOrEqual(0);
+      expect(own.indexOf('SetShellVarContext current')).toBeLessThan(at);
+      expect(own.slice(0, at).some((line) => line.startsWith('SetShellVarContext all'))).toBe(false);
+
       const devFolder = path.basename(dataFolders('C:\\Users\\ich\\AppData\\Roaming', false).current);
       expect(script).not.toContain(devFolder);
+    });
+
+    it('im erhöhten Deinstaller liefert ihn der nicht erhöhte über `UAC_AsUser_Call`, sonst der eigene Prozess', () => {
+      const asUser = leaving.indexOf(
+        '!insertmacro UAC_AsUser_Call Function un.thubDatenordnerDesBenutzers ${UAC_SYNCREGISTERS}',
+      );
+      const local = leaving.indexOf('Call un.thubDatenordnerDesBenutzers');
+      const take = leaving.indexOf('StrCpy $thubDatenordner $0');
+
+      expect(enclosingConditions(leaving, asUser).at(-1)).toEqual(['${if} ${UAC_IsInnerInstance}']);
+      expect(enclosingConditions(leaving, local).at(-1)).toEqual(['${else}', '${if} ${UAC_IsInnerInstance}']);
+      // Liefert der nicht erhöhte nichts, bleibt der Ordner leer: vorher geleert, danach übernommen.
+      expect(leaving[asUser - 2]).toBe('StrCpy $0 ""');
+      expect(take).toBeGreaterThan(local);
+      // Bestimmt wird er nur mit Häkchen.
+      expect(enclosingConditions(leaving, asUser)[0]).toEqual([`\${if} ${CHECKED_VAR} == \${BST_CHECKED}`]);
+
+      // Sonst setzt nichts im Skript den Ordner.
+      const writes = codeLines(script).filter((line) => /^StrCpy \$thubDatenordner /.test(line));
+      expect(writes).toEqual(['StrCpy $thubDatenordner ""', 'StrCpy $thubDatenordner $0']);
+    });
+  });
+
+  describe('Löschen', () => {
+    const lines = codeLines(script);
+    const deleting = lines.flatMap((line, i) => (DELETING.test(line) ? [i] : []));
+    const rmdir = deleting.find((i) => lines[i].startsWith('nsExec::'));
+
+    it('das ganze Skript löscht nur an einer Stelle, mit `rmdir /s` statt `RMDir /r`, den Ordner über eine Umgebungsvariable', () => {
+      expect(deleting.map((i) => lines[i])).toEqual([
+        `System::Call 'kernel32::SetEnvironmentVariable(t "THUB_DATENORDNER_LOESCHEN", t r0)'`,
+        `nsExec::Exec '"$SYSDIR\\cmd.exe" /d /v:off /c rmdir /s /q "%THUB_DATENORDNER_LOESCHEN%"'`,
+        `System::Call 'kernel32::SetEnvironmentVariable(t "THUB_DATENORDNER_LOESCHEN", p 0)'`,
+      ]);
+      // Der Wert der Variablen ist der Ordner, den die erste Seite bestimmt hat; in der Befehlszeile von cmd steht er
+      // nie, sonst ersetzte cmd darin %NAME% und !NAME!.
+      expect(lines[deleting[0] - 1]).toBe('StrCpy $0 $thubDatenordner');
+      // `.claude` steht nur im Hinweis auf der Seite.
       const mentions = lines.filter((line) => line.includes('.claude'));
       expect(mentions).toHaveLength(1);
       expect(mentions[0]).toMatch(/^\$\{NSD_CreateLabel\} /);
     });
 
     it('nur bei einer echten Deinstallation, nicht bei einem Update, nicht ohne Oberfläche und nur mit Häkchen', () => {
-      const conditions = enclosingConditions(lines, deleting[0]);
+      for (const at of deleting) {
+        const conditions = enclosingConditions(lines, at);
 
-      expect(conditions[0]).toEqual([
-        '${ifNot} ${isUpdated}',
-        '${andIfNot} ${Silent}',
-        `\${andIf} ${CHECKED_VAR} == \${BST_CHECKED}`,
-      ]);
-      // Kein Zweig weicht die Bedingung auf.
-      for (const block of conditions) {
-        expect(block[0]).not.toBe('${else}');
-        expect(block.some((line) => /^\$\{or/i.test(line))).toBe(false);
+        expect(conditions[0]).toEqual([
+          '${ifNot} ${isUpdated}',
+          '${andIfNot} ${Silent}',
+          `\${andIf} ${CHECKED_VAR} == \${BST_CHECKED}`,
+        ]);
+        // Kein Zweig weicht die Bedingung auf.
+        for (const block of conditions) {
+          expect(block[0]).not.toBe('${else}');
+          expect(block.some((line) => /^\$\{or/i.test(line))).toBe(false);
+        }
+        // Der Schritt steht im Makro, das electron-builder in den Abschnitt des Deinstallers einsetzt.
+        expect(macroLines('customUnInstall')).toContain(lines[at]);
       }
-      // Der Schritt steht im Makro, das electron-builder in den Abschnitt des Deinstallers einsetzt.
-      expect(macroLines('customUnInstall')).toContain(lines[deleting[0]]);
     });
 
-    it('nur wenn der Ordner existiert, und im `%APPDATA%` des Benutzers, auch bei einer Installation für alle', () => {
-      const conditions = enclosingConditions(lines, deleting[0]).flat();
-      expect(conditions).toContain('${if} $APPDATA != ""');
-      expect(conditions).toContain('${andIf} ${FileExists} "$APPDATA\\THub\\*.*"');
+    it('nur wenn der Ordner bestimmt ist und existiert', () => {
+      expect(enclosingConditions(lines, rmdir!)[1]).toEqual([
+        '${if} $thubDatenordner != ""',
+        '${andIf} ${FileExists} "$thubDatenordner\\*.*"',
+      ]);
+    });
 
-      const step = macroLines('customUnInstall');
-      const at = step.indexOf(lines[deleting[0]]);
-      const current = step.indexOf('SetShellVarContext current');
-      const all = step.indexOf('SetShellVarContext all');
-      expect(current).toBeGreaterThanOrEqual(0);
-      expect(current).toBeLessThan(at);
-      expect(all).toBeGreaterThan(at);
-      expect(enclosingConditions(step, current).at(-1)).toEqual(['${if} $installMode == "all"']);
-      expect(enclosingConditions(step, all).at(-1)).toEqual(['${if} $installMode == "all"']);
+    it('was nicht gelöscht wurde, sagt eine MessageBox (die Details zeigt der Deinstaller nie), nie ohne Oberfläche', () => {
+      const boxes = lines.flatMap((line, i) => (line.startsWith('MessageBox ') ? [i] : []));
+
+      expect(boxes.map((i) => lines[i])).toEqual([
+        'MessageBox MB_ICONEXCLAMATION|MB_OK "Die Daten von THub wurden nicht gelöscht: Der Datenordner des angemeldeten Benutzers liess sich nicht bestimmen." /SD IDOK',
+        'MessageBox MB_ICONEXCLAMATION|MB_OK "Nicht alle Daten von THub liessen sich löschen. Der Rest liegt in:$\\r$\\n$thubDatenordner" /SD IDOK',
+      ]);
+      expect(enclosingConditions(lines, boxes[0]).at(-1)).toEqual(['${if} $thubDatenordner == ""']);
+      expect(enclosingConditions(lines, boxes[1]).at(-1)).toEqual(['${if} $1 >= 3']);
+      for (const at of boxes) {
+        expect(enclosingConditions(lines, at)[0]).toEqual([
+          '${ifNot} ${isUpdated}',
+          '${andIfNot} ${Silent}',
+          `\${andIf} ${CHECKED_VAR} == \${BST_CHECKED}`,
+        ]);
+      }
+      // Keine Meldung nur in den Details, die niemand sieht.
+      expect(lines.some((line) => line.startsWith('DetailPrint') && /nicht/i.test(line))).toBe(false);
     });
   });
 
@@ -198,6 +259,21 @@ describe('Deinstaller: alle Daten löschen', () => {
       expect(installUtil).toMatch(/StrCpy \$0 "\$0 --updated"/);
       expect(installUtil).toMatch(/ExecWait '"\$uninstallerFileNameTemp" \/S /);
       expect(installUtil).toMatch(/ExecWait '"\$uninstallerFileName" \/S /);
+    });
+
+    it.runIf(present)('für alle installiert, erhöht sich der Deinstaller über das UAC-Plugin, schon beim Start', () => {
+      const multiUser = template('multiUser.nsh');
+      const perMachine = multiUser.slice(multiUser.indexOf('!macro setInstallModePerAllUsers'));
+
+      expect(perMachine).toMatch(
+        /!ifdef BUILD_UNINSTALLER\s+\$\{IfNot\} \$\{UAC_IsAdmin\}\s+ShowWindow \$HWNDPARENT \$\{SW_HIDE\}\s+!insertmacro UAC_RunElevated/,
+      );
+      expect(template('include/UAC.nsh')).toMatch(/!macro UAC_AsUser_Call type name flags/);
+      expect(template('assistedInstaller.nsh')).toMatch(/^!include UAC\.nsh/);
+    });
+
+    it.runIf(present)('die Details des Deinstallers sind nie zu sehen', () => {
+      expect(template('common.nsh')).toMatch(/ShowUninstDetails nevershow/);
     });
   });
 });
