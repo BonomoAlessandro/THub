@@ -271,8 +271,8 @@ export class TaskReminders {
 
   /**
    * Ein weiterer Termin einer Aufgabe wird fällig, während ihre einzelne Erinnerung zu einem früheren Termin steht
-   * (Ticket 51): Die stehende gehört nun auch zu ihm, Quittieren quittiert beide. Keine zweite Karte; die Windows-Benachrichtigung kommt neu (die alte
-   * schliesst), damit der Nutzer zum neuen Zeitpunkt etwas merkt.
+   * (Ticket 51): Die stehende gehört nun auch zu ihm, Quittieren quittiert beide. Keine zweite Karte; die
+   * Windows-Benachrichtigung kommt neu (die alte schliesst), damit der Nutzer zum neuen Zeitpunkt etwas merkt.
    */
   private extend(card: Card, added: Entry): void {
     const [entry] = card.entries;

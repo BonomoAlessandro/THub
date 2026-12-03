@@ -156,6 +156,8 @@ Ein echter Verbindungsabbruch lässt sich schlecht herbeiführen. Abgenommen wir
 
 Aus dem Review zu Ticket 49, nur Doku und Texte:
 
+- **Entscheid des Nutzers (2026-12-03):** Ein API-Fehler verschwindet weiterhin auch, wenn Claude nach seiner Meldung über einen beendeten Hintergrund-Auftrag (`UserPromptSubmit` mit `<task-notification>`) weiterarbeitet. Das Review hatte vorgeschlagen, ihn dann bis zum Ansehen des Tabs stehen zu lassen; der Nutzer wollte es so lassen.
+
 - **Handbuch, „Status erkennen“:** „ruht“ nennt nur noch `Stop`; die Sätze zu Esc (1,5 s) und zur Frist von 3 Sekunden, die unter „API-Fehler“ gerutscht waren, stehen wieder unter „ruht“.
 - **Handbuch, Gruppen-Tab:** Die Zeilen „Andere“ und der Punkt am Pfeil nennen den API-Fehler mit („… einen API-Fehler haben …“, „db hat einen API-Fehler“).
 - **Limit:** „Ein Limit ist erreicht. Die Nachricht nochmals senden, sobald es zurückgesetzt ist.“ statt „Weiter geht es, sobald es zurückgesetzt ist.“; Claude macht nicht von selbst weiter.
