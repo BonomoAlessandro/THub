@@ -1,6 +1,6 @@
 # 53 – Claude-Konten verwalten und Claude mit dem richtigen Konto starten
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: 52
 Herkunft: Spezifikation „Mehrere Claude-Konten“ vom 2026-12-03, zweiter Schritt der Umsetzung.
 Spezifikation: [claude-konten.md](../specs/claude-konten.md), User Stories 1 bis 39, 54, 59 und 60 (ohne 35); Abschnitte „Überblick“, „Datenmodell“, „Konto für einen Start“, „Anmeldestand, Anmelden und Abmelden“, „Einstellungen“, „IPC“
