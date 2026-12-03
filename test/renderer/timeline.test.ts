@@ -178,8 +178,8 @@ describe('Zeitleiste (Ticket 42): Texte für Termin und Frist', () => {
     return { terminText, fristText };
   };
 
-  it('heute: nur die Uhrzeit; ohne Uhrzeit beim Termin nichts, bei der Frist „bis heute“', () => {
-    expect(text({ termin: '2026-12-01' })).toEqual({ terminText: null, fristText: null });
+  it('heute: nur die Uhrzeit; ohne Uhrzeit beim Termin „heute“, bei der Frist „bis heute“', () => {
+    expect(text({ termin: '2026-12-01' })).toEqual({ terminText: 'heute', fristText: null });
     expect(text({ frist: '2026-12-01' })).toEqual({ terminText: null, fristText: 'bis heute' });
     expect(text({ termin: '2026-12-01T08:00', frist: '2026-12-01T14:00' })).toEqual({
       terminText: '08:00',
@@ -308,14 +308,13 @@ describe('Zeitleiste (Ticket 51): mehrere Termine', () => {
     });
   });
 
-  it('`moreTermine` zählt die übrigen nicht quittierten Termine, `termineTexts` nennt alle', () => {
+  it('`moreTermine` zählt die übrigen nicht quittierten Termine', () => {
     const termine = ['2026-11-30', '2026-12-01', '2026-12-02T14:00', '2027-01-04'];
 
     expect(entry(timeline([task('a', { termine })], '09:00', NOW), 'a')).toMatchObject({
       termin: '2026-11-30',
       terminText: 'Mo 30.11.',
       moreTermine: 3,
-      termineTexts: ['Mo 30.11.', 'heute', 'Mi 02.12. 14:00', 'Mo 04.01.2027'],
     });
     expect(
       entry(timeline([task('a', { termine, acked: ['2026-11-30', '2026-12-01'] })], '09:00', NOW), 'a'),
@@ -326,7 +325,6 @@ describe('Zeitleiste (Ticket 51): mehrere Termine', () => {
     });
     expect(entry(timeline([task('a', { termin: '2026-12-03' })], '09:00', NOW), 'a')).toMatchObject({
       moreTermine: 0,
-      termineTexts: ['Do 03.12.'],
     });
   });
 
@@ -336,13 +334,11 @@ describe('Zeitleiste (Ticket 51): mehrere Termine', () => {
     expect(taskDateTexts({ termine, frist: '2026-12-11' }, '09:00', NOW)).toEqual({
       terminText: 'Mo 07.12.',
       moreTermine: 1,
-      termineTexts: ['Mo 07.12.', 'Mi 09.12. 09:00'],
       fristText: 'bis Fr 11.12.',
     });
     expect(taskDateTexts({ termine: [], frist: null }, '09:00', NOW)).toEqual({
       terminText: null,
       moreTermine: 0,
-      termineTexts: [],
       fristText: null,
     });
   });

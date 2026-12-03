@@ -151,3 +151,16 @@ Ein echter Verbindungsabbruch lässt sich schlecht herbeiführen. Abgenommen wir
   - **Meldungen an die Schnittstelle der Test-App** (15 von 15 Prüfungen): `/claude/launch`, `SessionStart`, `UserPromptSubmit` und `StopFailure-abbruch` für einen Tab im Hintergrund ergaben 15 ms später den roten Hinweis „API-Fehler · <Tab> / Verbindung während der Antwort verloren. / Die Antwort ist eventuell unvollständig.“, keinen „fertig“-Hinweis, den roten Punkt (`--danger`) und den Tooltip „API-Fehler: Verbindung während der Antwort verloren“. Ein Klick auf den Hinweis zeigte den Tab, Punkt und Hinweis verschwanden. `StopFailure-529` zeigte „Die API ist überlastet.“, ein `UserPromptSubmit` nahm ihn weg. Dunkel ebenso, dazu der rote Punkt am Pfeil einer Gruppe. Bildschirmfotos hell und dunkel: Rand und Symbol rot, Text gut lesbar.
   - **Echtes Claude Code** (9 von 9): Claude 2.1.335 über den Starter in einem cmd-Tab der Test-App, mit eigener Konfiguration gegen den nachgemachten API-Server (`server abbruch`). Zweiten Tab angezeigt, im Claude-Tab einen Prompt geschickt: Der Server schickte einen Block und brach im zweiten ab; 2,1 s nach Enter stand der rote Hinweis, der Tab hatte den roten Punkt, kein „fertig“. Im Terminal stand „● API Error: Connection lost mid-response. The response above may be incomplete.“. Klick auf den Hinweis: Tab angezeigt, Punkt und Hinweis weg. Danach `/exit`.
 - **Grenzen:** Gemessen und geprüft gegen einen nachgemachten Server; einen echten Abbruch der Anthropic-API und Fehler eines Abos (OAuth, „You've hit your limit“) zeigt erst der Alltag. `overloaded`, `billing_error` und die übrigen Werte von `error` kamen in der Messung nicht vor.
+
+## Nacharbeit nach dem Review (2026-12-03)
+
+Aus dem Review zu Ticket 49, nur Doku und Texte:
+
+- **Entscheid des Nutzers (2026-12-03):** Ein API-Fehler verschwindet weiterhin auch, wenn Claude nach seiner Meldung über einen beendeten Hintergrund-Auftrag (`UserPromptSubmit` mit `<task-notification>`) weiterarbeitet. Das Review hatte vorgeschlagen, ihn dann bis zum Ansehen des Tabs stehen zu lassen; der Nutzer wollte es so lassen.
+
+- **Handbuch, „Status erkennen“:** „ruht“ nennt nur noch `Stop`; die Sätze zu Esc (1,5 s) und zur Frist von 3 Sekunden, die unter „API-Fehler“ gerutscht waren, stehen wieder unter „ruht“.
+- **Handbuch, Gruppen-Tab:** Die Zeilen „Andere“ und der Punkt am Pfeil nennen den API-Fehler mit („… einen API-Fehler haben …“, „db hat einen API-Fehler“).
+- **Limit:** „Ein Limit ist erreicht. Die Nachricht nochmals senden, sobald es zurückgesetzt ist.“ statt „Weiter geht es, sobald es zurückgesetzt ist.“; Claude macht nicht von selbst weiter.
+- **Anmeldung:** passt jetzt für Abo und API-Schlüssel („Invalid API key · Fix external API key“): „Die Anmeldung ist abgelaufen oder der API-Schlüssel ungültig. Mit /login neu anmelden oder den API-Schlüssel prüfen.“
+- **Spezifikation** (`docs/specs/termhub-v2.md`): neue Texte; Tooltip am Tab „API-Fehler: <Grund>“, bei einem anderen Fehler Claudes Text ohne „API Error:“, auf 120 Zeichen gekürzt, statt „<erster Satz>“.
+- Tests in `test/renderer/claudeError.test.ts` angepasst, dazu ein Fall für die Anmeldung mit Abo.

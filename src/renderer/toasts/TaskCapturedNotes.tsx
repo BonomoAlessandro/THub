@@ -252,13 +252,13 @@ export function TaskCapturedCard({
             {text.dates.termin !== null && (
               <span className="t-date">
                 <BellIcon />
-                {text.dates.termin}
+                <span className="t-date-text">{text.dates.termin}</span>
               </span>
             )}
             {text.dates.frist !== null && (
               <span className="t-date">
                 <FlagIcon />
-                {text.dates.frist}
+                <span className="t-date-text">{text.dates.frist}</span>
               </span>
             )}
           </div>

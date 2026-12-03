@@ -10,7 +10,7 @@
 //
 // Mehrere Termine (Ticket 51): Jeder Termin erinnert für sich. Wird ein weiterer Termin einer Aufgabe fällig, während
 // ihre Erinnerung zu einem früheren noch steht, gehört die stehende auch zu ihm: keine zweite Karte, aber eine neue
-// Windows-Benachrichtigung.
+// Windows-Benachrichtigung. Steht nur eine Erinnerung zur Frist, ohne Termine, erinnert der Termin mit eigener Karte.
 
 import {
   dueReminders,
@@ -220,8 +220,8 @@ export class TaskReminders {
   /**
    * Zeigt, was neu fällig ist: bis zu drei Erinnerungen einzeln, ab vier ein Sammelhinweis, beim Laden ab zwei. Steht
    * schon ein Sammelhinweis, kommen sie dazu, und eine neue Sammel-Benachrichtigung ersetzt die alte. Weitere Termine
-   * einer Aufgabe mit einer stehenden einzelnen Erinnerung gehören zu dieser (Ticket 51); eine Frist kommt wie bisher
-   * als eigene Erinnerung dazu.
+   * einer Aufgabe gehören zu ihrer stehenden einzelnen Erinnerung, wenn diese schon zu Terminen gehört (Ticket 51); zu
+   * einer reinen Frist-Erinnerung kommen sie als eigene Erinnerung, und eine Frist kommt wie bisher als eigene dazu.
    */
   private present(missed: boolean): void {
     const tasks = this.tasks.tasks();
@@ -233,8 +233,7 @@ export class TaskReminders {
     for (const reminder of due) {
       const task = tasks.find((t) => t.id === reminder.taskId) as Task;
       const entry: Entry = { taskId: reminder.taskId, kind: reminder.kind, values: reminder.values, ...this.shown(task) };
-      const standing =
-        entry.kind === 'termin' ? this.cards.find((c) => !c.batch && c.entries[0]?.taskId === entry.taskId) : undefined;
+      const standing = entry.kind === 'termin' ? this.cards.find((c) => remindsOfTermine(c, entry.taskId)) : undefined;
       if (standing) this.extend(standing, entry);
       else entries.push(entry);
     }
@@ -271,9 +270,9 @@ export class TaskReminders {
   }
 
   /**
-   * Ein weiterer Termin einer Aufgabe wird fällig, während ihre einzelne Erinnerung steht (Ticket 51): Die stehende gehört
-   * nun auch zu ihm, Quittieren quittiert beide. Keine zweite Karte; die Windows-Benachrichtigung kommt neu (die alte
-   * schliesst), damit der Nutzer zum neuen Zeitpunkt etwas merkt.
+   * Ein weiterer Termin einer Aufgabe wird fällig, während ihre einzelne Erinnerung zu einem früheren Termin steht
+   * (Ticket 51): Die stehende gehört nun auch zu ihm, Quittieren quittiert beide. Keine zweite Karte; die
+   * Windows-Benachrichtigung kommt neu (die alte schliesst), damit der Nutzer zum neuen Zeitpunkt etwas merkt.
    */
   private extend(card: Card, added: Entry): void {
     const [entry] = card.entries;
@@ -374,6 +373,16 @@ export class TaskReminders {
       console.error('Aufgaben konnten nicht gespeichert werden:', err);
     }
   }
+}
+
+/**
+ * Ob dieser Hinweis eine einzelne Erinnerung an die Aufgabe ist, die schon zu Terminen gehört (Ticket 51). Nur zu ihr
+ * kommt ein weiterer fälliger Termin; eine reine Frist-Erinnerung bleibt, was sie ist, und der Termin erinnert mit
+ * eigener Karte „Aufgabe fällig“.
+ */
+function remindsOfTermine(card: Card, taskId: string): boolean {
+  const [entry] = card.entries;
+  return !card.batch && entry?.taskId === taskId && (entry.values.termine?.length ?? 0) > 0;
 }
 
 /** Ob eine Erinnerung mit diesen Werten zu diesem Termin bzw. dieser Frist gehört. */

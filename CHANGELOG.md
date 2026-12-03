@@ -2,6 +2,17 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## Unveröffentlicht
+
+**Korrigiert**
+
+- Erinnerungen: Steht die Erinnerung „Frist erreicht“ einer Aufgabe noch, kommt zu einem Termin derselben Aufgabe wieder eine eigene Erinnerung „Aufgabe fällig“. Seit 0.6.1 hing THub den Termin still an die Frist-Erinnerung, und ein `×` darauf quittierte ihn unbemerkt mit. (51)
+- Aufgeklappte Aufgabe: Ein Klick auf „Entfernen“ der Frist geht nicht mehr verloren, wenn gerade eine leere Termin-Zeile offen ist. (51)
+- Kurzmeldung „Aufgabe erfasst“: Passen Termin und Frist nicht nebeneinander (etwa mit Jahr und Uhrzeit), rückt die Frist in eine zweite Zeile, statt abgeschnitten zu werden. (51)
+- Tooltips an Termin und Frist: „Erinnerungen am Mo 07.12. und am Mi 09.12. um 09:00“ in der Mehrzahl, mehrere Termine am selben Tag ohne doppeltes „heute“, eine verstrichene Frist als „Frist vorbei: sollte bis Mo 30.11. erledigt sein“.
+- API-Fehler: Bei erreichtem Limit sagt der Hinweis jetzt „Die Nachricht nochmals senden, sobald es zurückgesetzt ist.“ (Claude macht nicht von selbst weiter); der Text zur Anmeldung passt auch für einen ungültigen API-Schlüssel. (49)
+- Handbuch und Spezifikationen beschreiben Glocke, Fähnchen, Tooltips und Kurzmeldung so, wie sie seit 0.6.2 sind, und den Status „ruht“ wieder ohne `StopFailure`.
+
 ## 0.7.0 – 2026-12-03
 
 **Neu**
