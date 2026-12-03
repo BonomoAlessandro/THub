@@ -51,11 +51,110 @@
       ${if} ${UAC_IsInnerInstance}
         !insertmacro UAC_AsUser_Call Function un.thubDatenordnerDesBenutzers ${UAC_SYNCREGISTERS}
       ${else}
-        Call un.thubDatenordnerDesBenutzers
+        ; Sonst nur, wenn dieser Prozess unter dem Konto läuft, das an der Sitzung angemeldet ist. Hat ihn jemand mit
+        ; einem anderen Konto gestartet („Als Administrator ausführen“, Erhöhung durch Windows), wäre %APPDATA% das
+        ; dieses Kontos, nicht das der Person, die deinstalliert.
+        Call un.thubKontoIstSitzungskonto
+        ${if} $0 == 1
+          Call un.thubDatenordnerDesBenutzers
+        ${else}
+          StrCpy $0 ""
+        ${endIf}
       ${endIf}
+      Call un.thubDatenordnerPruefen
       StrCpy $thubDatenordner $0
       Pop $0
     ${endIf}
+  FunctionEnd
+
+  ; $0 = 1, wenn dieser Prozess unter dem Konto läuft, das an der Windows-Sitzung angemeldet ist (Domäne und Name);
+  ; sonst 0, auch wenn sich eines davon nicht lesen lässt.
+  Function un.thubKontoIstSitzungskonto
+    Push $1
+    Push $2
+    Push $3
+    Push $4
+    Push $5
+    Push $6
+    StrCpy $0 0
+    ; Konto dieses Prozesses als DOMÄNE\Name (NameSamCompatible).
+    System::Call 'secur32::GetUserNameExW(i 2, w .r1, *i ${NSIS_MAX_STRLEN})i .r2'
+    ${if} $2 != 0
+      ; Konto der Sitzung: WTSDomainName (7) und WTSUserName (5) der eigenen Sitzung.
+      System::Call 'wtsapi32::WTSQuerySessionInformationW(p 0, i -1, i 7, *p .r3, *i .r4)i .r2'
+      ${if} $2 != 0
+        System::Call 'kernel32::lstrcpynW(w .r5, p r3, i ${NSIS_MAX_STRLEN})p'
+        System::Call 'wtsapi32::WTSFreeMemory(p r3)'
+        System::Call 'wtsapi32::WTSQuerySessionInformationW(p 0, i -1, i 5, *p .r3, *i .r4)i .r2'
+        ${if} $2 != 0
+          System::Call 'kernel32::lstrcpynW(w .r6, p r3, i ${NSIS_MAX_STRLEN})p'
+          System::Call 'wtsapi32::WTSFreeMemory(p r3)'
+          ${if} $6 != ""
+          ${andIf} $1 == "$5\$6"
+            StrCpy $0 1
+          ${endIf}
+        ${endIf}
+      ${endIf}
+    ${endIf}
+    Pop $6
+    Pop $5
+    Pop $4
+    Pop $3
+    Pop $2
+    Pop $1
+  FunctionEnd
+
+  ; Lässt in $0 nur einen absoluten Pfad stehen (X:\… oder \\Server\…), der auf \THub endet, nicht die Wurzel eines
+  ; Laufwerks ist und weder in Pfaden unzulässige Zeichen noch \..\ enthält; sonst leert es $0. So führt auch ein
+  ; unerwarteter Wert, etwa aus UAC_AsUser_Call, nie zu einem Löschen.
+  Function un.thubDatenordnerPruefen
+    Push $1
+    Push $2
+    Push $3
+    StrCpy $1 $0 "" -5
+    ${if} $1 S!= "\THub"
+      StrCpy $0 ""
+    ${endIf}
+    StrCpy $1 $0 2 1
+    StrCpy $2 $0 2
+    ${if} $1 != ":\"
+    ${andIf} $2 != "\\"
+      StrCpy $0 ""
+    ${endIf}
+    StrLen $2 $0
+    IntOp $2 $2 - 6
+    StrCpy $1 $0 1 $2
+    ${if} $1 == ":"
+      StrCpy $0 ""
+    ${endIf}
+    StrLen $2 $0
+    StrCpy $3 0
+    ${while} $3 < $2
+      StrCpy $1 $0 1 $3
+      ${if} $1 == '"'
+      ${orIf} $1 == "<"
+      ${orIf} $1 == ">"
+      ${orIf} $1 == "|"
+      ${orIf} $1 == "*"
+      ${orIf} $1 == "?"
+        StrCpy $0 ""
+        ${break}
+      ${endIf}
+      ${if} $1 == ":"
+      ${andIf} $3 != 1
+        StrCpy $0 ""
+        ${break}
+      ${endIf}
+      StrCpy $1 $0 4 $3
+      ${if} $1 == "\..\"
+        StrCpy $0 ""
+        ${break}
+      ${endIf}
+      IntOp $3 $3 + 1
+    ${endWhile}
+    Pop $3
+    Pop $2
+    Pop $1
   FunctionEnd
 
   ; $0 = Datenordner der installierten THub (%APPDATA%\THub) des Kontos, unter dem dieser Prozess läuft; leer, wenn
@@ -91,6 +190,8 @@
   ${andIf} $thubAlleDatenLoeschen == ${BST_CHECKED}
     Push $0
     Push $1
+    ; $1 ist erst ungleich 0, wenn die Umgebungsvariable für cmd gesetzt ist; vorher löscht nichts.
+    StrCpy $1 0
     ; Den Ordner hat die erste Seite bestimmt (un.thubSeiteDatenVerlassen). Die Details des Deinstallers zeigt
     ; electron-builder nie (ShowUninstDetails nevershow); was der Nutzer wissen muss, sagt deshalb eine MessageBox.
     ${if} $thubDatenordner == ""
@@ -103,7 +204,18 @@
       ; DelayedExpansion in der Registry): Stünde er in der Befehlszeile, ersetzte cmd darin %NAME% und !NAME!, und
       ; beides darf in einem Benutzernamen vorkommen. Den Wert einer Variablen wertet cmd nicht nochmals aus.
       StrCpy $0 $thubDatenordner
-      System::Call 'kernel32::SetEnvironmentVariable(t "THUB_DATENORDNER_LOESCHEN", t r0)'
+      System::Call 'kernel32::SetEnvironmentVariable(t "THUB_DATENORDNER_LOESCHEN", t r0)i .r1'
+      ; Gelöscht wird nur, wenn die Variable sicher genau diesen Ordner enthält, nie ein älterer Wert.
+      ReadEnvStr $0 THUB_DATENORDNER_LOESCHEN
+      ${if} $1 == 0
+      ${orIf} $0 S!= $thubDatenordner
+        MessageBox MB_ICONEXCLAMATION|MB_OK "Die Daten von THub wurden nicht gelöscht. Sie liegen weiter in:$\r$\n$thubDatenordner" /SD IDOK
+      ${endIf}
+    ${endIf}
+    ${if} $thubDatenordner != ""
+    ${andIf} ${FileExists} "$thubDatenordner\*.*"
+    ${andIf} $1 != 0
+    ${andIf} $0 S== $thubDatenordner
       StrCpy $1 0
       ${do}
         IntOp $1 $1 + 1

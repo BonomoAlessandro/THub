@@ -62,10 +62,10 @@ function enclosingConditions(lines: string[], at: number): string[][] {
 }
 
 /**
- * Befehle, die Dateien oder Ordner löschen oder verschieben, ein Programm starten oder eine beliebige Funktion von
- * Windows aufrufen.
+ * Befehle, die Dateien oder Ordner löschen oder verschieben oder ein Programm starten. Aufrufe über das System-Plugin
+ * prüft ein eigener Test gegen eine feste Liste.
  */
-const DELETING = /^(RMDir|Delete|Rename|CopyFiles|nsExec::|ExecWait|Exec|ExecShell|ExecShellWait|System::)\b/i;
+const DELETING = /^(RMDir|Delete|Rename|CopyFiles|nsExec::|ExecWait|Exec|ExecShell|ExecShellWait)\b/i;
 
 describe('Deinstaller: alle Daten löschen', () => {
   it('package.json bindet das Skript über `build.nsis.include` ein, mit eigener erster Seite und eigenem Schritt', () => {
@@ -139,20 +139,61 @@ describe('Deinstaller: alle Daten löschen', () => {
       expect(script).not.toContain(devFolder);
     });
 
-    it('im erhöhten Deinstaller liefert ihn der nicht erhöhte über `UAC_AsUser_Call`, sonst der eigene Prozess', () => {
+    it('im erhöhten Deinstaller liefert ihn der nicht erhöhte über `UAC_AsUser_Call`', () => {
       const asUser = leaving.indexOf(
         '!insertmacro UAC_AsUser_Call Function un.thubDatenordnerDesBenutzers ${UAC_SYNCREGISTERS}',
       );
-      const local = leaving.indexOf('Call un.thubDatenordnerDesBenutzers');
-      const take = leaving.indexOf('StrCpy $thubDatenordner $0');
 
       expect(enclosingConditions(leaving, asUser).at(-1)).toEqual(['${if} ${UAC_IsInnerInstance}']);
-      expect(enclosingConditions(leaving, local).at(-1)).toEqual(['${else}', '${if} ${UAC_IsInnerInstance}']);
-      // Liefert der nicht erhöhte nichts, bleibt der Ordner leer: vorher geleert, danach übernommen.
+      // Liefert der nicht erhöhte nichts, bleibt der Ordner leer.
       expect(leaving[asUser - 2]).toBe('StrCpy $0 ""');
-      expect(take).toBeGreaterThan(local);
       // Bestimmt wird er nur mit Häkchen.
       expect(enclosingConditions(leaving, asUser)[0]).toEqual([`\${if} ${CHECKED_VAR} == \${BST_CHECKED}`]);
+    });
+
+    it('sonst aus dem eigenen Prozess, aber nur, wenn er unter dem Konto der Sitzung läuft', () => {
+      const check = leaving.indexOf('Call un.thubKontoIstSitzungskonto');
+      const local = leaving.indexOf('Call un.thubDatenordnerDesBenutzers');
+      const reset = leaving.indexOf('StrCpy $0 ""', check);
+
+      expect(enclosingConditions(leaving, check).at(-1)).toEqual(['${else}', '${if} ${UAC_IsInnerInstance}']);
+      expect(local).toBeGreaterThan(check);
+      expect(enclosingConditions(leaving, local).at(-1)).toEqual(['${if} $0 == 1']);
+      expect(enclosingConditions(leaving, reset).at(-1)).toEqual(['${else}', '${if} $0 == 1']);
+    });
+
+    it('der Vergleich: Konto des Prozesses (`GetUserNameExW`) gegen Domäne und Name der Sitzung, sonst 0', () => {
+      const account = functionLines(page, 'un.thubKontoIstSitzungskonto');
+      const yes = account.indexOf('StrCpy $0 1');
+
+      expect(account.filter((line) => /^StrCpy \$0 /.test(line))).toEqual(['StrCpy $0 0', 'StrCpy $0 1']);
+      expect(account.indexOf('StrCpy $0 0')).toBeLessThan(yes);
+      expect(enclosingConditions(account, yes)).toEqual([
+        ['${if} $2 != 0'],
+        ['${if} $2 != 0'],
+        ['${if} $2 != 0'],
+        ['${if} $6 != ""', '${andIf} $1 == "$5\\$6"'],
+      ]);
+      expect(account).toContain(`System::Call 'secur32::GetUserNameExW(i 2, w .r1, *i \${NSIS_MAX_STRLEN})i .r2'`);
+      expect(account).toContain(`System::Call 'wtsapi32::WTSQuerySessionInformationW(p 0, i -1, i 7, *p .r3, *i .r4)i .r2'`);
+      expect(account).toContain(`System::Call 'wtsapi32::WTSQuerySessionInformationW(p 0, i -1, i 5, *p .r3, *i .r4)i .r2'`);
+    });
+
+    it('übernommen wird er erst nach der Prüfung auf einen absoluten Pfad, der auf `\\THub` endet', () => {
+      const take = leaving.indexOf('StrCpy $thubDatenordner $0');
+      expect(leaving[take - 1]).toBe('Call un.thubDatenordnerPruefen');
+
+      const check = functionLines(page, 'un.thubDatenordnerPruefen');
+      // Jede Prüfung leert $0, wenn sie nicht besteht; gesetzt wird $0 dort nie anders.
+      expect(check.filter((line) => /^StrCpy \$0 /.test(line)).every((line) => line === 'StrCpy $0 ""')).toBe(true);
+      for (const condition of [
+        '${if} $1 S!= "\\THub"',
+        '${andIf} $2 != "\\\\"',
+        `\${if} $1 == '"'`,
+        '${if} $1 == "\\..\\"',
+      ]) {
+        expect(check).toContain(condition);
+      }
 
       // Sonst setzt nichts im Skript den Ordner.
       const writes = codeLines(script).filter((line) => /^StrCpy \$thubDatenordner /.test(line));
@@ -163,25 +204,37 @@ describe('Deinstaller: alle Daten löschen', () => {
   describe('Löschen', () => {
     const lines = codeLines(script);
     const deleting = lines.flatMap((line, i) => (DELETING.test(line) ? [i] : []));
-    const rmdir = deleting.find((i) => lines[i].startsWith('nsExec::'));
+    const setEnv = lines.findIndex((line) => line.includes('SetEnvironmentVariable(t "THUB_DATENORDNER_LOESCHEN", t r0)'));
 
     it('das ganze Skript löscht nur an einer Stelle, mit `rmdir /s` statt `RMDir /r`, den Ordner über eine Umgebungsvariable', () => {
       expect(deleting.map((i) => lines[i])).toEqual([
-        `System::Call 'kernel32::SetEnvironmentVariable(t "THUB_DATENORDNER_LOESCHEN", t r0)'`,
         `nsExec::Exec '"$SYSDIR\\cmd.exe" /d /v:off /c rmdir /s /q "%THUB_DATENORDNER_LOESCHEN%"'`,
-        `System::Call 'kernel32::SetEnvironmentVariable(t "THUB_DATENORDNER_LOESCHEN", p 0)'`,
       ]);
       // Der Wert der Variablen ist der Ordner, den die erste Seite bestimmt hat; in der Befehlszeile von cmd steht er
       // nie, sonst ersetzte cmd darin %NAME% und !NAME!.
-      expect(lines[deleting[0] - 1]).toBe('StrCpy $0 $thubDatenordner');
+      expect(lines[setEnv - 1]).toBe('StrCpy $0 $thubDatenordner');
       // `.claude` steht nur im Hinweis auf der Seite.
       const mentions = lines.filter((line) => line.includes('.claude'));
       expect(mentions).toHaveLength(1);
       expect(mentions[0]).toMatch(/^\$\{NSD_CreateLabel\} /);
     });
 
+    it('das System-Plugin ruft nur das Konto, die Sitzung und die Umgebungsvariable auf', () => {
+      expect(lines.filter((line) => line.startsWith('System::'))).toEqual([
+        `System::Call 'secur32::GetUserNameExW(i 2, w .r1, *i \${NSIS_MAX_STRLEN})i .r2'`,
+        `System::Call 'wtsapi32::WTSQuerySessionInformationW(p 0, i -1, i 7, *p .r3, *i .r4)i .r2'`,
+        `System::Call 'kernel32::lstrcpynW(w .r5, p r3, i \${NSIS_MAX_STRLEN})p'`,
+        `System::Call 'wtsapi32::WTSFreeMemory(p r3)'`,
+        `System::Call 'wtsapi32::WTSQuerySessionInformationW(p 0, i -1, i 5, *p .r3, *i .r4)i .r2'`,
+        `System::Call 'kernel32::lstrcpynW(w .r6, p r3, i \${NSIS_MAX_STRLEN})p'`,
+        `System::Call 'wtsapi32::WTSFreeMemory(p r3)'`,
+        `System::Call 'kernel32::SetEnvironmentVariable(t "THUB_DATENORDNER_LOESCHEN", t r0)i .r1'`,
+        `System::Call 'kernel32::SetEnvironmentVariable(t "THUB_DATENORDNER_LOESCHEN", p 0)'`,
+      ]);
+    });
+
     it('nur bei einer echten Deinstallation, nicht bei einem Update, nicht ohne Oberfläche und nur mit Häkchen', () => {
-      for (const at of deleting) {
+      for (const at of [...deleting, setEnv]) {
         const conditions = enclosingConditions(lines, at);
 
         expect(conditions[0]).toEqual([
@@ -199,10 +252,15 @@ describe('Deinstaller: alle Daten löschen', () => {
       }
     });
 
-    it('nur wenn der Ordner bestimmt ist und existiert', () => {
-      expect(enclosingConditions(lines, rmdir!)[1]).toEqual([
+    it('nur wenn der Ordner bestimmt ist und existiert und die Variable sicher genau ihn enthält', () => {
+      const step = macroLines('customUnInstall');
+      expect(step[step.indexOf('Push $1') + 1]).toBe('StrCpy $1 0');
+      expect(lines[setEnv + 1]).toBe('ReadEnvStr $0 THUB_DATENORDNER_LOESCHEN');
+      expect(enclosingConditions(lines, deleting[0])[1]).toEqual([
         '${if} $thubDatenordner != ""',
         '${andIf} ${FileExists} "$thubDatenordner\\*.*"',
+        '${andIf} $1 != 0',
+        '${andIf} $0 S== $thubDatenordner',
       ]);
     });
 
@@ -211,10 +269,12 @@ describe('Deinstaller: alle Daten löschen', () => {
 
       expect(boxes.map((i) => lines[i])).toEqual([
         'MessageBox MB_ICONEXCLAMATION|MB_OK "Die Daten von THub wurden nicht gelöscht: Der Datenordner des angemeldeten Benutzers liess sich nicht bestimmen." /SD IDOK',
+        'MessageBox MB_ICONEXCLAMATION|MB_OK "Die Daten von THub wurden nicht gelöscht. Sie liegen weiter in:$\\r$\\n$thubDatenordner" /SD IDOK',
         'MessageBox MB_ICONEXCLAMATION|MB_OK "Nicht alle Daten von THub liessen sich löschen. Der Rest liegt in:$\\r$\\n$thubDatenordner" /SD IDOK',
       ]);
       expect(enclosingConditions(lines, boxes[0]).at(-1)).toEqual(['${if} $thubDatenordner == ""']);
-      expect(enclosingConditions(lines, boxes[1]).at(-1)).toEqual(['${if} $1 >= 3']);
+      expect(enclosingConditions(lines, boxes[1]).at(-1)).toEqual(['${if} $1 == 0', '${orIf} $0 S!= $thubDatenordner']);
+      expect(enclosingConditions(lines, boxes[2]).at(-1)).toEqual(['${if} $1 >= 3']);
       for (const at of boxes) {
         expect(enclosingConditions(lines, at)[0]).toEqual([
           '${ifNot} ${isUpdated}',
