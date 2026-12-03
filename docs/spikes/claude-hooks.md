@@ -6,7 +6,9 @@ Nachtrag 2026-11-27 (Ticket 37): Hook-Ereignisse zu Agenten, gemessen mit Claude
 
 Nachtrag 2026-11-27 (Ticket 38): die Statuszeile (`statusLine`) für den Verbrauchsbalken, gemessen mit Claude Code 2.1.332, im Abschnitt [Statuszeile (Ticket 38)](#statuszeile-ticket-38).
 
-Nachtrag 2026-12-01 (Ticket 41): die Aufgaben-Werkzeuge über einen MCP-Server, gemessen mit Claude Code 2.1.333, im Abschnitt [MCP-Werkzeuge (Ticket 41)](#mcp-werkzeuge-ticket-41) am Ende.
+Nachtrag 2026-12-01 (Ticket 41): die Aufgaben-Werkzeuge über einen MCP-Server, gemessen mit Claude Code 2.1.333, im Abschnitt [MCP-Werkzeuge (Ticket 41)](#mcp-werkzeuge-ticket-41).
+
+Nachtrag 2026-12-03 (Ticket 49): Was Claude Code meldet, wenn ein API-Fehler eine Antwort beendet, gemessen mit Claude Code 2.1.335 gegen einen nachgemachten API-Server, im Abschnitt [API-Fehler (Ticket 49)](#api-fehler-ticket-49) am Ende.
 
 Dieser Spike prüft mit dem installierten Claude Code, ob die Annahmen der Spezifikation (`docs/specs/termhub-v2.md`, Abschnitte „Shell-Integration“ Punkt 2, „Hook-Empfänger und lokale Schnittstelle“, „Claude-Status: Zustandsautomat pro Tab“ und „Weitere Hinweise“) stimmen. Am Ende stehen konkrete Korrekturen für die Spezifikation.
 
@@ -707,6 +709,83 @@ Reproduzieren: `npm ci` im Wurzelordner, dann im Wurzelordner zum Beispiel `node
 
 - Prompts nur mit Haiku 5.5; mit dem Standardmodell nur `/mcp` und `/context`. Mit einem einzigen Werkzeug war die Suche leicht; ob Haiku bei fünf Werkzeugen und weniger klaren Sätzen ebenso sicher das richtige findet, zeigt die Abnahme von Ticket 42.
 - Gemessen mit `SPIKE_TOKEN`, nicht mit `THUB_TOKEN`. Beide fallen nicht unter die Namen, die Claude laut Dokumentation leer liest; ändert eine spätere Version diese Liste, zeigt das Debug-Log „never expanded toward a remote server“.
+
+## API-Fehler (Ticket 49)
+
+Stand: 2026-12-03 · Claude Code 2.1.335 · Windows 11 · Skript `spikes/claude-hooks/api-fehler.mjs`, Abläufe aller Läufe in `spikes/claude-hooks/befunde-api-fehler.json`, redigierte Beispiele in `spikes/claude-hooks/samples/` (`StopFailure-abbruch`, `StopFailure-abbruch-fin`, `StopFailure-abbruch-frueh`, `StopFailure-abbruch-im-block`, `StopFailure-500`, `StopFailure-529`, `StopFailure-429`, `StopFailure-401`, `StopFailure-agent`, `Stop-nach-wiederholung`).
+
+Frage aus Ticket 49: Was meldet Claude Code, wenn eine Antwort mit einem API-Fehler endet, etwa „● API Error: Connection lost mid-response. The response above may be incomplete.“? Bisher meldete THub danach „fertig“.
+
+### Kurzfassung
+
+1. **`StopFailure` kommt statt `Stop`,** in jedem gemessenen Fall, sobald Claude aufgibt; ein `Stop` kommt dann nicht. Nutzdaten: `session_id`, `transcript_path`, `cwd`, `prompt_id`, `effort`, `hook_event_name`, `error` und `last_assistant_message`. Es fehlen `permission_mode`, `stop_hook_active`, `background_tasks` und `session_crons`; `error_details` kam in keinem Fall (laut Schema im Programm optional).
+2. **`last_assistant_message` ist Claudes Fehlertext,** genau wie im Terminal hinter „●“, etwa „API Error: Connection lost mid-response. The response above may be incomplete.“, nicht der Teil der Antwort davor.
+3. **`error` allein trennt die Fälle nicht:** Verbindungsabbruch, 500 und 529 melden alle `server_error`. Nur 429 (`rate_limit`) und 401 (`authentication_failed`) haben einen eigenen Wert. Die Werte laut Programm: `authentication_failed`, `oauth_org_not_allowed`, `account_on_hold`, `verification_required`, `billing_error`, `rate_limit`, `overloaded`, `invalid_request`, `model_not_found`, `server_error`, `unknown`, `max_output_tokens`, `cloud_credential_error`. `overloaded` kam bei 529 nicht.
+4. **Verbindungsabbruch mitten in der Antwort** (mindestens ein Inhaltsblock war ganz angekommen, dann RST oder FIN): keine Wiederholung. Der fertige Teil bleibt stehen, darunter „● API Error: Connection lost mid-response. The response above may be incomplete.“, `StopFailure` 2 bis 20 ms nach dem Abbruch. Debug-Log: „Stream connection closed (ECONNRESET) after 1 block(s) yielded — finalizing partial response“. RST und FIN ergeben dasselbe.
+5. **Abbruch, bevor ein Block fertig war** (im ersten Textblock oder gleich nach `message_start`): Claude wiederholt wie bei einem Fehler 500, ohne den Teil anzuzeigen. Ende mit „Connection dropped (ECONNRESET). Check the gateway set in ANTHROPIC_BASE_URL, then try again.“ bzw. nach allen Wiederholungen „Connection to the API was lost (ECONNRESET). This is usually temporary — try again.“
+6. **Wiederholungen:** Bei 500, 529, 429, 401 und einem frühen Abbruch versucht Claude es selbst erneut, standardmässig zehnmal, mit wachsenden Pausen (0,5, 1, 2, 4, 9, 16 s, danach 33 bis 40 s). Der Turn endet erst danach, rund **3 Minuten** (182,8 s bei 500, 187,1 s bei 529, 186,0 s beim frühen Abbruch nach dem Prompt), mit genau einem `StopFailure`. Bis dahin steht im Terminal eine Zeile wie „✻ 529 Overloaded · retrying in 9s · attempt 5/10“, der Tab bleibt „arbeitet“. Nach dem zehnten gescheiterten Abbruch versuchte Claude es noch einmal ohne Streaming („falling back to non-streaming mode“).
+7. **Abkürzen:** `CLAUDE_CODE_MAX_RETRIES=2` ergibt zwei Wiederholungen in rund 1,7 s; bei 429 hält Claude `retry-after` ein (hier 2 s). Auch 401 wurde wiederholt.
+8. **Gelingt eine Wiederholung** (erste Antwort 529, die zweite normal), kommt nur `Stop`, ohne `StopFailure`; im Terminal steht kein Fehler.
+9. **Transkript:** Claude schreibt eine Nachricht `type: "assistant"` mit `isApiErrorMessage: true`, `error` (wie im Hook), `model: "<synthetic>"` und dem Text; beim Abbruch zusätzlich `apiError: "connection_failed"`, `truncatedAfterOutput: true` und `streamCutCause: "stale_connection"`. THub braucht das Transkript nicht.
+10. **Agent im Hintergrund:** Bricht die Antwort ab, während ein Agent rechnet, kommt `StopFailure` ohne `background_tasks`; der Agent rechnet weiter. An seinem Ende kommen `SubagentStop` (der Agent noch in `background_tasks`) und 0,1 s später `UserPromptSubmit` mit `<task-notification>`; Claude arbeitet damit von selbst weiter und endet hier normal mit `Stop`.
+
+### Aufbau
+
+- Wie bei den Messungen zu den Tickets 10 bis 13, 37 und 38: eigener Empfänger für die Hooks auf `127.0.0.1` (antwortet leer), Hook-Datei per `--settings` mit HTTP-Hooks für `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `Notification`, `Stop`, `StopFailure`, `SubagentStart`, `SubagentStop` und dem curl-Hook für `SessionStart`, das installierte `claude.exe` in node-pty, Arbeitsordner im Temp-Ordner, `--model haiku`, Bildschirm in einem xterm.js in Node.
+- Wie in Ticket 35 eigene Ordner für `CLAUDE_CONFIG_DIR`, `HOME` und `USERPROFILE` mit Platzhalter-Schlüssel (`.claude.json`: Onboarding abgeschlossen, Schlüssel freigegeben, Arbeitsordner vertraut), `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_AUTOUPDATER=1`, ohne die geerbten `CLAUDE*`-, `ANTHROPIC*`- und `THUB_*`-Variablen.
+- **Nachgemachter API-Server:** `ANTHROPIC_BASE_URL` zeigt auf einen eigenen Server auf `127.0.0.1` (im Skript). Er beantwortet `POST /v1/messages` mit Streaming (SSE: `message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_delta`, `message_stop`) und Fehler mit Status und dem JSON der Messages-API (`{"type":"error","error":{"type":"overloaded_error",…}}`). Anfragen des Hauptgesprächs erkennt er am Marker im Prompt; nur sie folgen dem Fall, alles andere bekommt eine normale Antwort. Keine Anfrage erreichte die echte API; es entstanden keine Kosten.
+- Der Agent im Fall `agent` ist ein nachgemachtes `tool_use` des Werkzeugs `Agent` mit `run_in_background: true`; seine eigene Anfrage beantwortet der Server nach 10 s. Im Modus „auto“ prüft ein Dienst der echten API jeden Werkzeugaufruf; hinter dem nachgemachten Server fragte Claude deshalb, wie es weitergehen soll. Der Fall lief mit `--permission-mode manual`.
+- Jeder Lauf hatte eine harte Zeitgrenze (100 bis 290 s, danach `taskkill /T` auf die eigene Prozess-ID), von aussen zusätzlich `timeout`.
+
+| Lauf | Antwort des Servers | Anfragen | Ende | `error` | Claudes Text (`last_assistant_message`) |
+|---|---|---|---|---|---|
+| `ok` | vollständig | 1 | `Stop` | – | – |
+| `abbruch` | ein Block ganz, im zweiten nach 3 Deltas RST | 1 | `StopFailure` | `server_error` | API Error: Connection lost mid-response. The response above may be incomplete. |
+| `abbruch-fin` | wie `abbruch`, mit FIN | 1 | `StopFailure` | `server_error` | wie `abbruch` |
+| `abbruch-im-block` | im ersten Block nach 4 Deltas RST | 12 (Standard) | `StopFailure` nach 186 s | `server_error` | API Error: Connection to the API was lost (ECONNRESET). This is usually temporary — try again. |
+| `abbruch-frueh` | nach `message_start` RST | 3 (2 Wiederholungen) | `StopFailure` | `server_error` | API Error: Connection dropped (ECONNRESET). Check the gateway set in ANTHROPIC_BASE_URL, then try again. |
+| `500` | 500 `api_error` | 11 (Standard) bzw. 3 | `StopFailure` nach 183 s bzw. 2,8 s | `server_error` | API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference gateway (127.0.0.1:…). |
+| `529` | 529 `overloaded_error` | 11 (Standard) bzw. 3 | `StopFailure` nach 187 s bzw. 2,8 s | `server_error` | API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference gateway (127.0.0.1:…). |
+| `429` | 429 `rate_limit_error`, `retry-after: 2` | 3 | `StopFailure` nach 5,9 s | `rate_limit` | API Error: Request rejected (429) · This request would exceed the rate limit for your organization of 50 requests per minute. |
+| `401` | 401 `authentication_error` | 3 | `StopFailure` nach 3,0 s | `authentication_failed` | Invalid API key · Fix external API key |
+| `529-dann-ok` | erst 529, dann vollständig | 2 | `Stop` | – | – |
+| `agent` | `tool_use` Agent, danach wie `abbruch` | 2 + 1 des Agenten + 1 | `StopFailure`, später `Stop` | `server_error` | wie `abbruch` |
+
+Reproduzieren: `npm ci` im Wurzelordner, dann in `spikes/claude-hooks/` zum Beispiel `node api-fehler.mjs abbruch` (mit `SPIKE_MAX_RETRIES=2` für kurze Läufe) und danach `node api-fehler.mjs samples`. `node api-fehler.mjs server abbruch` startet nur den Server, für die Prüfung mit echtem Claude in der Test-App (`docs/entwicklung.md`).
+
+### Beispiel (redigiert)
+
+`StopFailure` beim Verbindungsabbruch mitten in der Antwort (`samples/StopFailure-abbruch.json`):
+
+```json
+{
+  "session_id": "ec68467a-d4f6-4c83-98fe-c033e4f13e32",
+  "transcript_path": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\config\\projects\\…\\ec68467a-….jsonl",
+  "cwd": "C:\\Users\\<USER~1>\\AppData\\Local\\Temp\\thub-spike-api-fehler\\ws",
+  "prompt_id": "edf867a9-46cc-4fee-8ac6-dee9660c7f21",
+  "effort": { "level": "medium" },
+  "hook_event_name": "StopFailure",
+  "error": "server_error",
+  "last_assistant_message": "API Error: Connection lost mid-response. The response above may be incomplete."
+}
+```
+
+Bei 429 (`samples/StopFailure-429.json`) ebenso mit `"error": "rate_limit"`, bei 401 mit `"error": "authentication_failed"` und `"last_assistant_message": "Invalid API key · Fix external API key"`.
+
+### Folgen für THub
+
+- **Erkennen über `StopFailure`** (erste Wahl aus dem Ticket). Das Ereignis steht schon in der Hook-Datei und kommt bei jedem gemessenen Fehler, auch beim Verbindungsabbruch. Ein Feld in `Stop` und die Ausgabe des Terminals braucht es nicht.
+- **Die Art** aus `error` und dem Text: `rate_limit` → Limit, `authentication_failed`/`oauth_org_not_allowed` → Anmeldung, `overloaded` → Überlastung; bei `server_error` und den übrigen Werten entscheidet der Text („Connection lost/dropped/… lost“, `ECONNRESET` usw. → Verbindungsabbruch; „529“, „Overloaded“ → Überlastung; „429“, „rate limit“ → Limit; „401“, „Invalid API key“, „/login“ → Anmeldung), sonst „Sonstiges“ mit Claudes Text.
+- **Die Agenten** bleiben bei `StopFailure`, wie sie sind (keine `background_tasks`); der Fehler wartet wie „fertig“ auf sie. Kommt danach `UserPromptSubmit`, arbeitet Claude wieder, und das nächste Ende entscheidet.
+- **Wiederholungen:** Solange Claude es erneut versucht, bleibt der Tab „arbeitet“, bis zu rund 3 Minuten; der Fehler kommt erst danach. Gelingt eine Wiederholung, gibt es keinen Fehler.
+- **Offene Punkte** gibt es nach `StopFailure` nicht; der Text ist ja die Fehlermeldung.
+
+### Grenzen
+
+- Gemessen gegen einen nachgemachten Server. Ob die echte API einen Abbruch genauso erzeugt (etwa ein Proxy, der die Verbindung schliesst), zeigt der Alltag; der Text „Connection lost mid-response“ entsteht aber nur auf dem gemessenen Weg (ein Block fertig, dann bricht der Strom ab).
+- Ein Konto mit Abo (OAuth) ist nicht gemessen; dessen Limits („You've hit your limit“) und abgelaufene Anmeldung kennt THub nur aus dem Programm (`rate_limit`, `authentication_failed`) und am Text.
+- `overloaded`, `billing_error`, `invalid_request`, `max_output_tokens` und die übrigen Werte kamen nicht vor.
+- Der Fall mit Agent lief im Modus „manual“, weil der Modus „auto“ hinter dem nachgemachten Server nachfragt.
 - Die Zwischenspeicherung der Werkzeuglisten (`MCP_DISCOVERY_CACHE`, laut Dokumentation schrittweise eingeführt) war nicht aktiv: Claude verband sich bei jedem Start. Mit ihr verbände sich Claude erst beim ersten Aufruf eines Werkzeugs.
 - Was ein Prompt tut, während der Server noch verbindet oder hängt, ist nicht gemessen.
 - Verwaltete Einstellungen nur aus der Dokumentation (siehe oben); `strictPluginOnlyCustomization` und `allowManagedHooksOnly` sagen zu `--mcp-config` bzw. `--settings` nichts Ausdrückliches.

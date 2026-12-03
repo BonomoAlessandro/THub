@@ -15,6 +15,9 @@
 //   agent         Claude startet einen Agenten im Hintergrund (nachgemachtes tool_use), die nächste Antwort an
 //                 Claude bricht ab, während der Agent noch rechnet; danach gelingt alles
 //   samples       redigierte Beispiele und Zeitachsen aus den Rohdaten schreiben (ohne Claude)
+//   server <szenario>
+//                 nur der nachgemachte API-Server samt eigener Konfiguration, für die Prüfung mit echtem Claude in der
+//                 Test-App (siehe docs/entwicklung.md, „API-Fehler prüfen“); Angaben in SPIKE_DIR\server.json
 //
 // Umgebung: SPIKE_MAX_RETRIES setzt CLAUDE_CODE_MAX_RETRIES (ohne: Standard von Claude Code), SPIKE_LIMIT_MS die harte
 // Zeitgrenze des Laufs (Standard 200 s), SPIKE_DIR den Ordner für Rohdaten und Temp-Ordner.
@@ -496,12 +499,18 @@ function prepareConfig(version) {
   fs.mkdirSync(HOME_DIR, { recursive: true });
   fs.mkdirSync(WS_DIR, { recursive: true });
   const project = { hasTrustDialogAccepted: true, hasCompletedProjectOnboarding: true, allowedTools: [] };
+  // Der Arbeitsordner in Kurz- und Langform (8.3): Aus einer Shell meldet Claude oft die lange.
+  const projects = {};
+  for (const dir of new Set([WS_DIR, fs.realpathSync.native(WS_DIR)])) {
+    projects[dir] = project;
+    projects[dir.replace(/\\/g, '/')] = project;
+  }
   const config = {
     hasCompletedOnboarding: true,
     lastOnboardingVersion: version,
     theme: 'dark',
     customApiKeyResponses: { approved: [API_KEY.slice(-20)], rejected: [] },
-    projects: { [WS_DIR]: project, [WS_DIR.replace(/\\/g, '/')]: project },
+    projects,
   };
   const file = path.join(CONFIG_DIR, '.claude.json');
   // Was Claude selbst ergänzt hat (etwa Zähler), bleibt; Freigaben werden jedes Mal gesetzt.
@@ -592,6 +601,39 @@ const scenario = process.argv[2];
 if (scenario === 'samples') {
   writeSamples();
   process.exit(0);
+}
+if (scenario === 'server') {
+  await serveOnly(process.argv[3] || 'abbruch');
+}
+
+/**
+ * Nur der nachgemachte API-Server mit der eigenen Konfiguration, für die Prüfung mit echtem Claude in der Test-App
+ * (Ticket 49, docs/entwicklung.md): `node api-fehler.mjs server <szenario>`. Schreibt Adresse, Schlüssel und Ordner nach
+ * SPIKE_DIR\server.json und läuft bis zur Zeitgrenze (SPIKE_LIMIT_MS) oder Ctrl+C. Jede Antwort des Hauptgesprächs
+ * (ein Prompt mit „MARKER-MAIN“) folgt dem Szenario, auch eine zweite.
+ */
+async function serveOnly(name) {
+  if (!SCENARIOS.includes(name)) {
+    console.error(`Unbekanntes Szenario: ${name}`);
+    process.exit(1);
+  }
+  const dir = path.join(RAW_DIR, `server-${name}`);
+  fs.rmSync(dir, { recursive: true, force: true });
+  const log = new Timeline(path.join(dir, 'timeline.jsonl'));
+  const exe = findClaudeExe();
+  const version = execFileSync(exe, ['--version'], { encoding: 'utf8', env: isolatedEnv('http://127.0.0.1:9', {}), timeout: 30000 }).trim();
+  prepareConfig(version.split(' ')[0]);
+  const server = await startApiServer(log, name, { attempts: [], mainCount: 0, turnEnded: false });
+  const info = { scenario: name, version, base: server.base, apiKey: API_KEY, configDir: CONFIG_DIR, homeDir: HOME_DIR, wsDir: WS_DIR };
+  fs.writeFileSync(path.join(SPIKE_DIR, 'server.json'), JSON.stringify(info, null, 2));
+  console.log(`API-Server bereit: ${server.base} (Claude Code ${version}), Angaben in ${path.join(SPIKE_DIR, 'server.json')}`);
+  const stop = async () => {
+    await server.close();
+    process.exit(0);
+  };
+  setTimeout(stop, LIMIT_MS);
+  process.on('SIGINT', stop);
+  await new Promise(() => {});
 }
 if (!SCENARIOS.includes(scenario)) {
   console.error(`Szenario fehlt oder unbekannt: ${scenario}. Möglich: ${SCENARIOS.join(', ')}, samples`);
