@@ -60,6 +60,7 @@
   ${andIfNot} ${Silent}
   ${andIf} $thubAlleDatenLoeschen == ${BST_CHECKED}
     Push $0
+    Push $1
     ; Electron legt die Daten immer beim Benutzer ab, auch bei einer Installation für alle Benutzer.
     ${if} $installMode == "all"
       SetShellVarContext current
@@ -67,18 +68,29 @@
     ${if} $APPDATA != ""
     ${andIf} ${FileExists} "$APPDATA\THub\*.*"
       DetailPrint "Lösche alle Daten von THub: $APPDATA\THub"
-      ; rmdir /s von cmd statt RMDir /r: RMDir /r von NSIS 3.0.4.1 folgt Junctions und löscht den Inhalt ihres Ziels
-      ; mit, auch ausserhalb des Datenordners. rmdir /s entfernt nur die Junction selbst. Was sich nicht löschen
-      ; lässt (etwa eine gesperrte Datei), bleibt liegen, ohne dass die Deinstallation scheitert.
-      nsExec::Exec '"$SYSDIR\cmd.exe" /d /c rmdir /s /q "$APPDATA\THub"'
-      Pop $0
-      ${if} ${FileExists} "$APPDATA\THub\*.*"
-        DetailPrint "Nicht alle Daten von THub liessen sich löschen; der Rest bleibt in $APPDATA\THub."
-      ${endIf}
+      StrCpy $1 0
+      ${do}
+        IntOp $1 $1 + 1
+        ; rmdir /s von cmd statt RMDir /r: RMDir /r von NSIS 3.0.4.1 folgt Junctions und löscht den Inhalt ihres
+        ; Ziels mit, auch ausserhalb des Datenordners. rmdir /s entfernt nur die Junction selbst. Was sich nicht
+        ; löschen lässt (etwa eine gesperrte Datei), bleibt liegen, ohne dass die Deinstallation scheitert.
+        nsExec::Exec '"$SYSDIR\cmd.exe" /d /c rmdir /s /q "$APPDATA\THub"'
+        Pop $0
+        ${ifNot} ${FileExists} "$APPDATA\THub\*.*"
+          ${exitDo}
+        ${endIf}
+        ${if} $1 >= 3
+          DetailPrint "Nicht alle Daten von THub liessen sich löschen; der Rest bleibt in $APPDATA\THub."
+          ${exitDo}
+        ${endIf}
+        ; Eben beendete Prozesse von THub (etwa die Shells der Tabs) halten womöglich noch Dateien: kurz warten.
+        Sleep 1000
+      ${loop}
     ${endIf}
     ${if} $installMode == "all"
       SetShellVarContext all
     ${endIf}
+    Pop $1
     Pop $0
   ${endIf}
 !macroend
