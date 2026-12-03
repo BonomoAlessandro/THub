@@ -73,8 +73,25 @@ describe('Wortlaut je Art', () => {
       'Die Nachricht nochmals senden.',
     ],
     ['Überlastung', { kind: 'overloaded', message: OVERLOADED }, 'Die API ist überlastet.', 'Die Nachricht später nochmals senden.'],
-    ['Limit', { kind: 'rateLimit', message: RATE_LIMIT }, 'Ein Limit ist erreicht.', 'Weiter geht es, sobald es zurückgesetzt ist.'],
-    ['Anmeldung', { kind: 'auth', message: AUTH }, 'Die Anmeldung ist abgelaufen oder ungültig.', 'Claude neu anmelden, etwa mit /login.'],
+    [
+      'Limit',
+      { kind: 'rateLimit', message: RATE_LIMIT },
+      'Ein Limit ist erreicht.',
+      'Die Nachricht nochmals senden, sobald es zurückgesetzt ist.',
+    ],
+    [
+      'Anmeldung, mit API-Schlüssel',
+      { kind: 'auth', message: AUTH },
+      'Die Anmeldung ist abgelaufen oder der API-Schlüssel ungültig.',
+      'Mit /login neu anmelden oder den API-Schlüssel prüfen.',
+    ],
+    // Derselbe Text passt mit Abo.
+    [
+      'Anmeldung, mit Abo',
+      { kind: 'auth', message: 'API Error: 401 · OAuth token has expired. Please run /login' },
+      'Die Anmeldung ist abgelaufen oder der API-Schlüssel ungültig.',
+      'Mit /login neu anmelden oder den API-Schlüssel prüfen.',
+    ],
   ])('%s', (_label, error, reason, consequence) => {
     expect(claudeErrorText(error)).toEqual({ reason, consequence });
   });
@@ -113,8 +130,11 @@ describe('Fehler-Hinweis', () => {
 
   it.each<[ClaudeError, string]>([
     [{ kind: 'overloaded', message: OVERLOADED }, 'Die API ist überlastet. Die Nachricht später nochmals senden.'],
-    [{ kind: 'rateLimit', message: RATE_LIMIT }, 'Ein Limit ist erreicht. Weiter geht es, sobald es zurückgesetzt ist.'],
-    [{ kind: 'auth', message: AUTH }, 'Die Anmeldung ist abgelaufen oder ungültig. Claude neu anmelden, etwa mit /login.'],
+    [{ kind: 'rateLimit', message: RATE_LIMIT }, 'Ein Limit ist erreicht. Die Nachricht nochmals senden, sobald es zurückgesetzt ist.'],
+    [
+      { kind: 'auth', message: AUTH },
+      'Die Anmeldung ist abgelaufen oder der API-Schlüssel ungültig. Mit /login neu anmelden oder den API-Schlüssel prüfen.',
+    ],
     [
       { kind: 'other', message: SERVER },
       '500 Internal server error. This is a server-side issue, usually temporary — try again in a moment.',

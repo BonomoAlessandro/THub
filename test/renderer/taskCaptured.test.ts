@@ -282,8 +282,10 @@ describe('Markup', () => {
     expect(text(html)).toBe('Aufgabe erfasst · THub Installer testen Do 03.12. 09:00 bis Fr 04.12. Rückgängig');
     expect(html).toContain('<span class="task-dot" style="background:var(--list-blue)"></span>');
     // Glocke vor dem Termin, Fähnchen vor der Frist.
-    expect(html).toMatch(/<div class="t-dates"><span class="t-date"><svg[^>]*>.*?<\/svg>Do 03\.12\. 09:00<\/span>/);
-    expect(html).toMatch(/<span class="t-date"><svg[^>]*>.*?<\/svg>bis Fr 04\.12\.<\/span><\/div>/);
+    expect(html).toMatch(
+      /<div class="t-dates"><span class="t-date"><svg[^>]*>.*?<\/svg><span class="t-date-text">Do 03\.12\. 09:00<\/span><\/span>/,
+    );
+    expect(html).toMatch(/<span class="t-date"><svg[^>]*>.*?<\/svg><span class="t-date-text">bis Fr 04\.12\.<\/span><\/span><\/div>/);
     expect(html).toMatch(/<button type="button" class="t-action" tabindex="-1">Rückgängig<\/button>/);
     expect(html).toMatch(/<button type="button" class="t-close" aria-label="Kurzmeldung schliessen" tabindex="-1">/);
     expect(html).toContain('class="t-progress"');
@@ -319,6 +321,18 @@ describe('Markup', () => {
     const rule = css.match(/\n\.capture \.t-title\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/white-space:\s*nowrap/);
     expect(rule).toMatch(/text-overflow:\s*ellipsis/);
+  });
+
+  it('Termin und Frist mit Jahr und Uhrzeit: Die Frist rückt in eine zweite Zeile, nichts wird hart abgeschnitten (CSS)', () => {
+    const html = cardHtml(capture({ termine: ['2027-01-05T09:00', '2027-01-06T10:00'], frist: '2027-01-08T17:00' }));
+
+    expect(text(html)).toContain('Di 05.01.2027 09:00 +1 bis Fr 08.01.2027 17:00');
+    const css = readFileSync(new URL('../../src/renderer/styles/app.css', import.meta.url), 'utf8');
+    const rule = (selector: string) => css.match(new RegExp(`\\n${selector.replace(/\./g, '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+    expect(rule('.t-dates')).toMatch(/flex-wrap:\s*wrap/);
+    expect(rule('.t-dates')).not.toMatch(/overflow:\s*hidden/);
+    expect(rule('.t-date')).toMatch(/min-width:\s*0/);
+    expect(rule('.t-date-text')).toMatch(/text-overflow:\s*ellipsis/);
   });
 
   it('beim Hinausgleiten mit `out`', () => {
