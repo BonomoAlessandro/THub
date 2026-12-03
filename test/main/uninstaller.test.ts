@@ -175,6 +175,9 @@ describe('Deinstaller: alle Daten löschen', () => {
         ['${if} $6 != ""', '${andIf} $1 == "$5\\$6"'],
       ]);
       expect(account).toContain(`System::Call 'secur32::GetUserNameExW(i 2, w .r1, *i \${NSIS_MAX_STRLEN})i .r2'`);
+      // GetUserNameExW gibt ein BOOLEAN zurück; nur das unterste Byte zählt, sonst wäre `$2 != 0` immer wahr.
+      const userName = account.findIndex((line) => line.includes('GetUserNameExW'));
+      expect(account[userName + 1]).toBe('IntOp $2 $2 & 0xFF');
       expect(account).toContain(`System::Call 'wtsapi32::WTSQuerySessionInformationW(p 0, i -1, i 7, *p .r3, *i .r4)i .r2'`);
       expect(account).toContain(`System::Call 'wtsapi32::WTSQuerySessionInformationW(p 0, i -1, i 5, *p .r3, *i .r4)i .r2'`);
     });
@@ -190,6 +193,8 @@ describe('Deinstaller: alle Daten löschen', () => {
         '${if} $1 S!= "\\THub"',
         '${andIf} $2 != "\\\\"',
         `\${if} $1 == '"'`,
+        // Windows liest / wie \; `C:\x/..\THub` wäre sonst `C:\THub`.
+        '${orIf} $1 == "/"',
         '${if} $1 == "\\..\\"',
       ]) {
         expect(check).toContain(condition);

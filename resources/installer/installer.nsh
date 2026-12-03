@@ -79,6 +79,8 @@
     StrCpy $0 0
     ; Konto dieses Prozesses als DOMÄNE\Name (NameSamCompatible).
     System::Call 'secur32::GetUserNameExW(i 2, w .r1, *i ${NSIS_MAX_STRLEN})i .r2'
+    ; GetUserNameExW gibt ein BOOLEAN (1 Byte) zurück; der Rest des Registers ist zufällig.
+    IntOp $2 $2 & 0xFF
     ${if} $2 != 0
       ; Konto der Sitzung: WTSDomainName (7) und WTSUserName (5) der eigenen Sitzung.
       System::Call 'wtsapi32::WTSQuerySessionInformationW(p 0, i -1, i 7, *p .r3, *i .r4)i .r2'
@@ -105,8 +107,8 @@
   FunctionEnd
 
   ; Lässt in $0 nur einen absoluten Pfad stehen (X:\… oder \\Server\…), der auf \THub endet, nicht die Wurzel eines
-  ; Laufwerks ist und weder in Pfaden unzulässige Zeichen noch \..\ enthält; sonst leert es $0. So führt auch ein
-  ; unerwarteter Wert, etwa aus UAC_AsUser_Call, nie zu einem Löschen.
+  ; Laufwerks ist und weder in Pfaden unzulässige Zeichen noch / (Windows liest / wie \, etwa in C:\x/..\THub) noch \..\
+  ; enthält; sonst leert es $0. So führt auch ein unerwarteter Wert, etwa aus UAC_AsUser_Call, nie zu einem Löschen.
   Function un.thubDatenordnerPruefen
     Push $1
     Push $2
@@ -137,6 +139,7 @@
       ${orIf} $1 == "|"
       ${orIf} $1 == "*"
       ${orIf} $1 == "?"
+      ${orIf} $1 == "/"
         StrCpy $0 ""
         ${break}
       ${endIf}
