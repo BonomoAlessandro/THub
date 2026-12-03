@@ -6,6 +6,8 @@ Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in
 
 **Neu**
 
+- Mehrere Claude-Konten: In den Einstellungen unter „Claude-Konten“ legst du weitere Konten an (etwa „Privat“ neben „Firma“), meldest sie über einen eigenen Tab mit `claude auth login` an und siehst zu jedem Konto den Anmeldestand mit E-Mail-Adresse. Jedes weitere Konto hat einen eigenen Konfigurationsordner im Datenordner von THub; dein heutiges Konto bleibt beim normalen `.claude` und heisst anfangs „Standard“. Regeln nach Ordner („alles unter `C:\workspace\custom` mit Privat“) und das Standard-Konto bestimmen, mit welchem Konto eine neue Claude-Session startet, auch bei `claude -p` und `--bg`; eine Session behält ihr Konto, auch beim Fortsetzen nach einem Neustart. Der Tooltip eines Claude-Tabs nennt sein Konto. Unterbefehle wie `claude auth …` gelten weiter dem heutigen Konto. Anzeige und Wechsel in der Leiste unten folgen mit Ticket 54. (52, 53)
+
 - Deinstallieren: Die erste Seite des Deinstallers hat ein Häkchen „Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben und die weiteren Claude-Konten)“, anfangs aus. Angehakt löscht er den Datenordner `%APPDATA%\THub` der Person, die deinstalliert, und folgt dabei keinen Verknüpfungen auf andere Ordner. Bei einem Update und bei einer stillen Deinstallation löscht er nie etwas; `.claude` bleibt immer unberührt. Läuft der Deinstaller unter einem anderen Konto als dem der Windows-Sitzung oder bleibt etwas liegen, sagt er es in einer Meldung. (55)
 
 **Korrigiert**
