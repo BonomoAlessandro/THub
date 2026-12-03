@@ -4,6 +4,10 @@ Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in
 
 ## Unveröffentlicht
 
+**Neu**
+
+- Deinstallieren: Die erste Seite des Deinstallers hat ein Häkchen „Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben und die weiteren Claude-Konten)“, anfangs aus. Angehakt löscht er den Datenordner `%APPDATA%\THub` der Person, die deinstalliert, und folgt dabei keinen Verknüpfungen auf andere Ordner. Bei einem Update und bei einer stillen Deinstallation löscht er nie etwas; `.claude` bleibt immer unberührt. Läuft der Deinstaller unter einem anderen Konto als dem der Windows-Sitzung oder bleibt etwas liegen, sagt er es in einer Meldung. (55)
+
 **Korrigiert**
 
 - Erinnerungen: Steht die Erinnerung „Frist erreicht“ einer Aufgabe noch, kommt zu einem Termin derselben Aufgabe wieder eine eigene Erinnerung „Aufgabe fällig“. Seit 0.6.1 hing THub den Termin still an die Frist-Erinnerung, und ein `×` darauf quittierte ihn unbemerkt mit. (51)

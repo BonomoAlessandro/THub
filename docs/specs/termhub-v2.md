@@ -963,6 +963,17 @@ Umsetzung: Ticket 30.
 - Die App-Kennung `ch.custom.thub` bleibt, damit ein neuer Installer die bestehende Installation ersetzt.
 - **Nicht dabei:** Auto-Update, Prüfung auf neue Versionen, eine eigene Seite „Über THub“.
 
+### Deinstallation
+
+Umsetzung: Tickets 48 und 55. Der Deinstaller ist der von electron-builder mit eigenem Skript [`resources/installer/installer.nsh`](../../resources/installer/installer.nsh), eingebunden über `build.nsis.include`.
+
+- **Erste Seite** „THub deinstallieren“ mit dem Häkchen „Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben und die weiteren Claude-Konten)“, anfangs aus (Spezifikation [Mehrere Claude-Konten](claude-konten.md#deinstaller), User Stories 55 bis 58). Sie ersetzt die Willkommensseite von electron-builder.
+- **Ohne Häkchen** bleibt der Datenordner `%APPDATA%\THub` stehen, damit eine Neuinstallation nichts verliert.
+- **Mit Häkchen** löscht der Deinstaller den Datenordner ganz, nachdem THub beendet ist (läuft es noch, fragt electron-builder nach dem Beenden). Was sich nicht löschen lässt, bleibt liegen, ohne dass die Deinstallation scheitert; eine Meldung nennt den Ordner.
+- **Wessen Ordner:** nur der des Kontos, das an der Windows-Sitzung angemeldet ist. Erhöht sich der Deinstaller über das UAC-Plugin (Installation für alle Benutzer), womöglich mit einem anderen Administrator-Konto, liefert der nicht erhöhte Deinstaller den Ordner (`UAC_AsUser_Call`). Sonst nimmt er seinen eigenen Ordner nur, wenn er unter dem Konto der Sitzung läuft (`GetUserNameExW` gegen `WTSQuerySessionInformationW`). Jeder Ordner muss ein absoluter Pfad sein, der auf `\THub` endet. Lässt sich so kein Ordner bestimmen, löscht der Deinstaller nichts und sagt es.
+- **Nie gelöscht wird** bei einem Update (der neue Installer ruft den alten Deinstaller mit `/S` und `--updated` auf), bei einer stillen Deinstallation (`/S`) und nie etwas ausserhalb des Datenordners: nicht `.claude` und `.claude.json`, nicht `%APPDATA%\THub-dev` und `%APPDATA%\TermHub`, nicht das Ziel einer Junction im Datenordner, nicht der Ordner eines anderen Kontos. Deshalb löscht der Deinstaller mit `rmdir /s` von cmd statt mit `RMDir /r` von NSIS, das Junctions folgt, und gibt cmd den Ordner über eine Umgebungsvariable und mit `/v:off`, damit `%` und `!` in einem Benutzernamen nichts ersetzen.
+- **Autostart:** Jede echte Deinstallation entfernt den Eintrag „Mit Windows starten“, ein Update nicht (Ticket 48, Spezifikation [Aufgaben](aufgaben.md#weitere-hinweise), „Deinstallation“).
+
 ### App-Verhalten
 
 - **Nur eine Instanz:** Ein zweiter Start gibt sofort auf und holt das bestehende Fenster nach vorne, auch aus minimiertem Zustand. Er startet keine Shells und keinen Server, schreibt keine Hook-Datei und keinen Zustand.
