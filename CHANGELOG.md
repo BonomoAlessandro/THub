@@ -2,6 +2,12 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## Unveröffentlicht
+
+**Neu**
+
+- API-Fehler von Claude: Bricht eine Antwort mit einem Fehler der API ab (Verbindung verloren, Überlastung, Limit erreicht, Anmeldung abgelaufen), zeigt THub statt „fertig“ einen roten Hinweis „API-Fehler · <Tab>“ mit einem deutschen Text zur Art des Fehlers, und der Tab bekommt einen roten Punkt (auch am Pfeil einer Gruppe). Der Hinweis bleibt wie „wartet auf dich“ stehen, bis du den Tab öffnest, ihn schliesst oder dort weiterarbeitest. Erkannt wird über den Hook `StopFailure` von Claude Code; gelingt Claude eine eigene Wiederholung, gibt es keinen Fehler. (49)
+
 ## 0.6.2 – 2026-12-02
 
 **Geändert**
