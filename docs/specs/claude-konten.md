@@ -77,7 +77,7 @@ THub führt mehrere Claude-Konten nebeneinander, jedes unter einem Namen, den ic
 
 ### Anzeige und Wechsel in der Leiste unten
 
-40. Als Nutzer möchte ich, dass der Verbrauchsbalken in Claude-Tabs immer da ist und die Einstellung dafür wegfällt, damit ich das Konto jederzeit sehe und wechseln kann.
+40. Als Nutzer möchte ich, dass der Verbrauchsbalken immer da ist, sobald der aktive Tab eine Claude-Session hat, und in einem normalen Terminal-Tab nie, und dass die Einstellung zum Ausschalten wegfällt, damit ich das Konto jederzeit sehe und wechseln kann.
 41. Als Nutzer möchte ich ab zwei Konten links im Verbrauchsbalken den Namen des Kontos sehen, mit dem der aktive Tab läuft.
 42. Als Nutzer möchte ich, dass der Tooltip des Kontonamens die E-Mail-Adresse bzw. Organisation zeigt, wie Claude sie meldet.
 43. Als Nutzer möchte ich bei einem nicht angemeldeten Konto „Privat · nicht angemeldet“ lesen, damit ich weiss, warum Claude nach einer Anmeldung fragt.
@@ -190,7 +190,7 @@ Gemessen in der Vorprüfung (Ticket 52, [Spike](../spikes/claude-hooks.md#claude
 
 ### Leiste unten
 
-- Der Verbrauchsbalken erscheint in jedem Claude-Tab wie heute, aber immer.
+- **Sichtbarkeit** (Präzisierung des Nutzers vom 2026-12-03): Der Verbrauchsbalken erscheint immer, wenn der aktive Tab eine Claude-Session hat (Claude-Tab, auch der Aufgaben-Tab), und nur dann. In einem normalen Terminal-Tab gibt es ihn nicht; endet Claude in einem Tab und wird er wieder ein normales Terminal, verschwindet der Balken. Ausschalten lässt er sich nicht mehr.
 - **Ab zwei Konten** steht links der Name des Kontos des aktiven Tabs, als Knopf mit dem Tooltip „<E-Mail-Adresse> · <Organisation>“ bzw. „nicht angemeldet“. Der Klick öffnet ein Menü wie die übrigen Menüs von THub: die Konten (das aktuelle mit Haken), ein Trenner, „Konten verwalten …“.
 - **Limits:** Der Balken zeigt den Stand des Kontos des aktiven Tabs. Der Kern ordnet jede Meldung der Statuszeile dem Konto der Session des meldenden Tabs zu; die Regel „pro Limit gewinnt der neuere Stand“ aus Ticket 38 gilt je Konto. Der Tooltip nennt darunter für jedes andere Konto den letzten Stand mit Name und Zeit („Privat: 5 h 40 %, Woche 12 % · Stand 10:45“).
 - Mit nur einem Konto sieht der Balken aus wie heute.

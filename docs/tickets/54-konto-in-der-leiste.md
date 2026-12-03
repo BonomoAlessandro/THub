@@ -28,7 +28,7 @@ Die Leiste unten in Claude-Tabs zeigt, mit welchem Konto der aktive Tab läuft, 
 1. **Verbrauchsbalken immer an:**
    - Die Einstellung „Verbrauchsbalken“ fällt weg (Schalter in den Einstellungen, Feld in den Einstellungen des Zustands). Ein gespeichertes `usageBar: false` wird übergangen.
    - Die Hook-Datei, die der Starter mitgibt, enthält immer die eigene Statuszeile von THub; die Datei ohne Statuszeile entfällt, wenn nichts anderes sie braucht.
-   - Der Balken erscheint wie heute in jedem Claude-Tab.
+   - **Sichtbarkeit** (Präzisierung des Nutzers vom 2026-12-03): Der Balken erscheint immer, wenn der aktive Tab eine Claude-Session hat (Claude-Tab, auch der Aufgaben-Tab), und nur dann. In einem normalen Terminal-Tab gibt es ihn nicht; endet Claude in einem Tab und wird er wieder ein normales Terminal, verschwindet der Balken. Er hängt also nur noch an der Art des aktiven Tabs, nicht mehr an einer Einstellung.
 2. **Limits pro Konto** im Workspace-Kern:
    - Jede Meldung an `/claude/statusline` gehört zum Konto der Session des meldenden Tabs (Claude-Zuordnung aus Ticket 53). Die Regel aus Ticket 38 „pro Limit gewinnt der neuere Stand“ gilt je Konto.
    - Im Zustand für die Oberfläche: die Limits je Konto mit Herkunft (Tab, Zeitpunkt). Nur im Arbeitsspeicher, wie heute.
@@ -62,8 +62,9 @@ Die Leiste unten in Claude-Tabs zeigt, mit welchem Konto der aktive Tab läuft, 
   - Claude endet nicht: Fehler-Hinweis, Konto unverändert;
   - von Hand gewähltes Konto vor Regel, bleibt für spätere Sessions und über einen Neustart; entferntes Konto gilt als nicht gewählt;
   - Entfernen eines Kontos, das ein Tab von Hand gewählt hat, wird abgelehnt.
-- [ ] Markup (`renderToStaticMarkup`): Balken mit einem Konto (wie heute) und mit zwei Konten (Kontoname, Pfeil, Tooltip angemeldet und nicht angemeldet, „<Name> · nicht angemeldet“); Tooltip mit den Ständen anderer Konten und „noch keine Angaben“; Menü der Auswahl mit Haken und „Konten verwalten …“; Rückfrage mit und ohne Warnung; Einstellungen ohne Schalter „Verbrauchsbalken“.
+- [ ] Markup (`renderToStaticMarkup`): Balken mit einem Konto (wie heute) und mit zwei Konten (Kontoname, Pfeil, Tooltip angemeldet und nicht angemeldet, „<Name> · nicht angemeldet“); Tooltip mit den Ständen anderer Konten und „noch keine Angaben“; Menü der Auswahl mit Haken und „Konten verwalten …“; Rückfrage mit und ohne Warnung; Einstellungen ohne Schalter „Verbrauchsbalken“; Balken in einem Claude-Tab auch mit gespeichertem `usageBar: false`, kein Balken in einem normalen Terminal-Tab.
 - [ ] In der Test-App über CDP auf der eigenen Seite (Aufbau wie in Ticket 53, nachgemachtes `claude`, das `CLAUDE_CONFIG_DIR` ausgibt und wartet):
+  - Sichtbarkeit: Ein cmd-Tab ohne Claude hat keinen Balken; wird er über `/claude/launch` und `SessionStart` zum Claude-Tab, erscheint der Balken; nach dem Ende von Claude (`SessionEnd`, `/claude/exit`) ist er wieder weg. Mit gespeichertem `usageBar: false` erscheint er trotzdem.
   - Zwei Konten, ein Claude-Tab: Der Balken nennt das Konto; das Menü zeigt beide.
   - Wechsel mit Rückfrage: Das nachgemachte Claude endet, ein neues startet und nennt den Ordner des anderen Kontos; der Balken nennt das neue Konto.
   - Neustart der Test-App: Der Tab bleibt beim gewählten Konto.
