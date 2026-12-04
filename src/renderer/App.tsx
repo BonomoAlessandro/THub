@@ -7,7 +7,7 @@ import { Palette } from './palette/Palette';
 import type { PaletteContext } from './palette/paletteEntries';
 import { isPopupOpen } from './popup/popups';
 import { SettingsDialog } from './settings/SettingsDialog';
-import { ShortcutsDialog } from './settings/ShortcutsDialog';
+import { FIRST_SETTINGS_SECTION, type SettingsSectionId } from './settings/settingsSections';
 import { resolveShortcut, resolveWheel, type ShortcutAction } from './shortcuts';
 import { CloseDialog } from './tabs/CloseDialog';
 import { TabBar, type RenameTarget } from './tabs/TabBar';
@@ -52,11 +52,13 @@ export function App() {
   const startRenameTab = useCallback((tabId: string) => startRename({ kind: 'tab', id: tabId }), [startRename]);
   const startRenameGroup = useCallback((groupId: string) => setRenaming({ kind: 'group', id: groupId }), []);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  /** „Konten verwalten …“ in der Leiste (Ticket 54) öffnet die Einstellungen beim Abschnitt „Claude-Konten“. */
-  const [settingsSection, setSettingsSection] = useState<'accounts' | null>(null);
-  /** Die offene Übersicht der Tastenkürzel und woher sie kam: Aus den Einstellungen geht es danach dorthin zurück. */
-  const [shortcutsFrom, setShortcutsFrom] = useState<'palette' | 'settings' | null>(null);
+  /**
+   * Die offenen Einstellungen und der Bereich, bei dem sie öffnen (Ticket 56); `null` heisst geschlossen. Zahnrad und
+   * Befehl „Einstellungen“ öffnen bei „Allgemein“, „Konten verwalten …“ in der Leiste (Ticket 54) bei „Claude-Konten“,
+   * „Tastenkürzel anzeigen“ bei „Tastenkürzel“.
+   */
+  const [settingsAt, setSettingsAt] = useState<SettingsSectionId | null>(null);
+  const openSettings = useCallback(() => setSettingsAt(FIRST_SETTINGS_SECTION), []);
 
   const finishRename = useCallback(
     (target: RenameTarget, name: string | null) => {
@@ -70,15 +72,11 @@ export function App() {
   );
 
   const closeSettings = useCallback(() => {
-    setSettingsOpen(false);
-    setSettingsSection(null);
+    setSettingsAt(null);
     focusTerminal(viewRef.current?.activeTabId ?? null);
   }, []);
 
-  const manageAccounts = useCallback(() => {
-    setSettingsSection('accounts');
-    setSettingsOpen(true);
-  }, []);
+  const manageAccounts = useCallback(() => setSettingsAt('accounts'), []);
 
   // Die Palette übergibt den Fokus ans Terminal, bevor ein gewählter Befehl läuft; der kann ihn weitergeben (etwa an
   // einen Dialog oder das Umbenennen).
@@ -86,21 +84,6 @@ export function App() {
     setPaletteOpen(false);
     focusTerminal(viewRef.current?.activeTabId ?? null);
   }, []);
-
-  const showShortcutsFromSettings = useCallback(() => {
-    setSettingsOpen(false);
-    setSettingsSection(null);
-    setShortcutsFrom('settings');
-  }, []);
-
-  const closeShortcuts = useCallback(() => {
-    if (shortcutsFrom === 'settings') {
-      setSettingsOpen(true);
-    } else {
-      focusTerminal(viewRef.current?.activeTabId ?? null);
-    }
-    setShortcutsFrom(null);
-  }, [shortcutsFrom]);
 
   // Nach der Rückfrage geht der Fokus ins Terminal: beim Abbrechen in das des aktiven Tabs, beim Schliessen in das des
   // Nachbarn, sobald der Kern ihn aktiv meldet.
@@ -171,11 +154,11 @@ export function App() {
       activeTabId,
       startRename: startRenameTab,
       startRenameGroup,
-      openSettings: () => setSettingsOpen(true),
-      openShortcuts: () => setShortcutsFrom('palette'),
+      openSettings,
+      openShortcuts: () => setSettingsAt('shortcuts'),
       keepAwake: { on: keepAwakeOn, mode: keepAwakeMode },
     }),
-    [tabs, groups, activeTabId, keepAwakeOn, keepAwakeMode, startRenameTab, startRenameGroup],
+    [tabs, groups, activeTabId, keepAwakeOn, keepAwakeMode, startRenameTab, startRenameGroup, openSettings],
   );
 
   // Zeitleiste und Zahl am Knopf „Aufgaben“ (Ticket 45): neu mit jedem Ereignis `tasks` und zu Beginn jeder Minute, ohne
@@ -223,7 +206,7 @@ export function App() {
         renaming={renamingNow}
         onStartRename={startRename}
         onFinishRename={finishRename}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={openSettings}
         tasksActive={tasksActive}
         tasksDue={tasksDue(tasksTimeline)}
         onOpenTasks={openTasks}
@@ -276,7 +259,7 @@ export function App() {
         now={tasksNow}
         reminderTime={reminderTime}
       />
-      {settingsOpen && (
+      {settingsAt && (
         <SettingsDialog
           settings={view.settings}
           homeDir={view.homeDir}
@@ -285,12 +268,10 @@ export function App() {
           accountLogins={view.accountLogins}
           tabs={view.tabs}
           toasts={view.toasts}
-          initialSection={settingsSection}
+          initialSection={settingsAt}
           onClose={closeSettings}
-          onShowShortcuts={showShortcutsFromSettings}
         />
       )}
-      {shortcutsFrom && <ShortcutsDialog onClose={closeShortcuts} />}
       {paletteOpen && <Palette context={paletteContext} onClose={closePalette} />}
       {closeQuestion && <CloseDialog question={closeQuestion} onAnswer={answerClose} />}
     </>

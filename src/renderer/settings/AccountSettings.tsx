@@ -50,10 +50,10 @@ type Question =
   | { kind: 'inUse'; accountId: string; tabs: string[] };
 
 /**
- * Abschnitt „Claude-Konten“ im Einstellungsdialog (Ticket 53): die Konten (das heutige zuerst) mit Wahl des
- * Standard-Kontos, Name zum direkten Umbenennen, Anmeldestand, „Anmelden“ bzw. „Abmelden“ und „Entfernen“ (nicht beim
- * heutigen); darunter „Konto hinzufügen“ und die Regeln „Ordner → Konto“. Was gilt, entscheidet der Kern; der Abschnitt
- * zeigt, was er meldet.
+ * Abschnitt „Claude-Konten“ im Einstellungsdialog (Ticket 53), seit Ticket 56 der Inhalt des gleichnamigen Bereichs, der
+ * Überschrift und Hülle stellt: die Konten (das heutige zuerst) mit Wahl des Standard-Kontos, Name zum direkten
+ * Umbenennen, Anmeldestand, „Anmelden“ bzw. „Abmelden“ und „Entfernen“ (nicht beim heutigen); darunter „Konto
+ * hinzufügen“ und die Regeln „Ordner → Konto“. Was gilt, entscheidet der Kern; der Abschnitt zeigt, was er meldet.
  */
 export function AccountSettings({
   accounts,
@@ -102,8 +102,7 @@ export function AccountSettings({
   };
 
   return (
-    <section className="set-section accounts" aria-label="Claude-Konten">
-      <h4>Claude-Konten</h4>
+    <>
       <p className="set-desc acct-intro">
         Jedes weitere Konto hat einen eigenen Ordner mit Anmeldung, Einstellungen und Verlauf. Neue Claude-Sessions starten
         mit dem Konto der passenden Regel, sonst mit dem Standard-Konto (◉).
@@ -155,7 +154,7 @@ export function AccountSettings({
           onClose={() => setQuestion(null)}
         />
       )}
-    </section>
+    </>
   );
 }
 

@@ -94,9 +94,10 @@ function row(html: string, accountId: string): string {
 describe('Abschnitt „Claude-Konten“', () => {
   it('mit einem Konto: das heutige „Standard“ als Standard-Konto, ohne „Entfernen“, dazu Anlegen und Regeln', () => {
     const html = section(ONE, { standard: { state: 'loggedOut', checking: false } });
-    expect(html).toMatch(/^<section class="set-section accounts" aria-label="Claude-Konten"><h4>Claude-Konten<\/h4>/);
+    // Überschrift und Hülle stellt seit Ticket 56 der Bereich „Claude-Konten“ der Einstellungen.
+    expect(html).toMatch(/^<p class="set-desc acct-intro">/);
     expect(text(html)).toBe(
-      'Claude-Konten Jedes weitere Konto hat einen eigenen Ordner mit Anmeldung, Einstellungen und Verlauf. Neue ' +
+      'Jedes weitere Konto hat einen eigenen Ordner mit Anmeldung, Einstellungen und Verlauf. Neue ' +
         'Claude-Sessions starten mit dem Konto der passenden Regel, sonst mit dem Standard-Konto (◉). Anmelden nicht angemeldet ' +
         '+ Konto hinzufügen Regeln (Ordner → Konto) Gilt für neue Sessions in diesem Ordner und darunter; die genaueste ' +
         'Regel gewinnt. + Regel hinzufügen',

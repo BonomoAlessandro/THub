@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { acceptedReminderTime, TaskSettings } from '../../src/renderer/settings/TaskSettings';
 
-// Abschnitt „Aufgaben“ im Einstellungsdialog (Ticket 48) als Markup, ohne Fenster: „Erinnern ohne Uhrzeit um“ als Feld
-// für die Uhrzeit und der Schalter „Mit Windows starten“. Dazu die Regel, wann eine eingegebene Uhrzeit gilt.
+// Bereich „Aufgaben“ im Einstellungsdialog (Ticket 48) als Markup, ohne Fenster: „Erinnern ohne Uhrzeit um“ als Feld
+// für die Uhrzeit. Dazu die Regel, wann eine eingegebene Uhrzeit gilt. „Mit Windows starten“ steht seit Ticket 56 unter
+// „Allgemein“ (test/renderer/settingsDialog.test.ts).
 
 /** Der sichtbare Text eines Markups, mit Leerzeichen zwischen den Elementen. */
 function text(html: string): string {
@@ -14,19 +15,14 @@ function text(html: string): string {
     .trim();
 }
 
-function html(reminderTime = '09:00', openAtLogin = false): string {
-  return renderToStaticMarkup(createElement(TaskSettings, { reminderTime, openAtLogin, onChange: vi.fn() }));
+function html(reminderTime = '09:00'): string {
+  return renderToStaticMarkup(createElement(TaskSettings, { reminderTime, onChange: vi.fn() }));
 }
 
-describe('Abschnitt „Aufgaben“ in den Einstellungen', () => {
-  it('nennt beide Einstellungen mit ihrer Beschreibung', () => {
-    expect(html()).toMatch(/^<section class="set-section"><h4>Aufgaben<\/h4>/);
-    expect(text(html())).toBe(
-      'Aufgaben ' +
-        'Erinnern ohne Uhrzeit um Für Termine und Fristen ohne Uhrzeit und für „Morgen früh“. ' +
-        'Mit Windows starten THub startet nach der Anmeldung, damit Erinnerungen auch nach einem Neustart des Rechners ' +
-        'kommen. Erinnert wird nur, solange THub läuft.',
-    );
+describe('Bereich „Aufgaben“ in den Einstellungen', () => {
+  it('nennt die Uhrzeit mit ihrer Beschreibung, als Zeile ohne eigene Überschrift', () => {
+    expect(html()).toMatch(/^<div class="set-row">/);
+    expect(text(html())).toBe('Erinnern ohne Uhrzeit um Für Termine und Fristen ohne Uhrzeit und für „Morgen früh“.');
   });
 
   it('die Uhrzeit ist ein Feld für Stunden und Minuten mit dem eingestellten Wert', () => {
@@ -35,14 +31,6 @@ describe('Abschnitt „Aufgaben“ in den Einstellungen', () => {
     );
   });
 
-  it('„Mit Windows starten“ ist ein Schalter, standardmässig aus', () => {
-    expect(html()).toContain(
-      '<button type="button" role="switch" class="switch" aria-checked="false" aria-label="Mit Windows starten"></button>',
-    );
-    expect(html('09:00', true)).toContain(
-      '<button type="button" role="switch" class="switch on" aria-checked="true" aria-label="Mit Windows starten"></button>',
-    );
-  });
 });
 
 describe('Eingegebene Uhrzeit', () => {

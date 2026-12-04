@@ -360,16 +360,15 @@ describe('Einstellungen ohne Schalter „Verbrauchsbalken“ (Ticket 54)', () =>
         tabs: [],
         toasts: [],
         onClose: vi.fn(),
-        onShowShortcuts: vi.fn(),
       }),
     );
     expect(html).not.toContain('Verbrauchsbalken');
     expect(html).not.toContain('Statuszeile');
-    const display = /<h4>Darstellung<\/h4>(.*?)<\/section>/.exec(html)?.[1] ?? '';
+    const display = /<h4 class="set-page-title">Darstellung<\/h4>(.*?)<\/section>/.exec(html)?.[1] ?? '';
     expect([...display.matchAll(/<div class="set-label">([^<]+)<\/div>/g)].map((m) => m[1])).toEqual([
       'Design',
       'Schriftgrösse im Terminal',
     ]);
-    expect(html).toContain('<div class="set-anchor"></div><section class="set-section accounts" aria-label="Claude-Konten">');
+    expect(html).toContain('<h4 class="set-page-title">Claude-Konten</h4><p class="set-desc acct-intro">');
   });
 });
