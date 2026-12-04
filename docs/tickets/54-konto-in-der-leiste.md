@@ -1,6 +1,6 @@
 # 54 – Konto in der Leiste: anzeigen, wechseln und Limits pro Konto
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: 53
 Herkunft: Spezifikation „Mehrere Claude-Konten“ vom 2026-12-03, dritter Schritt der Umsetzung.
 Spezifikation: [claude-konten.md](../specs/claude-konten.md), User Stories 35 und 40 bis 53; Abschnitte „Konto für einen Start“ (Schritt 2), „Konto wechseln“, „Leiste unten“, „Datenmodell“ (Limits, Einstellung „Verbrauchsbalken“)
