@@ -1,6 +1,6 @@
 # 56 – Einstellungen nach Bereichen ordnen
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers am 2026-12-04: Die Einstellungen aus allen Bereichen stehen untereinander auf einer Seite, das ist unübersichtlich.
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), User Story 75, Abschnitte zur „Übersicht der Tastenkürzel“ und zur Version; [aufgaben.md](../specs/aufgaben.md), „Oberfläche“ → „Einstellungen“; [claude-konten.md](../specs/claude-konten.md), „Einstellungen“
