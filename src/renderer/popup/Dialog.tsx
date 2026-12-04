@@ -19,10 +19,13 @@ export const OWN_ESCAPE = 'data-own-escape';
 
 interface DialogProps {
   title: string;
-  /** Breitere Form, z.B. für die Einstellungen. */
-  wide?: boolean;
+  /** Eine eigene Form für einen bestimmten Dialog, etwa `settings` für die Einstellungen mit Seitenleiste (Ticket 56). */
+  className?: string;
   children: ReactNode;
-  /** Knöpfe in der Fusszeile. Den Fokus bekommt der mit `data-autofocus`, sonst der letzte. */
+  /**
+   * Knöpfe in der Fusszeile. Den Fokus beim Öffnen bekommt das erste Element mit `data-autofocus`, auch im Inhalt, sonst
+   * der letzte Knopf.
+   */
   actions: ReactNode;
   /** Escape, Klick auf den abgedunkelten Hintergrund oder ein Knopf schliesst den Dialog. */
   onClose(): void;
@@ -32,7 +35,7 @@ interface DialogProps {
  * Dialog wie im Prototyp: deckende Karte über abgedunkeltem Fenster, Titel, Inhalt, Knöpfe unten rechts.
  * Escape schliesst ihn; Tab bleibt im Dialog. Den Fokus gibt danach `onClose` zurück.
  */
-export function Dialog({ title, wide = false, children, actions, onClose }: DialogProps) {
+export function Dialog({ title, className, children, actions, onClose }: DialogProps) {
   usePopupOpen();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -78,7 +81,13 @@ export function Dialog({ title, wide = false, children, actions, onClose }: Dial
         closeRef.current();
       }}
     >
-      <div ref={ref} className={wide ? 'dialog wide' : 'dialog'} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div
+        ref={ref}
+        className={className ? `dialog ${className}` : 'dialog'}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
         <div className="dlg-head" id={titleId}>
           {title}
         </div>
@@ -90,9 +99,15 @@ export function Dialog({ title, wide = false, children, actions, onClose }: Dial
   );
 }
 
-/** Tab und Shift+Tab laufen im Dialog im Kreis, statt ins Terminal dahinter zu springen. */
+/**
+ * Tab und Shift+Tab laufen im Dialog im Kreis, statt ins Terminal dahinter zu springen. Es zählt nur, was Tab wirklich
+ * erreicht: sichtbar und nicht mit `tabIndex` -1, etwa nicht die übrigen Reiter und die verborgenen Bereiche der
+ * Einstellungen (Ticket 56).
+ */
 function keepFocusInside(e: KeyboardEvent, dialog: HTMLElement): void {
-  const focusable = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  const focusable = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (el) => el.tabIndex >= 0 && el.getClientRects().length > 0,
+  );
   if (focusable.length === 0) {
     e.preventDefault();
     return;

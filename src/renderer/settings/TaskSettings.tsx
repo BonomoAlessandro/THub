@@ -10,50 +10,27 @@ export function acceptedReminderTime(draft: string, current: string): string | n
 interface TaskSettingsProps {
   /** „Erinnern ohne Uhrzeit um“, `HH:MM`. */
   reminderTime: string;
-  /** „Mit Windows starten“. */
-  openAtLogin: boolean;
-  /** Schickt eine Änderung an den Kern; der Abschnitt zeigt, was der Kern meldet. */
+  /** Schickt eine Änderung an den Kern; der Bereich zeigt, was der Kern meldet. */
   onChange(patch: Partial<Settings>): void;
 }
 
 /**
- * Abschnitt „Aufgaben“ im Einstellungsdialog (Ticket 48): die Uhrzeit für Termine und Fristen ohne Uhrzeit und der
- * Schalter „Mit Windows starten“. Die Uhrzeit gilt beim Verlassen des Felds oder mit Enter, nicht schon beim Tippen, damit
- * eine halb eingegebene Zeit („07:00“ auf dem Weg zu „07:30“) keine Erinnerung auslöst; eine ungültige gilt nie.
+ * Bereich „Aufgaben“ im Einstellungsdialog (Ticket 48): die Uhrzeit für Termine und Fristen ohne Uhrzeit. „Mit Windows
+ * starten“ steht seit Ticket 56 unter „Allgemein“. Die Uhrzeit gilt beim Verlassen des Felds oder mit Enter, nicht schon
+ * beim Tippen, damit eine halb eingegebene Zeit („07:00“ auf dem Weg zu „07:30“) keine Erinnerung auslöst; eine ungültige
+ * gilt nie.
  */
-export function TaskSettings({ reminderTime, openAtLogin, onChange }: TaskSettingsProps) {
+export function TaskSettings({ reminderTime, onChange }: TaskSettingsProps) {
   return (
-    <section className="set-section">
-      <h4>Aufgaben</h4>
-      <div className="set-row">
-        <div>
-          <div className="set-label">Erinnern ohne Uhrzeit um</div>
-          <div className="set-desc">Für Termine und Fristen ohne Uhrzeit und für „Morgen früh“.</div>
-        </div>
-        <div className="set-ctl">
-          <ReminderTimeField value={reminderTime} onCommit={(time) => onChange({ reminderTime: time })} />
-        </div>
+    <div className="set-row">
+      <div>
+        <div className="set-label">Erinnern ohne Uhrzeit um</div>
+        <div className="set-desc">Für Termine und Fristen ohne Uhrzeit und für „Morgen früh“.</div>
       </div>
-      <div className="set-row">
-        <div>
-          <div className="set-label">Mit Windows starten</div>
-          <div className="set-desc">
-            THub startet nach der Anmeldung, damit Erinnerungen auch nach einem Neustart des Rechners kommen. Erinnert wird
-            nur, solange THub läuft.
-          </div>
-        </div>
-        <div className="set-ctl">
-          <button
-            type="button"
-            role="switch"
-            className={openAtLogin ? 'switch on' : 'switch'}
-            aria-checked={openAtLogin}
-            aria-label="Mit Windows starten"
-            onClick={() => onChange({ openAtLogin: !openAtLogin })}
-          />
-        </div>
+      <div className="set-ctl">
+        <ReminderTimeField value={reminderTime} onCommit={(time) => onChange({ reminderTime: time })} />
       </div>
-    </section>
+    </div>
   );
 }
 

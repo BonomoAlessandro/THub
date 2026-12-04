@@ -82,7 +82,7 @@ THub führt mehrere Claude-Konten nebeneinander, jedes unter einem Namen, den ic
 42. Als Nutzer möchte ich, dass der Tooltip des Kontonamens die E-Mail-Adresse bzw. Organisation zeigt, wie Claude sie meldet.
 43. Als Nutzer möchte ich bei einem nicht angemeldeten Konto „Privat · nicht angemeldet“ lesen, damit ich weiss, warum Claude nach einer Anmeldung fragt.
 44. Als Nutzer möchte ich mit einem Klick auf den Kontonamen eine Auswahl öffnen, die alle Konten nennt und das aktuelle mit einem Haken markiert.
-45. Als Nutzer möchte ich in dieser Auswahl einen Eintrag „Konten verwalten …“, der die Einstellungen beim Abschnitt „Claude-Konten“ öffnet.
+45. Als Nutzer möchte ich in dieser Auswahl einen Eintrag „Konten verwalten …“, der die Einstellungen beim Abschnitt „Claude-Konten“ öffnet (seit Ticket 56 ein eigener Bereich der Einstellungen).
 46. Als Nutzer möchte ich beim Wechsel eine Rückfrage („Claude in diesem Tab mit dem Konto Privat neu starten? Das Gespräch beginnt neu.“), damit ich nicht aus Versehen ein laufendes Gespräch beende.
 47. Als Nutzer möchte ich in der Rückfrage eine Warnung, wenn Claude gerade arbeitet.
 48. Als Nutzer möchte ich, dass THub nach der Bestätigung Claude im Tab beendet und im selben Ordner eine neue Session mit dem gewählten Konto startet, ohne dass sich die Shell des Tabs schliesst.
@@ -184,7 +184,7 @@ Gemessen in der Vorprüfung (Ticket 52, [Spike](../spikes/claude-hooks.md#claude
 
 ### Einstellungen
 
-- Neuer Abschnitt **„Claude-Konten“**:
+- Neuer Abschnitt **„Claude-Konten“** (seit Ticket 56 ein eigener Bereich in der Seitenleiste der Einstellungen):
   - **Liste der Konten:** Name (umbenennbar), Standard (eines ist gewählt), Anmeldestand mit E-Mail-Adresse bzw. Organisation, „Anmelden“ oder „Abmelden“, „Entfernen“ (nicht beim heutigen Konto).
   - **„Konto hinzufügen“:** Name und das Häkchen „Einstellungen und persönliche CLAUDE.md vom Standard-Konto übernehmen“, anfangs aus.
   - **Regeln:** Ordner (Ordner-Dialog von Windows) → Konto (Auswahl), Entfernen.

@@ -2,6 +2,12 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## Unveröffentlicht
+
+**Geändert**
+
+- Einstellungen nach Bereichen: Links steht eine Seitenleiste mit Allgemein, Darstellung, Hinweise, Aufgaben, Claude-Konten und Tastenkürzel, rechts nur der gewählte Bereich, statt einer langen Seite mit allem. „Mit Windows starten“ steht jetzt unter „Allgemein“. Die Übersicht der Tastenkürzel ist ein Bereich der Einstellungen; der eigene Dialog und der Link „Alle Tastenkürzel …“ entfallen, „Tastenkürzel anzeigen“ in der Palette öffnet die Einstellungen dort. Die Version steht unten in der Seitenleiste. Der Dialog behält beim Wechsel seine Grösse; ein zu hoher Bereich scrollt allein. (56)
+
 ## 0.8.1 – 2026-12-04
 
 **Korrigiert**

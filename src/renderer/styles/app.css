@@ -1593,9 +1593,6 @@ kbd {
   overflow: hidden;
   animation: pop var(--dur) var(--ease);
 }
-.dialog.wide {
-  width: min(520px, calc(100% - 32px));
-}
 .dlg-head {
   display: flex;
   align-items: center;
@@ -1699,12 +1696,84 @@ kbd {
   flex: 0 1 auto;
   max-width: none;
 }
-/* Ist das Fenster zu niedrig für alle Einstellungen (seit Ticket 48 mit dem Abschnitt „Aufgaben“), scrollt ihr Inhalt;
-   Titel und „Fertig“ bleiben sichtbar. Die Übersicht der Tastenkürzel scrollt in ihrer eigenen Liste. */
-.dlg-body:has(> .set-section) {
-  max-height: calc(89vh - 130px);
+
+/*
+ * Der Dialog der Einstellungen (Ticket 56): links die Bereiche, rechts der gewählte. Er behält beim Wechsel Breite und
+ * Höhe; ist ein Bereich höher als der Platz oder das Fenster niedrig, scrollt nur der rechte Teil, und Titel, Seitenleiste
+ * und „Fertig“ bleiben sichtbar.
+ */
+.dialog.settings {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, calc(100% - 32px));
+  height: min(540px, calc(89vh - 16px));
+}
+.dialog.settings .dlg-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+}
+/* Die Seitenleiste: oben die Bereiche, unten die Version. In einem sehr niedrigen Fenster scrollt sie selbst, statt die
+   Version in die Fusszeile zu schieben. */
+.set-nav {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 168px;
+  min-height: 0;
+  padding: 4px 10px 10px 12px;
+  border-right: 1px solid var(--border);
   overflow-y: auto;
   scrollbar-width: thin;
+}
+.set-tabs {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: 1px;
+}
+/* Ein Bereich in der Seitenleiste; der gewählte hervorgehoben wie die gewählte Zeile der Befehlspalette. */
+.set-tab {
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  text-align: left;
+  color: var(--text-muted);
+}
+.set-tab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.set-tab[aria-selected='true'] {
+  background: var(--hover-strong);
+  box-shadow: inset 2px 0 0 var(--accent);
+  color: var(--text);
+  font-weight: 500;
+}
+.set-pages {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.set-page {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 20px 14px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.set-page[hidden] {
+  display: none;
+}
+.set-page:focus-visible {
+  outline-offset: -2px;
+}
+/* Der Name des Bereichs über seinen Einstellungen; Zwischentitel darin (etwa der Tastenkürzel) bleiben klein. */
+.set-section h4.set-page-title {
+  margin: 4px 0 2px;
+  font-size: 13px;
+  color: var(--text);
 }
 /* Uhrzeit „Erinnern ohne Uhrzeit um“ (Ticket 48), so hoch und umrandet wie die Auswahl der Standard-Shell. */
 .set-time {
@@ -2041,9 +2110,9 @@ kbd {
   text-decoration: underline;
 }
 
-/* Versionszeile unten in den Einstellungen (Ticket 30): gedämpft; ein Klick kopiert sie. */
+/* Versionszeile unten in der Seitenleiste der Einstellungen (Ticket 30, Ticket 56): gedämpft; ein Klick kopiert sie. */
 .set-version {
-  margin: 6px 0 2px;
+  padding-left: 6px;
 }
 .set-version button {
   padding: 2px 4px;
@@ -2059,21 +2128,11 @@ kbd {
 }
 
 /* ---------- Übersicht der Tastenkürzel ---------- */
-/* Zeilen wie in den Einstellungen, etwas enger; die Liste scrollt, wenn das Fenster niedrig ist. */
-.keys-list {
-  max-height: calc(89vh - 170px);
-  margin: 0 -20px;
-  padding: 0 20px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-.keys-list:focus-visible {
-  outline-offset: -2px;
-}
+/* Bereich „Tastenkürzel“ der Einstellungen (Ticket 56): Zeilen wie in den übrigen Bereichen, etwas enger. */
 .keys-list .set-row {
   padding: 7px 0;
 }
-.keys-list + .hint {
+.keys-hint {
   margin: 10px 0 0;
 }
 /* Gleichwertige Kombinationen nebeneinander, mit „oder“ dazwischen. */

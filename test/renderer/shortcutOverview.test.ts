@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ShortcutList } from '../../src/renderer/settings/ShortcutsDialog';
+import { ShortcutList } from '../../src/renderer/settings/ShortcutList';
 import {
   SHORTCUTS,
   comboText,
@@ -164,7 +164,7 @@ describe('Übersicht der Tastenkürzel', () => {
     expect(hit).toEqual(new Set(SHORTCUTS.filter((s) => s.id !== 'fontWheel').map((s) => s.id)));
   });
 
-  it('der Dialog zeigt die Übersicht: jede Bezeichnung genau einmal, die Abschnitte in ihrer Reihenfolge', () => {
+  it('der Bereich „Tastenkürzel“ zeigt die Übersicht: jede Bezeichnung genau einmal, die Abschnitte in ihrer Reihenfolge', () => {
     const html = renderToStaticMarkup(createElement(ShortcutList));
     for (const shortcut of SHORTCUTS) {
       expect(html.split(`>${shortcut.label}<`).length - 1, shortcut.label).toBe(1);

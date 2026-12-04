@@ -149,6 +149,7 @@ THub wird zu einem modernen Terminal-Fenster mit Tabs, das Claude-Code-Sessions 
 77. Als Nutzer möchte ich, dass auch die Terminalfläche dem Design folgt (im hellen Modus hell, mit passendem Farbschema), damit THub aus einem Guss wirkt.
 78. Als Nutzer möchte ich eine moderne Oberfläche mit eigener Titelleiste, deckendem Hintergrund, abgerundeten Ecken, neutraler Hervorhebung ohne Akzentfarbe und dezenten Animationen, damit ich gern damit arbeite.
 79. Als Nutzer möchte ich, dass eine Änderung des Standardordners nur für neue Tabs gilt, damit meine offenen Tabs nicht durcheinanderkommen.
+113. Als Nutzer möchte ich die Einstellungen nach Bereichen geordnet sehen, links die Bereiche und rechts nur die Einstellungen des gewählten, damit ich auch bei vielen Einstellungen schnell finde, was ich suche (Ticket 56).
 
 ### Offene Punkte aus Claudes Antworten
 
@@ -699,7 +700,7 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
 - **Bestandteile:**
   - Titelleiste mit Tab-Leiste: Ziehen zum Umsortieren, Status-Symbole, Inline-Umbenennen, Tooltip, Scrollen bei Überlauf
   - `+`-Knopf mit Pfeil-Menü: Shells, „Neues Terminal in …“ mit zuletzt benutzten Ordnern und „Ordner wählen …“
-  - Zahnrad mit Einstellungsdialog
+  - Zahnrad mit Einstellungsdialog (Ticket 56): links eine Seitenleiste mit den Bereichen Allgemein (Standardordner, Standard-Shell, Mit Windows starten), Darstellung (Design, Schriftgrösse), Hinweise (Hinweise im Fenster, offene Punkte), Aufgaben (Erinnern ohne Uhrzeit um), Claude-Konten und Tastenkürzel, rechts der gewählte Bereich. Öffnet bei „Allgemein“; „Konten verwalten …“ im Verbrauchsbalken öffnet bei „Claude-Konten“, „Tastenkürzel anzeigen“ bei „Tastenkürzel“. Die Seitenleiste ist eine senkrechte Liste von Reitern (Pfeiltasten, Pos1, Ende); alle Bereiche bleiben eingehängt, damit beim Wechsel keine halbe Eingabe verloren geht. Der Dialog behält beim Wechsel seine Grösse; ein zu hoher Bereich scrollt allein, Titel, Seitenleiste und „Fertig“ bleiben sichtbar.
   - Schalter „Rechner wach halten“ mit Pfeil-Menü für die Stufe, links neben dem Zahnrad (siehe „Rechner wach halten“)
   - Rechtsklick-Menü am Tab
   - Befehlspalette mit unscharfer Suche über Tabs und Befehle
@@ -762,7 +763,7 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
 | `Ctrl` + Mausrad, `Ctrl` `+` / `Ctrl` `-` / `Ctrl` `0` | Schriftgrösse ändern / zurücksetzen |
 
 - `Ctrl+K` wird nicht abgefangen.
-- **Übersicht der Tastenkürzel:** ein Dialog im Stil der Einstellungen, gruppiert (Tabs, Bearbeiten, Darstellung, Fenster). Geöffnet über den Befehl „Tastenkürzel anzeigen“ in der Befehlspalette und den Link „Alle Tastenkürzel …“ im Einstellungsdialog; kein eigenes Kürzel. Erzeugt aus derselben Tabelle, nach der die Tasten verarbeitet werden.
+- **Übersicht der Tastenkürzel:** der Bereich „Tastenkürzel“ der Einstellungen (bis Ticket 56 ein eigener Dialog), gruppiert (Tabs, Bearbeiten, Darstellung, Fenster). Direkt geöffnet über den Befehl „Tastenkürzel anzeigen“ in der Befehlspalette; kein eigenes Kürzel. Erzeugt aus derselben Tabelle, nach der die Tasten verarbeitet werden.
 - Kürzel, die vom Tastaturlayout abhängen (`+`, `-`), werden über das erzeugte Zeichen erkannt, nicht über die Tastenposition. So funktionieren die Schweizer Tastatur (`+` auf Shift+1) und der Ziffernblock.
 - Der eingebaute Zoom von Chromium und die Zoom-Kürzel des Entwicklermenüs sind abgeschaltet.
 
@@ -956,7 +957,7 @@ Umsetzung: Ticket 30.
 
 - **Eine Quelle:** `version` in `package.json`. electron-builder nimmt sie für den Namen des Installers, die Datei- und Produktversion von `THub.exe` und den Eintrag unter „Installierte Apps“.
 - **Schema** `Haupt.Neben.Korrektur` (Semantic Versioning): Der erste Installer mit Versionsnummer ist **0.2.0**; davor hiess jeder Installer 0.1.0, und 0.0.2 wäre niedriger gewesen. Solange THub in Entwicklung ist, bleibt die erste Stelle 0: neue Funktionen erhöhen die zweite Stelle (0.3.0), reine Korrekturen die dritte (0.2.1). 1.0.0 erst, wenn der Nutzer THub für fertig erklärt.
-- **Anzeige:** im Einstellungsdialog unten eine gedämpfte Zeile „THub 0.2.0“.
+- **Anzeige:** im Einstellungsdialog unten in der Seitenleiste (seit Ticket 56) eine gedämpfte Zeile „THub 0.2.0“.
   - Unpaketiert steht zusätzlich „Entwicklung“.
   - Kein Commit: Die Zeile mit Commit und „+ Änderungen“ (Installer 0.2.0) war dem Nutzer zu viel; seit dem 2026-11-22 steht nur die Version da. Dass ein Installer genau einem Commit entspricht, sichert der Tag `v<Version>`.
   - Ein Klick kopiert die Zeile (Tooltip „Version kopieren“), ebenso der Befehl „Version kopieren“ in der Palette. Im Testmodus geht das in die eigene Zwischenablage.

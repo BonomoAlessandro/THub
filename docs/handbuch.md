@@ -114,9 +114,9 @@ Mehrere Tabs lassen sich zu einer Gruppe zusammenfassen, etwa alle Konsolen eine
 | Aus Gruppe nehmen, Gruppe umbenennen, Gruppe auflösen | nur bei einem Tab in einer Gruppe; wie in den Rechtsklick-Menüs |
 | Aufgaben öffnen | zum [Aufgaben-Tab](#aufgaben-tab), wie der Knopf „Aufgaben“ |
 | Zuletzt geschlossen … | Unterliste der letzten zehn geschlossenen Tabs (mit der Gruppe, in die ein Tab zurückkehrt); Enter öffnet den gewählten wieder |
-| Einstellungen | öffnet den Einstellungsdialog |
+| Einstellungen | öffnet die Einstellungen beim Bereich „Allgemein“ |
 | Standardordner ändern | Ordner-Dialog wie „Ändern …“ in den Einstellungen |
-| Tastenkürzel anzeigen | Übersicht aller Tastenkürzel |
+| Tastenkürzel anzeigen | öffnet die Einstellungen beim Bereich „Tastenkürzel“ |
 | Version kopieren | die Versionszeile aus den Einstellungen in die Zwischenablage |
 | Rechner wach halten | Stufe „nur Rechner“ wählen und einschalten, wie im Pfeil-Menü am Schalter |
 | Rechner und Bildschirm wach halten | Stufe „Rechner und Bildschirm“ wählen und einschalten |
@@ -250,23 +250,24 @@ Links neben dem Zahnrad sitzt ein Schalter mit einem Pfeil daneben. Eingeschalte
 
 ### Einstellungen
 
-Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Jede Änderung wirkt sofort. Escape, ein Klick daneben oder „Fertig“ schliesst den Dialog, der Fokus geht zurück ins Terminal. Ist das Fenster zu niedrig für alle Einstellungen, scrollt ihr Inhalt; Titel und „Fertig“ bleiben sichtbar.
+Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Links stehen die Bereiche, rechts die Einstellungen des gewählten; der Dialog öffnet bei „Allgemein“. Mit den Pfeiltasten wechselst du in der Seitenleiste den Bereich (`Pos1` und `Ende` springen zum ersten bzw. letzten), mit `Tab` geht es in die Einstellungen. Jede Änderung wirkt sofort. Escape, ein Klick daneben oder „Fertig“ schliesst den Dialog, der Fokus geht zurück ins Terminal. Der Dialog behält beim Wechsel seine Grösse; ist ein Bereich höher als der Platz, scrollt nur er, Titel, Seitenleiste und „Fertig“ bleiben sichtbar.
 
-| Abschnitt | Einstellung | Standard |
+| Bereich | Einstellung | Standard |
 |---|---|---|
 | Allgemein | **Standardordner:** „Ändern …“ öffnet den Ordner-Dialog, „Zurücksetzen“ stellt auf den Benutzerordner zurück | Benutzerordner |
 | Allgemein | **Standard-Shell** für `+` und `Ctrl+Shift+T`, unter den erkannten Shells; offene Tabs behalten ihre Shell | PowerShell 7, sonst Windows PowerShell |
+| Allgemein | **Mit Windows starten:** THub startet nach der Anmeldung bei Windows (siehe [Mit Windows starten](#mit-windows-starten)) | aus |
 | Darstellung | **Design:** System, Hell oder Dunkel | System |
 | Darstellung | **Schriftgrösse im Terminal:** 8 bis 32, auch mit `Ctrl` + Mausrad | 14 |
 | Hinweise | **Hinweise im Fenster** | an |
 | Hinweise | **Offene Punkte aus Claudes Antworten anzeigen** | an |
 | Aufgaben | **Erinnern ohne Uhrzeit um:** Uhrzeit für Termine und Fristen ohne Uhrzeit und für „Morgen früh“ (siehe [Erinnerungen](#erinnerungen)) | 09:00 |
-| Aufgaben | **Mit Windows starten:** THub startet nach der Anmeldung bei Windows (siehe [Mit Windows starten](#mit-windows-starten)) | aus |
-| Claude-Konten | **Konten, Standard-Konto und Regeln nach Ordner** (siehe [Claude-Konten](#claude-konten)); beim Öffnen holt THub den Anmeldestand jedes Kontos neu | nur das heutige Konto „Standard“ |
+| Claude-Konten | **Konten, Standard-Konto und Regeln nach Ordner** (siehe [Claude-Konten](#claude-konten)); beim Öffnen der Einstellungen holt THub den Anmeldestand jedes Kontos neu | nur das heutige Konto „Standard“ |
+| Tastenkürzel | die [Übersicht der Tastenkürzel](#tastenkürzel), nur zum Lesen | – |
 
-„Alle Tastenkürzel …“ unten links öffnet die Übersicht der Tastenkürzel; deren „Fertig“ führt zurück in die Einstellungen.
+„Konten verwalten …“ im Verbrauchsbalken öffnet die Einstellungen beim Bereich „Claude-Konten“, „Tastenkürzel anzeigen“ in der Befehlspalette beim Bereich „Tastenkürzel“.
 
-**Version:** Ganz unten in den Einstellungen steht gedämpft die Version, etwa „THub 0.2.0“; „Entwicklung“ dahinter heisst, dass THub unpaketiert läuft (`npm start`). Ein Klick kopiert die Zeile in die Zwischenablage, ebenso der Befehl „Version kopieren“ in der Palette. Füge sie bei einer Fehlermeldung ein. Was sich je Version geändert hat, steht im [CHANGELOG](../CHANGELOG.md).
+**Version:** Unten in der Seitenleiste der Einstellungen steht gedämpft die Version, etwa „THub 0.2.0“; „Entwicklung“ dahinter heisst, dass THub unpaketiert läuft (`npm start`). Ein Klick kopiert die Zeile in die Zwischenablage, ebenso der Befehl „Version kopieren“ in der Palette. Füge sie bei einer Fehlermeldung ein. Was sich je Version geändert hat, steht im [CHANGELOG](../CHANGELOG.md).
 
 ### Hell und dunkel
 
@@ -276,7 +277,7 @@ Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Jede Änderung 
 
 ## Tastenkürzel
 
-Die Tabelle entspricht `SHORTCUTS` in [src/renderer/shortcuts.ts](../src/renderer/shortcuts.ts). In THub zeigt dieselbe Übersicht: Befehlspalette → „Tastenkürzel anzeigen“, oder Einstellungen → „Alle Tastenkürzel …“. Beide entstehen aus dieser Tabelle, nach der auch die Tasten verarbeitet werden.
+Die Tabelle entspricht `SHORTCUTS` in [src/renderer/shortcuts.ts](../src/renderer/shortcuts.ts). In THub zeigt dieselbe Übersicht der Bereich „Tastenkürzel“ der Einstellungen, auch direkt über Befehlspalette → „Tastenkürzel anzeigen“. Sie entsteht aus dieser Tabelle, nach der auch die Tasten verarbeitet werden.
 
 | Gruppe | Aktion | Kürzel |
 |---|---|---|
@@ -370,7 +371,7 @@ THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den In
 
 ### Mit Windows starten
 
-Erinnerungen kommen nur, solange THub läuft. Damit sie auch nach einem Neustart des Rechners kommen, ohne dass du THub von Hand öffnest, schalte in den [Einstellungen](#einstellungen) unter „Aufgaben“ den Schalter **„Mit Windows starten“** ein. Er ist anfangs aus; THub ändert am Autostart nichts, solange du ihn nicht einschaltest.
+Erinnerungen kommen nur, solange THub läuft. Damit sie auch nach einem Neustart des Rechners kommen, ohne dass du THub von Hand öffnest, schalte in den [Einstellungen](#einstellungen) unter „Allgemein“ den Schalter **„Mit Windows starten“** ein. Er ist anfangs aus; THub ändert am Autostart nichts, solange du ihn nicht einschaltest.
 
 - **Eingeschaltet** startet THub nach jeder Anmeldung bei Windows, mit sichtbarem Fenster wie bei einem Start von Hand. Was fällig wurde, während der Rechner aus war, erscheint dann als verpasste Erinnerung.
 - **Im Autostart von Windows** steht THub danach unter seinem Namen, im Task-Manager unter „Autostart-Apps“ und in den Einstellungen von Windows unter „Apps“ → „Autostart“.
@@ -538,7 +539,7 @@ Mit mehreren Claude-Konten, etwa einem Firmen-Abo und einem privaten Abo, läuft
 
 Ab zwei Konten wechselst du das Konto eines Claude-Tabs in der Leiste unten:
 
-1. **Klick auf den Kontonamen** links im [Verbrauchsbalken](#verbrauchsbalken): Es öffnet sich eine Auswahl mit allen Konten, das aktuelle mit Haken, darunter je die E-Mail-Adresse bzw. „nicht angemeldet“ (THub holt den Anmeldestand beim Öffnen neu), und „Konten verwalten …“, das die Einstellungen beim Abschnitt „Claude-Konten“ öffnet.
+1. **Klick auf den Kontonamen** links im [Verbrauchsbalken](#verbrauchsbalken): Es öffnet sich eine Auswahl mit allen Konten, das aktuelle mit Haken, darunter je die E-Mail-Adresse bzw. „nicht angemeldet“ (THub holt den Anmeldestand beim Öffnen neu), und „Konten verwalten …“, das die Einstellungen beim Bereich „Claude-Konten“ öffnet.
 2. **Ein anderes Konto wählen:** THub fragt zurück: „Claude in diesem Tab mit dem Konto „Privat“ neu starten? Das Gespräch beginnt neu.“ Arbeitet Claude gerade (oder wartet es auf deine Antwort), steht eine Warnung dabei, dass die laufende Antwort abgebrochen wird; läuft ein Programm, das Claude gestartet hat (der Tab zeigt „Prozesse laufen“, etwa ein Dev-Server), eine Warnung, dass es beim Wechsel beendet wird. „Abbrechen“ ändert nichts.
 3. **„Neu starten“:** THub beendet Claude im Tab samt allem, was Claude gestartet hat; die Shell des Tabs bleibt. Danach tippt THub den Startbefehl für eine neue Session in die Shell, und Claude startet im selben Ordner mit dem gewählten Konto. Der Balken bleibt dabei stehen und nennt schon das neue Konto.
 

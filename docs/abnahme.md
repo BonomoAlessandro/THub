@@ -111,7 +111,7 @@ Eine Liste für die gesammelte Abnahme am Schluss ([Ticket 19](tickets/19-readme
   - [ ] „Einstellungen“
   - [ ] „Standardordner ändern“ → der Ordner-Dialog von Windows, danach ist der Fokus wieder im Terminal
   - [ ] „Tastenkürzel anzeigen“
-- [ ] Einstellungen → „Alle Tastenkürzel …“ → Übersicht → „Fertig“ → wieder in den Einstellungen. (T17)
+- [ ] ~~Einstellungen → „Alle Tastenkürzel …“ → Übersicht → „Fertig“ → wieder in den Einstellungen. (T17)~~ Entfällt seit Ticket 56: Die Übersicht ist ein Bereich der Einstellungen.
 - [ ] Bei einem niedrigen Fenster scrollt die Übersicht der Tastenkürzel, auch mit der Tastatur. (T17)
 - [ ] Auf einer Schweizer Tastatur funktionieren `Ctrl+Shift+P`, `Ctrl` `+` (Shift+1), `Ctrl` `-`, `Ctrl` `0`, `Ctrl+Shift+Z` und `+` / `-` auf dem Ziffernblock wie in der Übersicht angegeben. (T17, T18)
 - [ ] Lange Ordnerpfade sind in der Palette in der Mitte gekürzt (`C:\…\a\b\c`); der ganze Pfad steht im Tooltip. (T17)
@@ -499,6 +499,19 @@ Mit dem Installer oder `npm start`, mit zwei angemeldeten Konten wie in Ticket 5
 - [ ] **[Claude]** Der Aufgaben-Tab lässt sich ebenso umstellen; nach dem Schliessen und Wiederöffnen startet er mit dem gewählten Konto. (T54)
 - [ ] „Entfernen“ eines Kontos, das ein offener Tab von Hand gewählt hat, nennt diesen Tab, auch wenn Claude darin gerade nicht läuft. (T54)
 - [ ] Aussehen hell und dunkel: Kontoname im Balken (auch „· nicht angemeldet“ bei einem abgemeldeten Test-Konto), offene Auswahl, Rückfrage mit und ohne Warnung, Tooltip mit den anderen Konten. (T54)
+
+## Einstellungen nach Bereichen (Ticket 56)
+
+Mit dem Installer oder `npm start`. Wie es gedacht ist, steht im [Handbuch](handbuch.md#einstellungen).
+
+- [ ] Zahnrad: Der Dialog öffnet bei „Allgemein“, links die Bereiche Allgemein, Darstellung, Hinweise, Aufgaben, Claude-Konten und Tastenkürzel, unten in der Seitenleiste die Version. Jeden Bereich anklicken: Rechts stehen nur seine Einstellungen, und jede wirkt wie bisher; „Mit Windows starten“ steht unter „Allgemein“. (T56)
+- [ ] Der Dialog springt beim Wechsel des Bereichs nicht, weder in der Höhe noch in der Breite. (T56)
+- [ ] Tastatur: Beim Öffnen liegt der Fokus auf „Allgemein“; Pfeil runter und hoch, `Pos1` und `Ende` wechseln den Bereich, `Tab` geht in die Einstellungen, Escape schliesst, und der Fokus ist danach im Terminal. (T56)
+- [ ] Unter „Aufgaben“ eine andere Uhrzeit eintippen und, ohne Enter, auf einen anderen Bereich klicken: Die Uhrzeit gilt (sie steht noch da, wenn du zurückkommst, auch nach dem Schliessen). (T56)
+- [ ] „Konten verwalten …“ im Verbrauchsbalken öffnet „Claude-Konten“; „Tastenkürzel anzeigen“ in der Befehlspalette öffnet „Tastenkürzel“; „Einstellungen“ in der Palette öffnet „Allgemein“. (T56)
+- [ ] Ein Klick auf die Version kopiert sie („In die Zwischenablage kopiert“). (T56)
+- [ ] Niedriges Fenster (so klein, wie es geht): Unter „Claude-Konten“ mit mehreren Konten und Regeln und unter „Tastenkürzel“ scrollt nur der rechte Teil, auch mit dem Mausrad und, nach `Tab` in den Bereich „Tastenkürzel“, mit den Pfeiltasten; Titel und „Fertig“ bleiben sichtbar, die Seitenleiste scrollt bei Bedarf selbst. (T56)
+- [ ] Aussehen hell und dunkel: Seitenleiste mit dem gewählten Bereich, jeder Bereich, eine Rückfrage zu den Konten über den Einstellungen. (T56)
 
 ## Gefundene Abweichungen
 

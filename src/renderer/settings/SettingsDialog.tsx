@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   FONT_SIZE,
   type AccountLogin,
@@ -12,6 +12,8 @@ import { copyVersion, pickDefaultFolder } from '../commands';
 import { Dialog } from '../popup/Dialog';
 import { versionLabel } from '../version';
 import { AccountSettings } from './AccountSettings';
+import { FIRST_SETTINGS_SECTION, SETTINGS_SECTIONS, sectionAfterKey, type SettingsSectionId } from './settingsSections';
+import { ShortcutsSection } from './ShortcutList';
 import { TaskSettings } from './TaskSettings';
 
 const api = window.thub;
@@ -35,24 +37,22 @@ interface SettingsDialogProps {
   accountLogins: Record<string, AccountLogin>;
   /** Die offenen Tabs: Welche nutzen ein Konto, das entfernt werden soll? */
   tabs: TabSnapshot[];
-  /** Die Hinweise des Kerns; einer zu den Konten steht zusätzlich im Abschnitt „Claude-Konten“. */
+  /** Die Hinweise des Kerns; einer zu den Konten steht zusätzlich im Bereich „Claude-Konten“. */
   toasts: ToastSnapshot[];
   /**
-   * Mit `accounts` steht beim Öffnen der Abschnitt „Claude-Konten“ oben im sichtbaren Bereich („Konten verwalten …“ in
-   * der Leiste, Ticket 54); sonst beginnt der Dialog oben.
+   * Der Bereich beim Öffnen (Ticket 56): „Claude-Konten“ für „Konten verwalten …“ in der Leiste, „Tastenkürzel“ für den
+   * Befehl „Tastenkürzel anzeigen“; ohne Angabe „Allgemein“. Gilt nur beim Öffnen.
    */
-  initialSection?: 'accounts' | null;
+  initialSection?: SettingsSectionId;
   onClose(): void;
-  /** „Alle Tastenkürzel …“ öffnet die Übersicht der Tastenkürzel. */
-  onShowShortcuts(): void;
 }
 
 /**
- * Einstellungen, geöffnet über das Zahnrad: Standardordner, Standard-Shell, Design, Schriftgrösse, Hinweise im Fenster,
- * offene Punkte aus Claudes Antworten, der Abschnitt „Aufgaben“ (Ticket 48) und der Abschnitt „Claude-Konten“ (Ticket 53),
- * dessen Anmeldestand der Kern beim Öffnen neu holt; weitere Felder kommen mit späteren Tickets dazu, je als eigene Zeile
- * in ihrem Abschnitt. Den Schalter „Verbrauchsbalken anzeigen“ (Ticket 38) gibt es seit Ticket 54 nicht mehr.
- * Jede Änderung geht sofort an den Kern und wirkt ohne „Fertig“; der Dialog zeigt, was der Kern meldet.
+ * Einstellungen, geöffnet über das Zahnrad (Ticket 56): links die Bereiche, rechts die Einstellungen des gewählten.
+ * Alle Bereiche bleiben eingehängt und nur der gewählte ist sichtbar, damit beim Wechsel nichts verloren geht, etwa eine
+ * halb eingegebene Uhrzeit, die erst beim Verlassen des Felds gilt. Den Anmeldestand der Claude-Konten holt der Kern beim
+ * Öffnen neu (Ticket 53). Jede Änderung geht sofort an den Kern und wirkt ohne „Fertig“; der Dialog zeigt, was der Kern
+ * meldet.
  */
 export function SettingsDialog({
   settings,
@@ -62,19 +62,13 @@ export function SettingsDialog({
   accountLogins,
   tabs,
   toasts,
-  initialSection = null,
+  initialSection = FIRST_SETTINGS_SECTION,
   onClose,
-  onShowShortcuts,
 }: SettingsDialogProps) {
-  const changeRef = useRef<HTMLButtonElement>(null);
-  const accountsRef = useRef<HTMLDivElement>(null);
-  const folder = settings.defaultCwd;
-  const { theme, fontSize, notifications, openPoints } = settings;
-
-  // „Konten verwalten …“ (Ticket 54): der Abschnitt „Claude-Konten“ oben im sichtbaren Bereich des Dialogs.
-  useLayoutEffect(() => {
-    if (initialSection === 'accounts') accountsRef.current?.scrollIntoView({ block: 'start' });
-  }, [initialSection]);
+  const [section, setSection] = useState<SettingsSectionId>(initialSection);
+  const ids = useId();
+  const tabId = (id: SettingsSectionId) => `${ids}-tab-${id}`;
+  const panelId = (id: SettingsSectionId) => `${ids}-panel-${id}`;
 
   const update = (patch: Partial<Settings>) => api.send({ type: 'updateSettings', patch });
 
@@ -82,7 +76,290 @@ export function SettingsDialog({
   useEffect(() => api.send({ type: 'accountsRefresh' }), []);
   const accountNotice = toasts.findLast((t) => t.kind === 'accountNotice') ?? null;
 
-  // Versionszeile (Ticket 30): beim Öffnen abgefragt; ein Klick kopiert sie und meldet das kurz.
+  // Pfeiltasten, Pos1 und Ende wechseln den Bereich sofort; der Fokus geht mit.
+  const onTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const next = sectionAfterKey(section, e.key);
+    if (next === null) return;
+    e.preventDefault();
+    setSection(next);
+    document.getElementById(tabId(next))?.focus();
+  };
+
+  const content: Record<SettingsSectionId, ReactNode> = {
+    general: <GeneralSection settings={settings} homeDir={homeDir} shells={shells} defaultShellId={defaultShellId} update={update} />,
+    appearance: <AppearanceSection settings={settings} update={update} />,
+    notices: <NoticesSection settings={settings} update={update} />,
+    tasks: <TaskSettings reminderTime={settings.reminderTime} onChange={update} />,
+    accounts: (
+      <AccountSettings
+        accounts={settings.claudeAccounts}
+        logins={accountLogins}
+        tabs={tabs}
+        notice={accountNotice?.kind === 'accountNotice' ? accountNotice : null}
+        send={(command) => api.send(command)}
+        pickFolder={() => api.pickDirectory('accountRule')}
+        onLoginOpened={onClose}
+      />
+    ),
+    shortcuts: <ShortcutsSection />,
+  };
+
+  return (
+    <Dialog
+      title="Einstellungen"
+      className="settings"
+      onClose={onClose}
+      actions={
+        <button type="button" className="btn primary" onClick={onClose}>
+          Fertig
+        </button>
+      }
+    >
+      <div className="set-nav">
+        {/* Der Fokus beim Öffnen liegt auf dem gezeigten Bereich, damit die Pfeiltasten sofort wirken. */}
+        <div
+          className="set-tabs"
+          role="tablist"
+          aria-orientation="vertical"
+          aria-label="Bereiche der Einstellungen"
+          onKeyDown={onTabKeyDown}
+        >
+          {SETTINGS_SECTIONS.map(({ id, name }) => {
+            const selected = id === section;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={tabId(id)}
+                className="set-tab"
+                aria-selected={selected}
+                aria-controls={panelId(id)}
+                tabIndex={selected ? 0 : -1}
+                data-autofocus={selected ? '' : undefined}
+                onClick={() => setSection(id)}
+              >
+                {name}
+              </button>
+            );
+          })}
+        </div>
+        <VersionLine />
+      </div>
+      <div className="set-pages">
+        {SETTINGS_SECTIONS.map(({ id, name }) => (
+          <section
+            key={id}
+            id={panelId(id)}
+            className={`set-section set-page set-page-${id}`}
+            role="tabpanel"
+            aria-labelledby={tabId(id)}
+            hidden={id !== section}
+            // Ohne Bedienelemente erreicht sonst nur die Maus das Scrollen einer langen Übersicht.
+            tabIndex={id === 'shortcuts' ? 0 : undefined}
+          >
+            <h4 className="set-page-title">{name}</h4>
+            {content[id]}
+          </section>
+        ))}
+      </div>
+    </Dialog>
+  );
+}
+
+interface SectionProps {
+  settings: Settings;
+  update(patch: Partial<Settings>): void;
+}
+
+/** Bereich „Allgemein“: Standardordner, Standard-Shell und „Mit Windows starten“ (bis Ticket 56 unter „Aufgaben“). */
+function GeneralSection({
+  settings,
+  homeDir,
+  shells,
+  defaultShellId,
+  update,
+}: SectionProps & { homeDir: string; shells: ShellOption[]; defaultShellId: string }) {
+  const changeRef = useRef<HTMLButtonElement>(null);
+  const folder = settings.defaultCwd;
+  const { openAtLogin } = settings;
+
+  const resetFolder = () => {
+    update({ defaultCwd: '' });
+    // „Zurücksetzen“ verschwindet gleich; der Fokus bleibt im Dialog.
+    changeRef.current?.focus();
+  };
+
+  return (
+    <>
+      <div className="set-row">
+        <div>
+          <div className="set-label">Standardordner</div>
+          <div className="set-desc">Hier starten neue Terminals.</div>
+        </div>
+        <div className="set-ctl">
+          <span className={folder ? 'path-box' : 'path-box placeholder'} title={folder || homeDir}>
+            {folder || 'Benutzerordner'}
+          </span>
+          <button type="button" ref={changeRef} className="btn sm" onClick={() => void pickDefaultFolder()}>
+            Ändern …
+          </button>
+          {folder && (
+            <button type="button" className="btn sm" onClick={resetFolder}>
+              Zurücksetzen
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="set-row">
+        <div>
+          <div className="set-label">Standard-Shell</div>
+          <div className="set-desc">
+            Für <kbd>+</kbd> und <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>.
+          </div>
+        </div>
+        <div className="set-ctl">
+          <select
+            className="select"
+            aria-label="Standard-Shell"
+            value={defaultShellId}
+            onChange={(e) => update({ defaultShellId: e.target.value })}
+          >
+            {shells.map((shell) => (
+              <option key={shell.id} value={shell.id}>
+                {shell.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="set-row">
+        <div>
+          <div className="set-label">Mit Windows starten</div>
+          <div className="set-desc">
+            THub startet nach der Anmeldung, damit Erinnerungen auch nach einem Neustart des Rechners kommen. Erinnert wird
+            nur, solange THub läuft.
+          </div>
+        </div>
+        <div className="set-ctl">
+          <button
+            type="button"
+            role="switch"
+            className={openAtLogin ? 'switch on' : 'switch'}
+            aria-checked={openAtLogin}
+            aria-label="Mit Windows starten"
+            onClick={() => update({ openAtLogin: !openAtLogin })}
+          />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Bereich „Darstellung“: Design und Schriftgrösse im Terminal. */
+function AppearanceSection({ settings, update }: SectionProps) {
+  const { theme, fontSize } = settings;
+  return (
+    <>
+      <div className="set-row">
+        <div>
+          <div className="set-label">Design</div>
+          <div className="set-desc">„System“ folgt der Einstellung von Windows.</div>
+        </div>
+        <div className="set-ctl">
+          <div className="seg" role="group" aria-label="Design">
+            {THEMES.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                className={theme === value ? 'on' : undefined}
+                aria-pressed={theme === value}
+                onClick={() => update({ theme: value })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="set-row">
+        <div>
+          <div className="set-label">Schriftgrösse im Terminal</div>
+          <div className="set-desc">
+            Auch mit <kbd>Ctrl</kbd> + Mausrad.
+          </div>
+        </div>
+        <div className="set-ctl">
+          <div className="stepper" role="group" aria-label="Schriftgrösse im Terminal">
+            <button
+              type="button"
+              aria-label="Kleiner"
+              disabled={fontSize <= FONT_SIZE.min}
+              onClick={() => api.send({ type: 'stepFontSize', step: -1 })}
+            >
+              −
+            </button>
+            <span aria-live="polite">{fontSize}</span>
+            <button
+              type="button"
+              aria-label="Grösser"
+              disabled={fontSize >= FONT_SIZE.max}
+              onClick={() => api.send({ type: 'stepFontSize', step: 1 })}
+            >
+              +
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Bereich „Hinweise“: Hinweise im Fenster und offene Punkte aus Claudes Antworten. */
+function NoticesSection({ settings, update }: SectionProps) {
+  const { notifications, openPoints } = settings;
+  return (
+    <>
+      <div className="set-row">
+        <div>
+          <div className="set-label">Hinweise im Fenster</div>
+          <div className="set-desc">Meldet, wenn Claude in einem anderen Tab wartet oder fertig ist.</div>
+        </div>
+        <div className="set-ctl">
+          <button
+            type="button"
+            role="switch"
+            className={notifications ? 'switch on' : 'switch'}
+            aria-checked={notifications}
+            aria-label="Hinweise im Fenster"
+            onClick={() => update({ notifications: !notifications })}
+          />
+        </div>
+      </div>
+      <div className="set-row">
+        <div>
+          <div className="set-label">Offene Punkte aus Claudes Antworten anzeigen</div>
+          <div className="set-desc">
+            Fragen und offene Punkte am Ende einer Antwort bleiben stehen, bis du sie schliesst.
+          </div>
+        </div>
+        <div className="set-ctl">
+          <button
+            type="button"
+            role="switch"
+            className={openPoints ? 'switch on' : 'switch'}
+            aria-checked={openPoints}
+            aria-label="Offene Punkte aus Claudes Antworten anzeigen"
+            onClick={() => update({ openPoints: !openPoints })}
+          />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Die Version unten in der Seitenleiste (Ticket 30): beim Öffnen abgefragt; ein Klick kopiert sie und meldet das kurz. */
+function VersionLine() {
   const [version, setVersion] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -98,188 +375,17 @@ export function SettingsDialog({
     return () => window.clearTimeout(timer);
   }, [copied]);
 
-  const resetFolder = () => {
-    update({ defaultCwd: '' });
-    // „Zurücksetzen“ verschwindet gleich; der Fokus bleibt im Dialog.
-    changeRef.current?.focus();
-  };
-
+  if (!version) return null;
   return (
-    <Dialog
-      title="Einstellungen"
-      wide
-      onClose={onClose}
-      actions={
-        <>
-          <button type="button" className="link-btn" onClick={onShowShortcuts}>
-            Alle Tastenkürzel …
-          </button>
-          <button type="button" className="btn primary" data-autofocus onClick={onClose}>
-            Fertig
-          </button>
-        </>
-      }
-    >
-      <section className="set-section">
-        <h4>Allgemein</h4>
-        <div className="set-row">
-          <div>
-            <div className="set-label">Standardordner</div>
-            <div className="set-desc">Hier starten neue Terminals.</div>
-          </div>
-          <div className="set-ctl">
-            <span className={folder ? 'path-box' : 'path-box placeholder'} title={folder || homeDir}>
-              {folder || 'Benutzerordner'}
-            </span>
-            <button type="button" ref={changeRef} className="btn sm" onClick={() => void pickDefaultFolder()}>
-              Ändern …
-            </button>
-            {folder && (
-              <button type="button" className="btn sm" onClick={resetFolder}>
-                Zurücksetzen
-              </button>
-            )}
-          </div>
-        </div>
-        <div className="set-row">
-          <div>
-            <div className="set-label">Standard-Shell</div>
-            <div className="set-desc">
-              Für <kbd>+</kbd> und <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>.
-            </div>
-          </div>
-          <div className="set-ctl">
-            <select
-              className="select"
-              aria-label="Standard-Shell"
-              value={defaultShellId}
-              onChange={(e) => update({ defaultShellId: e.target.value })}
-            >
-              {shells.map((shell) => (
-                <option key={shell.id} value={shell.id}>
-                  {shell.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </section>
-
-      <section className="set-section">
-        <h4>Darstellung</h4>
-        <div className="set-row">
-          <div>
-            <div className="set-label">Design</div>
-            <div className="set-desc">„System“ folgt der Einstellung von Windows.</div>
-          </div>
-          <div className="set-ctl">
-            <div className="seg" role="group" aria-label="Design">
-              {THEMES.map(({ value, label }) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={theme === value ? 'on' : undefined}
-                  aria-pressed={theme === value}
-                  onClick={() => update({ theme: value })}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="set-row">
-          <div>
-            <div className="set-label">Schriftgrösse im Terminal</div>
-            <div className="set-desc">
-              Auch mit <kbd>Ctrl</kbd> + Mausrad.
-            </div>
-          </div>
-          <div className="set-ctl">
-            <div className="stepper" role="group" aria-label="Schriftgrösse im Terminal">
-              <button
-                type="button"
-                aria-label="Kleiner"
-                disabled={fontSize <= FONT_SIZE.min}
-                onClick={() => api.send({ type: 'stepFontSize', step: -1 })}
-              >
-                −
-              </button>
-              <span aria-live="polite">{fontSize}</span>
-              <button
-                type="button"
-                aria-label="Grösser"
-                disabled={fontSize >= FONT_SIZE.max}
-                onClick={() => api.send({ type: 'stepFontSize', step: 1 })}
-              >
-                +
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="set-section">
-        <h4>Hinweise</h4>
-        <div className="set-row">
-          <div>
-            <div className="set-label">Hinweise im Fenster</div>
-            <div className="set-desc">Meldet, wenn Claude in einem anderen Tab wartet oder fertig ist.</div>
-          </div>
-          <div className="set-ctl">
-            <button
-              type="button"
-              role="switch"
-              className={notifications ? 'switch on' : 'switch'}
-              aria-checked={notifications}
-              aria-label="Hinweise im Fenster"
-              onClick={() => update({ notifications: !notifications })}
-            />
-          </div>
-        </div>
-        <div className="set-row">
-          <div>
-            <div className="set-label">Offene Punkte aus Claudes Antworten anzeigen</div>
-            <div className="set-desc">
-              Fragen und offene Punkte am Ende einer Antwort bleiben stehen, bis du sie schliesst.
-            </div>
-          </div>
-          <div className="set-ctl">
-            <button
-              type="button"
-              role="switch"
-              className={openPoints ? 'switch on' : 'switch'}
-              aria-checked={openPoints}
-              aria-label="Offene Punkte aus Claudes Antworten anzeigen"
-              onClick={() => update({ openPoints: !openPoints })}
-            />
-          </div>
-        </div>
-      </section>
-
-      <TaskSettings reminderTime={settings.reminderTime} openAtLogin={settings.openAtLogin} onChange={update} />
-      <div ref={accountsRef} className="set-anchor" />
-      <AccountSettings
-        accounts={settings.claudeAccounts}
-        logins={accountLogins}
-        tabs={tabs}
-        notice={accountNotice?.kind === 'accountNotice' ? accountNotice : null}
-        send={(command) => api.send(command)}
-        pickFolder={() => api.pickDirectory('accountRule')}
-        onLoginOpened={onClose}
-      />
-      {version && (
-        <div className="set-version">
-          <button
-            type="button"
-            title="Version kopieren"
-            aria-label={`Version kopieren: ${version}`}
-            onClick={() => void copyVersion().then(() => setCopied(true))}
-          >
-            {copied ? 'In die Zwischenablage kopiert' : version}
-          </button>
-        </div>
-      )}
-    </Dialog>
+    <div className="set-version">
+      <button
+        type="button"
+        title="Version kopieren"
+        aria-label={`Version kopieren: ${version}`}
+        onClick={() => void copyVersion().then(() => setCopied(true))}
+      >
+        {copied ? 'In die Zwischenablage kopiert' : version}
+      </button>
+    </div>
   );
 }
