@@ -1,6 +1,6 @@
 # 56 – Einstellungen nach Bereichen ordnen
 
-Status: `in Arbeit` · Typ: AFK
+Status: `erledigt` (2026-12-04, Abnahme von Hand siehe `docs/abnahme.md`) · Typ: AFK
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers am 2026-12-04: Die Einstellungen aus allen Bereichen stehen untereinander auf einer Seite, das ist unübersichtlich.
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), User Story 75, Abschnitte zur „Übersicht der Tastenkürzel“ und zur Version; [aufgaben.md](../specs/aufgaben.md), „Oberfläche“ → „Einstellungen“; [claude-konten.md](../specs/claude-konten.md), „Einstellungen“
@@ -78,22 +78,22 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
 
 ## Akzeptanzkriterien
 
-- [ ] Reine Tests (`test/renderer/`) der Bereichsliste: Kennungen, Namen und Reihenfolge; die Regel für Pfeil hoch/runter, Pos1 und Ende, ohne Umlauf an den Enden.
-- [ ] Markup-Tests des Dialogs ohne Fenster, wie `test/renderer/taskSettings.test.ts` und `accountSettings.test.ts`:
+- [x] Reine Tests (`test/renderer/`) der Bereichsliste: Kennungen, Namen und Reihenfolge; die Regel für Pfeil hoch/runter, Pos1 und Ende, ohne Umlauf an den Enden.
+- [x] Markup-Tests des Dialogs ohne Fenster, wie `test/renderer/taskSettings.test.ts` und `accountSettings.test.ts`:
   - die Seitenleiste mit sechs Einträgen in der Reihenfolge, genau einer mit `aria-selected="true"` und `tabIndex` 0;
   - ohne Angabe gewählt „Allgemein“, mit Angabe „Claude-Konten“ bzw. „Tastenkürzel“;
   - je Bereich genau die Einstellungen aus der Tabelle oben, über ihre Namen (`set-label`) geprüft; „Mit Windows starten“ unter „Allgemein“, nicht unter „Aufgaben“;
-  - die Version in der Seitenleiste; kein Link „Alle Tastenkürzel …“ mehr.
-- [ ] `ShortcutsDialog` gibt es nicht mehr; „Tastenkürzel anzeigen“ öffnet die Einstellungen beim Bereich „Tastenkürzel“. `test/renderer/shortcutOverview.test.ts` läuft weiter.
-- [ ] In der Test-App über CDP (Spielregeln in [`README.md`](README.md)):
+  - die Version in der Seitenleiste (geprüft in der Test-App, siehe unten); kein Link „Alle Tastenkürzel …“ mehr.
+- [x] `ShortcutsDialog` gibt es nicht mehr; „Tastenkürzel anzeigen“ öffnet die Einstellungen beim Bereich „Tastenkürzel“. `test/renderer/shortcutOverview.test.ts` läuft weiter.
+- [x] In der Test-App über CDP (Spielregeln in [`README.md`](README.md)):
   - Dialog öffnen, jeden Bereich über die Seitenleiste wählen, je ein Screenshot per `PrintWindow` hell und dunkel;
   - die Grösse des Dialogs (`getBoundingClientRect`) ist in allen Bereichen gleich;
   - bei einem Fenster in Mindestgrösse und „Claude-Konten“ mit drei Konten und zwei Regeln scrollt nur der rechte Teil; Titel, Seitenleiste und „Fertig“ bleiben im Fenster;
   - Pfeiltasten in der Seitenleiste wechseln den Bereich (Tastendruck über CDP, nicht über den Desktop).
-- [ ] Der gespeicherte Zustand ändert sich nicht (kein neues Feld in `schema.ts`, kein neuer Befehl in `types.ts`).
-- [ ] Die bisherigen Tests laufen weiter; wo sie den alten Aufbau prüfen, sind sie angepasst.
-- [ ] Handbuch, Spezifikationen und Changelog beschreiben den neuen Aufbau.
-- [ ] Typecheck, `npm test` und der Build sind grün.
+- [x] Der gespeicherte Zustand ändert sich nicht (kein neues Feld in `schema.ts`, kein neuer Befehl in `types.ts`).
+- [x] Die bisherigen Tests laufen weiter; wo sie den alten Aufbau prüfen, sind sie angepasst.
+- [x] Handbuch, Spezifikationen und Changelog beschreiben den neuen Aufbau.
+- [x] Typecheck, `npm test` und der Build sind grün.
 
 ## Abnahme von Hand
 
@@ -114,3 +114,15 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
   - Einsprünge: `App.tsx` (`settingsOpen`, `settingsSection`, `manageAccounts`, `shortcutsFrom`), Palette `src/renderer/palette/paletteEntries.ts` (`settings`, `shortcuts`), „Konten verwalten …“ in `src/renderer/usage/UsageBar.tsx`;
   - Aussehen: `.dialog.wide`, `.set-section`, `.set-row`, `.set-version` und `.keys-list` in `src/renderer/styles/app.css`; Vorbild für den gewählten Eintrag ist die Befehlspalette;
   - Tests: `test/renderer/taskSettings.test.ts`, `accountSettings.test.ts`, `shortcutOverview.test.ts`.
+
+## Hinweise aus der Umsetzung
+
+- **Alle Bereiche bleiben eingehängt**, nur der gewählte ist sichtbar (`hidden`). Das Feld „Erinnern ohne Uhrzeit um“ übernimmt seine Eingabe erst beim Verlassen; ein ausgehängter Bereich hätte eine halb getippte Uhrzeit beim Wechsel verworfen. So gilt sie, sobald ein Klick auf einen anderen Reiter den Fokus nimmt (in der Test-App geprüft). Auch das offene Formular „Konto hinzufügen“ übersteht einen Wechsel.
+- **Fokus beim Öffnen** brauchte keine Änderung an `Dialog.tsx`: Der Baustein sucht `data-autofocus` schon im ganzen Dialog, nicht nur in der Fusszeile; der gewählte Reiter trägt es. `Dialog` hat dafür `className` statt `wide` bekommen (die breite Form nutzte kein anderer Dialog; `.dialog.wide` ist weg).
+- **Fokusfalle des Dialogs:** `keepFocusInside` zählte jeden Knopf als erreichbar, auch die übrigen Reiter (`tabIndex` -1) und die in verborgenen Bereichen; `Tab` von „Fertig“ landete deshalb bei „Allgemein“ statt beim gewählten Reiter. Jetzt zählt nur, was sichtbar ist und `tabIndex` ≥ 0 hat. Die übrigen Dialoge haben nur sichtbare Knöpfe; für sie ändert sich nichts.
+- **Seitenleiste in Mindestgrösse:** Bei 600 × 360 ist sie höher als der Platz (sechs Reiter und die Version). Ohne eigenes Scrollen rutschte die Version in die Fusszeile neben „Fertig“; jetzt scrollt die Seitenleiste in diesem Fall selbst (Befund aus den Bildern der Test-App, danach als Prüfung ergänzt).
+- **Überschriften:** Der Name des Bereichs steht als `h4.set-page-title` über seinen Zeilen. Die Bereiche „Aufgaben“ und „Claude-Konten“ (`TaskSettings`, `AccountSettings`) haben ihre eigene Überschrift und Hülle verloren; die Gruppen der Tastenkürzel behalten ihre kleinen Zwischentitel. Der Bereich „Tastenkürzel“ ist selbst mit `Tab` erreichbar (vorher die Liste im Dialog), damit sich die Übersicht ohne Maus scrollen lässt.
+- **Datei umbenannt:** `ShortcutsDialog.tsx` heisst jetzt `ShortcutList.tsx` (`ShortcutList`, neu `ShortcutsSection` mit dem Satz zu den übrigen Tasten). In `App.tsx` ersetzt ein Zustand `settingsAt` (Bereich oder `null`) die bisherigen `settingsOpen`, `settingsSection` und `shortcutsFrom`.
+- **Was die Markup-Tests nicht sehen:** Die Version lädt der Dialog erst nach dem Einhängen (`loadAppInfo`), `renderToStaticMarkup` zeigt sie also nie; ihre Lage unten in der Seitenleiste prüft die Test-App. Ebenso Grösse, Scrollen und Tasten.
+- **Test-App** (Aufbau in `docs/entwicklung.md`, „Einstellungen nach Bereichen prüfen“; Bilder mit `Page.captureScreenshot` statt `PrintWindow`, was dort für Messungen zugelassen ist): 32 Prüfungen bestanden, darunter Öffnen bei „Allgemein“ mit dem Fokus auf dem Reiter; jeder Bereich per Mausklick allein sichtbar; Dialog in allen Bereichen 720 × 540; Pfeil runter und hoch, Pos1 und Ende, ohne Umlauf an den Enden; `Tab` und `Shift+Tab` laufen über den gewählten Reiter, die Version und „Fertig“; die Uhrzeit gilt nach einem Wechsel des Bereichs; bei 600 × 360 mit drei Konten und zwei Regeln Dialog, Titel, Seitenleiste und „Fertig“ im Fenster, rechts scrollen „Claude-Konten“ (524 zu 203 px) und „Tastenkürzel“ (759 zu 203 px), die Seitenleiste scrollt selbst; Escape schliesst mit dem Fokus im Terminal; „Tastenkürzel anzeigen“ und „Einstellungen“ aus der Palette öffnen beim passenden Bereich. Bilder hell und dunkel von jedem Bereich angesehen. „Konten verwalten …“ ist nur über den Markup-Test und den Code geprüft (die Leiste braucht einen Claude-Tab); es steht in der Abnahme von Hand.
+- **Tests:** neu `test/renderer/settingsDialog.test.ts` (13: Bereiche, Tasten, Bereich beim Öffnen, Reiter und Bereiche gegenseitig verknüpft, je Bereich genau seine Einstellungen, „Mit Windows starten“ als Schalter unter „Allgemein“, nur „Tastenkürzel“ selbst erreichbar, Fusszeile nur „Fertig“); angepasst `taskSettings.test.ts` (der Schalter ist umgezogen), `accountSettings.test.ts` und `accountBar.test.ts` (ohne eigene Überschrift), `shortcutOverview.test.ts` (neue Datei). Typecheck und Build grün; `npm test` 2303 Tests in 97 Dateien (vorher 2291 in 96).
