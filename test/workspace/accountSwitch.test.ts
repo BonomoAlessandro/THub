@@ -123,38 +123,49 @@ function notices(h: TestWorkspace): AccountNotice[] {
 const seconds = (ms: number) => Math.round(ms / 1000);
 
 /** `rate_limits` mit Session und Woche, Resets relativ zur Uhr des Tests. */
-function rateLimits(h: TestWorkspace, session: number, week: number) {
+function rateLimits(h: TestWorkspace, session: number, week: number, sessionResetIn = 2 * HOUR, weekResetIn = 50 * HOUR) {
   const now = h.clock.now();
   return {
-    five_hour: { used_percentage: session, resets_at: seconds(now + 2 * HOUR) },
-    seven_day: { used_percentage: week, resets_at: seconds(now + 50 * HOUR) },
+    five_hour: { used_percentage: session, resets_at: seconds(now + sessionResetIn) },
+    seven_day: { used_percentage: week, resets_at: seconds(now + weekResetIn) },
   };
 }
 
+/** Claude meldet über die Statuszeile diese Limits, mit der Kennung seiner Session. */
+async function reportLimits(h: TestWorkspace, tabId: string, sessionId: string, limits: object): Promise<void> {
+  await h.api.statusLine(tabId, statusLinePayload({ session_id: sessionId, rate_limits: limits }));
+}
+
 /** Ein Tab mit Claude im Konto Privat (Regel für C:\workspace\custom) und einer mit dem heutigen Konto. */
-async function twoAccounts(h: TestWorkspace): Promise<{ privat: string; firma: string; privatTab: string }> {
+async function twoAccounts(h: TestWorkspace): Promise<{
+  privat: string;
+  firma: string;
+  privatTab: string;
+  firmaSession: string;
+  privatSession: string;
+}> {
   const privat = h.workspace.accountCreate('Privat', false);
   h.workspace.accountRuleAdd(CUSTOM, privat);
   const firma = h.activeTab()!.id;
-  await claude(h, firma, PROJ);
+  const { id: firmaSession } = await claude(h, firma, PROJ);
   const privatTab = h.workspace.createTab();
   h.showAllViews();
-  await claude(h, privatTab, THUB, { pid: 8000 });
+  const { id: privatSession } = await claude(h, privatTab, THUB, { pid: 8000 });
   h.workspace.renameTab(privatTab, 'privat');
-  return { privat, firma, privatTab };
+  return { privat, firma, privatTab, firmaSession, privatSession };
 }
 
 describe('Konto in der Leiste (Ticket 54)', () => {
   describe('Limits je Konto', () => {
     it('Meldungen zweier Konten vermischen sich nicht; der Stand ist je Konto, mit Tab und Zeitpunkt', async () => {
       const h = await setup();
-      const { privat, firma, privatTab } = await twoAccounts(h);
+      const { privat, firma, privatTab, firmaSession, privatSession } = await twoAccounts(h);
       const firstAt = h.clock.now();
 
-      await h.api.statusLine(firma, statusLinePayload({ rate_limits: rateLimits(h, 40, 20) }));
+      await reportLimits(h, firma, firmaSession, rateLimits(h, 40, 20));
       h.clock.advance(5 * MINUTE);
       // Ein höherer Stand des anderen Kontos ersetzt den Stand des heutigen nicht mehr (Ticket 38 rechnete beide zusammen).
-      await h.api.statusLine(privatTab, statusLinePayload({ rate_limits: rateLimits(h, 90, 70) }));
+      await reportLimits(h, privatTab, privatSession, rateLimits(h, 90, 70));
 
       const { limits } = h.snapshot().usage;
       expect(Object.keys(limits).sort()).toEqual([privat, STANDARD_ACCOUNT_ID].sort());
@@ -176,14 +187,14 @@ describe('Konto in der Leiste (Ticket 54)', () => {
 
     it('ein Konto ohne Meldung hat keinen Stand; ein entferntes Konto verliert seinen', async () => {
       const h = await setup();
-      const { privat, firma, privatTab } = await twoAccounts(h);
+      const { privat, firma, privatTab, firmaSession, privatSession } = await twoAccounts(h);
       const kunde = h.workspace.accountCreate('Kunde', false);
-      await h.api.statusLine(firma, statusLinePayload({ rate_limits: rateLimits(h, 40, 20) }));
+      await reportLimits(h, firma, firmaSession, rateLimits(h, 40, 20));
 
       expect(h.snapshot().usage.limits).not.toHaveProperty(privat);
       expect(h.snapshot().usage.limits).not.toHaveProperty(kunde);
 
-      await h.api.statusLine(privatTab, statusLinePayload({ rate_limits: rateLimits(h, 10, 5) }));
+      await reportLimits(h, privatTab, privatSession, rateLimits(h, 10, 5));
       h.workspace.closeTab(privatTab);
       h.workspace.accountRemove(privat);
 
@@ -194,9 +205,9 @@ describe('Konto in der Leiste (Ticket 54)', () => {
 
     it('gespeichert wird nur der Stand des heutigen Kontos; die anderen gelten bis zum Neustart', async () => {
       const h = await setup();
-      const { privat, firma, privatTab } = await twoAccounts(h);
-      await h.api.statusLine(firma, statusLinePayload({ rate_limits: rateLimits(h, 40, 20) }));
-      await h.api.statusLine(privatTab, statusLinePayload({ rate_limits: rateLimits(h, 10, 5) }));
+      const { privat, firma, privatTab, firmaSession, privatSession } = await twoAccounts(h);
+      await reportLimits(h, firma, firmaSession, rateLimits(h, 40, 20));
+      await reportLimits(h, privatTab, privatSession, rateLimits(h, 10, 5));
 
       expect(h.storedState().usageLimits).toMatchObject({ session: { usedPercent: 40 }, tabId: firma });
 
@@ -204,6 +215,57 @@ describe('Konto in der Leiste (Ticket 54)', () => {
 
       expect(h.snapshot().usage.limits[STANDARD_ACCOUNT_ID]).toMatchObject({ session: { usedPercent: 40 } });
       expect(h.snapshot().usage.limits).not.toHaveProperty(privat);
+    });
+
+    it('meldet sich ein beendetes Claude nach dem Wechsel noch einmal, zählt das für kein Konto', async () => {
+      // Gemessen mit THub 0.8.0: Das Claude des Kontos Privat meldete sich nach dem Wechsel auf das heutige Konto noch
+      // einmal. THub schlug seine Limits dem heutigen Konto zu; weil dessen Woche früher zurückgesetzt wird, galt der
+      // fremde Stand als der neuere und blieb dort bis zum Reset stehen.
+      const h = await setup();
+      const privat = h.workspace.accountCreate('Privat', false);
+      h.workspace.accountRuleAdd(CUSTOM, privat);
+      const tab = h.activeTab()!.id;
+      const old = await claude(h, tab, THUB, { prompt: true });
+      expect(old.configDir).toBe(folderOf(privat));
+      const privatLimits = rateLimits(h, 32, 18, 2 * HOUR, 98 * HOUR);
+      await reportLimits(h, tab, old.id, privatLimits);
+      h.processes.set(processesOf(h, tab));
+
+      h.workspace.accountSwitch(tab, STANDARD_ACCOUNT_ID);
+      await settle();
+      await h.api.exit(tab, old.id, 1);
+      // Der Tab hat keine Claude-Zuordnung mehr.
+      await reportLimits(h, tab, old.id, privatLimits);
+
+      expect(h.snapshot().usage.limits).not.toHaveProperty(STANDARD_ACCOUNT_ID);
+
+      const next = await launch(h, tab, THUB);
+      expect(next.configDir).toBeUndefined();
+      await h.api.statusLine(tab, statusLinePayload({ session_id: next.sessionId, cost: { total_cost_usd: 0 }, rate_limits: undefined }));
+      // Das neue Claude läuft schon mit dem heutigen Konto; Modell und Kosten des beendeten zählen auch nicht.
+      await h.api.statusLine(
+        tab,
+        statusLinePayload({
+          session_id: old.id,
+          model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' },
+          cost: { total_cost_usd: 3.2 },
+          rate_limits: privatLimits,
+        }),
+      );
+
+      expect(h.snapshot().usage.limits).not.toHaveProperty(STANDARD_ACCOUNT_ID);
+      expect(h.storedState().usageLimits).toBeUndefined();
+      expect(h.snapshot().usage.tabs[tab]).toEqual({ modelId: 'claude-haiku-5-5', modelName: 'Haiku 5.5', costUsd: 0 });
+
+      // Die Meldung des neuen Claude zählt, auch mit dem früheren Reset der Woche.
+      await reportLimits(h, tab, next.sessionId!, rateLimits(h, 1, 97, 5 * HOUR, 19 * HOUR));
+
+      expect(h.snapshot().usage.limits[STANDARD_ACCOUNT_ID]).toMatchObject({
+        session: { usedPercent: 1 },
+        week: { usedPercent: 97 },
+      });
+      expect(h.snapshot().usage.limits[privat]).toMatchObject({ session: { usedPercent: 32 }, week: { usedPercent: 18 } });
+      expect(h.storedState().usageLimits).toMatchObject({ week: { usedPercent: 97 } });
     });
   });
 

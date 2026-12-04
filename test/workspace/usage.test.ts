@@ -56,9 +56,9 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       const a = await claudeTab(h);
       const b = await claudeTab(h, h.workspace.createTab());
 
-      await h.api.statusLine(a.id, statusLinePayload({ model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' } }));
-      await h.api.statusLine(b.id, statusLinePayload({ cost: { total_cost_usd: 0.5 } }));
-      await h.api.statusLine(a.id, statusLinePayload({ model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' }, cost: { total_cost_usd: 4.123 } }));
+      await a.statusLine({ model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' } });
+      await b.statusLine({ cost: { total_cost_usd: 0.5 } });
+      await a.statusLine({ model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' }, cost: { total_cost_usd: 4.123 } });
 
       expect(usage(h).tabs).toEqual({
         [a.id]: { modelId: 'claude-opus-5-5', modelName: 'Opus 5.5', costUsd: 4.123 },
@@ -70,7 +70,7 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
     it('entfallen mit der Claude-Zuordnung; die Limits bleiben', async () => {
       const h = await startWorkspaceWithApi();
       const a = await claudeTab(h);
-      await h.api.statusLine(a.id, statusLinePayload());
+      await a.statusLine();
       expect(usage(h).tabs[a.id]).toBeDefined();
 
       await a.send('SessionEnd-prompt_input_exit');
@@ -85,46 +85,71 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       const h = await startWorkspaceWithApi();
       const a = await claudeTab(h);
       h.workspace.createTab();
-      await h.api.statusLine(a.id, statusLinePayload());
+      await a.statusLine();
 
       h.workspace.closeTab(a.id);
 
       expect(h.eventsOfType('usage').at(-1)?.usage.tabs).toEqual({});
     });
 
-    it('gibt es für einen normalen Tab nicht, seine Limits zählen aber', async () => {
+    it('gibt es für einen normalen Tab nicht, und seine Limits zählen für kein Konto (Ticket 54)', async () => {
+      // Etwa ein Claude, das sich nach seinem Ende noch einmal meldet: Die Statuszeile nennt kein Konto, und ohne Session
+      // lässt sich keines zuordnen. Bis 0.8.0 zählten sie für das heutige Konto, auch wenn Claude mit einem anderen lief.
       const h = await startWorkspaceWithApi();
       const tabId = h.activeTab()!.id;
 
       await h.api.statusLine(tabId, statusLinePayload({ rate_limits: rateLimits(h, 12, 34) }));
 
       expect(usage(h).tabs).toEqual({});
-      expect(limitsOf(h)).toMatchObject({ session: { usedPercent: 12 }, week: { usedPercent: 34 } });
+      expect(limitsOf(h)).toBeNull();
+      expect(h.eventsOfType('usage')).toEqual([]);
     });
 
-    it('nach /clear: die neue Session meldet ihre eigenen Kosten', async () => {
+    it('nach /clear: die neue Session meldet ihre eigenen Kosten, auch bevor SessionStart ankommt', async () => {
       const h = await startWorkspaceWithApi();
       const a = await claudeTab(h);
-      await h.api.statusLine(a.id, statusLinePayload({ cost: { total_cost_usd: 1.25 } }));
+      await a.statusLine({ cost: { total_cost_usd: 1.25 }, rate_limits: undefined });
 
       await a.send('SessionEnd-clear');
-      await h.api.statusLine(a.id, statusLinePayload({ session_id: 'neu', cost: { total_cost_usd: 0 } }));
+      await a.statusLine({ session_id: 'neu', cost: { total_cost_usd: 0 }, rate_limits: rateLimits(h, 12, 34) });
 
       expect(usage(h).tabs[a.id]).toMatchObject({ costUsd: 0 });
+      expect(limitsOf(h)).toMatchObject({ session: { usedPercent: 12 } });
+
+      // Mit SessionStart gilt nur noch die neue Session (Ticket 54).
+      await a.send('SessionStart-clear', { session_id: 'neu' });
+      await a.statusLine({ cost: { total_cost_usd: 1.25 } });
+
+      expect(usage(h).tabs[a.id]).toMatchObject({ costUsd: 0 });
+    });
+
+    it('zählen nur aus der Session des Tabs; ohne Kennung in der Meldung gilt die des Tabs (Ticket 54)', async () => {
+      const h = await startWorkspaceWithApi();
+      const a = await claudeTab(h);
+      await a.statusLine({ rate_limits: undefined });
+
+      await a.statusLine({ session_id: 'eine-andere', cost: { total_cost_usd: 9 }, rate_limits: rateLimits(h, 12, 34) });
+      expect(usage(h).tabs[a.id]).toMatchObject({ costUsd: 0.014391390000000002 });
+      expect(limitsOf(h)).toBeNull();
+
+      await a.statusLine({ session_id: undefined, cost: { total_cost_usd: 9 }, rate_limits: rateLimits(h, 12, 34) });
+      expect(usage(h).tabs[a.id]).toMatchObject({ costUsd: 9 });
+      expect(limitsOf(h)).toMatchObject({ session: { usedPercent: 12 }, week: { usedPercent: 34 }, tabId: a.id });
     });
   });
 
   describe('Limits des Kontos', () => {
+
     it('der neueste Stand aus zwei Tabs gewinnt, mit Zeitpunkt und Tab', async () => {
       const h = await startWorkspaceWithApi();
       const a = await claudeTab(h);
       const b = await claudeTab(h, h.workspace.createTab());
       h.workspace.renameTab(b.id, 'web');
 
-      await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 40, 20) }));
+      await a.statusLine({ rate_limits: rateLimits(h, 40, 20) });
       const first = h.clock.now();
       h.clock.advance(5 * MINUTE);
-      await h.api.statusLine(b.id, statusLinePayload({ rate_limits: rateLimits(h, 45, 21, 2 * HOUR - 5 * MINUTE, 50 * HOUR - 5 * MINUTE) }));
+      await b.statusLine({ rate_limits: rateLimits(h, 45, 21, 2 * HOUR - 5 * MINUTE, 50 * HOUR - 5 * MINUTE) });
 
       expect(limitsOf(h)).toMatchObject({
         session: { usedPercent: 45, resetsAt: (seconds(first + 2 * HOUR)) * 1000 },
@@ -142,13 +167,13 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       const a = await claudeTab(h);
       const b = await claudeTab(h, h.workspace.createTab());
       const limitsA = rateLimits(h, 40, 20);
-      await h.api.statusLine(a.id, statusLinePayload({ rate_limits: limitsA }));
+      await a.statusLine({ rate_limits: limitsA });
       h.clock.advance(HOUR);
-      await h.api.statusLine(b.id, statusLinePayload({ rate_limits: { five_hour: { ...limitsA.five_hour, used_percentage: 70 }, seven_day: { ...limitsA.seven_day, used_percentage: 30 } } }));
+      await b.statusLine({ rate_limits: { five_hour: { ...limitsA.five_hour, used_percentage: 70 }, seven_day: { ...limitsA.seven_day, used_percentage: 30 } } });
       const stored = limitsOf(h);
 
       h.clock.advance(MINUTE);
-      await h.api.statusLine(a.id, statusLinePayload({ rate_limits: limitsA }));
+      await a.statusLine({ rate_limits: limitsA });
 
       expect(limitsOf(h)).toEqual(stored);
       expect(stored).toMatchObject({ session: { usedPercent: 70 }, week: { usedPercent: 30 }, tabId: b.id });
@@ -157,10 +182,10 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
     it('ein neues Fenster (späterer Reset) gilt, auch mit weniger Verbrauch', async () => {
       const h = await startWorkspaceWithApi();
       const a = await claudeTab(h);
-      await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 90, 50, 10 * MINUTE) }));
+      await a.statusLine({ rate_limits: rateLimits(h, 90, 50, 10 * MINUTE) });
 
       h.clock.advance(20 * MINUTE);
-      await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 3, 51, 5 * HOUR) }));
+      await a.statusLine({ rate_limits: rateLimits(h, 3, 51, 5 * HOUR) });
 
       expect(limitsOf(h)).toMatchObject({ session: { usedPercent: 3 }, week: { usedPercent: 51 } });
     });
@@ -168,7 +193,7 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
     it('ein vorbeigegangener Reset ergibt 0 %, gedämpft, bis eine neue Meldung kommt', async () => {
       const h = await startWorkspaceWithApi();
       const a = await claudeTab(h);
-      await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 88, 40, 30 * MINUTE) }));
+      await a.statusLine({ rate_limits: rateLimits(h, 88, 40, 30 * MINUTE) });
       const { session, week } = limitsOf(h)!;
       expect(shownLimit(session!, h.clock.now())).toEqual({ percent: 88, expired: false });
 
@@ -177,24 +202,24 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       expect(shownLimit(week!, h.clock.now())).toEqual({ percent: 40, expired: false });
 
       // Claude lässt das abgelaufene Fenster weg, bis die API es wieder meldet: Die Session bleibt gedämpft.
-      await h.api.statusLine(a.id, statusLinePayload({ rate_limits: { seven_day: rateLimits(h, 0, 41).seven_day } }));
+      await a.statusLine({ rate_limits: { seven_day: rateLimits(h, 0, 41).seven_day } });
       expect(shownLimit(limitsOf(h)!.session!, h.clock.now())).toEqual({ percent: 0, expired: true });
       expect(limitsOf(h)!.week).toMatchObject({ usedPercent: 41 });
 
-      await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 2, 41, 5 * HOUR) }));
+      await a.statusLine({ rate_limits: rateLimits(h, 2, 41, 5 * HOUR) });
       expect(shownLimit(limitsOf(h)!.session!, h.clock.now())).toEqual({ percent: 2, expired: false });
     });
 
     it('ohne rate_limits (ohne Abo, vor der ersten Antwort, nach dem Fortsetzen) bleibt der bisherige Stand', async () => {
       const h = await startWorkspaceWithApi();
       const a = await claudeTab(h);
-      await h.api.statusLine(a.id, statusLinePayload({ rate_limits: undefined }));
+      await a.statusLine({ rate_limits: undefined });
       expect(limitsOf(h)).toBeNull();
       expect(usage(h).tabs[a.id]).toBeDefined();
 
-      await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 10, 20) }));
+      await a.statusLine({ rate_limits: rateLimits(h, 10, 20) });
       const stored = limitsOf(h);
-      await h.api.statusLine(a.id, statusLinePayload({ rate_limits: undefined }));
+      await a.statusLine({ rate_limits: undefined });
 
       expect(limitsOf(h)).toEqual(stored);
     });
@@ -203,7 +228,7 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       const h = await startWorkspaceWithApi();
       const a = await claudeTab(h);
       await a.answer();
-      await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 38, 21) }));
+      await a.statusLine({ rate_limits: rateLimits(h, 38, 21) });
       const limits = limitsOf(h);
       h.workspace.createTab();
       expect(h.storedState().usageLimits).toEqual(limits);
@@ -218,7 +243,7 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
     it('eine ältere THub liest den Zustand weiter und lässt die Limits weg', async () => {
       const h = await startWorkspaceWithApi();
       const a = await claudeTab(h);
-      await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 38, 21) }));
+      await a.statusLine({ rate_limits: rateLimits(h, 38, 21) });
       const stored = h.storedState();
       expect(stored.usageLimits).toBeDefined();
       expect(stored.settings).not.toHaveProperty('usageBar');
@@ -271,7 +296,7 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       const a = await claudeTab(h);
       h.workspace.freeze();
 
-      await h.api.statusLine(a.id, statusLinePayload());
+      await a.statusLine();
 
       expect(usage(h)).toEqual({ tabs: {}, limits: {} });
     });
@@ -323,6 +348,7 @@ describe('Regeln zum JSON der Statuszeile (Ticket 38)', () => {
   describe('tolerantes Lesen', () => {
     it('liest die Beispiel-Nutzdaten aus dem Spike', () => {
       expect(readStatusLine(statusLinePayload())).toEqual({
+        sessionId: '<session-id>',
         modelId: 'claude-haiku-5-5',
         modelName: 'Haiku 5.5',
         costUsd: 0.014391390000000002,
@@ -353,6 +379,7 @@ describe('Regeln zum JSON der Statuszeile (Ticket 38)', () => {
     it('übergeht null, fehlende und unbrauchbare Werte', () => {
       expect(
         readStatusLine({
+          session_id: ' ',
           model: { id: null, display_name: '  ' },
           cost: { total_cost_usd: null },
           rate_limits: { five_hour: { used_percentage: null, resets_at: 1 }, seven_day: null, extra_usage: 'an' },

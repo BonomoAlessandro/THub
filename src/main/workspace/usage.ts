@@ -2,6 +2,7 @@
 // Befunde der Messung in docs/spikes/claude-hooks.md, Abschnitt „Statuszeile (Ticket 38)“.
 //
 // - Pro Claude-Tab: Modell und Kosten der Session aus der letzten Meldung.
+// - Die Session der Meldung (`session_id`): Die Statuszeile nennt kein Konto; der Kern ordnet die Limits über sie zu.
 // - Für das Konto: Session- und Wochenlimit samt Reset, weitere Limits für den Tooltip. Claude kennt sie aus der letzten
 //   Antwort der API und schickt sie bei jeder Meldung mit, auch nach einer neuen Grösse des Terminals Stunden später.
 //   Darum gewinnt nicht einfach die zuletzt angekommene Meldung, sondern pro Limit der neuere Stand: ein späterer Reset
@@ -19,6 +20,8 @@ export interface ReportedLimits {
 
 /** Was in einer Meldung der Statuszeile für den Balken zählt. */
 export interface StatusLineReport {
+  /** Die Session, aus der die Meldung kommt (`session_id`); über sie gehören die Limits zu einem Konto (Ticket 54). */
+  sessionId?: string;
   modelId?: string;
   modelName?: string;
   costUsd?: number;
@@ -48,6 +51,8 @@ const WEEK_KEY = 'seven_day';
 export function readStatusLine(payload: unknown): StatusLineReport {
   const p = isRecord(payload) ? payload : {};
   const report: StatusLineReport = {};
+  const sessionId = text(p.session_id);
+  if (sessionId !== undefined) report.sessionId = sessionId;
   const model = isRecord(p.model) ? p.model : {};
   const modelId = text(model.id);
   const modelName = text(model.display_name) ?? modelId;

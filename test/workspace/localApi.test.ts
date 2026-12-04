@@ -333,9 +333,10 @@ describe('Statuszeile (Ticket 38): POST /claude/statusline', () => {
   it('nimmt das JSON an, antwortet sofort leer und gibt Modell, Kosten und Limits an den Kern', async () => {
     const h = await startWorkspaceWithApi();
     const tabId = h.activeTab()!.id;
-    await h.api.launch({ tabId, case: 'new', cwd: 'C:\\proj' });
+    const launched = await h.api.launch({ tabId, case: 'new', cwd: 'C:\\proj' });
+    const { sessionId } = JSON.parse(launched.body) as { sessionId: string };
 
-    const res = await h.api.statusLine(tabId, statusLinePayload());
+    const res = await h.api.statusLine(tabId, statusLinePayload({ session_id: sessionId }));
 
     expectEmptySuccess(res);
     expect(res.ms).toBeLessThan(IMMEDIATE_MS);
@@ -382,13 +383,18 @@ describe.skipIf(findCurl() === null)('der Befehl statusLine der Hook-Datei (curl
    * JSON auf stdin und der ganzen Umgebung von Claude, darin Tab und Token. (Mit einer fast leeren Umgebung startet
    * Windows PowerShell den Befehl nicht und endet trotzdem mit 0; Claude gibt ihm aber seine ganze Umgebung mit.)
    */
-  async function runStatusLine(h: Awaited<ReturnType<typeof startWorkspaceWithApi>>, tabId: string, shell: 'bash' | 'powershell') {
+  async function runStatusLine(
+    h: Awaited<ReturnType<typeof startWorkspaceWithApi>>,
+    tabId: string,
+    sessionId: string,
+    shell: 'bash' | 'powershell',
+  ) {
     const { command } = JSON.parse(fs.readFileSync(h.localApi.hookFile, 'utf8')).statusLine;
     const inherited = Object.fromEntries(
       Object.entries(process.env).filter((entry): entry is [string, string] => !/^THUB_/i.test(entry[0]) && entry[1] !== undefined),
     );
     const env = { ...inherited, THUB_TAB_ID: tabId, THUB_TOKEN: h.localApi.token };
-    const stdin = JSON.stringify(statusLinePayload({ model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5 «Grüezi»' } }));
+    const stdin = JSON.stringify(statusLinePayload({ session_id: sessionId, model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5 «Grüezi»' } }));
     return shell === 'bash'
       ? run(GIT_BASH, ['-c', command], stdin, env)
       : run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command], stdin, env);
@@ -397,9 +403,10 @@ describe.skipIf(findCurl() === null)('der Befehl statusLine der Hook-Datei (curl
   it.skipIf(!fs.existsSync(GIT_BASH))('leitet über Git Bash weiter und gibt nichts aus', async () => {
     const h = await startWorkspaceWithApi();
     const tabId = h.activeTab()!.id;
-    await h.api.launch({ tabId, case: 'new', cwd: 'C:\\proj' });
+    const launched = await h.api.launch({ tabId, case: 'new', cwd: 'C:\\proj' });
+    const { sessionId } = JSON.parse(launched.body) as { sessionId: string };
 
-    const result = await runStatusLine(h, tabId, 'bash');
+    const result = await runStatusLine(h, tabId, sessionId, 'bash');
 
     expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
     expect(h.snapshot().usage.tabs[tabId]).toMatchObject({ modelName: 'Opus 5.5 «Grüezi»' });
@@ -408,9 +415,10 @@ describe.skipIf(findCurl() === null)('der Befehl statusLine der Hook-Datei (curl
   it('leitet über Windows PowerShell weiter und gibt nichts aus', async () => {
     const h = await startWorkspaceWithApi();
     const tabId = h.activeTab()!.id;
-    await h.api.launch({ tabId, case: 'new', cwd: 'C:\\proj' });
+    const launched = await h.api.launch({ tabId, case: 'new', cwd: 'C:\\proj' });
+    const { sessionId } = JSON.parse(launched.body) as { sessionId: string };
 
-    const result = await runStatusLine(h, tabId, 'powershell');
+    const result = await runStatusLine(h, tabId, sessionId, 'powershell');
 
     expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
     expect(h.snapshot().usage.tabs[tabId]).toMatchObject({ modelName: 'Opus 5.5 «Grüezi»' });

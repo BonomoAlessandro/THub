@@ -2,6 +2,12 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## 0.8.1 – 2026-12-04
+
+**Korrigiert**
+
+- Verbrauchsbalken mit mehreren Konten: Ein Claude, das sich nach einem Wechsel des Kontos noch einmal meldete, schrieb seine Limits dem heutigen Konto bzw. dem neuen zu. Danach zeigte der Balken beim heutigen Konto etwa die Woche des privaten, bis zu deren Reset, und im Tab kurz Modell und Kosten des beendeten Claude. Eine Meldung der Statuszeile zählt jetzt nur aus der Claude-Session, die gerade im Tab läuft. (54)
+
 ## 0.8.0 – 2026-12-04
 
 **Neu**

@@ -4,7 +4,7 @@
 import { expect } from 'vitest';
 import { OPEN_POINTS_INSTRUCTION } from '../../src/main/workspace/openPoints';
 import type { TabSnapshot, ToastSnapshot } from '../../src/shared/types';
-import { hookEvent, hookPayload, type ApiResponse, type HookSample } from './apiClient';
+import { hookEvent, hookPayload, statusLinePayload, type ApiResponse, type HookSample } from './apiClient';
 import { startWorkspaceWithApi, type TestWorkspace } from './harness';
 
 /** Was THub bei eingeschalteter Einstellung „Offene Punkte“ auf SessionStart antwortet (Ticket 22). */
@@ -48,6 +48,11 @@ export class ClaudeTab {
     const res = await this.h.api.hook(this.id, event, payload);
     expectHookReply(res, event, { openPoints: this.h.snapshot().settings.openPoints });
     return res;
+  }
+
+  /** Claude Code schickt das JSON der Statuszeile aus dem Spike, mit der Kennung dieser Session (Ticket 38). */
+  async statusLine(overrides: Record<string, unknown> = {}): Promise<ApiResponse> {
+    return this.h.api.statusLine(this.id, statusLinePayload({ session_id: this.sessionId, ...overrides }));
   }
 
   /** Claude arbeitet an einer Antwort und will einen Befehl ausführen, der eine Berechtigung braucht. */

@@ -637,6 +637,12 @@ interface TabRuntime {
    * Fortsetzen doch noch (sehr langsames Profil), gilt sie wieder.
    */
   uncaptured?: PersistedClaudeLink;
+  /**
+   * Die Session, die mit `SessionEnd` (`clear`, `resume`) endete, während dasselbe Claude mit einer neuen weiterläuft.
+   * Bis SessionStart deren Kennung bringt, steht in der Zuordnung noch diese; eine Meldung der Statuszeile mit einer
+   * anderen Kennung kommt so lange aus der neuen Session desselben Claude (`fromTabSession`).
+   */
+  continuedFrom?: string;
   /** Zählt die Ausgabestücke der Shell; daran erkennt die Sicherung, ob sich der Inhalt geändert hat. */
   output: number;
   /** Stand von `output`, als der Verlauf zuletzt angefordert wurde. */
@@ -2838,6 +2844,8 @@ class WorkspaceCore implements Workspace {
       // `/exit` und zweimal Ctrl+C enden mit SessionEnd vor der Ende-Meldung des Starters (Ticket 53).
       if (!link && runtime) this.refreshEndedAccount(runtime);
       if (!link || !runtime) return;
+      // `/clear` und `/resume`: Dasselbe Claude läuft mit einer neuen Session weiter (für die Statuszeile, Ticket 54).
+      if (hook.event === 'SessionEnd' && hook.agentId === undefined) runtime.continuedFrom = link.sessionId;
       // Jedes Hook-Ereignis zeigt, dass Claude nach Esc oder einer Antwort weitermacht. Ausgenommen sind
       // Benachrichtigungen: Sie kommen verzögert (Rückfrage nach etwa 6 s, idle_prompt nach etwa 60 s) und sagen darüber
       // nichts. Ereignisse aus Agenten sagen nichts über Claude selbst (Ticket 37); sie zeigen nur, dass Claude läuft.
@@ -2900,18 +2908,20 @@ class WorkspaceCore implements Workspace {
   }
 
   /**
-   * JSON der Statuszeile von Claude (Ticket 38). Modell und Kosten gelten für den Tab, solange er ein Claude-Tab ist. Die
-   * Limits gelten für das Konto der Session des meldenden Tabs (Ticket 54; ohne Session das heutige Konto), egal aus
-   * welchem Tab; pro Konto und Limit bleibt der neuere Stand (`mergeLimits`). Den Stand des heutigen Kontos speichert der
-   * Kern, den weiterer Konten nicht. Unbrauchbares ändert nichts. Eingefroren beim Beenden zählt nichts mehr.
+   * JSON der Statuszeile von Claude (Ticket 38). Es zählt nur, was aus der Claude-Session des Tabs kommt
+   * (`fromTabSession`, Ticket 54). Modell und Kosten gelten für den Tab; die Limits für das Konto der Session, egal aus
+   * welchem Tab, und pro Konto und Limit bleibt der neuere Stand (`mergeLimits`). Den Stand des heutigen Kontos speichert
+   * der Kern, den weiterer Konten nicht. Unbrauchbares ändert nichts. Eingefroren beim Beenden zählt nichts mehr.
    */
   claudeStatusLine(tabId: string, payload: unknown): void {
     const tab = this.claudeTab(tabId);
-    if (!tab) return;
+    const link = tab?.claude;
+    if (!tab || !link) return;
     const report = readStatusLine(payload);
-    let changed = false;
     const runtime = this.runtimes.get(tabId);
-    if (tab.claude && runtime) {
+    if (!this.fromTabSession(link, runtime, report.sessionId)) return;
+    let changed = false;
+    if (runtime) {
       const usage = nextTabUsage(runtime.usage, report);
       if (usage !== runtime.usage) {
         runtime.usage = usage;
@@ -2919,7 +2929,7 @@ class WorkspaceCore implements Workspace {
       }
     }
     if (report.limits) {
-      const accountId = tab.claude ? this.linkAccount(tab.claude) : STANDARD_ACCOUNT_ID;
+      const accountId = this.linkAccount(link);
       const source = { at: this.ports.clock.now(), tabId: tab.id, tabName: tab.name };
       const stored = this.storedLimits(accountId);
       const limits = mergeLimits(stored, report.limits, source);
@@ -2929,6 +2939,19 @@ class WorkspaceCore implements Workspace {
       }
     }
     if (changed) this.emitUsage();
+  }
+
+  /**
+   * Ob eine Meldung der Statuszeile aus der Claude-Session des Tabs kommt (Ticket 54): Die Kennungen stimmen überein,
+   * oder eine fehlt; nach `/clear` und `/resume` auch eine neue, bis SessionStart deren Kennung bringt. Ein beendetes
+   * Claude meldet sich manchmal noch einmal, wenn der Tab schon keine Zuordnung mehr hat oder darin schon das nächste
+   * Claude läuft, nach einem Wechsel mit einem anderen Konto. Die Statuszeile nennt kein Konto; zählte die Meldung, stünde
+   * beim neuen Konto der Stand eines fremden, und wird dessen Woche später zurückgesetzt, hielte `mergeLimits` ihn bis zum
+   * Reset für den neueren. Dazu zeigte der Balken Modell und Kosten des beendeten Claude.
+   */
+  private fromTabSession(link: PersistedClaudeLink, runtime: TabRuntime | undefined, sessionId: string | undefined): boolean {
+    if (sessionId === undefined || link.sessionId === undefined || sessionId === link.sessionId) return true;
+    return runtime?.continuedFrom !== undefined && runtime.continuedFrom === link.sessionId;
   }
 
   /** Der Stand der Limits eines Kontos (Ticket 54): des heutigen aus dem gespeicherten Zustand, sonst aus dem Speicher. */
@@ -3129,6 +3152,8 @@ class WorkspaceCore implements Workspace {
   private setClaudeLink(tab: PersistedTab, link: PersistedClaudeLink | undefined): void {
     if (sameLink(tab.claude, link)) return;
     const runtime = this.runtimes.get(tab.id);
+    // Eine neue Session (SessionStart, Start durch den Starter) oder keine mehr: Das Warten nach `/clear` ist vorbei.
+    if (runtime) runtime.continuedFrom = undefined;
     if (link) {
       // Claude-Tabs bekommen keinen Verlauf. Wird der Tab wieder normal, sichert ihn die nächste Sicherung neu.
       if (!tab.claude) this.deleteHistory(tab.id);
