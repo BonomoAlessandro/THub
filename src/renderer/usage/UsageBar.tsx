@@ -1,14 +1,28 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { TabSnapshot, UsageSnapshot } from '../../shared/types';
-import { SparkIcon } from '../icons';
+import { accountName, hasSeveralAccounts, type ClaudeAccountSettings } from '../../shared/accounts';
+import type { AccountLogin, TabSnapshot, UsageSnapshot } from '../../shared/types';
+import { ChevronIcon, SparkIcon } from '../icons';
+import { Menu, type MenuEntry } from '../popup/Menu';
 import { Tooltip } from '../tabs/Tooltip';
+import { focusTerminal } from '../terminal/terminalViews';
 import { useMinuteClock } from '../useMinuteClock';
+import { AccountSwitchDialog } from './AccountSwitchDialog';
+import {
+  accountLabel,
+  accountMenuItems,
+  accountTooltip,
+  otherAccountRows,
+  shownAccount,
+  switchQuestion,
+  type AccountLabel,
+} from './accountBar';
 import {
   LEVELS,
   SEGMENTS,
   fitLevel,
   usageBarItems,
   usageTooltip,
+  type TooltipRow,
   type UsageBarItem,
   type UsageBarLevel,
 } from './usageItems';
@@ -16,72 +30,218 @@ import {
 /** So lange liegt die Maus auf dem Balken, bis sein Tooltip erscheint; wie an den Tabs. */
 const TOOLTIP_DELAY_MS = 550;
 
+/**
+ * Konten, deren Anmeldestand die Leiste in diesem Fenster schon einmal geholt hat (Ticket 54): Seit dem Start von THub
+ * ist er unbekannt, bis jemand die Einstellungen oder die Auswahl öffnet. Die Leiste holt ihn einmal von selbst, damit
+ * „· nicht angemeldet“ von Anfang an stimmt; bleibt er unbekannt (etwa ohne `claude`), fragt sie nicht immer wieder.
+ */
+const refreshedLogins = new Set<string>();
+
+const api = window.thub;
+
 interface UsageBarProps {
   usage: UsageSnapshot;
-  /** Der angezeigte Tab, ein Claude-Tab: Modell und Kosten kommen von ihm. */
+  /** Der angezeigte Tab, ein Claude-Tab (oder einer, der gerade sein Konto wechselt): Modell und Kosten kommen von ihm. */
   tab: TabSnapshot;
   /** Alle Tabs, für den Namen des Tabs, aus dem der Stand der Limits kommt. */
   tabs: TabSnapshot[];
+  /** Die Claude-Konten (Ticket 54): Ab zwei Konten steht links der Name des Kontos des Tabs. */
+  accounts: ClaudeAccountSettings;
+  /** Der Anmeldestand je Konto, für „· nicht angemeldet“, den Tooltip und die Auswahl. */
+  logins: Record<string, AccountLogin>;
+  /** „Konten verwalten …“: öffnet die Einstellungen beim Abschnitt „Claude-Konten“. */
+  onManageAccounts(): void;
+}
+
+/** Die offene Rückfrage vor dem Wechsel: für welchen Tab und auf welches Konto. */
+interface PendingSwitch {
+  tabId: string;
+  accountId: string;
 }
 
 /**
- * Verbrauchsbalken (Ticket 38): eine Zeile ganz unten im Fenster, nur in Claude-Tabs. Von links das Symbol des
- * Claude-Tabs mit dem Modell, die Session mit Mini-Balken und Reset, die Kosten zum Listenpreis der API und die Woche
- * mit Mini-Balken und Reset. Wird das Fenster schmal, entfallen zuerst die Resets, dann die Mini-Balken, zuletzt die
- * Kosten; die Zeile bricht nie um. Uhrzeiten und das Gedämpfte nach einem Reset folgen der Uhr, mindestens einmal pro
- * Minute; sonst ändert sich die Zeile nur mit neuen Meldungen.
+ * Verbrauchsbalken (Ticket 38): eine Zeile ganz unten im Fenster, in jedem Claude-Tab (seit Ticket 54 ohne Schalter). Von
+ * links, ab zwei Konten der Name des Kontos des Tabs als Knopf mit Pfeil (Ticket 54), dann das Symbol des Claude-Tabs mit
+ * dem Modell, die Session mit Mini-Balken und Reset, die Kosten zum Listenpreis der API und die Woche mit Mini-Balken und
+ * Reset; die Limits sind die des Kontos des Tabs. Wird das Fenster schmal, entfallen zuerst die Resets, dann die
+ * Mini-Balken, zuletzt die Kosten; die Zeile bricht nie um. Uhrzeiten und das Gedämpfte nach einem Reset folgen der Uhr,
+ * mindestens einmal pro Minute; sonst ändert sich die Zeile nur mit neuen Meldungen.
+ *
+ * Ein Klick auf den Kontonamen öffnet die Auswahl (Anmeldestand neu geholt); ein anderes Konto zu wählen fragt nach und
+ * startet Claude im Tab dann mit diesem Konto neu.
  */
-export function UsageBar({ usage, tab, tabs }: UsageBarProps) {
+export function UsageBar({ usage, tab, tabs, accounts, logins, onManageAccounts }: UsageBarProps) {
   const now = useMinuteClock();
+  const accountId = shownAccount(tab);
+  const limits = usage.limits[accountId] ?? null;
   const tabUsage = usage.tabs[tab.id];
-  const rows = LEVELS.map((_, level) => usageBarItems(tabUsage, usage.limits, now, level as UsageBarLevel));
+  const rows = LEVELS.map((_, level) => usageBarItems(tabUsage, limits, now, level as UsageBarLevel));
+  const label = accountLabel(accounts, accountId, logins[accountId]);
 
-  // Die passende Stufe: Jede Stufe steht unsichtbar im Messbereich; gewählt wird die erste, die in die Zeile passt.
-  const barRef = useRef<HTMLDivElement>(null);
+  // Den Anmeldestand einmal holen, solange er seit dem Start unbekannt ist (nur ab zwei Konten zu sehen).
+  const several = label !== null;
+  const unknown = logins[accountId] === undefined || (logins[accountId].state === 'unknown' && !logins[accountId].checking);
+  useEffect(() => {
+    if (!several || !unknown || refreshedLogins.has(accountId)) return;
+    for (const id of Object.keys(logins)) refreshedLogins.add(id);
+    refreshedLogins.add(accountId);
+    api.send({ type: 'accountsRefresh' });
+  }, [several, unknown, accountId, logins]);
+
+  // Die passende Stufe: Jede Stufe steht unsichtbar im Messbereich; gewählt wird die erste, die in die Fläche rechts des
+  // Kontonamens passt.
+  const fitRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const [level, setLevel] = useState<UsageBarLevel>(0);
   // Eine neue Breite zeichnet neu, und damit wird neu gemessen.
   const [, setResizes] = useState(0);
   useEffect(() => {
-    const bar = barRef.current;
-    if (!bar) return;
+    const fit = fitRef.current;
+    if (!fit) return;
     const observer = new ResizeObserver(() => setResizes((n) => n + 1));
-    observer.observe(bar);
+    observer.observe(fit);
     return () => observer.disconnect();
   }, []);
   useLayoutEffect(() => {
-    const bar = barRef.current;
+    const fit = fitRef.current;
     const measure = measureRef.current;
-    if (!bar || !measure) return;
-    const style = getComputedStyle(bar);
-    const available = bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    if (!fit || !measure) return;
     const widths = [...measure.children].map((row) => (row as HTMLElement).offsetWidth);
-    setLevel(fitLevel(widths, available));
+    setLevel(fitLevel(widths, fit.clientWidth));
   });
 
-  const tooltip = useBarTooltip();
-  const fromTab = usage.limits ? tabs.find((t) => t.id === usage.limits!.tabId)?.name : undefined;
+  const tooltip = useDelayedTooltip(rowRect);
+  const fromTab = limits ? tabs.find((t) => t.id === limits.tabId)?.name : undefined;
+  const others = otherAccountRows(accounts, accountId, usage.limits, now);
+  const title = hasSeveralAccounts(accounts) ? `Verbrauch · ${accountName(accounts, accountId)}` : 'Verbrauch';
 
   return (
-    <footer
-      ref={barRef}
-      className="usage-bar"
-      data-level={level}
-      onMouseEnter={(e) => tooltip.schedule(e.currentTarget)}
-      onMouseLeave={tooltip.hide}
-    >
-      <UsageRow items={rows[level]} />
-      <div ref={measureRef} className="usage-measure" aria-hidden="true">
-        {rows.map((items, i) => (
-          <UsageRow key={i} items={items} />
-        ))}
+    <footer className="usage-bar" data-level={level}>
+      {label && (
+        <AccountSwitcher
+          tab={tab}
+          label={label}
+          accountId={accountId}
+          accounts={accounts}
+          logins={logins}
+          onManageAccounts={onManageAccounts}
+        />
+      )}
+      <div
+        ref={fitRef}
+        className="usage-fit"
+        onMouseEnter={(e) => tooltip.schedule(e.currentTarget)}
+        onMouseLeave={tooltip.hide}
+      >
+        <UsageRow items={rows[level]} />
+        <div ref={measureRef} className="usage-measure" aria-hidden="true">
+          {rows.map((items, i) => (
+            <UsageRow key={i} items={items} />
+          ))}
+        </div>
       </div>
       {tooltip.anchor && (
         <Tooltip anchor={tooltip.anchor} placement="above">
-          <UsageTooltipContent tooltip={usageTooltip(tabUsage, usage.limits, now, fromTab)} />
+          <UsageTooltipContent title={title} tooltip={usageTooltip(tabUsage, limits, now, fromTab)} others={others} />
         </Tooltip>
       )}
     </footer>
+  );
+}
+
+interface AccountSwitcherProps {
+  tab: TabSnapshot;
+  label: AccountLabel;
+  accountId: string;
+  accounts: ClaudeAccountSettings;
+  logins: Record<string, AccountLogin>;
+  onManageAccounts(): void;
+}
+
+/**
+ * Der Kontoname links im Balken (Ticket 54): ein Knopf mit Pfeil, Tooltip mit E-Mail-Adresse und Organisation; ein Klick
+ * öffnet die Auswahl, ein anderes Konto die Rückfrage. Während eines Wechsels ruht er.
+ */
+export function AccountSwitcher({ tab, label, accountId, accounts, logins, onManageAccounts }: AccountSwitcherProps) {
+  /** Die offene Auswahl: woran sie hängt und ob sie per Tastatur aufging (dann ist der erste Eintrag hervorgehoben). */
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; byKeyboard: boolean } | null>(null);
+  const [pending, setPending] = useState<PendingSwitch | null>(null);
+  const tooltip = useDelayedTooltip((el) => el.getBoundingClientRect());
+  const switching = tab.switchingTo !== undefined;
+
+  const openMenu = (anchor: HTMLElement, byKeyboard: boolean) => {
+    tooltip.hide();
+    // Der Anmeldestand wird beim Öffnen neu geholt.
+    api.send({ type: 'accountsRefresh' });
+    setMenu({ anchor, byKeyboard });
+  };
+  const closeMenu = () => {
+    setMenu(null);
+    focusTerminal(tab.id);
+  };
+  const answer = (confirmed: boolean) => {
+    if (confirmed && pending) api.send({ type: 'accountSwitch', tabId: pending.tabId, accountId: pending.accountId });
+    setPending(null);
+    focusTerminal(tab.id);
+  };
+
+  const entries: MenuEntry[] = accountMenuItems(accounts, accountId, logins).map((item): MenuEntry => {
+    switch (item.kind) {
+      case 'separator':
+        return { kind: 'separator' };
+      case 'manage':
+        return { kind: 'item', label: item.label, run: onManageAccounts };
+      case 'account':
+        return {
+          kind: 'item',
+          label: item.label,
+          sub: item.sub,
+          checked: item.checked,
+          run: () => {
+            if (!item.checked) setPending({ tabId: tab.id, accountId: item.accountId });
+          },
+        };
+    }
+  });
+  // Eine Rückfrage gilt nur für den Tab, für den sie gestellt ist.
+  const question =
+    pending && pending.tabId === tab.id ? switchQuestion(accounts, accountId, pending.accountId, tab.status) : null;
+
+  return (
+    <>
+      <button
+        type="button"
+        className="usage-account"
+        data-logged-out={label.loggedOut || undefined}
+        aria-haspopup="menu"
+        aria-expanded={menu !== null}
+        aria-label={`Claude-Konto: ${label.text}`}
+        disabled={switching}
+        // Ein Klick ohne Maus (Enter, Leertaste) hat `detail` 0.
+        onClick={(e) => (menu ? closeMenu() : openMenu(e.currentTarget, e.detail === 0))}
+        onMouseEnter={(e) => tooltip.schedule(e.currentTarget)}
+        onMouseLeave={tooltip.hide}
+      >
+        <span className="usage-account-name">{label.text}</span>
+        <ChevronIcon />
+      </button>
+      <span className="usage-sep" />
+      {tooltip.anchor && (
+        <Tooltip anchor={tooltip.anchor} placement="above">
+          {accountTooltip(logins[accountId])}
+        </Tooltip>
+      )}
+      {menu && (
+        <Menu
+          label="Claude-Konto"
+          entries={entries}
+          anchor={menu.anchor}
+          highlightFirst={menu.byKeyboard}
+          onClose={closeMenu}
+        />
+      )}
+      {question && <AccountSwitchDialog question={question} onAnswer={answer} />}
+    </>
   );
 }
 
@@ -141,27 +301,49 @@ function MiniBar({ filled }: { filled: number }) {
   );
 }
 
-function UsageTooltipContent({ tooltip }: { tooltip: ReturnType<typeof usageTooltip> }) {
+/**
+ * Der Tooltip des Balkens: der Stand des Kontos des Tabs, ab zwei Konten darunter der letzte Stand der anderen Konten
+ * (Ticket 54), zuletzt der Hinweis, woher die Limits kommen.
+ */
+export function UsageTooltipContent({
+  title,
+  tooltip,
+  others,
+}: {
+  title: string;
+  tooltip: ReturnType<typeof usageTooltip>;
+  others: TooltipRow[];
+}) {
   return (
     <>
-      <b>Verbrauch</b>
-      {tooltip.rows.length > 0 && (
-        <dl>
-          {tooltip.rows.map((row) => (
-            <Fragment key={row.label}>
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
-            </Fragment>
-          ))}
-        </dl>
+      <b>{title}</b>
+      {tooltip.rows.length > 0 && <TipRows rows={tooltip.rows} />}
+      {others.length > 0 && (
+        <>
+          <div className="tip-sub">Andere Konten</div>
+          <TipRows rows={others} />
+        </>
       )}
       <p className="tip-note">{tooltip.note}</p>
     </>
   );
 }
 
-/** Tooltip über dem Balken, nach einer kurzen Verzögerung. */
-function useBarTooltip() {
+function TipRows({ rows }: { rows: TooltipRow[] }) {
+  return (
+    <dl>
+      {rows.map((row) => (
+        <Fragment key={row.label}>
+          <dt>{row.label}</dt>
+          <dd>{row.value}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+/** Tooltip über einem Element des Balkens, nach einer kurzen Verzögerung; `place` bestimmt, woran er ansetzt. */
+function useDelayedTooltip(place: (el: HTMLElement) => DOMRect) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -170,7 +352,7 @@ function useBarTooltip() {
     schedule(el: HTMLElement) {
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => {
-        if (el.isConnected) setAnchor(rowRect(el));
+        if (el.isConnected) setAnchor(place(el));
       }, TOOLTIP_DELAY_MS);
     },
     hide() {
@@ -181,7 +363,7 @@ function useBarTooltip() {
 }
 
 /** Lage der sichtbaren Zeile im Balken: Der Tooltip steht links an ihrem Anfang. */
-function rowRect(bar: HTMLElement): DOMRect {
-  const row = bar.querySelector('.usage-row');
-  return (row ?? bar).getBoundingClientRect();
+function rowRect(fit: HTMLElement): DOMRect {
+  const row = fit.querySelector('.usage-row');
+  return (row ?? fit).getBoundingClientRect();
 }

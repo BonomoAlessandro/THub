@@ -133,6 +133,7 @@ THub führt mehrere Claude-Konten nebeneinander, jedes unter einem Namen, den ic
 - **Ordner eines weiteren Kontos:** im Datenordner von THub in einem Unterordner für Claude-Konten, benannt nach der Kennung, nicht nach dem Namen (Namen lassen sich ändern).
 - **Tolerant:** Ein unbekanntes Konto (etwa nach dem Entfernen oder aus einer von Hand bearbeiteten Datei) gilt als Standard-Konto; eine Regel mit unbekanntem Konto fällt weg; fehlt das Standard-Konto, ist es `standard`.
 - **Limits pro Konto** führt der Kern nur im Arbeitsspeicher, wie heute den einen Stand.
+  - **Umsetzung (Ticket 54):** „Wie heute“ stimmte nicht ganz: Seit Ticket 38 speichert THub den einen Stand in `state.json` (`usageLimits`), damit ein pausierter Claude-Tab nach einem Neustart die Limits zeigt. Damit sich mit einem Konto nichts ändert, bleibt das für das heutige Konto so; die Limits weiterer Konten stehen nur im Arbeitsspeicher. Das von Hand gewählte Konto eines Tabs heisst `chosenAccountId` (beim Aufgaben-Tab in `tasksView`, damit es dessen Schliessen übersteht).
 - **Einstellung „Verbrauchsbalken“** fällt weg. Ein gespeichertes `usageBar: false` wird übergangen; die Hook-Datei enthält immer die eigene Statuszeile von THub.
 
 ### Konto für einen Start
@@ -161,6 +162,7 @@ THub führt mehrere Claude-Konten nebeneinander, jedes unter einem Namen, den ic
 - Läuft im Tab gerade kein Claude (pausierter Tab, der noch nicht fortgesetzt wurde, oder beendetes Claude), setzt der Kern nur das Konto und startet eine neue Session statt fortzusetzen.
 - Das alte Gespräch bleibt im Ordner des alten Kontos; THub setzt es nicht mehr fort.
 - Endet Claude nicht innert kurzer Frist, zeigt THub einen Fehler-Hinweis und lässt das Konto des Tabs unverändert.
+- **Umsetzung (Ticket 54):** Die Frist ist 5 Sekunden, für das Finden und Beenden und ab dem Auftrag zum Beenden noch einmal für die Ende-Meldung. Beendet wird der Prozess aus `/claude/started` samt Nachfahren, nur wenn er ein Nachfahre der Shell des Tabs ist und nicht nach der Meldung gestartet ist; meldet der Starter ihn erst später, beendet der Kern ihn dann, und fehlt er in einer Abfrage der Sonde, fragt der Kern alle 250 ms erneut. Das Konto gilt erst mit der Ende-Meldung des Starters als gewählt; danach schreibt der Kern den Startbefehl „Starter ohne Argumente“ in die laufende Shell. Bis der neue Start gemeldet ist (höchstens 30 Sekunden), bleibt der Balken stehen und nennt schon das neue Konto, damit er und die Grösse des Terminals nicht kurz springen. Die Warnung steht auch, wenn Claude auf eine Antwort wartet und wenn ein Programm läuft, das Claude gestartet hat („Prozesse laufen“), weil der Wechsel es beendet. Ein noch nicht bestätigtes Fortsetzen nach einem Neustart endet beim Wechsel ohne den Fehler „Claude-Session konnte nicht fortgesetzt werden“.
 
 ### Anmeldestand, Anmelden und Abmelden
 
@@ -195,6 +197,7 @@ Gemessen in der Vorprüfung (Ticket 52, [Spike](../spikes/claude-hooks.md#claude
 - **Ab zwei Konten** steht links der Name des Kontos des aktiven Tabs, als Knopf mit dem Tooltip „<E-Mail-Adresse> · <Organisation>“ bzw. „nicht angemeldet“. Der Klick öffnet ein Menü wie die übrigen Menüs von THub: die Konten (das aktuelle mit Haken), ein Trenner, „Konten verwalten …“.
 - **Limits:** Der Balken zeigt den Stand des Kontos des aktiven Tabs. Der Kern ordnet jede Meldung der Statuszeile dem Konto der Session des meldenden Tabs zu; die Regel „pro Limit gewinnt der neuere Stand“ aus Ticket 38 gilt je Konto. Der Tooltip nennt darunter für jedes andere Konto den letzten Stand mit Name und Zeit („Privat: 5 h 40 %, Woche 12 % · Stand 10:45“).
 - Mit nur einem Konto sieht der Balken aus wie heute.
+- **Umsetzung (Ticket 54):** Die Auswahl nennt unter jedem Konto die E-Mail-Adresse bzw. „nicht angemeldet“; beim Öffnen holt THub den Anmeldestand aller Konten neu. Ist der Anmeldestand seit dem Start noch unbekannt, holt die Leiste ihn einmal von selbst, damit „· nicht angemeldet“ von Anfang an stimmt. Der Tooltip des Balkens heisst ab zwei Konten „Verbrauch · <Name>“ und nennt die anderen Konten unter „Andere Konten“ mit „Session 40 %, Woche 12 % · Stand 10:45“ (dieselben Bezeichnungen wie im Balken).
 
 ### Deinstaller
 

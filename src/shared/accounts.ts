@@ -173,19 +173,25 @@ export interface LaunchAccountInput {
    * `--session-id`); auch eines, das es nicht mehr gibt.
    */
   sessionAccount?: string;
+  /**
+   * Das von Hand gewählte Konto des Tabs (Ticket 54, Wechsel in der Leiste); auch eines, das es nicht mehr gibt. Es gilt
+   * für jede neue Session im Tab, bis zum nächsten Wechsel.
+   */
+  chosenAccount?: string;
   /** Der Ordner, in dem Claude startet: der aktuelle Ordner der Shell. */
   cwd: string;
-  /** Der Aufgaben-Tab startet immer mit dem Standard-Konto, ohne Regel. */
+  /** Der Aufgaben-Tab startet ohne Regel: mit dem von Hand gewählten Konto, sonst mit dem Standard-Konto. */
   ignoreRules?: boolean;
 }
 
 /**
- * Das Konto für einen Start: eine bekannte Session mit ihrem Konto, sonst die genaueste Regel für den Ordner, sonst das
- * Standard-Konto. Eine Session eines Kontos, das es nicht mehr gibt, startet nach den Regeln. (Das von Hand gewählte
- * Konto eines Tabs kommt mit Ticket 54 als zweiter Schritt dazu.)
+ * Das Konto für einen Start: eine bekannte Session mit ihrem Konto, sonst das von Hand gewählte Konto des Tabs (Ticket
+ * 54), sonst die genaueste Regel für den Ordner, sonst das Standard-Konto. Eine Session eines Kontos, das es nicht mehr
+ * gibt, startet wie eine neue; ein von Hand gewähltes Konto, das es nicht mehr gibt, gilt als nicht gewählt.
  */
 export function launchAccount(accounts: ClaudeAccountSettings, input: LaunchAccountInput): string {
   if (input.sessionAccount !== undefined && hasAccount(accounts, input.sessionAccount)) return input.sessionAccount;
+  if (input.chosenAccount !== undefined && hasAccount(accounts, input.chosenAccount)) return input.chosenAccount;
   if (!input.ignoreRules) {
     const rule = matchingRule(accounts.rules, input.cwd);
     if (rule && hasAccount(accounts, rule.accountId)) return rule.accountId;

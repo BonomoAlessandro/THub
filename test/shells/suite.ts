@@ -1022,6 +1022,67 @@ export function shellSuite(id: ShellId): void {
         }
       });
 
+      it('Wechsel des Kontos (Ticket 54): Claude endet samt Kindern, der Startbefehl in der laufenden Shell startet Claude mit dem neuen Konto', async (ctx) => {
+        ctx.skip(!policy.starterAllowed(), 'Eine Gruppenrichtlinie blockiert den Starter auf diesem Rechner');
+        // Mit der echten Prozess-Sonde wie main.ts: Der Kern beendet den Claude-Prozess, den der Starter gemeldet hat.
+        const core = await CoreShell.startWithApi(def, ws, {
+          claudeDir: ws.stubExeDir,
+          claudeStarter: () => policy.starterAllowed(),
+          realProcesses: true,
+        });
+        cores.push(core);
+        await core.waitForCwd(ws.root);
+        const privat = core.core.accountCreate('Privat', false);
+        configureStub(ws, { wait: true, ctrlcExit: 130 });
+        try {
+          clearStubRecords(ws);
+          core.write('claude\r');
+          await core.waitForClaudeLink((l) => l !== undefined);
+          await core.waitForVisible(/STUB-WAITING/);
+          const [first] = readStubRecords(ws);
+          expect(first.env).not.toHaveProperty('CLAUDE_CONFIG_DIR');
+          // Die Start-Meldung des Starters mit der Prozess-ID kommt gleich nach dem Start; der Kern wartet sonst darauf.
+          await sleep(300);
+          const atSwitch = core.output.length;
+
+          core.core.accountSwitch(core.tabId, privat);
+
+          // Claude endet, der Starter meldet das Ende, der Kern schreibt den Startbefehl, und ein neues Claude startet.
+          const end = Date.now() + 20000;
+          while (readStubRecords(ws).length < 2 && Date.now() < end) await sleep(100);
+          await core.waitForVisibleAfter(atSwitch, /STUB-WAITING/);
+          const records = readStubRecords(ws);
+          expect(records).toHaveLength(2);
+          expect(records[1].env.CLAUDE_CONFIG_DIR).toBe(core.accounts.folder(privat));
+          expect(records[1].pid).not.toBe(first.pid);
+          let firstAlive = true;
+          try {
+            process.kill(first.pid, 0);
+          } catch {
+            firstAlive = false;
+          }
+          expect(firstAlive).toBe(false);
+          await core.waitForClaudeLink((l) => l?.accountId === privat);
+          expect(core.core.snapshot().tabs[0]).toMatchObject({
+            kind: 'claude',
+            accountId: privat,
+            chosenAccountId: privat,
+            process: 'running',
+          });
+          expect(core.core.snapshot().tabs[0]).not.toHaveProperty('switchingTo');
+
+          // Die Shell blieb: Ctrl+C beendet das neue Claude, danach läuft der nächste Befehl in derselben Shell.
+          const atCtrlC = core.output.length;
+          core.write('\x03');
+          await core.waitForClaudeLink((l) => l === undefined);
+          await core.waitForVisibleAfter(atCtrlC, /TH-PROMPT>/);
+          await sleep(300);
+          expect(await core.mark()).toBe(130);
+        } finally {
+          configureStub(ws);
+        }
+      });
+
       it('Gruppenrichtlinie AllSigned (nachgemacht): kein Ersatz, claude läuft direkt, der Tab bleibt normal', async () => {
         vi.spyOn(console, 'log').mockImplementation(() => undefined);
         const allSigned = checkExecutionPolicy(() => Promise.resolve({ kind: 'output', stdout: 'AllSigned\r\nUndefined\r\n' }));

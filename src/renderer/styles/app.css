@@ -1310,6 +1310,50 @@ button.task-title {
   align-items: center;
   width: max-content;
 }
+/* Die Fläche rechts des Kontonamens (Ticket 54): In sie muss die gewählte Stufe passen; was nicht passt, schneidet sie ab. */
+.usage-fit {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  overflow: hidden;
+}
+/* Ab zwei Konten links der Name des Kontos des Tabs (Ticket 54): ein flacher Knopf mit Pfeil, der die Auswahl öffnet. */
+.usage-account {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  margin-left: -6px;
+  padding: 0 4px 0 6px;
+  border-radius: var(--r-sm);
+  color: var(--text);
+}
+.usage-account:hover:not(:disabled),
+.usage-account[aria-expanded='true'] {
+  background: var(--hover-strong);
+}
+.usage-account:focus-visible {
+  outline-offset: -2px;
+}
+.usage-account:disabled {
+  opacity: 0.6;
+}
+.usage-account svg.i {
+  width: 13px;
+  height: 13px;
+  color: var(--text-faint);
+}
+/* Ein nicht angemeldetes Konto: „Privat · nicht angemeldet“ in der Farbe für Warnungen. */
+.usage-account[data-logged-out] {
+  color: var(--st-waiting);
+}
+.usage-account + .usage-sep {
+  margin-left: 10px;
+}
 .usage-measure {
   position: absolute;
   left: 0;
@@ -1572,6 +1616,18 @@ kbd {
   margin: 6px 0 10px;
   padding-left: 18px;
   color: var(--text);
+}
+/* Warnung in der Rückfrage beim Wechsel des Claude-Kontos (Ticket 54), etwa „Claude arbeitet gerade.“ */
+.dlg-body .switch-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text);
+}
+.switch-warning svg.i {
+  flex: none;
+  margin-top: 2px;
+  color: var(--st-waiting);
 }
 /* Kleiner, schwacher Zusatz, z.B. „Mit Ctrl+Shift+Z öffnest du den Tab wieder.“ */
 .hint {
@@ -2688,6 +2744,12 @@ kbd {
 .tip .tip-note {
   margin: 6px 0 0;
   color: var(--text-faint);
+}
+/* Zwischentitel, etwa „Andere Konten“ im Tooltip des Verbrauchsbalkens (Ticket 54). */
+.tip .tip-sub {
+  margin: 7px 0 3px;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 /* ---------- Animationen ---------- */

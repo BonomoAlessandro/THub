@@ -391,6 +391,10 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
     case 'accountRuleRemove':
       ws.accountRuleRemove(command.folder);
       return;
+    // Konto eines Claude-Tabs wechseln (Ticket 54); der Kern übergeht unbrauchbare Werte.
+    case 'accountSwitch':
+      ws.accountSwitch(command.tabId, command.accountId);
+      return;
   }
 }
 

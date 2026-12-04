@@ -1,3 +1,4 @@
+import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   SAME_WINDOW_MS,
@@ -7,8 +8,9 @@ import {
   readStatusLine,
   type ReportedLimits,
 } from '../../src/main/workspace/usage';
+import { STANDARD_ACCOUNT_ID } from '../../src/shared/accounts';
 import { shownLimit } from '../../src/shared/usage';
-import type { AccountLimits, UsageSnapshot } from '../../src/shared/types';
+import type { AccountLimits, Settings, UsageSnapshot } from '../../src/shared/types';
 import { statusLinePayload } from '../support/apiClient';
 import { ClaudeTab } from '../support/claudeTab';
 import { startWorkspace, startWorkspaceWithApi, type TestWorkspace } from '../support/harness';
@@ -35,6 +37,11 @@ function rateLimits(h: TestWorkspace, session: number, week: number, sessionRese
 
 function usage(h: TestWorkspace): UsageSnapshot {
   return h.snapshot().usage;
+}
+
+/** Der Stand der Limits des heutigen Kontos (seit Ticket 54 je Konto); `null` ohne Stand. */
+function limitsOf(h: TestWorkspace): AccountLimits | null {
+  return usage(h).limits[STANDARD_ACCOUNT_ID] ?? null;
 }
 
 /** Ein Claude-Tab, gestartet über den Starter, mit SessionStart. */
@@ -71,7 +78,7 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       expect(h.activeTab()?.kind).toBe('terminal');
       expect(usage(h).tabs).toEqual({});
       expect(h.eventsOfType('usage').at(-1)?.usage.tabs).toEqual({});
-      expect(usage(h).limits?.session).toBeDefined();
+      expect(limitsOf(h)?.session).toBeDefined();
     });
 
     it('entfallen, wenn der Tab geschlossen wird', async () => {
@@ -92,7 +99,7 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       await h.api.statusLine(tabId, statusLinePayload({ rate_limits: rateLimits(h, 12, 34) }));
 
       expect(usage(h).tabs).toEqual({});
-      expect(usage(h).limits).toMatchObject({ session: { usedPercent: 12 }, week: { usedPercent: 34 } });
+      expect(limitsOf(h)).toMatchObject({ session: { usedPercent: 12 }, week: { usedPercent: 34 } });
     });
 
     it('nach /clear: die neue Session meldet ihre eigenen Kosten', async () => {
@@ -119,7 +126,7 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       h.clock.advance(5 * MINUTE);
       await h.api.statusLine(b.id, statusLinePayload({ rate_limits: rateLimits(h, 45, 21, 2 * HOUR - 5 * MINUTE, 50 * HOUR - 5 * MINUTE) }));
 
-      expect(usage(h).limits).toMatchObject({
+      expect(limitsOf(h)).toMatchObject({
         session: { usedPercent: 45, resetsAt: (seconds(first + 2 * HOUR)) * 1000 },
         week: { usedPercent: 21 },
         reportedAt: first + 5 * MINUTE,
@@ -138,12 +145,12 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       await h.api.statusLine(a.id, statusLinePayload({ rate_limits: limitsA }));
       h.clock.advance(HOUR);
       await h.api.statusLine(b.id, statusLinePayload({ rate_limits: { five_hour: { ...limitsA.five_hour, used_percentage: 70 }, seven_day: { ...limitsA.seven_day, used_percentage: 30 } } }));
-      const stored = usage(h).limits;
+      const stored = limitsOf(h);
 
       h.clock.advance(MINUTE);
       await h.api.statusLine(a.id, statusLinePayload({ rate_limits: limitsA }));
 
-      expect(usage(h).limits).toEqual(stored);
+      expect(limitsOf(h)).toEqual(stored);
       expect(stored).toMatchObject({ session: { usedPercent: 70 }, week: { usedPercent: 30 }, tabId: b.id });
     });
 
@@ -155,14 +162,14 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       h.clock.advance(20 * MINUTE);
       await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 3, 51, 5 * HOUR) }));
 
-      expect(usage(h).limits).toMatchObject({ session: { usedPercent: 3 }, week: { usedPercent: 51 } });
+      expect(limitsOf(h)).toMatchObject({ session: { usedPercent: 3 }, week: { usedPercent: 51 } });
     });
 
     it('ein vorbeigegangener Reset ergibt 0 %, gedämpft, bis eine neue Meldung kommt', async () => {
       const h = await startWorkspaceWithApi();
       const a = await claudeTab(h);
       await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 88, 40, 30 * MINUTE) }));
-      const { session, week } = usage(h).limits!;
+      const { session, week } = limitsOf(h)!;
       expect(shownLimit(session!, h.clock.now())).toEqual({ percent: 88, expired: false });
 
       h.clock.advance(30 * MINUTE);
@@ -171,25 +178,25 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
 
       // Claude lässt das abgelaufene Fenster weg, bis die API es wieder meldet: Die Session bleibt gedämpft.
       await h.api.statusLine(a.id, statusLinePayload({ rate_limits: { seven_day: rateLimits(h, 0, 41).seven_day } }));
-      expect(shownLimit(usage(h).limits!.session!, h.clock.now())).toEqual({ percent: 0, expired: true });
-      expect(usage(h).limits!.week).toMatchObject({ usedPercent: 41 });
+      expect(shownLimit(limitsOf(h)!.session!, h.clock.now())).toEqual({ percent: 0, expired: true });
+      expect(limitsOf(h)!.week).toMatchObject({ usedPercent: 41 });
 
       await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 2, 41, 5 * HOUR) }));
-      expect(shownLimit(usage(h).limits!.session!, h.clock.now())).toEqual({ percent: 2, expired: false });
+      expect(shownLimit(limitsOf(h)!.session!, h.clock.now())).toEqual({ percent: 2, expired: false });
     });
 
     it('ohne rate_limits (ohne Abo, vor der ersten Antwort, nach dem Fortsetzen) bleibt der bisherige Stand', async () => {
       const h = await startWorkspaceWithApi();
       const a = await claudeTab(h);
       await h.api.statusLine(a.id, statusLinePayload({ rate_limits: undefined }));
-      expect(usage(h).limits).toBeNull();
+      expect(limitsOf(h)).toBeNull();
       expect(usage(h).tabs[a.id]).toBeDefined();
 
       await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 10, 20) }));
-      const stored = usage(h).limits;
+      const stored = limitsOf(h);
       await h.api.statusLine(a.id, statusLinePayload({ rate_limits: undefined }));
 
-      expect(usage(h).limits).toEqual(stored);
+      expect(limitsOf(h)).toEqual(stored);
     });
 
     it('werden gespeichert und nach einem Neustart wieder gezeigt, auch solange alle Claude-Tabs pausiert sind', async () => {
@@ -197,7 +204,7 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       const a = await claudeTab(h);
       await a.answer();
       await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 38, 21) }));
-      const limits = usage(h).limits;
+      const limits = limitsOf(h);
       h.workspace.createTab();
       expect(h.storedState().usageLimits).toEqual(limits);
 
@@ -205,7 +212,7 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
 
       expect(h.tabs().find((t) => t.id === a.id)).toMatchObject({ kind: 'claude', paused: true });
       // Modell und Kosten werden nicht gespeichert; die Limits schon.
-      expect(usage(h)).toEqual({ tabs: {}, limits });
+      expect(usage(h)).toEqual({ tabs: {}, limits: { [STANDARD_ACCOUNT_ID]: limits } });
     });
 
     it('eine ältere THub liest den Zustand weiter und lässt die Limits weg', async () => {
@@ -214,7 +221,7 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       await h.api.statusLine(a.id, statusLinePayload({ rate_limits: rateLimits(h, 38, 21) }));
       const stored = h.storedState();
       expect(stored.usageLimits).toBeDefined();
-      expect(stored.settings.usageBar).toBe(true);
+      expect(stored.settings).not.toHaveProperty('usageBar');
 
       const old = readStateLikeThub031(JSON.parse(JSON.stringify(stored)), { homeDir: 'C:\\Users\\anna', defaultShellId: 'pwsh' });
 
@@ -234,8 +241,8 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
         },
       });
 
-      expect(usage(h).limits).toEqual({ extra: [], reportedAt: 0, tabId: '', tabName: '', week: { usedPercent: 100 } });
-      expect(startWorkspace({ state: { version: 2, tabs: [], usageLimits: [1, 2] } }).snapshot().usage.limits).toBeNull();
+      expect(limitsOf(h)).toEqual({ extra: [], reportedAt: 0, tabId: '', tabName: '', week: { usedPercent: 100 } });
+      expect(startWorkspace({ state: { version: 2, tabs: [], usageLimits: [1, 2] } }).snapshot().usage.limits).toEqual({});
     });
   });
 
@@ -255,7 +262,7 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toBe('');
-      expect(usage(h)).toEqual({ tabs: {}, limits: null });
+      expect(usage(h)).toEqual({ tabs: {}, limits: {} });
       expect(h.storedState()).toEqual(before);
     });
 
@@ -266,37 +273,48 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
 
       await h.api.statusLine(a.id, statusLinePayload());
 
-      expect(usage(h)).toEqual({ tabs: {}, limits: null });
+      expect(usage(h)).toEqual({ tabs: {}, limits: {} });
     });
   });
 
-  describe('Einstellung „Verbrauchsbalken anzeigen“', () => {
-    it('ist standardmässig an; Claude startet mit der Hook-Datei mit statusLine', async () => {
+  describe('Verbrauchsbalken immer an (Ticket 54, früher Einstellung „Verbrauchsbalken anzeigen“)', () => {
+    it('Claude startet immer mit der Hook-Datei mit statusLine; einen Schalter gibt es nicht', async () => {
       const h = await startWorkspaceWithApi();
       const tabId = h.activeTab()!.id;
 
-      expect(h.snapshot().settings.usageBar).toBe(true);
+      expect(h.snapshot().settings).not.toHaveProperty('usageBar');
       const res = await h.api.launch({ tabId, case: 'new', cwd: 'C:\\proj' });
 
       expect(JSON.parse(res.body).hookFile).toBe(h.localApi.hookFile);
+      expect(JSON.parse(fs.readFileSync(h.localApi.hookFile, 'utf8'))).toHaveProperty('statusLine');
     });
 
-    it('aus: Claude startet mit der Hook-Datei ohne statusLine und zeigt wieder seine eigene Statuszeile', async () => {
-      const h = await startWorkspaceWithApi();
+    it('auch mit gespeichertem usageBar: false; der Wert fällt beim nächsten Speichern weg', async () => {
+      const h = await startWorkspaceWithApi({
+        state: { version: 2, settings: { theme: 'dark', usageBar: false }, tabs: [] },
+      });
       const tabId = h.activeTab()!.id;
 
-      h.workspace.updateSettings({ usageBar: false });
       const res = await h.api.launch({ tabId, case: 'new', cwd: 'C:\\proj' });
 
-      expect(JSON.parse(res.body).hookFile).toBe(h.localApi.hookFileWithoutStatusLine);
-      expect(h.storedState().settings.usageBar).toBe(false);
-      expect(h.eventsOfType('settings').at(-1)?.settings.usageBar).toBe(false);
+      expect(JSON.parse(res.body).hookFile).toBe(h.localApi.hookFile);
+      expect(JSON.parse(fs.readFileSync(h.localApi.hookFile, 'utf8'))).toHaveProperty('statusLine');
+      expect(h.snapshot().settings).toMatchObject({ theme: 'dark' });
+      expect(h.snapshot().settings).not.toHaveProperty('usageBar');
+      expect(h.storedState().settings).not.toHaveProperty('usageBar');
     });
 
-    it('fehlt sie im gespeicherten Zustand (von vor Ticket 38), ist sie an', () => {
-      const h = startWorkspace({ state: { version: 2, settings: { theme: 'dark' }, tabs: [] } });
+    it('ein Befehl „usageBar: false“ aus einer älteren Oberfläche ändert nichts', async () => {
+      const h = await startWorkspaceWithApi();
+      const tabId = h.activeTab()!.id;
+      const before = h.eventsOfType('settings').length;
 
-      expect(h.snapshot().settings).toMatchObject({ theme: 'dark', usageBar: true });
+      h.workspace.updateSettings({ usageBar: false } as Partial<Settings>);
+      const res = await h.api.launch({ tabId, case: 'new', cwd: 'C:\\proj' });
+
+      expect(JSON.parse(res.body).hookFile).toBe(h.localApi.hookFile);
+      expect(h.eventsOfType('settings')).toHaveLength(before);
+      expect(h.snapshot().settings).not.toHaveProperty('usageBar');
     });
   });
 });

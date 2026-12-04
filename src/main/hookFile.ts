@@ -9,8 +9,8 @@
 //   Statuszeile (Messung im Abschnitt „Statuszeile (Ticket 38)“ des Spikes).
 // - seit Ticket 42 `permissions.allow: ["mcp__thub"]`: Claude ruft die Aufgaben-Werkzeuge ohne Rückfrage auf, auch im
 //   Modus „manual“ (Messung im Abschnitt „MCP-Werkzeuge (Ticket 41)“ des Spikes).
-// Es gibt die Datei zweimal: mit `statusLine` und ohne, für den ausgeschalteten Verbrauchsbalken. Welche ein Start von
-// Claude bekommt, entscheidet der Kern beim Start.
+// Seit Ticket 54 gibt es sie nur noch mit `statusLine`: Den Schalter „Verbrauchsbalken anzeigen“ gibt es nicht mehr. Die
+// frühere zweite Datei ohne `statusLine` räumt das Schreiben weg.
 // Daneben liegt seit Ticket 42 die MCP-Konfiguration `claude-mcp.json` mit dem Server `thub` (Aufgaben-Werkzeuge auf
 // /mcp); der Starter gibt sie Claude mit `--mcp-config=<Pfad>` mit.
 // Lädt nie Electron.
@@ -19,8 +19,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 export const HOOK_FILE_NAME = 'claude-hooks.json';
-/** Dieselbe Hook-Datei ohne `statusLine`, für den ausgeschalteten Verbrauchsbalken (Ticket 38). */
-export const HOOK_FILE_WITHOUT_STATUS_LINE_NAME = 'claude-hooks-ohne-statuszeile.json';
+/**
+ * Die frühere Hook-Datei ohne `statusLine` für den ausgeschalteten Verbrauchsbalken (Ticket 38). Seit Ticket 54 schreibt
+ * THub sie nicht mehr und löscht eine liegengebliebene.
+ */
+export const OLD_HOOK_FILE_WITHOUT_STATUS_LINE_NAME = 'claude-hooks-ohne-statuszeile.json';
 
 /**
  * Ereignisse, die Claude per HTTP-Hook meldet, in der Reihenfolge der Vorlage. `SubagentStart` und `SubagentStop`
@@ -93,23 +96,13 @@ export interface McpConfig {
   mcpServers: Record<string, { type: 'http'; url: string; headers: Record<string, string> }>;
 }
 
-export interface HookSettingsOptions {
-  /**
-   * Mit dem Eintrag `statusLine` für den Verbrauchsbalken (Ticket 38); Standard ja. Ohne curl.exe gibt es ihn nie: Die
-   * Statuszeile des Nutzers bleibt dann, und der Balken bekommt keine Angaben von Claude.
-   */
-  statusLine?: boolean;
-}
-
 /**
- * Inhalt der Hook-Datei für die lokale Schnittstelle unter `apiUrl`.
- * Ohne curl.exe entfallen SessionStart (die Zuordnung übernimmt dann das nächste andere Ereignis) und `statusLine`.
+ * Inhalt der Hook-Datei für die lokale Schnittstelle unter `apiUrl`, immer mit dem Eintrag `statusLine` für den
+ * Verbrauchsbalken (Ticket 38, seit Ticket 54 ohne Schalter).
+ * Ohne curl.exe entfallen SessionStart (die Zuordnung übernimmt dann das nächste andere Ereignis) und `statusLine`: Die
+ * Statuszeile des Nutzers bleibt dann, und der Balken bekommt keine Angaben von Claude.
  */
-export function hookSettings(
-  apiUrl: string,
-  curlExe: string | null,
-  { statusLine = true }: HookSettingsOptions = {},
-): HookSettings {
+export function hookSettings(apiUrl: string, curlExe: string | null): HookSettings {
   const hooks: HookSettings['hooks'] = {};
   if (curlExe) hooks.SessionStart = [{ hooks: [curlForward(curlExe, `${apiUrl}/hooks/SessionStart`)] }];
   for (const event of HTTP_HOOK_EVENTS) {
@@ -128,7 +121,7 @@ export function hookSettings(
     ];
   }
   const settings: HookSettings = { hooks, permissions: { allow: [MCP_PERMISSION] } };
-  const command = statusLine && curlExe ? statusLineCommand(curlExe, `${apiUrl}${STATUS_LINE_PATH}`) : null;
+  const command = curlExe ? statusLineCommand(curlExe, `${apiUrl}${STATUS_LINE_PATH}`) : null;
   if (command) settings.statusLine = { type: 'command', command };
   return settings;
 }
@@ -198,13 +191,8 @@ export function findCurl(): string | null {
 }
 
 /** Schreibt die Hook-Datei neu, atomar über eine Temp-Datei. */
-export function writeHookFile(
-  file: string,
-  apiUrl: string,
-  curlExe: string | null = findCurl(),
-  options: HookSettingsOptions = {},
-): void {
-  writeJsonAtomically(file, hookSettings(apiUrl, curlExe, options));
+export function writeHookFile(file: string, apiUrl: string, curlExe: string | null = findCurl()): void {
+  writeJsonAtomically(file, hookSettings(apiUrl, curlExe));
 }
 
 /**
@@ -224,26 +212,30 @@ export function mcpConfig(apiUrl: string): McpConfig {
   };
 }
 
-/** Die Dateien für Claude eines Starts: beide Hook-Dateien und die MCP-Konfiguration. */
+/** Die Dateien für Claude eines Starts: die Hook-Datei und die MCP-Konfiguration. */
 export interface HookFiles {
   /** Mit `statusLine` für den Verbrauchsbalken (ohne curl.exe ohne). */
   hookFile: string;
-  /** Ohne `statusLine`, für den ausgeschalteten Verbrauchsbalken. */
-  hookFileWithoutStatusLine: string;
   /** `claude-mcp.json` mit dem Server `thub` (Ticket 42). */
   mcpConfig: string;
 }
 
-/** Schreibt beide Hook-Dateien (Ticket 38) und die MCP-Konfiguration (Ticket 42) in den Ordner `dir` neu. */
+/**
+ * Schreibt die Hook-Datei und die MCP-Konfiguration (Ticket 42) in den Ordner `dir` neu. Die frühere zweite Hook-Datei
+ * ohne `statusLine` (bis Ticket 54) wird gelöscht, falls sie noch liegt; scheitert das, bleibt sie ungenutzt liegen.
+ */
 export function writeHookFiles(dir: string, apiUrl: string, curlExe: string | null = findCurl()): HookFiles {
   const files: HookFiles = {
     hookFile: path.join(dir, HOOK_FILE_NAME),
-    hookFileWithoutStatusLine: path.join(dir, HOOK_FILE_WITHOUT_STATUS_LINE_NAME),
     mcpConfig: path.join(dir, MCP_CONFIG_NAME),
   };
   writeHookFile(files.hookFile, apiUrl, curlExe);
-  writeHookFile(files.hookFileWithoutStatusLine, apiUrl, curlExe, { statusLine: false });
   writeJsonAtomically(files.mcpConfig, mcpConfig(apiUrl));
+  try {
+    fs.rmSync(path.join(dir, OLD_HOOK_FILE_WITHOUT_STATUS_LINE_NAME), { force: true });
+  } catch (err) {
+    console.error('Die frühere Hook-Datei ohne Statuszeile liess sich nicht löschen:', err);
+  }
   return files;
 }
 

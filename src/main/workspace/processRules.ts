@@ -12,7 +12,8 @@
 // - Normale Tabs: jeder Nachfahre der innersten Shell. Claude-Tabs: nur Nachfahren des Claude-Prozesses, die nach
 //   dem letzten Prompt gestartet sind, und nur, solange Claude ruht. WSL: nie.
 // Dazu meldet jede Abfrage für offene Antworten auf Rückfragen, ob Claude seit der Antwort einen Prozess gestartet hat.
-// Für das Beenden (Ticket 15): alle Prozesse der Shell eines Tabs und der Konsolen-Host ihrer Pseudokonsole.
+// Für das Beenden (Ticket 15): alle Prozesse der Shell eines Tabs und der Konsolen-Host ihrer Pseudokonsole; beim
+// Wechsel des Claude-Kontos (Ticket 54) nur der Claude-Prozess des Tabs und seine Nachfahren.
 
 import type { ProcessInfo } from './ports';
 
@@ -96,6 +97,29 @@ export function shellProcesses(snapshot: ProcessInfo[], root: ShellRoot): Proces
   const shell = tree.byPid.get(root.pid);
   if (!shell || shell.startTime < root.startedAt - ROOT_START_SLACK_MS) return [];
   return [shell, ...tree.descendants([shell])];
+}
+
+/**
+ * Der Claude-Prozess eines Tabs und seine Nachfahren in jeder Tiefe, zum Beenden beim Wechsel des Kontos (Ticket 54):
+ * der Prozess mit der Prozess-ID, die der Starter gemeldet hat (`claudePid`), aber nur, wenn er in dieser Abfrage ein
+ * Nachfahre der Shell des Tabs ist und, mit `reportedAt` (Zeitpunkt der Meldung, Uhr des Kerns), nicht nach der Meldung
+ * gestartet ist; so trifft eine inzwischen wiederverwendete Prozess-ID nie einen fremden Prozess. Die Shell selbst und der
+ * Starter dazwischen bleiben. Eltern kommen vor ihren Kindern. Ohne Shell oder ohne Claude in der Abfrage keine.
+ */
+export function claudeProcesses(
+  snapshot: ProcessInfo[],
+  root: ShellRoot,
+  claudePid: number,
+  reportedAt?: number,
+): ProcessInfo[] {
+  const tree = new ProcessTree(snapshot);
+  const shell = tree.byPid.get(root.pid);
+  const claude = tree.byPid.get(claudePid);
+  if (!shell || shell.startTime < root.startedAt - ROOT_START_SLACK_MS || !claude || claude === shell) return [];
+  // Wie bei der Wurzel darf die Startzeit etwas nach der Uhr des Kerns liegen; beide gehen nach der Systemzeit.
+  if (reportedAt !== undefined && claude.startTime > reportedAt + ROOT_START_SLACK_MS) return [];
+  if (!tree.isDescendant(claude, shell)) return [];
+  return [claude, ...tree.descendants([claude])];
 }
 
 /**

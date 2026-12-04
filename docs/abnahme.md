@@ -417,7 +417,7 @@ Mit echtem Claude Code: Claude im Tab neu starten (`/exit`, dann `claude`), dami
 - [ ] In einem normalen Terminal gibt es keinen Balken, das Terminal reicht bis unten. Beim Wechsel zwischen Claude-Tab und Terminal springt nichts unschön. (T38)
 - [ ] Ein schmales Fenster: Der Balken bricht nicht um; zuerst entfallen die Resets, dann die Mini-Balken. (T38)
 - [ ] Aussehen hell und dunkel; ein Hinweis unten rechts verdeckt den Balken nicht. Tooltip auf dem Balken: Modell-Kennung, Restzeiten, „Stand … aus Tab …“. (T38)
-- [ ] **[Claude]** Der Schalter „Verbrauchsbalken anzeigen“ in den Einstellungen blendet den Balken aus. Nach einem neuen Start von Claude zeigt Claude wieder die eigene Statuszeile; wieder eingeschaltet und Claude neu gestartet, verschwindet sie wieder. (T38)
+- Entfällt mit Ticket 54: ~~Der Schalter „Verbrauchsbalken anzeigen“ in den Einstellungen blendet den Balken aus.~~ Den Schalter gibt es nicht mehr; der Balken steht in jedem Claude-Tab (siehe Ticket 54 unten). (T38)
 - [ ] **[Claude]** Nach einem Neustart von THub zeigt ein pausierter Claude-Tab beim Anzeigen sofort die Limits; Modell und Kosten kommen, sobald Claude sich meldet. (T38)
 
 ## Menüs und Titelleiste (Ticket 39)
@@ -482,6 +482,23 @@ Mit dem Installer. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#u
 - [ ] Junction im Datenordner: Vor einer Deinstallation mit Häkchen in cmd `mklink /J "%APPDATA%\THub\junction-test" C:\Temp\junction-ziel` anlegen (mit einer Datei in `C:\Temp\junction-ziel`). Danach ist die Junction weg, `C:\Temp\junction-ziel` samt Datei steht noch. (T55)
 - [ ] Gesicherten Datenordner zurückkopieren und THub neu installieren: Tabs, Verlauf und Aufgaben sind wieder da. (T55)
 - [ ] Nur falls du THub einmal für alle Benutzer installierst (ein Agent konnte das nicht prüfen, es braucht die Rückfrage von Windows): Deinstallieren mit Häkchen löscht dein `%APPDATA%\THub`, auch wenn du dich mit einem anderen Konto als Administrator ausweist; der Ordner dieses Kontos bleibt. Startest du den Deinstaller dagegen mit „Als Administrator ausführen“ unter dem anderen Konto, löscht er mit Häkchen nichts und meldet, dass sich der Datenordner nicht bestimmen liess. (T55)
+
+## Konto in der Leiste: anzeigen, wechseln und Limits pro Konto (Ticket 54)
+
+Mit dem Installer oder `npm start`, mit zwei angemeldeten Konten wie in Ticket 53 („Firma“ als heutiges Konto, „Privat“ im Browser angemeldet) und je einem Claude-Tab in jedem Konto. Wie es gedacht ist, steht im [Handbuch](handbuch.md#konto-wechseln). Claude in den Tabs einmal neu starten (`/exit`, dann `claude`), damit es die Hook-Datei dieser Version bekommt.
+
+- [ ] **[Claude]** Ein Claude-Tab zeigt unten links im Balken den Namen seines Kontos mit Pfeil („Firma ▾“ bzw. „Privat ▾“); der Tooltip darauf nennt die E-Mail-Adresse (und Organisation), wie in den Einstellungen. Mit nur einem Konto steht kein Name da. (T54)
+- [ ] In einem normalen Terminal gibt es keinen Balken; tippst du dort `claude`, erscheint er, und nach `/exit` ist er wieder weg. In den Einstellungen gibt es keinen Schalter „Verbrauchsbalken anzeigen“ mehr; auch wer ihn früher ausgeschaltet hatte, sieht den Balken. (T54)
+- [ ] **[Claude]** Die Limits im Balken stimmen für beide Konten mit claude.ai überein (oder mit `/usage` in Claude im jeweiligen Tab): im Firma-Tab die von Firma, im Privat-Tab die von Privat. Der Tooltip des übrigen Balkens nennt unter „Andere Konten“ den Stand des anderen Kontos mit Uhrzeit, bzw. „noch keine Angaben“. (T54)
+- [ ] **[Claude]** Klick auf den Kontonamen: Die Auswahl nennt beide Konten (das aktuelle mit Haken, darunter die E-Mail-Adressen) und „Konten verwalten …“, das die Einstellungen beim Abschnitt „Claude-Konten“ öffnet. Escape oder ein Klick daneben schliesst sie, der Fokus ist wieder im Terminal. (T54)
+- [ ] **[Claude]** Wechsel in einem laufenden Tab, während Claude ruht: Rückfrage „Claude in diesem Tab mit dem Konto „Privat“ neu starten? Das Gespräch beginnt neu.“ „Abbrechen“ ändert nichts. „Neu starten“: Claude endet, im selben Tab und Ordner startet eine neue Session; `/status` zeigt das andere Konto, der Balken nennt es. Die Shell des Tabs bleibt (etwa der Verlauf davor im Scrollback). (T54)
+- [ ] **[Claude]** Wechsel, während Claude arbeitet (etwa während einer längeren Antwort): Die Rückfrage warnt „Claude arbeitet gerade. Die laufende Antwort wird abgebrochen.“ (T54)
+- [ ] **[Claude]** Claude einen Dev-Server oder einen anderen langen Befehl im Hintergrund starten lassen (der Tab zeigt „Prozesse laufen“), dann wechseln: Die Rückfrage warnt „Es läuft noch ein Programm, das Claude gestartet hat. Es wird beim Wechsel beendet.“; nach „Neu starten“ läuft es nicht mehr. (T54)
+- [ ] **[Claude]** Nach dem Wechsel `/exit` und wieder `claude` im selben Tab: Die neue Session läuft weiter mit dem gewählten Konto, auch in einem Ordner, für den eine Regel etwas anderes sagt. (T54)
+- [ ] **[Claude]** THub neu starten: Der Tab bleibt beim gewählten Konto (die fortgesetzte Session und eine spätere neue). Das alte Gespräch ist in Claude mit dem alten Konto ausserhalb von THub noch da (`claude --resume` im Windows Terminal, beim heutigen Konto). (T54)
+- [ ] **[Claude]** Der Aufgaben-Tab lässt sich ebenso umstellen; nach dem Schliessen und Wiederöffnen startet er mit dem gewählten Konto. (T54)
+- [ ] „Entfernen“ eines Kontos, das ein offener Tab von Hand gewählt hat, nennt diesen Tab, auch wenn Claude darin gerade nicht läuft. (T54)
+- [ ] Aussehen hell und dunkel: Kontoname im Balken (auch „· nicht angemeldet“ bei einem abgemeldeten Test-Konto), offene Auswahl, Rückfrage mit und ohne Warnung, Tooltip mit den anderen Konten. (T54)
 
 ## Gefundene Abweichungen
 

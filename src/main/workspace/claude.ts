@@ -115,11 +115,9 @@ export interface LocalApiInfo {
   token: string;
   /**
    * Die bei diesem Start geschriebene Hook-Datei, mit dem Eintrag `statusLine` für den Verbrauchsbalken (Ticket 38),
-   * sofern es curl.exe gibt.
+   * sofern es curl.exe gibt; seit Ticket 54 für jeden Start von Claude.
    */
   hookFile: string;
-  /** Dieselbe Hook-Datei ohne `statusLine`, für Starts bei ausgeschaltetem Verbrauchsbalken (Ticket 38). */
-  hookFileWithoutStatusLine: string;
   /** Die bei diesem Start geschriebene MCP-Konfiguration `claude-mcp.json` mit dem Server `thub` (Ticket 42). */
   mcpConfig: string;
 }

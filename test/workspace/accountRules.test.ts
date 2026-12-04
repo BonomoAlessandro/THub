@@ -121,6 +121,21 @@ describe('Konten-Regeln: Konto für einen Start', () => {
     const a = accounts({ rules: [{ folder: 'C:\\proj', accountId: 'k9' }], defaultId: 'k9' });
     expect(launchAccount(a, { cwd: 'C:\\proj' })).toBe(STANDARD_ACCOUNT_ID);
   });
+
+  it('das von Hand gewählte Konto des Tabs (Ticket 54) nach der bekannten Session, vor Regel und Standard-Konto', () => {
+    const a = accounts({ rules: RULES, defaultId: 'k3' });
+    expect(launchAccount(a, { chosenAccount: STANDARD_ACCOUNT_ID, cwd: 'C:\\workspace\\custom\\thub' })).toBe(STANDARD_ACCOUNT_ID);
+    expect(launchAccount(a, { chosenAccount: 'k1', cwd: 'C:\\proj' })).toBe('k1');
+    expect(launchAccount(a, { sessionAccount: 'k3', chosenAccount: 'k1', cwd: 'C:\\proj' })).toBe('k3');
+    // Auch im Aufgaben-Tab, der sonst ohne Regel mit dem Standard-Konto startet.
+    expect(launchAccount(a, { chosenAccount: 'k1', cwd: 'C:\\proj', ignoreRules: true })).toBe('k1');
+  });
+
+  it('ein von Hand gewähltes Konto, das es nicht mehr gibt, gilt als nicht gewählt', () => {
+    const a = accounts({ rules: RULES });
+    expect(launchAccount(a, { chosenAccount: 'k2', cwd: 'C:\\workspace\\custom' })).toBe('k1');
+    expect(launchAccount(a, { chosenAccount: 'k2', cwd: 'C:\\proj' })).toBe(STANDARD_ACCOUNT_ID);
+  });
 });
 
 describe('Konten-Regeln: Namen', () => {
