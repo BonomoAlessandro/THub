@@ -94,16 +94,21 @@ export interface SwitchQuestion {
   warning?: string;
 }
 
-/** Was die Rückfrage sagt, wenn Claude im Tab gerade arbeitet oder auf eine Antwort wartet. */
+/**
+ * Was die Rückfrage sagt, wenn der Wechsel etwas abbricht: Claude arbeitet gerade oder wartet auf eine Antwort, oder es
+ * läuft ein Programm, das Claude gestartet hat (in einem Claude-Tab heisst „Prozesse laufen“ genau das: Nachfahren von
+ * Claude nach dem letzten Prompt). Der Wechsel beendet Claude samt diesen Programmen.
+ */
 const SWITCH_WARNINGS: Partial<Record<TabStatus, string>> = {
   working: 'Claude arbeitet gerade. Die laufende Antwort wird abgebrochen.',
   waiting: 'Claude wartet auf deine Antwort. Die laufende Antwort wird abgebrochen.',
+  processes: 'Es läuft noch ein Programm, das Claude gestartet hat. Es wird beim Wechsel beendet.',
 };
 
 /**
  * Die Rückfrage beim Wechsel auf das Konto `to`: „Claude in diesem Tab mit dem Konto „Privat“ neu starten? Das Gespräch
- * beginnt neu.“ Das alte Gespräch bleibt im bisherigen Konto. Arbeitet Claude gerade (oder wartet es auf eine Antwort),
- * steht eine Warnung dabei.
+ * beginnt neu.“ Das alte Gespräch bleibt im bisherigen Konto. Arbeitet Claude gerade, wartet es auf eine Antwort oder
+ * läuft ein Programm, das Claude gestartet hat, steht eine Warnung dabei.
  */
 export function switchQuestion(accounts: ClaudeAccountSettings, from: string, to: string, status: TabStatus): SwitchQuestion {
   const target = accountName(accounts, to);

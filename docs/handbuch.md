@@ -539,12 +539,12 @@ Mit mehreren Claude-Konten, etwa einem Firmen-Abo und einem privaten Abo, läuft
 Ab zwei Konten wechselst du das Konto eines Claude-Tabs in der Leiste unten:
 
 1. **Klick auf den Kontonamen** links im [Verbrauchsbalken](#verbrauchsbalken): Es öffnet sich eine Auswahl mit allen Konten, das aktuelle mit Haken, darunter je die E-Mail-Adresse bzw. „nicht angemeldet“ (THub holt den Anmeldestand beim Öffnen neu), und „Konten verwalten …“, das die Einstellungen beim Abschnitt „Claude-Konten“ öffnet.
-2. **Ein anderes Konto wählen:** THub fragt zurück: „Claude in diesem Tab mit dem Konto „Privat“ neu starten? Das Gespräch beginnt neu.“ Arbeitet Claude gerade (oder wartet es auf deine Antwort), steht eine Warnung dabei, dass die laufende Antwort abgebrochen wird. „Abbrechen“ ändert nichts.
+2. **Ein anderes Konto wählen:** THub fragt zurück: „Claude in diesem Tab mit dem Konto „Privat“ neu starten? Das Gespräch beginnt neu.“ Arbeitet Claude gerade (oder wartet es auf deine Antwort), steht eine Warnung dabei, dass die laufende Antwort abgebrochen wird; läuft ein Programm, das Claude gestartet hat (der Tab zeigt „Prozesse laufen“, etwa ein Dev-Server), eine Warnung, dass es beim Wechsel beendet wird. „Abbrechen“ ändert nichts.
 3. **„Neu starten“:** THub beendet Claude im Tab samt allem, was Claude gestartet hat; die Shell des Tabs bleibt. Danach tippt THub den Startbefehl für eine neue Session in die Shell, und Claude startet im selben Ordner mit dem gewählten Konto. Der Balken bleibt dabei stehen und nennt schon das neue Konto.
 
 - **Das alte Gespräch** bleibt im Ordner des alten Kontos; THub setzt es nicht mehr fort. Ausserhalb von THub kannst du es mit diesem Konto noch fortsetzen.
 - **Das Konto bleibt beim Tab:** Auch spätere neue Sessions im Tab (du tippst wieder `claude`) und Sessions nach einem Neustart von THub laufen mit dem gewählten Konto, vor jeder Regel, bis du wieder wechselst. Ein geschlossener und wieder geöffneter Tab behält es ebenso; im Aufgaben-Tab übersteht es auch das Schliessen. Setzt du mit `claude --resume <Kennung>` eine bekannte Session fort, läuft sie trotzdem mit ihrem eigenen Konto.
-- **Endet Claude nicht** innert 5 Sekunden, zeigt THub einen Fehler-Hinweis, und der Tab bleibt beim bisherigen Konto.
+- **Endet Claude nicht:** Lässt es sich nicht innert 5 Sekunden beenden oder ist es 5 Sekunden nach dem Beenden noch nicht zu Ende, zeigt THub einen Fehler-Hinweis, und der Tab bleibt beim bisherigen Konto.
 - **Ein entferntes Konto** gilt als nicht gewählt: Der Tab startet dann wieder nach Regeln und Standard-Konto.
 
 ### Ohne Claude Code

@@ -164,10 +164,17 @@ const RESUME_LAUNCH_GRACE_MS = 30_000;
  */
 const MAX_SKIPPED_ACCOUNT_FOLDERS = 1000;
 /**
- * So lange wartet ein Wechsel des Claude-Kontos (Ticket 54) höchstens darauf, dass Claude nach dem Beenden zu Ende ist
- * (Ende-Meldung des Starters). Danach gilt er als gescheitert, und das Konto des Tabs bleibt.
+ * Frist eines Wechsels des Claude-Kontos (Ticket 54): So lange wartet er höchstens darauf, Claude beenden zu können
+ * (Prozess-ID aus `/claude/started`, Claude in einer Abfrage der Sonde), und danach, ab dem Auftrag zum Beenden noch
+ * einmal so lange, auf die Ende-Meldung des Starters. Läuft eine Frist ab, gilt der Wechsel als gescheitert, und das
+ * Konto des Tabs bleibt.
  */
 const ACCOUNT_SWITCH_EXIT_MS = 5000;
+/**
+ * Fand eine Abfrage der Sonde den Claude-Prozess nicht (etwa eine Abfrage, die schon vor `/claude/started` lief), fragt
+ * der Wechsel nach dieser Pause erneut, bis die Frist abläuft.
+ */
+const ACCOUNT_SWITCH_RETRY_MS = 250;
 
 export interface WorkspaceOptions {
   /** Die erkannten Shells (Shell-Erkennung), in der Reihenfolge des Pfeil-Menüs; mindestens eine. */
@@ -570,6 +577,11 @@ interface TabRuntime {
   tree?: ShellTree;
   /** Prozess-ID von Claude, vom Starter gemeldet; für die Prozess-Regeln. */
   claudePid?: number;
+  /**
+   * Wann der Starter die Prozess-ID gemeldet hat (Uhr des Kerns). Beim Wechsel des Kontos (Ticket 54) zählt nur ein
+   * Prozess mit dieser ID, der nicht später gestartet ist; sonst gehört die ID inzwischen einem anderen.
+   */
+  claudeStartedAt?: number;
   /** Was Claude tut; bei normalen Tabs „ruht“. */
   claude: ClaudeStatus;
   /** „Fertig, noch nicht angeschaut“: Claude wurde fertig, während der Tab nicht sichtbar war. */
@@ -650,9 +662,15 @@ interface TabRuntime {
 interface AccountSwitch {
   accountId: string;
   phase: 'ending' | 'starting';
-  /** Der Auftrag zum Beenden ist erteilt; ohne bekannte Prozess-ID von Claude wartet er auf `/claude/started`. */
+  /**
+   * Eine Abfrage zum Beenden läuft oder der Auftrag ist erteilt; ohne bekannte Prozess-ID von Claude wartet der Wechsel
+   * auf `/claude/started`, ohne Claude in der Abfrage auf den nächsten Versuch.
+   */
   terminated: boolean;
+  /** Die Frist der Phase (siehe `ACCOUNT_SWITCH_EXIT_MS` bzw. die Frist nach einem Fortsetzen). */
   cancel: CancelTimer;
+  /** Der nächste Versuch, Claude zu finden und zu beenden (`ACCOUNT_SWITCH_RETRY_MS`). */
+  retry?: CancelTimer;
 }
 
 /** Die Shell eines geschlossenen Tabs, solange sie noch auf die Prozess-Sonde wartet (siehe `endShells`). */
@@ -1229,10 +1247,10 @@ class WorkspaceCore implements Workspace {
     // Ein von THub gestartetes Fortsetzen, das Claude noch nicht bestätigt hat, endet jetzt gewollt, nicht mit Fehler.
     runtime.resuming = undefined;
     const pending: AccountSwitch = { accountId, phase: 'ending', terminated: false, cancel: () => {} };
-    pending.cancel = this.ports.clock.schedule(ACCOUNT_SWITCH_EXIT_MS, () => this.accountSwitchFailed(tab, runtime, pending));
+    this.armSwitchDeadline(tab, runtime, pending);
     runtime.accountSwitch = pending;
     this.emitTabs();
-    this.endClaude(runtime);
+    this.endClaude(tab, runtime);
   }
 
   accountLogin(accountId: string): string {
@@ -1435,21 +1453,45 @@ class WorkspaceCore implements Workspace {
   }
 
   /**
-   * Beendet beim Wechsel des Kontos den Claude-Prozess des Tabs samt Nachfahren (Ticket 54), einmal und nur mit der
-   * Prozess-ID aus `/claude/started`; fehlt sie noch, holt `claudeStarted` das nach. Wie beim Schliessen eines Tabs mit
-   * einer frischen Abfrage der Sonde; Shell und Starter bleiben, und nur ein Nachfahre der Shell des Tabs zählt.
+   * Beendet beim Wechsel des Kontos den Claude-Prozess des Tabs samt Nachfahren (Ticket 54), nur mit der Prozess-ID aus
+   * `/claude/started`; fehlt sie noch, holt `claudeStarted` das nach. Wie beim Schliessen eines Tabs mit einer frischen
+   * Abfrage der Sonde; Shell und Starter bleiben, und nur ein Nachfahre der Shell des Tabs zählt, der nicht nach der
+   * Meldung gestartet ist. Fehlt Claude in der Abfrage (etwa in einer, die schon vor `/claude/started` lief), versucht es
+   * der Kern nach `ACCOUNT_SWITCH_RETRY_MS` erneut, bis die Frist abläuft. Mit dem Auftrag zum Beenden beginnt die Frist
+   * für die Ende-Meldung neu.
    */
-  private endClaude(runtime: TabRuntime): void {
+  private endClaude(tab: PersistedTab, runtime: TabRuntime): void {
     const pending = runtime.accountSwitch;
     const pid = runtime.claudePid;
+    const startedAt = runtime.claudeStartedAt;
     const root = shellRoot(runtime);
     if (pending?.phase !== 'ending' || pending.terminated || pid === undefined || !root) return;
     pending.terminated = true;
+    pending.retry?.();
+    pending.retry = undefined;
     void this.snapshotForKill().then((snapshot) => {
       if (this.stopping || runtime.accountSwitch !== pending) return;
-      const doomed = claudeProcesses(snapshot, root, pid);
-      if (doomed.length > 0) this.ports.processes.terminate(doomed);
+      const doomed = claudeProcesses(snapshot, root, pid, startedAt);
+      if (doomed.length === 0) {
+        pending.terminated = false;
+        pending.retry = this.ports.clock.schedule(ACCOUNT_SWITCH_RETRY_MS, () => {
+          pending.retry = undefined;
+          if (runtime.accountSwitch === pending) this.endClaude(tab, runtime);
+        });
+        return;
+      }
+      this.ports.processes.terminate(doomed);
+      this.armSwitchDeadline(tab, runtime, pending);
     });
+  }
+
+  /**
+   * (Neu) gesetzte Frist der Phase `ending`: beim Befehl und noch einmal mit dem Auftrag zum Beenden, damit ein Claude,
+   * das erst spät gefunden wird, die volle Frist bis zu seiner Ende-Meldung hat.
+   */
+  private armSwitchDeadline(tab: PersistedTab, runtime: TabRuntime, pending: AccountSwitch): void {
+    pending.cancel();
+    pending.cancel = this.ports.clock.schedule(ACCOUNT_SWITCH_EXIT_MS, () => this.accountSwitchFailed(tab, runtime, pending));
   }
 
   /**
@@ -1461,13 +1503,14 @@ class WorkspaceCore implements Workspace {
    */
   private accountSwitchEnded(tab: PersistedTab, runtime: TabRuntime, pending: AccountSwitch): void {
     pending.cancel();
+    pending.retry?.();
     runtime.accountSwitch = undefined;
     this.setChosenAccount(tab, pending.accountId);
     if (tab.special === 'tasks') delete this.state.tasksView.claude;
     const shell = runtime.shell;
     if (runtime.process === 'running' && shell?.integration && shell.capturesClaude) {
       this.ports.terminal.write(tab.id, `${newSessionCommand(shell.integration)}\r`);
-      const starting: AccountSwitch = { ...pending, phase: 'starting', cancel: () => {} };
+      const starting: AccountSwitch = { accountId: pending.accountId, phase: 'starting', terminated: true, cancel: () => {} };
       starting.cancel = this.ports.clock.schedule(this.resumeLaunchGraceMs, () => {
         if (runtime.accountSwitch !== starting) return;
         runtime.accountSwitch = undefined;
@@ -1482,6 +1525,7 @@ class WorkspaceCore implements Workspace {
   /** Claude endete beim Wechsel nicht innert der Frist (Ticket 54): Das Konto bleibt, der Kern zeigt einen Hinweis. */
   private accountSwitchFailed(tab: PersistedTab, runtime: TabRuntime, pending: AccountSwitch): void {
     if (this.stopping || this.frozen || runtime.accountSwitch !== pending) return;
+    pending.retry?.();
     runtime.accountSwitch = undefined;
     const accounts = this.accounts();
     const current = tab.claude ? this.linkAccount(tab.claude) : (this.chosenAccount(tab) ?? accounts.defaultId);
@@ -1497,6 +1541,7 @@ class WorkspaceCore implements Workspace {
   /** Bricht einen laufenden Wechsel ohne Wirkung ab (Ende der Shell, Schliessen, Beenden). */
   private cancelAccountSwitch(runtime: TabRuntime): void {
     runtime.accountSwitch?.cancel();
+    runtime.accountSwitch?.retry?.();
     runtime.accountSwitch = undefined;
   }
 
@@ -2731,7 +2776,8 @@ class WorkspaceCore implements Workspace {
   claudeAccount(request: ClaudeAccountRequest): ClaudeAccountResponse | null {
     const tab = this.claudeTab(request.tabId);
     if (!tab || !this.localApi) return null;
-    // Wie bei einem Start: bekannte Session, Regel für den Ordner, Standard-Konto; der Tab bleibt, was er ist.
+    // Wie bei einem Start: bekannte Session, von Hand gewähltes Konto des Tabs (Ticket 54), Regel für den Ordner,
+    // Standard-Konto; der Tab bleibt, was er ist.
     const reported = request.cwd ? this.normalizeDir(request.cwd) : '';
     const cwd = reported || (tab.lastCwd ?? tab.startCwd);
     const accountId = this.launchAccountFor(tab, request.sessionId, cwd, tab.claude);
@@ -2739,11 +2785,13 @@ class WorkspaceCore implements Workspace {
   }
 
   claudeStarted(tabId: string, pid: number): void {
+    const tab = this.claudeTab(tabId);
     const runtime = this.runtimes.get(tabId);
-    if (!this.claudeTab(tabId)?.claude || !runtime) return;
+    if (!tab?.claude || !runtime) return;
     runtime.claudePid = pid;
+    runtime.claudeStartedAt = this.ports.clock.now();
     // Ein Wechsel des Kontos wartete auf die Prozess-ID (Ticket 54).
-    this.endClaude(runtime);
+    this.endClaude(tab, runtime);
   }
 
   claudeExit(tabId: string, sessionId: string | undefined, exitCode: number): void {
@@ -3093,6 +3141,7 @@ class WorkspaceCore implements Workspace {
       const hadUsage = runtime?.usage !== undefined;
       if (runtime) {
         runtime.claudePid = undefined;
+        runtime.claudeStartedAt = undefined;
         runtime.resuming = undefined;
         runtime.claude = IDLE_CLAUDE;
         runtime.finished = false;

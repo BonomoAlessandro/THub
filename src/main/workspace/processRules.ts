@@ -102,15 +102,22 @@ export function shellProcesses(snapshot: ProcessInfo[], root: ShellRoot): Proces
 /**
  * Der Claude-Prozess eines Tabs und seine Nachfahren in jeder Tiefe, zum Beenden beim Wechsel des Kontos (Ticket 54):
  * der Prozess mit der Prozess-ID, die der Starter gemeldet hat (`claudePid`), aber nur, wenn er in dieser Abfrage ein
- * Nachfahre der Shell des Tabs ist; so trifft eine inzwischen wiederverwendete Prozess-ID nie einen fremden Prozess. Die
- * Shell selbst und der Starter dazwischen bleiben. Eltern kommen vor ihren Kindern. Ohne Shell oder ohne Claude in der
- * Abfrage keine.
+ * Nachfahre der Shell des Tabs ist und, mit `reportedAt` (Zeitpunkt der Meldung, Uhr des Kerns), nicht nach der Meldung
+ * gestartet ist; so trifft eine inzwischen wiederverwendete Prozess-ID nie einen fremden Prozess. Die Shell selbst und der
+ * Starter dazwischen bleiben. Eltern kommen vor ihren Kindern. Ohne Shell oder ohne Claude in der Abfrage keine.
  */
-export function claudeProcesses(snapshot: ProcessInfo[], root: ShellRoot, claudePid: number): ProcessInfo[] {
+export function claudeProcesses(
+  snapshot: ProcessInfo[],
+  root: ShellRoot,
+  claudePid: number,
+  reportedAt?: number,
+): ProcessInfo[] {
   const tree = new ProcessTree(snapshot);
   const shell = tree.byPid.get(root.pid);
   const claude = tree.byPid.get(claudePid);
   if (!shell || shell.startTime < root.startedAt - ROOT_START_SLACK_MS || !claude || claude === shell) return [];
+  // Wie bei der Wurzel darf die Startzeit etwas nach der Uhr des Kerns liegen; beide gehen nach der Systemzeit.
+  if (reportedAt !== undefined && claude.startTime > reportedAt + ROOT_START_SLACK_MS) return [];
   if (!tree.isDescendant(claude, shell)) return [];
   return [claude, ...tree.descendants([claude])];
 }

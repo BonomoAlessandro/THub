@@ -64,11 +64,18 @@ function quotedList(items: readonly string[]): string {
   return `${quoted.slice(0, -1).join(', ')} und ${quoted.at(-1)}`;
 }
 
-/** Warum sich ein Konto gerade nicht entfernen lässt: die Tabs, die es nutzen. */
+/**
+ * Warum sich ein Konto gerade nicht entfernen lässt: die Tabs, die es nutzen. Der Rat gilt für einen Claude-Tab wie für
+ * ein Terminal, das das Konto von Hand gewählt hat (dort steht kein Balken, bis Claude läuft; Ticket 54).
+ */
 export function inUseText(accountName: string, tabs: readonly string[]): string {
-  const which = tabs.length === 1 ? `Der Tab ${quotedList(tabs)} nutzt` : `Die Tabs ${quotedList(tabs)} nutzen`;
-  const them = tabs.length === 1 ? 'ihn' : 'sie';
-  return `${which} das Konto „${accountName}“. Schliesse ${them} oder wechsle darin auf ein anderes Konto, dann lässt es sich entfernen.`;
+  const one = tabs.length === 1;
+  const which = one ? `Der Tab ${quotedList(tabs)} nutzt` : `Die Tabs ${quotedList(tabs)} nutzen`;
+  const them = one ? 'ihn' : 'sie';
+  return (
+    `${which} das Konto „${accountName}“. Schliesse ${them}, oder starte darin Claude und wechsle über den Kontonamen ` +
+    `unten links auf ein anderes Konto; dann lässt es sich entfernen.`
+  );
 }
 
 /**

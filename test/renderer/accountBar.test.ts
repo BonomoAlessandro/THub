@@ -287,6 +287,17 @@ describe('Rückfrage beim Wechsel (Ticket 54)', () => {
     );
     expect(switchQuestion(TWO, STANDARD_ACCOUNT_ID, 'k1', 'finished')).not.toHaveProperty('warning');
   });
+
+  it('mit Warnung, wenn ein Programm läuft, das Claude gestartet hat (der Wechsel beendet es)', () => {
+    const html = dialog('processes');
+    expect(html).toContain('<p class="switch-warning" role="alert"><svg class="i"');
+    expect(text(html)).toBe(
+      'Zum Konto „Privat“ wechseln? Claude in diesem Tab mit dem Konto „Privat“ neu starten? Das Gespräch beginnt neu. ' +
+        'Es läuft noch ein Programm, das Claude gestartet hat. Es wird beim Wechsel beendet. ' +
+        'Das bisherige Gespräch bleibt im Konto „Firma“; THub setzt es nicht mehr fort. Abbrechen Neu starten',
+    );
+    expect(switchQuestion(TWO, STANDARD_ACCOUNT_ID, 'k1', 'idle')).not.toHaveProperty('warning');
+  });
 });
 
 describe('Hinweis und Entfernen (Ticket 54)', () => {

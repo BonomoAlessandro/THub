@@ -284,6 +284,95 @@ describe('Konto in der Leiste (Ticket 54)', () => {
       expect(written(h, tab)).toEqual([`${psNew}\r`]);
     });
 
+    it('fehlt Claude in der Abfrage (eine geteilte, ältere Abfrage), versucht es der Kern erneut, bis er es findet', async () => {
+      // Die echte Sonde beantwortet eine Abfrage, die schon vor /claude/started lief, mit demselben Ergebnis: Claude
+      // fehlt darin. Hier: Die erste Abfrage hängt und kommt ohne Claude zurück, erst die nächste zeigt es.
+      const h = await setup();
+      const privat = h.workspace.accountCreate('Privat', false);
+      const tab = h.activeTab()!.id;
+      const started = await launch(h, tab, PROJ);
+      const withClaude = processesOf(h, tab);
+      h.processes.set(withClaude.filter((p) => p.pid < CLAUDE_PID - 1 || p.pid === 9999));
+      h.processes.hold();
+      h.workspace.accountSwitch(tab, privat);
+
+      await h.api.started(tab, CLAUDE_PID);
+      h.processes.release();
+      await settle();
+      expect(h.processes.terminatedPids()).toEqual([]);
+
+      h.processes.set(withClaude);
+      h.clock.advance(250);
+      await settle();
+      expect(h.processes.terminatedPids()).toEqual([CLAUDE_PID, CLAUDE_PID + 1, CLAUDE_PID + 2]);
+
+      await h.api.exit(tab, started.sessionId, 1);
+      expect(written(h, tab)).toEqual([`${psNew}\r`]);
+      expect(notices(h)).toEqual([]);
+    });
+
+    it('die Frist für das Ende beginnt mit dem Auftrag zum Beenden neu; ein spät gefundenes Claude hat die volle Frist', async () => {
+      const h = await setup();
+      const privat = h.workspace.accountCreate('Privat', false);
+      const tab = h.activeTab()!.id;
+      const started = await launch(h, tab, PROJ);
+      h.processes.set(processesOf(h, tab));
+      h.workspace.accountSwitch(tab, privat);
+      await settle();
+
+      h.clock.advance(4000);
+      await h.api.started(tab, CLAUDE_PID);
+      await settle();
+      expect(h.processes.terminatedPids()).toEqual([CLAUDE_PID, CLAUDE_PID + 1, CLAUDE_PID + 2]);
+
+      // 6 s nach dem Befehl, 2 s nach dem Auftrag: noch kein Hinweis.
+      h.clock.advance(2000);
+      expect(notices(h)).toEqual([]);
+      expect(tabOf(h, tab).switchingTo).toBe(privat);
+
+      await h.api.exit(tab, started.sessionId, 1);
+      expect(written(h, tab)).toEqual([`${psNew}\r`]);
+      expect(tabOf(h, tab).chosenAccountId).toBe(privat);
+    });
+
+    it('endet Claude nach dem Auftrag nicht innert 5 Sekunden, gilt der Wechsel als gescheitert', async () => {
+      const h = await setup();
+      const privat = h.workspace.accountCreate('Privat', false);
+      const tab = h.activeTab()!.id;
+      h.workspace.renameTab(tab, 'api');
+      await claude(h, tab, PROJ);
+      h.processes.set(processesOf(h, tab));
+      h.workspace.accountSwitch(tab, privat);
+      await settle();
+      expect(h.processes.terminatedPids()).toEqual([CLAUDE_PID, CLAUDE_PID + 1, CLAUDE_PID + 2]);
+
+      h.clock.advance(4999);
+      expect(notices(h)).toEqual([]);
+      h.clock.advance(1);
+
+      expect(notices(h)).toEqual([{ kind: 'switchFailed', account: 'Privat', current: 'Standard', tab: 'api' }]);
+      expect(tabOf(h, tab)).not.toHaveProperty('switchingTo');
+    });
+
+    it('ein Prozess mit der gemeldeten ID, der erst nach der Meldung startete, ist nicht Claude: nichts wird beendet', async () => {
+      const h = await setup();
+      const privat = h.workspace.accountCreate('Privat', false);
+      const tab = h.activeTab()!.id;
+      await claude(h, tab, PROJ);
+      // Claude ist ohne Ende-Meldung weg, und Windows hat seine Prozess-ID eine Minute später einem neuen Kind der Shell
+      // gegeben: In der Abfrage steht unter der Shell ein Prozess mit dieser ID, gestartet lange nach der Meldung.
+      h.clock.advance(60_000);
+      h.processes.set(processesOf(h, tab));
+
+      h.workspace.accountSwitch(tab, privat);
+      await settle();
+      h.clock.advance(5000);
+      await settle();
+
+      expect(h.processes.terminatedPids()).toEqual([]);
+      expect(notices(h).map((n) => n.kind)).toEqual(['switchFailed']);
+    });
+
     it('nach einem Neustart: ein Fortsetzen, das Claude noch nicht bestätigt hat, endet ohne Fehler-Hinweis', async () => {
       const h = await setup();
       const privat = h.workspace.accountCreate('Privat', false);
@@ -455,6 +544,29 @@ describe('Konto in der Leiste (Ticket 54)', () => {
       expect((await launch(h, fresh, THUB)).configDir).toBe(folderOf(privat));
     });
 
+    it('gilt auch für durchgereichte Aufrufe mit Session (claude -p, /claude/account), vor der Regel', async () => {
+      const h = await setup();
+      const privat = h.workspace.accountCreate('Privat', false);
+      h.workspace.accountRuleAdd(CUSTOM, privat);
+      const tab = h.activeTab()!.id;
+      const old = await claude(h, tab, THUB);
+      h.processes.set(processesOf(h, tab));
+      h.workspace.accountSwitch(tab, STANDARD_ACCOUNT_ID);
+      await settle();
+      await h.api.exit(tab, old.id, 1);
+      expect(tabOf(h, tab).chosenAccountId).toBe(STANDARD_ACCOUNT_ID);
+
+      const res = await h.api.post('/claude/account', { tabId: tab, cwd: THUB });
+
+      expect(res.status).toBe(200);
+      expect(JSON.parse(res.body)).toEqual({});
+      // Ein Tab ohne gewähltes Konto folgt im selben Ordner weiter der Regel.
+      const other = h.workspace.createTab();
+      expect(JSON.parse((await h.api.post('/claude/account', { tabId: other, cwd: THUB })).body)).toEqual({
+        configDir: folderOf(privat),
+      });
+    });
+
     it('eine bekannte Session behält trotzdem ihr Konto (Fortsetzen mit --resume)', async () => {
       const h = await setup();
       const privat = h.workspace.accountCreate('Privat', false);
@@ -623,6 +735,14 @@ describe('Claude-Prozess eines Tabs beenden (Ticket 54)', () => {
     expect(claudeProcesses(snapshot, root, 500)).toEqual([]);
     expect(claudeProcesses(snapshot, root, 100)).toEqual([]);
     expect(claudeProcesses(snapshot, root, 999)).toEqual([]);
+  });
+
+  it('keiner, wenn der Prozess mit der gemeldeten ID erst nach der Meldung gestartet ist (ID wiederverwendet)', () => {
+    // Gemeldet kurz nach dem Start; die Uhren dürfen um bis zu 2 s auseinanderliegen.
+    expect(claudeProcesses(snapshot, root, 300, T + 2).map((p) => p.pid)).toEqual([300, 310, 320, 311]);
+    expect(claudeProcesses(snapshot, root, 300, T + 2 - 2000).map((p) => p.pid)).toEqual([300, 310, 320, 311]);
+    expect(claudeProcesses(snapshot, root, 300, T + 2 - 2001)).toEqual([]);
+    expect(claudeProcesses(snapshot, root, 300, T - MINUTE)).toEqual([]);
   });
 
   it('keiner ohne die Shell des Tabs in der Abfrage oder mit einer älteren Shell gleicher Prozess-ID', () => {
