@@ -176,7 +176,7 @@ describe('Abschnitt „Claude-Konten“', () => {
     });
     expect(html).toContain('<div class="acct-notice error" role="alert">');
     expect(text(/<div class="acct-notice.*$/.exec(html)![0])).toBe(
-      'Konto „Privat“ nicht entfernt Der Tab „api“ nutzt das Konto „Privat“. Schliesse ihn oder beende Claude darin, ' +
+      'Konto „Privat“ nicht entfernt Der Tab „api“ nutzt das Konto „Privat“. Schliesse ihn oder wechsle darin auf ein anderes Konto, ' +
         'dann lässt es sich entfernen.',
     );
   });
@@ -204,7 +204,7 @@ describe('Texte zu den Konten', () => {
     const tabs = [tab('a', 'api', { accountId: 'k1' }), tab('b', 'web', { accountId: 'k1' }), tab('c', 'x', { kind: 'terminal' })];
     expect(accountUsers(tabs, 'k1').map((t) => t.name)).toEqual(['api', 'web']);
     expect(inUseText('Privat', ['api', 'web', 'docs'])).toBe(
-      'Die Tabs „api“, „web“ und „docs“ nutzen das Konto „Privat“. Schliesse sie oder beende Claude darin, dann lässt es sich entfernen.',
+      'Die Tabs „api“, „web“ und „docs“ nutzen das Konto „Privat“. Schliesse sie oder wechsle darin auf ein anderes Konto, dann lässt es sich entfernen.',
     );
     expect(removeQuestion('Privat', THREE.rules.slice(0, 1))).toEqual({
       title: 'Konto „Privat“ entfernen?',

@@ -3,9 +3,9 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   HOOK_FILE_NAME,
-  HOOK_FILE_WITHOUT_STATUS_LINE_NAME,
   HTTP_HOOK_EVENTS,
   MCP_CONFIG_NAME,
+  OLD_HOOK_FILE_WITHOUT_STATUS_LINE_NAME,
   STATUS_LINE_PATH,
   findCurl,
   hookSettings,
@@ -110,14 +110,13 @@ describe('Hook-Datei', () => {
       expect(STATUS_LINE_PATH).toBe('/claude/statusline');
     });
 
-    it('fehlt ohne curl.exe und bei ausgeschaltetem Verbrauchsbalken; die Hooks bleiben gleich', () => {
+    it('fehlt nur ohne curl.exe; die HTTP-Hooks bleiben gleich', () => {
       const withBar = hookSettings('http://127.0.0.1:51234', CURL);
+      const withoutCurl = hookSettings('http://127.0.0.1:51234', null);
 
-      expect(hookSettings('http://127.0.0.1:51234', null)).not.toHaveProperty('statusLine');
-      expect(hookSettings('http://127.0.0.1:51234', CURL, { statusLine: false })).toEqual({
-        hooks: withBar.hooks,
-        permissions: withBar.permissions,
-      });
+      expect(withoutCurl).not.toHaveProperty('statusLine');
+      const { SessionStart: _curlHook, ...httpHooks } = withBar.hooks;
+      expect(withoutCurl).toEqual({ hooks: httpHooks, permissions: withBar.permissions });
     });
 
     it('fehlt, wenn sich der Pfad zu curl.exe nicht ohne Anführungszeichen schreiben lässt', () => {
@@ -125,20 +124,18 @@ describe('Hook-Datei', () => {
       expect(hookSettings('http://127.0.0.1:1', 'C:\\Win dows\\System32\\curl.exe')).not.toHaveProperty('statusLine');
     });
 
-    it('steht in der einen Datei, in der anderen nicht', () => {
+    it('steht in der einzigen Hook-Datei (Ticket 54); die frühere Datei ohne statusLine wird gelöscht', () => {
       const dir = makeTempDir();
+      fs.writeFileSync(path.join(dir, OLD_HOOK_FILE_WITHOUT_STATUS_LINE_NAME), '{}', 'utf8');
 
       const files = writeHookFiles(dir, 'http://127.0.0.1:4711', CURL);
 
       expect(files).toEqual({
         hookFile: path.join(dir, HOOK_FILE_NAME),
-        hookFileWithoutStatusLine: path.join(dir, HOOK_FILE_WITHOUT_STATUS_LINE_NAME),
         mcpConfig: path.join(dir, MCP_CONFIG_NAME),
       });
       expect(JSON.parse(fs.readFileSync(files.hookFile, 'utf8'))).toEqual(template(4711));
-      const { statusLine: _bar, ...withoutBar } = template(4711) as { hooks: unknown; statusLine?: unknown };
-      expect(JSON.parse(fs.readFileSync(files.hookFileWithoutStatusLine, 'utf8'))).toEqual(withoutBar);
-      expect(fs.readdirSync(dir).sort()).toEqual([HOOK_FILE_WITHOUT_STATUS_LINE_NAME, HOOK_FILE_NAME, MCP_CONFIG_NAME].sort());
+      expect(fs.readdirSync(dir).sort()).toEqual([HOOK_FILE_NAME, MCP_CONFIG_NAME].sort());
     });
   });
 
@@ -161,11 +158,7 @@ describe('Hook-Datei', () => {
     await h.restart();
 
     expect(h.localApi.hookFile).toBe(first.hookFile);
-    expect(h.localApi.hookFileWithoutStatusLine).toBe(first.hookFileWithoutStatusLine);
     expect(JSON.parse(fs.readFileSync(h.localApi.hookFile, 'utf8'))).toEqual(hookSettings(h.localApi.url, findCurl()));
-    expect(JSON.parse(fs.readFileSync(h.localApi.hookFileWithoutStatusLine, 'utf8'))).toEqual(
-      hookSettings(h.localApi.url, findCurl(), { statusLine: false }),
-    );
   });
 });
 
@@ -181,14 +174,12 @@ describe('Aufgaben-Werkzeuge für Claude (Ticket 42)', () => {
     },
   });
 
-  it('beide Hook-Dateien geben die Werkzeuge des Servers thub frei, damit Claude nicht um Erlaubnis fragt', () => {
+  it('die Hook-Datei gibt die Werkzeuge des Servers thub frei, damit Claude nicht um Erlaubnis fragt', () => {
     const dir = makeTempDir();
 
     const files = writeHookFiles(dir, 'http://127.0.0.1:4711', CURL);
 
-    for (const file of [files.hookFile, files.hookFileWithoutStatusLine]) {
-      expect(JSON.parse(fs.readFileSync(file, 'utf8')).permissions).toEqual({ allow: ['mcp__thub'] });
-    }
+    expect(JSON.parse(fs.readFileSync(files.hookFile, 'utf8')).permissions).toEqual({ allow: ['mcp__thub'] });
     expect(hookSettings('http://127.0.0.1:4711', null).permissions).toEqual({ allow: ['mcp__thub'] });
   });
 

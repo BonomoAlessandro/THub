@@ -340,7 +340,7 @@ describe('Statuszeile (Ticket 38): POST /claude/statusline', () => {
     expectEmptySuccess(res);
     expect(res.ms).toBeLessThan(IMMEDIATE_MS);
     expect(h.snapshot().usage.tabs[tabId]).toEqual({ modelId: 'claude-haiku-5-5', modelName: 'Haiku 5.5', costUsd: 0.014391390000000002 });
-    expect(h.snapshot().usage.limits).toMatchObject({ session: { usedPercent: 56 }, week: { usedPercent: 26 }, tabId });
+    expect(h.snapshot().usage.limits.standard).toMatchObject({ session: { usedPercent: 56 }, week: { usedPercent: 26 }, tabId });
   });
 
   it.each([
@@ -357,7 +357,7 @@ describe('Statuszeile (Ticket 38): POST /claude/statusline', () => {
 
     expectEmptySuccess(await h.api.post('/claude/statusline', body, headers));
 
-    expect(h.snapshot().usage).toEqual({ tabs: {}, limits: null });
+    expect(h.snapshot().usage).toEqual({ tabs: {}, limits: {} });
     expect(h.storedState()).toEqual(before);
   });
 
@@ -369,7 +369,7 @@ describe('Statuszeile (Ticket 38): POST /claude/statusline', () => {
       const res = await h.api.withToken(token).statusLine(tabId, statusLinePayload());
       expect(res).toMatchObject({ status: 403, body: '' });
     }
-    expect(h.snapshot().usage).toEqual({ tabs: {}, limits: null });
+    expect(h.snapshot().usage).toEqual({ tabs: {}, limits: {} });
   });
 });
 

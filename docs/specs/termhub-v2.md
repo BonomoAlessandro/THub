@@ -193,7 +193,7 @@ THub wird zu einem modernen Terminal-Fenster mit Tabs, das Claude-Code-Sessions 
 106. Als Nutzer möchte ich in einem Claude-Tab ganz unten im Fenster sehen, welches Claude-Modell darin läuft, damit ich nicht nachfragen muss. In normalen Terminals soll kein Balken Platz wegnehmen.
 107. Als Nutzer möchte ich dort sehen, wie viel meines Session- und meines Wochenlimits verbraucht ist und wann beide zurückgesetzt werden, damit ich meine Arbeit danach einteilen kann.
 108. Als Nutzer möchte ich sehen, was die Session im angezeigten Tab über die API gekostet hätte, damit ich den Wert meines Abos einschätzen kann.
-109. Als Nutzer möchte ich, dass dieser Balken in THub Claudes eigene Statuszeile ersetzt, damit das Terminal mehr Platz hat und nichts doppelt steht.
+109. Als Nutzer möchte ich, dass dieser Balken in THub Claudes eigene Statuszeile ersetzt, damit das Terminal mehr Platz hat und nichts doppelt steht. (Seit Ticket 54 immer, ohne Schalter; mit mehreren Claude-Konten nennt der Balken auch das Konto des Tabs, siehe [Mehrere Claude-Konten](claude-konten.md), User Stories 40 bis 53.)
 
 ## Implementierungsentscheidungen
 
@@ -366,7 +366,7 @@ Der Starter arbeitet in diesen Schritten:
 
 | Endpunkt | Von | Inhalt | Antwort |
 |---|---|---|---|
-| `POST /claude/launch` | Starter, vor dem Start | Tab-Kennung, Fall, angegebene Kennung, aktueller Ordner | Tab-Name, neue Session-Kennung (nur Fall „neu“), Pfad zur Hook-Datei (seit Ticket 38 mit oder ohne `statusLine`, je nach Einstellung „Verbrauchsbalken anzeigen“), seit Ticket 42 Pfad zur MCP-Konfiguration (ausser neben einer verwalteten `managed-mcp.json`), seit Ticket 53 der Konfigurationsordner eines weiteren Claude-Kontos |
+| `POST /claude/launch` | Starter, vor dem Start | Tab-Kennung, Fall, angegebene Kennung, aktueller Ordner | Tab-Name, neue Session-Kennung (nur Fall „neu“), Pfad zur Hook-Datei (seit Ticket 38 mit `statusLine`; bis Ticket 54 je nach Einstellung „Verbrauchsbalken anzeigen“ mit oder ohne), seit Ticket 42 Pfad zur MCP-Konfiguration (ausser neben einer verwalteten `managed-mcp.json`), seit Ticket 53 der Konfigurationsordner eines weiteren Claude-Kontos |
 | `POST /claude/account` | Starter, vor einem durchgereichten Aufruf mit eigener Session (Ticket 53) | Tab-Kennung, angegebene Kennung, aktueller Ordner | Konfigurationsordner eines weiteren Claude-Kontos, sonst leer; keine Claude-Zuordnung |
 | `POST /claude/login-exit` | Anmelde-Tab eines Claude-Kontos (Ticket 53), nach `claude auth login` | Tab-Kennung, Exit-Code | leer; THub holt den Anmeldestand des Kontos neu |
 | `POST /claude/started` | Starter, direkt nach dem Start | Tab-Kennung, Prozess-ID von Claude | leer |
@@ -379,8 +379,8 @@ Der Starter arbeitet in diesen Schritten:
   - Hooks vom Typ `http` auf `/hooks/<Ereignis>`, mit den Kopfzeilen `X-THub-Tab: $THUB_TAB_ID` und `X-THub-Token: $THUB_TOKEN`. Beide Variablen stehen in `allowedEnvVars`. Timeout 2 Sekunden.
   - Registrierte Ereignisse per HTTP: `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `Stop`, `StopFailure`, `Notification`, seit Ticket 37 auch `SubagentStart` und `SubagentStop`.
   - **`SessionStart` unterstützt keine HTTP-Hooks** (Claude überspringt sie still). Dafür gibt es einen Befehls-Hook ohne Shell (Exec-Form), der die Nutzdaten mit dem `curl.exe` von Windows an `/hooks/SessionStart` weiterleitet. curl liest Tab-Kennung und Token selbst aus der Umgebung (`--variable %VAR` mit `--expand-header`), mit `--connect-timeout 1 -m 2` und Hook-Timeout 3 Sekunden. Die Ausgabe dieses Hooks liest Claude (curl gibt die Antwort unverändert aus); deshalb ist die Antwort leer, ausser THub gibt Claude bei eingeschalteter Einstellung die Anweisung für offene Punkte als JSON mit `additionalContext` mit. Fehlt `curl.exe`, entfällt der Eintrag; die Zuordnung läuft dann über die Ersatzregel „neue Kennung in einem anderen Ereignis“ (siehe Zustandsautomat).
-  - **Statuszeile** (Ticket 38): ein Eintrag `statusLine`, der das JSON der Statuszeile mit `curl.exe` an `/claude/statusline` weiterleitet und nichts ausgibt. Claude kennt dafür keine Exec-Form und führt die Zeichenkette mit Git Bash aus, ohne Git Bash mit PowerShell; Einzelheiten unter „Verbrauchsbalken (Ticket 38)“. Ohne `curl.exe` und bei ausgeschaltetem Verbrauchsbalken gibt es keinen Eintrag. Die Hook-Datei gibt es deshalb zweimal, mit und ohne `statusLine`.
-  - **Freigabe der Aufgaben-Werkzeuge** (Ticket 42): `permissions.allow: ["mcp__thub"]` in beiden Hook-Dateien.
+  - **Statuszeile** (Ticket 38): ein Eintrag `statusLine`, der das JSON der Statuszeile mit `curl.exe` an `/claude/statusline` weiterleitet und nichts ausgibt. Claude kennt dafür keine Exec-Form und führt die Zeichenkette mit Git Bash aus, ohne Git Bash mit PowerShell; Einzelheiten unter „Verbrauchsbalken (Ticket 38)“. Ohne `curl.exe` gibt es keinen Eintrag. Bis Ticket 54 gab es die Hook-Datei zweimal, mit und ohne `statusLine` (für den ausgeschalteten Verbrauchsbalken); seit Ticket 54 nur noch mit.
+  - **Freigabe der Aufgaben-Werkzeuge** (Ticket 42): `permissions.allow: ["mcp__thub"]` in der Hook-Datei.
   - Eine geprüfte Vorlage liegt in `spikes/claude-hooks/empfohlene-hook-datei.json`.
 - Relevante Felder der Nutzdaten:
   - alle Ereignisse: `session_id`, `cwd` (kann ein 8.3-Kurzpfad sein, wird normalisiert), `transcript_path`;
@@ -663,13 +663,14 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
   - Hinweise an/aus
   - offene Punkte aus Claudes Antworten an/aus
   - Rechner wach halten an/aus und die gewählte Stufe (nur Rechner / Rechner und Bildschirm); fehlen die Angaben, gilt aus und „nur Rechner“, ohne neue Schema-Version (Ticket 28)
-  - Verbrauchsbalken an/aus; fehlt die Angabe, ist er an, ohne neue Schema-Version (Ticket 38)
+  - Verbrauchsbalken an/aus; fehlt die Angabe, ist er an, ohne neue Schema-Version (Ticket 38). Seit Ticket 54 entfällt die Einstellung; ein gespeicherter Wert wird übergangen.
   - für die Aufgaben die Uhrzeit für Termine ohne Uhrzeit (Ticket 42) und „Mit Windows starten“ an/aus; fehlt die Angabe, gilt 09:00 bzw. aus, ohne neue Schema-Version (Ticket 48, Spezifikation [Aufgaben](aufgaben.md#oberfläche))
   - die Claude-Konten: weitere Konten, Name des heutigen Kontos, Standard-Konto, Regeln nach Ordner und der Zähler der Kennungen; fehlt die Angabe, gibt es nur das heutige Konto, ohne neue Schema-Version (Ticket 53, Spezifikation [Mehrere Claude-Konten](claude-konten.md#datenmodell))
 - **Tabs (geordnet):**
   - Kennung, Name, ob der Name von Hand vergeben wurde
   - Shell-Kennung, Startordner, zuletzt aktiver Ordner
   - bei Claude-Tabs die Claude-Zuordnung (Session-Kennung, Ordner der Session, bestätigt, hatte Prompt, seit Ticket 53 das Claude-Konto der Session; beim heutigen Konto ohne Angabe)
+  - das von Hand gewählte Claude-Konto des Tabs (Ticket 54, ohne neue Schema-Version; fehlt ohne Wahl), beim Aufgaben-Tab in seiner Ansicht
   - offene Punkte, deren Hinweis noch nicht geschlossen ist
   - bei Tabs in einer Gruppe die Kennung der Gruppe; die Tabs einer Gruppe stehen zusammen (Ticket 36)
 - **Gruppen** (Ticket 36, ohne neue Schema-Version; fehlt die Angabe, gibt es keine Gruppen): Kennung, Name, gewählter Tab. Zuletzt geschlossene Tabs merken sich ihre Gruppe (Kennung, Name, Stelle).
@@ -678,7 +679,7 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
   - zuletzt benutzte Ordner: Startordner neu angelegter Tabs und der zuletzt aktive Ordner eines Tabs beim Schliessen; höchstens acht, neueste zuerst, ohne Doppelte
   - zuletzt geschlossene Tabs (höchstens zehn)
   - Fenster: Grösse und Position im normalen Zustand, maximiert ja/nein
-  - der letzte Stand der Limits des Claude-Kontos für den Verbrauchsbalken: Session und Woche mit Prozent und Reset, weitere Limits, Zeitpunkt und Tab der Meldung (Ticket 38, ohne neue Schema-Version; fehlt er, gibt es noch keinen Stand). Modell und Kosten pro Tab werden nicht gespeichert.
+  - der letzte Stand der Limits des Claude-Kontos für den Verbrauchsbalken: Session und Woche mit Prozent und Reset, weitere Limits, Zeitpunkt und Tab der Meldung (Ticket 38, ohne neue Schema-Version; fehlt er, gibt es noch keinen Stand). Seit Ticket 54 der des heutigen Kontos; die Limits weiterer Konten nur im Arbeitsspeicher. Modell und Kosten pro Tab werden nicht gespeichert.
 - Laufzeit-Status (arbeitet, wartet, Prozess-IDs usw.) wird nicht gespeichert. Der Verlauf liegt pro Tab in separaten Dateien.
 - **Übernahme aus Version 1:**
   - Sessions werden zu normalen Tabs.
@@ -826,15 +827,15 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
 - **Verworfen:** aufklappbare Gruppe wie im Browser, Seitenleiste mit Ordnern, automatische Gruppen nach Ordner. Einzelheiten in Ticket 36.
 
 **Verbrauchsbalken (Ticket 38, vom Nutzer am 2026-11-27 gewählt):**
-- **Nur in Claude-Tabs:** Ist der angezeigte Tab ein Claude-Tab, steht ganz unten im Fenster eine Zeile mit dem Modell, dem Verbrauch der Session (5-Stunden-Fenster) samt Reset, den Kosten der Session zum Listenpreis der API und dem Wochenlimit samt Reset. Session und Woche haben je einen Mini-Balken, ein Reset steht als Uhrzeit da. In normalen Terminals gibt es keinen Balken.
-- **Daten:** aus dem JSON der Statuszeile von Claude Code. THub setzt dafür in seiner Hook-Datei einen eigenen Eintrag `statusLine`, der das JSON mit `curl.exe` an die lokale Schnittstelle weiterleitet und nichts ausgibt. Modell und Kosten gelten pro Tab. Die Limits gelten für das Konto, der neueste Stand aus allen Tabs gewinnt, und sie werden gespeichert.
-- **Ersetzt Claudes Statuszeile** in Sessions, die THub startet. Ist der Balken in den Einstellungen aus, setzt THub keinen Eintrag `statusLine`.
+- **Nur in Claude-Tabs:** Ist der angezeigte Tab ein Claude-Tab, steht ganz unten im Fenster eine Zeile mit dem Modell, dem Verbrauch der Session (5-Stunden-Fenster) samt Reset, den Kosten der Session zum Listenpreis der API und dem Wochenlimit samt Reset. Session und Woche haben je einen Mini-Balken, ein Reset steht als Uhrzeit da. In normalen Terminals gibt es keinen Balken. Seit Ticket 54 steht er in jedem Claude-Tab (auch im Aufgaben-Tab) und lässt sich nicht mehr ausschalten.
+- **Daten:** aus dem JSON der Statuszeile von Claude Code. THub setzt dafür in seiner Hook-Datei einen eigenen Eintrag `statusLine`, der das JSON mit `curl.exe` an die lokale Schnittstelle weiterleitet und nichts ausgibt. Modell und Kosten gelten pro Tab. Die Limits gelten für das Konto, der neueste Stand aus allen Tabs gewinnt, und sie werden gespeichert. Seit Ticket 54 je Claude-Konto: Jede Meldung gehört zum Konto der Session des meldenden Tabs; gespeichert wird nur der Stand des heutigen Kontos (siehe [Mehrere Claude-Konten](claude-konten.md#leiste-unten)).
+- **Ersetzt Claudes Statuszeile** in Sessions, die THub startet. Bis Ticket 54 setzte THub bei ausgeschaltetem Balken keinen Eintrag `statusLine`; seit Ticket 54 gibt es den Schalter nicht mehr, und Claude zeigt in THub nie die eigene Statuszeile des Nutzers.
 - **Verworfen:** die Statuszeile des Nutzers durchreichen, umschaltbar machen, nur Zahlen, Restzeit statt Uhrzeit. Einzelheiten in Ticket 38.
 
 **Präzisierungen aus der Umsetzung (Ticket 38):**
 - **Messung** (Claude Code 2.1.332, `docs/spikes/claude-hooks.md`, Abschnitt „Statuszeile (Ticket 38)“): `statusLine` kennt keine Exec-Form (`args` und `shell` fallen weg); Claude führt die Zeichenkette wie einen Befehls-Hook ohne `args` aus, mit Git Bash, ohne Git Bash mit PowerShell. Der Eintrag aus `--settings` geht der Statuszeile des Nutzers und des Projekts vor; eine leere Ausgabe ergibt keine Zeile. Claude ruft den Befehl beim Start, nach jeder Antwort, nach `/clear` und bei einer neuen Grösse des Terminals auf, nicht im Leerlauf, jeweils mit den Limits aus seiner letzten Antwort. `rate_limits` steht manchmal schon im ersten Aufruf, sonst ab der ersten Antwort; nach `--resume` fehlt es beim Start. Die Kosten beginnen nach `--resume` nicht bei 0, nach `/clear` schon.
 - **Befehl:** `C:/Windows/System32/curl.exe` (Pfad aus `%SystemRoot%`, mit `/`, ohne Anführungszeichen), dahinter dieselben Argumente wie beim curl-Hook für `SessionStart`, jedes mit Sonderzeichen in einfachen Anführungszeichen; Git Bash, Windows PowerShell und PowerShell 7 lesen das gleich (`statusLineCommand` in `hookFile.ts`). Lässt sich der Pfad so nicht schreiben, gibt es keinen Eintrag. Einen eigenen `refreshInterval` setzt THub nicht.
-- **Zwei Hook-Dateien:** `claude-hooks.json` mit und `claude-hooks-ohne-statuszeile.json` ohne `statusLine`. `/claude/launch` liefert die eine oder die andere nach der Einstellung. Claude beobachtet die Datei aus `--settings` nicht; eine laufende Session behält ihre Statuszeile bis zum nächsten Start.
+- **Zwei Hook-Dateien** (bis Ticket 54): `claude-hooks.json` mit und `claude-hooks-ohne-statuszeile.json` ohne `statusLine`. `/claude/launch` lieferte die eine oder die andere nach der Einstellung. Claude beobachtet die Datei aus `--settings` nicht; eine laufende Session behält ihre Statuszeile bis zum nächsten Start. Seit Ticket 54 gibt es nur noch `claude-hooks.json` mit `statusLine`; eine liegengebliebene Datei ohne wird beim Start gelöscht.
 - **Regeln im Kern** (`usage.ts`, reine Funktionen):
   - `readStatusLine` liest Modell (`model.id`, `model.display_name`, ersatzweise die Kennung), Kosten (`cost.total_cost_usd`, ab 0) und `rate_limits`: `five_hour` als Session, `seven_day` als Woche, jeder andere Schlüssel als weiteres Limit (etwa `spend_limit` mit `used_usd` und `limit_usd`). Ein Limit braucht einen Anteil: `used_percentage`, sonst `utilization`, als Zahl oder Zeichenkette, auf 0 bis 100 begrenzt; `resets_at` in Sekunden, gespeichert in Millisekunden. `null`, falsche Typen und kaputtes JSON fallen weg, nie ein Fehler.
   - **Neuerer Stand pro Limit** (`newerLimit`): Weil Claude die Limits aus seiner letzten Antwort mitschickt, auch Stunden später nach einer neuen Grösse des Terminals, gewinnt nicht einfach die zuletzt angekommene Meldung. Ein späterer Reset (mehr als 10 Minuten später) ist ein neues Fenster und gilt; im selben Fenster gilt der höhere oder gleiche Verbrauch; ein früherer Reset gilt nicht. Fehlt einem der beiden der Reset, gilt der gemeldete.
@@ -850,7 +851,8 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
   - Tooltip über dem Balken nach 550 ms: „Modell“ (Kennung), „API“, „Session“ und „Woche“ mit Prozent, Reset und Restzeit („noch 2 h 10 min“, „noch 2 Tage 19 h“), weitere Limits, „Stand 10:45 aus Tab „web““ (der heutige Name des Tabs, sonst der gespeicherte) und der Hinweis, woher die Limits kommen. Ohne Limits: „Ohne Abo meldet Claude keine Limits.“
   - Die Uhr des Balkens läuft im Minutentakt (kurz nach jedem Minutenwechsel).
   - **Hinweise:** Der Stapel bleibt über dem Balken, mit dem Abstand `--toast-edge` wie sonst zum Fensterrand (`StackMeasures.bottomBar`); die Regeln zum Ausweichen über der Eingabe gelten weiter.
-- **Einstellung** „Verbrauchsbalken anzeigen“ im Abschnitt „Darstellung“, standardmässig an (`Settings.usageBar`).
+- **Einstellung** „Verbrauchsbalken anzeigen“ im Abschnitt „Darstellung“, standardmässig an (`Settings.usageBar`). **Entfällt mit Ticket 54:** Der Balken nennt ab zwei Claude-Konten das Konto des Tabs und ist der Ort, an dem es gewechselt wird; ein gespeichertes `usageBar: false` wird übergangen.
+- **Seit Ticket 54** (Kontoname, Auswahl, Wechsel, Limits je Konto): siehe [Mehrere Claude-Konten](claude-konten.md#leiste-unten) und [Ticket 54](../tickets/54-konto-in-der-leiste.md).
 
 **Präzisierungen aus der Umsetzung (Ticket 36):**
 - **Regeln im Kern:** Gruppen anlegen, Tabs hinein- und herausschieben, umbenennen, verschieben, auflösen, schliessen und „Neues Terminal“ in der Gruppe sind Befehle des Kerns (`createGroup`, `moveTabToGroup`, `removeTabFromGroup`, `renameGroup`, `moveGroup`, `dissolveGroup`, `closeGroup`, `newTabInGroup`).

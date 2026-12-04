@@ -44,9 +44,17 @@ export function accountNameMessage(accounts: ClaudeAccountSettings, accountId: s
   }
 }
 
-/** Die offenen Tabs, die ein Konto nutzen (laufende oder fortzusetzende Claude-Session), in der Reihenfolge der Leiste. */
+/**
+ * Die offenen Tabs, die ein Konto nutzen, in der Reihenfolge der Leiste: mit ihrer laufenden oder fortzusetzenden
+ * Claude-Session (Ticket 53), als von Hand gewähltes Konto oder als Ziel eines laufenden Wechsels (Ticket 54).
+ */
 export function accountUsers(tabs: readonly TabSnapshot[], accountId: string): TabSnapshot[] {
-  return tabs.filter((tab) => tab.kind === 'claude' && tab.accountId === accountId);
+  return tabs.filter(
+    (tab) =>
+      (tab.kind === 'claude' && tab.accountId === accountId) ||
+      tab.chosenAccountId === accountId ||
+      tab.switchingTo === accountId,
+  );
 }
 
 /** Eine Aufzählung „a“, „a und b“, „a, b und c“, jeder Eintrag in „…“. */
@@ -59,7 +67,8 @@ function quotedList(items: readonly string[]): string {
 /** Warum sich ein Konto gerade nicht entfernen lässt: die Tabs, die es nutzen. */
 export function inUseText(accountName: string, tabs: readonly string[]): string {
   const which = tabs.length === 1 ? `Der Tab ${quotedList(tabs)} nutzt` : `Die Tabs ${quotedList(tabs)} nutzen`;
-  return `${which} das Konto „${accountName}“. Schliesse ${tabs.length === 1 ? 'ihn' : 'sie'} oder beende Claude darin, dann lässt es sich entfernen.`;
+  const them = tabs.length === 1 ? 'ihn' : 'sie';
+  return `${which} das Konto „${accountName}“. Schliesse ${them} oder wechsle darin auf ein anderes Konto, dann lässt es sich entfernen.`;
 }
 
 /**
@@ -123,5 +132,11 @@ export function accountNoticeText(notice: AccountNotice): AccountNoticeText {
       return { title: `Konto „${notice.account}“ nicht abgemeldet`, message: notice.message, error: true };
     case 'logoutUnconfirmed':
       return { title: `Konto „${notice.account}“ abgemeldet`, message: notice.message, error: false };
+    case 'switchFailed':
+      return {
+        title: `Nicht zum Konto „${notice.account}“ gewechselt`,
+        message: `Claude im Tab „${notice.tab}“ hat sich nicht beendet. Der Tab bleibt beim Konto „${notice.current}“.`,
+        error: true,
+      };
   }
 }

@@ -1,6 +1,8 @@
 # 38 – Balken mit Modell, Verbrauch und Limits
 
 Status: `erledigt` (2026-11-27, Abnahme von Hand siehe `docs/abnahme.md`) · Typ: AFK
+
+> **Seit Ticket 54** gibt es den Schalter „Verbrauchsbalken anzeigen“ (Punkt 5) nicht mehr: Der Balken steht in jedem Claude-Tab, nennt ab zwei Claude-Konten das Konto des Tabs und zeigt dessen Limits. Die Hook-Datei gibt es nur noch mit `statusLine`; ein gespeichertes `usageBar: false` wird übergangen. Siehe [Ticket 54](54-konto-in-der-leiste.md).
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers am 2026-11-27. Ganz unten im Fenster soll ein Balken stehen. Er zeigt das Claude-Modell, wie viel der aktuellen Session (5-Stunden-Fenster) verbraucht ist und wann sie zurückgesetzt wird. Dazu zeigt er, was die Session über die API gekostet hätte, das Wochenlimit und dessen Reset.
 Spezifikation: User Stories 106 bis 109 (neu), „Oberfläche (Renderer)“ → „Verbrauchsbalken (Ticket 38)“ (neu)
@@ -97,7 +99,7 @@ Verworfen:
      - „Stand HH:MM aus Tab <Name>“.
      - Ein Hinweis, dass die Limits aus der letzten Antwort an Claude stammen: Verbrauch an einem anderen Ort zeigt der Balken erst nach der nächsten Antwort.
    - **Aktualisieren:** Die Uhrzeiten und das Gedämpfte nach einem Reset richten sich nach der Uhr, mindestens einmal pro Minute. Sonst nur bei neuen Meldungen.
-5. **Einstellungen:** ein Schalter „Verbrauchsbalken anzeigen“, standardmässig an. Aus heisst: kein Balken und kein Eintrag `statusLine` (siehe Punkt 2).
+5. **Einstellungen:** ein Schalter „Verbrauchsbalken anzeigen“, standardmässig an. Aus heisst: kein Balken und kein Eintrag `statusLine` (siehe Punkt 2). *(Entfällt mit Ticket 54.)*
 6. **Hinweise im Fenster** (Tickets 32 und 35): Der Stapel bleibt über dem Balken und verdeckt ihn nicht. Die Regeln zum Ausweichen über der Eingabe gelten weiter. Ohne Claudes Statuszeile ist der Bereich unter dem Eingabefeld kleiner.
 7. **Doku:**
    - Handbuch: ein Abschnitt „Verbrauchsbalken“ unter „Bedienung“ und eine Zeile unter „Claude Code in THub“, dass THub die Statuszeile ersetzt und warum.
@@ -143,7 +145,7 @@ Mit echtem Claude Code, nach einem neuen Start von Claude im Tab.
 - [ ] In einem normalen Terminal gibt es keinen Balken. Beim Wechsel zwischen Claude-Tab und Terminal springt nichts unschön.
 - [ ] Ein schmales Fenster: Der Balken bricht nicht um.
 - [ ] Aussehen hell und dunkel; ein Hinweis verdeckt den Balken nicht.
-- [ ] Der Schalter in den Einstellungen blendet den Balken aus. Nach einem neuen Start von Claude zeigt Claude wieder die eigene Statuszeile.
+- Entfällt mit Ticket 54: ~~Der Schalter in den Einstellungen blendet den Balken aus. Nach einem neuen Start von Claude zeigt Claude wieder die eigene Statuszeile.~~
 
 ## Hinweise
 

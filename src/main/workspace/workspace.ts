@@ -21,6 +21,7 @@ import type { LaterChoice } from '../../shared/reminders';
 import { isTaskDate } from '../../shared/taskDates';
 import { isOpen, LIST_COLORS, tooManyTermine, type ListColor } from '../../shared/tasks';
 import type {
+  AccountLimits,
   AccountLogin,
   BusyReason,
   BusyTab,
@@ -74,7 +75,14 @@ import {
   type StartOrder,
   type WorkspacePorts,
 } from './ports';
-import { ProcessTracker, shellProcesses, type ProcessTab, type ShellRoot, type ShellTree } from './processRules';
+import {
+  claudeProcesses,
+  ProcessTracker,
+  shellProcesses,
+  type ProcessTab,
+  type ShellRoot,
+  type ShellTree,
+} from './processRules';
 import { projectFolder } from './projectFolder';
 import { newSessionCommand, resumeCommand, sessionToResume } from './resume';
 import { shellLabel, wslDistribution } from './shellIds';
@@ -155,6 +163,11 @@ const RESUME_LAUNCH_GRACE_MS = 30_000;
  * scheitert der Port am vorhandenen Ordner, statt ihn zu übernehmen.
  */
 const MAX_SKIPPED_ACCOUNT_FOLDERS = 1000;
+/**
+ * So lange wartet ein Wechsel des Claude-Kontos (Ticket 54) höchstens darauf, dass Claude nach dem Beenden zu Ende ist
+ * (Ende-Meldung des Starters). Danach gilt er als gescheitert, und das Konto des Tabs bleibt.
+ */
+const ACCOUNT_SWITCH_EXIT_MS = 5000;
 
 export interface WorkspaceOptions {
   /** Die erkannten Shells (Shell-Erkennung), in der Reihenfolge des Pfeil-Menüs; mindestens eine. */
@@ -351,6 +364,16 @@ export interface Workspace extends ClaudeReceiver {
   accountRuleChange(folder: string, accountId: string): void;
   /** Entfernt die Regel für diesen Ordner. */
   accountRuleRemove(folder: string): void;
+  /**
+   * Wechselt das Konto eines Claude-Tabs (Ticket 54, Auswahl in der Leiste; die Rückfrage stellt die Oberfläche). Läuft
+   * Claude im Tab, beendet der Kern den Claude-Prozess samt Nachfahren (die Shell bleibt), merkt sich nach der
+   * Ende-Meldung des Starters das Konto als von Hand gewählt und schreibt den Startbefehl für eine neue Session in die
+   * Shell. Endet Claude nicht innert 5 Sekunden, bleibt das Konto, und der Kern zeigt den Hinweis `accountNotice`. Läuft
+   * im Tab noch kein Claude (pausiert), gilt das Konto sofort, und der nächste Start beginnt eine neue Session statt die
+   * bisherige fortzusetzen. Das alte Gespräch setzt THub nicht mehr fort. Für das Konto, mit dem der Tab schon läuft,
+   * für einen unbekannten Tab oder ein unbekanntes Konto und während eines Wechsels ändert sich nichts.
+   */
+  accountSwitch(tabId: string, accountId: string): void;
 
   /**
    * „Neue Gruppe“ (Ticket 36): Eine Gruppe mit diesem einzelnen Tab entsteht an seiner Stelle. Sie heisst wie der
@@ -613,6 +636,23 @@ interface TabRuntime {
    * Claude-Zuordnung weg und wird nicht gespeichert.
    */
   usage?: TabUsage;
+  /** Die laufende Shell, so wie sie gestartet ist (für den Startbefehl nach einem Wechsel des Kontos, Ticket 54). */
+  shell?: ShellInfo;
+  /** Ein Wechsel des Claude-Kontos, der gerade läuft (Ticket 54). */
+  accountSwitch?: AccountSwitch;
+}
+
+/**
+ * Ein laufender Wechsel des Claude-Kontos in einem Tab (Ticket 54): Erst wird Claude beendet (`ending`, mit der Frist
+ * `ACCOUNT_SWITCH_EXIT_MS`), dann steht der Startbefehl in der Shell, bis der Starter den neuen Start meldet
+ * (`starting`, höchstens so lange wie die Frist nach einem Fortsetzen).
+ */
+interface AccountSwitch {
+  accountId: string;
+  phase: 'ending' | 'starting';
+  /** Der Auftrag zum Beenden ist erteilt; ohne bekannte Prozess-ID von Claude wartet er auf `/claude/started`. */
+  terminated: boolean;
+  cancel: CancelTimer;
 }
 
 /** Die Shell eines geschlossenen Tabs, solange sie noch auf die Prozess-Sonde wartet (siehe `endShells`). */
@@ -693,6 +733,11 @@ class WorkspaceCore implements Workspace {
   private loginCheckCount = 0;
   /** Konten, die gerade abgemeldet werden. */
   private readonly loggingOut = new Set<string>();
+  /**
+   * Die Limits der weiteren Claude-Konten (Ticket 54), nach Kennung, nur im Arbeitsspeicher; die des heutigen Kontos
+   * stehen gespeichert in `state.usageLimits`.
+   */
+  private readonly extraLimits = new Map<string, AccountLimits>();
 
   constructor(
     private readonly ports: WorkspacePorts,
@@ -1067,10 +1112,10 @@ class WorkspaceCore implements Workspace {
 
   /**
    * Listen, Aufgaben, „Allgemein“, Uhrzeit für Termine ohne Uhrzeit und Ansicht des Aufgaben-Tabs, ohne seine gemerkte
-   * Session.
+   * Session und ohne sein von Hand gewähltes Konto (Ticket 54; das steht im Schnappschuss des Tabs).
    */
   private tasksSnapshot(): TasksSnapshot {
-    const { claude: _session, ...view } = this.state.tasksView;
+    const { claude: _session, chosenAccountId: _chosen, ...view } = this.state.tasksView;
     return {
       lists: this.tasks.lists(),
       tasks: this.tasks.tasks(),
@@ -1147,8 +1192,9 @@ class WorkspaceCore implements Workspace {
   accountRemove(accountId: string): void {
     const accounts = this.accounts();
     if (this.stopping || accountId === STANDARD_ACCOUNT_ID || !hasAccount(accounts, accountId)) return;
-    // Eine laufende oder fortzusetzende Session verlöre sonst ihr Konto (der Ordner bliebe, aber THub fände ihn nicht).
-    const users = this.state.tabs.filter((tab) => tab.claude && this.linkAccount(tab.claude) === accountId);
+    // Eine laufende oder fortzusetzende Session verlöre sonst ihr Konto (der Ordner bliebe, aber THub fände ihn nicht),
+    // ebenso ein Tab, der es von Hand gewählt hat oder gerade darauf wechselt (Ticket 54).
+    const users = this.state.tabs.filter((tab) => this.usesAccount(tab, accountId));
     if (users.length > 0) {
       this.toasts.showAccountNotice({
         kind: 'inUse',
@@ -1164,8 +1210,29 @@ class WorkspaceCore implements Workspace {
     this.logins.delete(accountId);
     this.loginChecks.delete(accountId);
     this.loggingOut.delete(accountId);
+    const hadLimits = this.extraLimits.delete(accountId);
     this.setAccounts(next);
     this.emitLogins();
+    if (hadLimits) this.emitUsage();
+  }
+
+  accountSwitch(tabId: string, accountId: string): void {
+    const tab = typeof tabId === 'string' ? this.findTab(tabId) : undefined;
+    const runtime = tab && this.runtimes.get(tab.id);
+    if (this.stopping || this.frozen || !tab?.claude || !runtime || !hasAccount(this.accounts(), accountId)) return;
+    // Ein zweiter Wechsel wartet nicht in einer Schlange; das Konto, mit dem der Tab läuft, ist schon gewählt.
+    if (runtime.accountSwitch || this.linkAccount(tab.claude) === accountId) return;
+    if (runtime.process !== 'running') {
+      this.switchWithoutClaude(tab, runtime, accountId);
+      return;
+    }
+    // Ein von THub gestartetes Fortsetzen, das Claude noch nicht bestätigt hat, endet jetzt gewollt, nicht mit Fehler.
+    runtime.resuming = undefined;
+    const pending: AccountSwitch = { accountId, phase: 'ending', terminated: false, cancel: () => {} };
+    pending.cancel = this.ports.clock.schedule(ACCOUNT_SWITCH_EXIT_MS, () => this.accountSwitchFailed(tab, runtime, pending));
+    runtime.accountSwitch = pending;
+    this.emitTabs();
+    this.endClaude(runtime);
   }
 
   accountLogin(accountId: string): string {
@@ -1303,8 +1370,9 @@ class WorkspaceCore implements Workspace {
 
   /**
    * Das Konto für einen Start von Claude (Ticket 53): Setzt er eine Session fort, die THub kennt (Claude-Zuordnung eines
-   * offenen oder geschlossenen Tabs, die gemerkte Session des Aufgaben-Tabs), deren Konto; sonst die genaueste Regel für
-   * den Ordner beim Start, im Aufgaben-Tab keine; sonst das Standard-Konto.
+   * offenen oder geschlossenen Tabs, die gemerkte Session des Aufgaben-Tabs), deren Konto; sonst das von Hand gewählte
+   * Konto des Tabs (Ticket 54); sonst die genaueste Regel für den Ordner beim Start, im Aufgaben-Tab keine; sonst das
+   * Standard-Konto.
    * @param resumed die angegebene Kennung bei `--resume <Kennung>` und `--session-id`
    * @param previous die bisherige Zuordnung des Tabs (auch eine eben nach der Frist weggefallene)
    */
@@ -1316,9 +1384,120 @@ class WorkspaceCore implements Workspace {
   ): string {
     return launchAccount(this.accounts(), {
       sessionAccount: resumed === undefined ? undefined : this.knownSessionAccount(resumed, previous),
+      chosenAccount: this.chosenAccount(tab),
       cwd,
       ignoreRules: tab.special === 'tasks',
     });
+  }
+
+  /**
+   * Das von Hand gewählte Konto eines Tabs (Ticket 54), nur ein bekanntes; ein entferntes gilt als nicht gewählt. Der
+   * Aufgaben-Tab führt seines in `tasksView`, damit es das Schliessen des Tabs übersteht.
+   */
+  private chosenAccount(tab: PersistedTab): string | undefined {
+    const id = tab.special === 'tasks' ? this.state.tasksView.chosenAccountId : tab.chosenAccountId;
+    return id !== undefined && hasAccount(this.accounts(), id) ? id : undefined;
+  }
+
+  /** Merkt sich das von Hand gewählte Konto eines Tabs (Ticket 54) und speichert. */
+  private setChosenAccount(tab: PersistedTab, accountId: string): void {
+    if (tab.special === 'tasks') this.state.tasksView.chosenAccountId = accountId;
+    else tab.chosenAccountId = accountId;
+    this.save();
+  }
+
+  /**
+   * Ob ein offener Tab ein Konto nutzt, sodass es sich nicht entfernen lässt: mit seiner laufenden oder fortzusetzenden
+   * Session (Ticket 53), als von Hand gewähltes Konto oder als Ziel eines laufenden Wechsels (Ticket 54).
+   */
+  private usesAccount(tab: PersistedTab, accountId: string): boolean {
+    if (tab.claude && this.linkAccount(tab.claude) === accountId) return true;
+    if (this.chosenAccount(tab) === accountId) return true;
+    return this.runtimes.get(tab.id)?.accountSwitch?.accountId === accountId;
+  }
+
+  /**
+   * Wechsel des Kontos ohne laufendes Claude (Ticket 54): Der Tab ist pausiert, oder seine Shell läuft noch nicht. Das
+   * Konto gilt sofort; statt die bisherige Session fortzusetzen, beginnt der nächste Start im Ordner der Session eine
+   * neue, wie bei einer Session eines entfernten Kontos. Der Aufgaben-Tab vergisst seine gemerkte Session.
+   */
+  private switchWithoutClaude(tab: PersistedTab, runtime: TabRuntime, accountId: string): void {
+    const link = tab.claude;
+    this.setChosenAccount(tab, accountId);
+    if (tab.special === 'tasks') delete this.state.tasksView.claude;
+    // Der Tab wird dabei ein Terminal (die Zuordnung fällt weg); das meldet `updateTab` samt dem gewählten Konto.
+    this.updateTab(tab, () => {
+      if (link?.cwd && !tab.special) tab.lastCwd = link.cwd;
+      runtime.resume = undefined;
+      runtime.newSession = true;
+      this.setClaudeLink(tab, undefined);
+    });
+  }
+
+  /**
+   * Beendet beim Wechsel des Kontos den Claude-Prozess des Tabs samt Nachfahren (Ticket 54), einmal und nur mit der
+   * Prozess-ID aus `/claude/started`; fehlt sie noch, holt `claudeStarted` das nach. Wie beim Schliessen eines Tabs mit
+   * einer frischen Abfrage der Sonde; Shell und Starter bleiben, und nur ein Nachfahre der Shell des Tabs zählt.
+   */
+  private endClaude(runtime: TabRuntime): void {
+    const pending = runtime.accountSwitch;
+    const pid = runtime.claudePid;
+    const root = shellRoot(runtime);
+    if (pending?.phase !== 'ending' || pending.terminated || pid === undefined || !root) return;
+    pending.terminated = true;
+    void this.snapshotForKill().then((snapshot) => {
+      if (this.stopping || runtime.accountSwitch !== pending) return;
+      const doomed = claudeProcesses(snapshot, root, pid);
+      if (doomed.length > 0) this.ports.processes.terminate(doomed);
+    });
+  }
+
+  /**
+   * Claude ist beim Wechsel des Kontos zu Ende (Ende-Meldung des Starters, Ticket 54): Das Konto gilt jetzt als von Hand
+   * gewählt, das alte Gespräch setzt THub nicht mehr fort (der Aufgaben-Tab vergisst seine gemerkte Session), und der
+   * Startbefehl für eine neue Session steht in der Shell, wie beim ersten Öffnen des Aufgaben-Tabs. Bis der Starter den
+   * Start meldet, bleibt der Wechsel stehen (und mit ihm der Balken), höchstens so lange wie die Frist nach einem
+   * Fortsetzen.
+   */
+  private accountSwitchEnded(tab: PersistedTab, runtime: TabRuntime, pending: AccountSwitch): void {
+    pending.cancel();
+    runtime.accountSwitch = undefined;
+    this.setChosenAccount(tab, pending.accountId);
+    if (tab.special === 'tasks') delete this.state.tasksView.claude;
+    const shell = runtime.shell;
+    if (runtime.process === 'running' && shell?.integration && shell.capturesClaude) {
+      this.ports.terminal.write(tab.id, `${newSessionCommand(shell.integration)}\r`);
+      const starting: AccountSwitch = { ...pending, phase: 'starting', cancel: () => {} };
+      starting.cancel = this.ports.clock.schedule(this.resumeLaunchGraceMs, () => {
+        if (runtime.accountSwitch !== starting) return;
+        runtime.accountSwitch = undefined;
+        this.emitTabs();
+      });
+      runtime.accountSwitch = starting;
+    }
+    this.save();
+    this.emitTabs();
+  }
+
+  /** Claude endete beim Wechsel nicht innert der Frist (Ticket 54): Das Konto bleibt, der Kern zeigt einen Hinweis. */
+  private accountSwitchFailed(tab: PersistedTab, runtime: TabRuntime, pending: AccountSwitch): void {
+    if (this.stopping || this.frozen || runtime.accountSwitch !== pending) return;
+    runtime.accountSwitch = undefined;
+    const accounts = this.accounts();
+    const current = tab.claude ? this.linkAccount(tab.claude) : (this.chosenAccount(tab) ?? accounts.defaultId);
+    this.toasts.showAccountNotice({
+      kind: 'switchFailed',
+      account: accountName(accounts, pending.accountId),
+      current: accountName(accounts, current),
+      tab: tab.name,
+    });
+    this.emitTabs();
+  }
+
+  /** Bricht einen laufenden Wechsel ohne Wirkung ab (Ende der Shell, Schliessen, Beenden). */
+  private cancelAccountSwitch(runtime: TabRuntime): void {
+    runtime.accountSwitch?.cancel();
+    runtime.accountSwitch = undefined;
   }
 
   /** Das Konto einer Session, die THub kennt; ohne Angabe das heutige. `undefined`, wenn THub sie nicht kennt. */
@@ -1607,6 +1786,7 @@ class WorkspaceCore implements Workspace {
       // keinem Tab mehr, ein später eintreffender Verlauf ebenfalls nicht.
       const runtime = this.runtimes.get(tab.id);
       if (runtime) this.cancelClaudeTimers(runtime);
+      if (runtime) this.cancelAccountSwitch(runtime);
       if (runtime?.usage) usageDropped = true;
       // Mit dem Tab endet auch eine Anmeldung darin (Ticket 53).
       if (runtime) this.loginEnded(runtime);
@@ -1927,6 +2107,7 @@ class WorkspaceCore implements Workspace {
     runtime.process = 'running';
     runtime.startedAt = this.ports.clock.now();
     runtime.tree = shellTree(shell);
+    runtime.shell = shell;
     try {
       const pid = this.ports.terminal.start(tab.id, order, {
         data: (chunk) => {
@@ -1945,8 +2126,9 @@ class WorkspaceCore implements Workspace {
           runtime.resuming = undefined;
           this.cancelLaunchWait(runtime);
           runtime.uncaptured = undefined;
-          // Mit der Shell endet auch eine Anmeldung darin (Ticket 53).
+          // Mit der Shell endet auch eine Anmeldung darin (Ticket 53) und ein Wechsel des Kontos (Ticket 54).
           this.loginEnded(runtime);
+          this.cancelAccountSwitch(runtime);
           // Mit der Shell endet auch ein Claude darin: Der Tab wird ein normales Terminal.
           if (!this.frozen) this.setClaudeLink(tab, undefined);
           this.emit({ type: 'exit', tabId: tab.id, exitCode });
@@ -2520,6 +2702,8 @@ class WorkspaceCore implements Workspace {
     // Das Konto für diesen Start (Ticket 53); es gilt für die ganze Session und steht in der Zuordnung.
     const accountId = this.launchAccountFor(tab, request.case === 'withId' ? sessionId : undefined, cwd, previous);
     if (runtime) runtime.endedAccount = undefined;
+    // Nach einem Wechsel des Kontos (Ticket 54) ist das der neue Start: Der Wechsel ist fertig.
+    if (runtime?.accountSwitch?.phase === 'starting') this.cancelAccountSwitch(runtime);
     this.updateTab(tab, () => {
       this.setClaudeLink(tab, linkAfterLaunch(previous, sessionId, cwd, accountId));
       // Ein neu gestartetes Claude ruht, auch wenn das vorige ohne Ende-Meldung verschwunden ist. Die Start-Meldung
@@ -2531,9 +2715,9 @@ class WorkspaceCore implements Workspace {
       }
     });
 
-    // Mit dem Verbrauchsbalken die Hook-Datei mit `statusLine`, sonst die ohne: Claude zeigt dann seine eigene
-    // Statuszeile (Ticket 38). Eine laufende Session behält, womit sie gestartet ist.
-    const hookFile = this.state.settings.usageBar ? this.localApi.hookFile : this.localApi.hookFileWithoutStatusLine;
+    // Die Hook-Datei mit `statusLine` für den Verbrauchsbalken (Ticket 38), seit Ticket 54 bei jedem Start: Den Schalter
+    // gibt es nicht mehr, Claude zeigt in THub nie seine eigene Statuszeile.
+    const { hookFile } = this.localApi;
     const response: ClaudeLaunchResponse = newId ? { tabName: tab.name, sessionId: newId, hookFile } : { tabName: tab.name, hookFile };
     // Die Aufgaben-Werkzeuge (Ticket 42), ausser neben einer verwalteten managed-mcp.json: Mit `--mcp-config` bräche
     // Claude dann beim Start ab. Bei jedem Start geprüft, damit eine später verteilte Datei sofort gilt.
@@ -2556,7 +2740,10 @@ class WorkspaceCore implements Workspace {
 
   claudeStarted(tabId: string, pid: number): void {
     const runtime = this.runtimes.get(tabId);
-    if (this.claudeTab(tabId)?.claude && runtime) runtime.claudePid = pid;
+    if (!this.claudeTab(tabId)?.claude || !runtime) return;
+    runtime.claudePid = pid;
+    // Ein Wechsel des Kontos wartete auf die Prozess-ID (Ticket 54).
+    this.endClaude(runtime);
   }
 
   claudeExit(tabId: string, sessionId: string | undefined, exitCode: number): void {
@@ -2569,6 +2756,9 @@ class WorkspaceCore implements Workspace {
     this.updateTab(tab, () => this.setClaudeLink(tab, undefined));
     // In der Session kann sich die Anmeldung geändert haben (Ticket 53); kam SessionEnd vorher, ist das schon geschehen.
     if (runtime) this.refreshEndedAccount(runtime);
+    // Beim Wechsel des Kontos (Ticket 54) ist das das Ende des beendeten Claude: Jetzt startet das neue.
+    const pending = runtime?.accountSwitch;
+    if (runtime && pending?.phase === 'ending') this.accountSwitchEnded(tab, runtime, pending);
     // Ein von THub gestartetes Fortsetzen, von dem Claude sich nie gemeldet hat, endet mit einem Fehler: unbekannte
     // Kennung oder abgelehnter Vertrauensdialog. `/exit` und zweimal Ctrl+C enden mit 0. Der Tab bleibt offen.
     if (resuming !== undefined && exitCode !== 0 && (sessionId === undefined || sessionId === resuming)) {
@@ -2663,8 +2853,9 @@ class WorkspaceCore implements Workspace {
 
   /**
    * JSON der Statuszeile von Claude (Ticket 38). Modell und Kosten gelten für den Tab, solange er ein Claude-Tab ist. Die
-   * Limits gelten für das Konto, egal aus welchem Tab; pro Limit bleibt der neuere Stand (`mergeLimits`), und er wird
-   * gespeichert. Unbrauchbares ändert nichts. Eingefroren beim Beenden zählt nichts mehr.
+   * Limits gelten für das Konto der Session des meldenden Tabs (Ticket 54; ohne Session das heutige Konto), egal aus
+   * welchem Tab; pro Konto und Limit bleibt der neuere Stand (`mergeLimits`). Den Stand des heutigen Kontos speichert der
+   * Kern, den weiterer Konten nicht. Unbrauchbares ändert nichts. Eingefroren beim Beenden zählt nichts mehr.
    */
   claudeStatusLine(tabId: string, payload: unknown): void {
     const tab = this.claudeTab(tabId);
@@ -2680,15 +2871,31 @@ class WorkspaceCore implements Workspace {
       }
     }
     if (report.limits) {
+      const accountId = tab.claude ? this.linkAccount(tab.claude) : STANDARD_ACCOUNT_ID;
       const source = { at: this.ports.clock.now(), tabId: tab.id, tabName: tab.name };
-      const limits = mergeLimits(this.state.usageLimits, report.limits, source);
-      if (limits && JSON.stringify(limits) !== JSON.stringify(this.state.usageLimits)) {
-        this.state.usageLimits = limits;
-        this.save();
+      const stored = this.storedLimits(accountId);
+      const limits = mergeLimits(stored, report.limits, source);
+      if (limits && JSON.stringify(limits) !== JSON.stringify(stored)) {
+        this.setLimits(accountId, limits);
         changed = true;
       }
     }
     if (changed) this.emitUsage();
+  }
+
+  /** Der Stand der Limits eines Kontos (Ticket 54): des heutigen aus dem gespeicherten Zustand, sonst aus dem Speicher. */
+  private storedLimits(accountId: string): AccountLimits | undefined {
+    return accountId === STANDARD_ACCOUNT_ID ? this.state.usageLimits : this.extraLimits.get(accountId);
+  }
+
+  /** Übernimmt einen neuen Stand der Limits eines Kontos; nur der des heutigen Kontos wird gespeichert. */
+  private setLimits(accountId: string, limits: AccountLimits): void {
+    if (accountId !== STANDARD_ACCOUNT_ID) {
+      this.extraLimits.set(accountId, limits);
+      return;
+    }
+    this.state.usageLimits = limits;
+    this.save();
   }
 
   /**
@@ -2724,14 +2931,20 @@ class WorkspaceCore implements Workspace {
     });
   }
 
-  /** Die Angaben für den Verbrauchsbalken: Modell und Kosten der Claude-Tabs, die schon gemeldet haben, und die Limits. */
+  /**
+   * Die Angaben für den Verbrauchsbalken: Modell und Kosten der Claude-Tabs, die schon gemeldet haben, und die Limits je
+   * Konto, das einen Stand hat (Ticket 54).
+   */
   private usageSnapshot(): UsageSnapshot {
     const tabs: Record<string, TabUsage> = {};
     for (const tab of this.state.tabs) {
       const usage = this.runtimes.get(tab.id)?.usage;
       if (tab.claude && usage) tabs[tab.id] = { ...usage };
     }
-    return { tabs, limits: this.state.usageLimits ? structuredClone(this.state.usageLimits) : null };
+    const limits: Record<string, AccountLimits> = {};
+    if (this.state.usageLimits) limits[STANDARD_ACCOUNT_ID] = structuredClone(this.state.usageLimits);
+    for (const [accountId, stored] of this.extraLimits) limits[accountId] = structuredClone(stored);
+    return { tabs, limits };
   }
 
   private emitUsage(): void {
@@ -3060,8 +3273,12 @@ class WorkspaceCore implements Workspace {
 
   freeze(): void {
     this.frozen = true;
-    // Eingefroren ändert sich keine Zuordnung mehr: Die Fristen nach einem Fortsetzen enden ohne Wirkung.
-    for (const runtime of this.runtimes.values()) this.cancelLaunchWait(runtime);
+    // Eingefroren ändert sich keine Zuordnung mehr: Die Fristen nach einem Fortsetzen enden ohne Wirkung, ebenso ein
+    // Wechsel des Kontos (Ticket 54).
+    for (const runtime of this.runtimes.values()) {
+      this.cancelLaunchWait(runtime);
+      this.cancelAccountSwitch(runtime);
+    }
     this.saveWindowNow();
     this.ports.storage.flush();
     this.tasks.flush();
@@ -3073,7 +3290,10 @@ class WorkspaceCore implements Workspace {
       this.cancelHistoryTimer = null;
       this.cancelProbeTimer?.();
       this.cancelProbeTimer = null;
-      for (const runtime of this.runtimes.values()) this.cancelClaudeTimers(runtime);
+      for (const runtime of this.runtimes.values()) {
+        this.cancelClaudeTimers(runtime);
+        this.cancelAccountSwitch(runtime);
+      }
       // Unquittierte Erinnerungen kommen beim nächsten Start wieder; ihre Windows-Benachrichtigungen gehen jetzt.
       this.reminders.stop();
       this.toasts.clear();
@@ -3144,6 +3364,10 @@ class WorkspaceCore implements Workspace {
       const failed = this.runtimes.get(tab.id)?.failed;
       if (snapshot.status === 'error' && failed) snapshot.error = { ...failed };
       if (tab.claude) snapshot.accountId = this.linkAccount(tab.claude);
+      const chosen = this.chosenAccount(tab);
+      if (chosen !== undefined) snapshot.chosenAccountId = chosen;
+      const switching = this.runtimes.get(tab.id)?.accountSwitch;
+      if (switching) snapshot.switchingTo = switching.accountId;
       return snapshot;
     });
   }

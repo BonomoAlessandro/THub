@@ -17,6 +17,7 @@ import { TerminalArea } from './terminal/TerminalArea';
 import { TaskCapturedNotes, useTaskCaptured } from './toasts/TaskCapturedNotes';
 import { Toasts } from './toasts/Toasts';
 import { UsageBar } from './usage/UsageBar';
+import { usageBarTab } from './usage/accountBar';
 import { focusTerminal } from './terminal/terminalViews';
 import { useMinuteClock } from './useMinuteClock';
 import { useWorkspace } from './useWorkspace';
@@ -52,6 +53,8 @@ export function App() {
   const startRenameGroup = useCallback((groupId: string) => setRenaming({ kind: 'group', id: groupId }), []);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** „Konten verwalten …“ in der Leiste (Ticket 54) öffnet die Einstellungen beim Abschnitt „Claude-Konten“. */
+  const [settingsSection, setSettingsSection] = useState<'accounts' | null>(null);
   /** Die offene Übersicht der Tastenkürzel und woher sie kam: Aus den Einstellungen geht es danach dorthin zurück. */
   const [shortcutsFrom, setShortcutsFrom] = useState<'palette' | 'settings' | null>(null);
 
@@ -68,7 +71,13 @@ export function App() {
 
   const closeSettings = useCallback(() => {
     setSettingsOpen(false);
+    setSettingsSection(null);
     focusTerminal(viewRef.current?.activeTabId ?? null);
+  }, []);
+
+  const manageAccounts = useCallback(() => {
+    setSettingsSection('accounts');
+    setSettingsOpen(true);
   }, []);
 
   // Die Palette übergibt den Fokus ans Terminal, bevor ein gewählter Befehl läuft; der kann ihn weitergeben (etwa an
@@ -80,6 +89,7 @@ export function App() {
 
   const showShortcutsFromSettings = useCallback(() => {
     setSettingsOpen(false);
+    setSettingsSection(null);
     setShortcutsFrom('settings');
   }, []);
 
@@ -194,10 +204,11 @@ export function App() {
       ? renaming
       : null;
 
-  // Der Verbrauchsbalken (Ticket 38) steht nur unter einem Claude-Tab, auch einem pausierten; in normalen Terminals
-  // reicht das Terminal bis unten. Kommt oder geht er, passt das Terminal seine Grösse an (TerminalArea).
+  // Der Verbrauchsbalken (Ticket 38) steht unter jedem Claude-Tab, auch einem pausierten und dem Aufgaben-Tab, und seit
+  // Ticket 54 ohne Schalter; in normalen Terminals reicht das Terminal bis unten. Kommt oder geht er, passt das Terminal
+  // seine Grösse an (TerminalArea).
   const activeTab = view.tabs.find((t) => t.id === view.activeTabId);
-  const usageBarTab = view.settings.usageBar && activeTab?.kind === 'claude' ? activeTab : undefined;
+  const barTab = usageBarTab(view.tabs, view.activeTabId);
   // Im Aufgaben-Tab (Ticket 44) steht links die Übersicht, rechts das Terminal mit Claude.
   const tasksActive = activeTab?.special === 'tasks';
 
@@ -241,7 +252,16 @@ export function App() {
             : null
         }
       />
-      {usageBarTab && <UsageBar usage={view.usage} tab={usageBarTab} tabs={view.tabs} />}
+      {barTab && (
+        <UsageBar
+          usage={view.usage}
+          tab={barTab}
+          tabs={view.tabs}
+          accounts={view.settings.claudeAccounts}
+          logins={view.accountLogins}
+          onManageAccounts={manageAccounts}
+        />
+      )}
       <Toasts
         toasts={view.toasts}
         tabs={view.tabs}
@@ -265,6 +285,7 @@ export function App() {
           accountLogins={view.accountLogins}
           tabs={view.tabs}
           toasts={view.toasts}
+          initialSection={settingsSection}
           onClose={closeSettings}
           onShowShortcuts={showShortcutsFromSettings}
         />

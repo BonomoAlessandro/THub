@@ -73,6 +73,13 @@ export interface PersistedTab {
    * THub kennt das Feld nicht und zeigt einen gewöhnlichen Claude-Tab im Aufgaben-Ordner.
    */
   special?: SpecialTab;
+  /**
+   * Das von Hand gewählte Claude-Konto des Tabs (Ticket 54, Wechsel in der Leiste); fehlt ohne Wahl. Neue Sessions im Tab
+   * starten damit, auch nach einem Neustart und nach dem Wiederöffnen, bis zum nächsten Wechsel. Ein Konto, das es nicht
+   * mehr gibt, bleibt stehen und gilt als nicht gewählt. Der Aufgaben-Tab führt seines in `tasksView`, weil er beim
+   * Schliessen nicht unter die geschlossenen Tabs kommt. Eine ältere THub kennt das Feld nicht.
+   */
+  chosenAccountId?: string;
 }
 
 /** Eine Gruppe von Tabs (Ticket 36), ohne neue Schema-Version; fehlt die Liste, gibt es keine Gruppen. */
@@ -122,6 +129,11 @@ export interface TasksClaudeSession {
 export interface PersistedTasksView extends TasksView {
   /** Fehlt, solange im Aufgaben-Tab noch nie eine Claude-Session lief. */
   claude?: TasksClaudeSession;
+  /**
+   * Das von Hand gewählte Claude-Konto des Aufgaben-Tabs (Ticket 54), wie `PersistedTab.chosenAccountId`; hier, damit es
+   * auch das Schliessen des Aufgaben-Tabs übersteht.
+   */
+  chosenAccountId?: string;
 }
 
 export interface WindowState {
@@ -145,9 +157,10 @@ export interface PersistedState {
   /** Fensterangaben (Ticket 09). */
   window?: WindowState;
   /**
-   * Der letzte Stand der Limits des Claude-Kontos für den Verbrauchsbalken (Ticket 38), ohne neue Schema-Version; fehlt,
-   * solange es keinen gibt. Eine ältere THub kennt das Feld nicht und lässt es weg. Modell und Kosten pro Tab werden
-   * nicht gespeichert.
+   * Der letzte Stand der Limits des heutigen Claude-Kontos (`standard`) für den Verbrauchsbalken (Ticket 38), ohne neue
+   * Schema-Version; fehlt, solange es keinen gibt. Die Limits weiterer Konten (Ticket 54) führt der Kern nur im
+   * Arbeitsspeicher. Eine ältere THub kennt das Feld nicht und lässt es weg. Modell und Kosten pro Tab werden nicht
+   * gespeichert.
    */
   usageLimits?: AccountLimits;
   /**
@@ -215,8 +228,8 @@ export function normalizeSettings(raw: unknown): Settings {
     keepAwakeMode: KEEP_AWAKE_MODES.includes(s.keepAwakeMode as KeepAwakeMode)
       ? (s.keepAwakeMode as KeepAwakeMode)
       : 'system',
-    // Fehlt die Angabe (Zustand von vor Ticket 38), ist der Verbrauchsbalken an, ohne neue Schema-Version.
-    usageBar: typeof s.usageBar === 'boolean' ? s.usageBar : true,
+    // Den Schalter „Verbrauchsbalken anzeigen“ (Ticket 38, `usageBar`) gibt es seit Ticket 54 nicht mehr; ein
+    // gespeicherter Wert wird übergangen und fällt beim nächsten Speichern weg.
     // Fehlt die Angabe (Zustand von vor Ticket 42), gilt 09:00, ohne neue Schema-Version.
     reminderTime: isTimeOfDay(s.reminderTime) ? s.reminderTime : DEFAULT_REMINDER_TIME,
     // Fehlt die Angabe (Zustand von vor Ticket 48), ist „Mit Windows starten“ aus, ohne neue Schema-Version.
@@ -372,6 +385,8 @@ function normalizeTab(raw: unknown, ctx: SchemaContext): PersistedTab | null {
   if (openPoints) tab.openPoints = openPoints;
   if (isNonEmptyString(raw.groupId)) tab.groupId = raw.groupId;
   if (raw.special === 'tasks') tab.special = 'tasks';
+  // Auch ein Konto, das es nicht mehr gibt: Es gilt dann als nicht gewählt (Ticket 54).
+  if (isNonEmptyString(raw.chosenAccountId)) tab.chosenAccountId = raw.chosenAccountId;
   return tab;
 }
 
@@ -406,6 +421,7 @@ export function normalizeTasksView(raw: unknown): PersistedTasksView {
   };
   const claude = normalizeTasksClaude(v.claude);
   if (claude) view.claude = claude;
+  if (isNonEmptyString(v.chosenAccountId)) view.chosenAccountId = v.chosenAccountId;
   return view;
 }
 

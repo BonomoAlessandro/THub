@@ -83,12 +83,8 @@ export interface Settings {
   keepAwake: boolean;
   /** Die gewählte Stufe; gilt erst, wenn `keepAwake` an ist. */
   keepAwakeMode: KeepAwakeMode;
-  /**
-   * Verbrauchsbalken anzeigen (Ticket 38): In Claude-Tabs steht unten im Fenster eine Zeile mit Modell, Verbrauch und
-   * Limits. Dafür ersetzt THub in neu gestarteten Claude-Sessions Claudes eigene Statuszeile. Ausgeschaltet gibt es
-   * keinen Balken, und neu gestartete Sessions zeigen wieder ihre eigene Statuszeile.
-   */
-  usageBar: boolean;
+  // Den Schalter „Verbrauchsbalken anzeigen“ (Ticket 38, `usageBar`) gibt es seit Ticket 54 nicht mehr: Der Balken steht
+  // in jedem Claude-Tab, und ein gespeichertes `usageBar` wird übergangen.
   /**
    * Aufgaben (Ticket 42): Termine und Fristen ohne Uhrzeit gelten zu dieser Uhrzeit, `HH:MM`, Standard `09:00`. Bestimmt
    * den Ordnungswert der Zeitleiste und die Erinnerungen; einstellbar seit Ticket 48 („Erinnern ohne Uhrzeit um“).
@@ -129,7 +125,8 @@ export interface AccountLogin {
  * - `ruleExists`: eine Regel für diesen Ordner gibt es schon;
  * - `folderFailed`: der Ordner eines neuen Kontos liess sich nicht anlegen;
  * - `logoutFailed`: `claude auth logout` endete mit einem Fehler, mit Claudes Text;
- * - `logoutUnconfirmed`: abgemeldet, aber Anthropic hat den Widerruf nicht bestätigt (kein Fehler), mit Claudes Text.
+ * - `logoutUnconfirmed`: abgemeldet, aber Anthropic hat den Widerruf nicht bestätigt (kein Fehler), mit Claudes Text;
+ * - `switchFailed`: der Wechsel des Kontos in einem Tab ist gescheitert, weil Claude nicht endete (Ticket 54).
  */
 export type AccountNotice =
   | { kind: 'nameEmpty'; action: 'create' | 'rename' }
@@ -138,7 +135,12 @@ export type AccountNotice =
   | { kind: 'ruleExists'; folder: string }
   | { kind: 'folderFailed'; account: string; message: string }
   | { kind: 'logoutFailed'; account: string; message: string }
-  | { kind: 'logoutUnconfirmed'; account: string; message: string };
+  | { kind: 'logoutUnconfirmed'; account: string; message: string }
+  /**
+   * Ticket 54: Claude im Tab `tab` hat sich beim Wechsel auf das Konto `account` nicht innert der Frist beendet; der Tab
+   * bleibt beim Konto `current`.
+   */
+  | { kind: 'switchFailed'; account: string; current: string; tab: string };
 
 /**
  * Ein Limit des Claude-Kontos (Ticket 38), wie es Claude Code seiner Statuszeile mitgibt (`rate_limits`): verbrauchter
@@ -161,8 +163,9 @@ export interface UsageExtraLimit extends UsageLimit {
 }
 
 /**
- * Der letzte Stand der Limits des Kontos (Ticket 38). Sie gelten für das ganze Konto; Claude kennt sie aus der letzten
- * Antwort der API. Gespeichert, damit der Balken auch nach einem Neustart einen Stand zeigt.
+ * Der letzte Stand der Limits eines Claude-Kontos (Ticket 38, seit Ticket 54 je Konto). Sie gelten für das ganze Konto;
+ * Claude kennt sie aus der letzten Antwort der API. Der Stand des heutigen Kontos ist gespeichert, damit der Balken auch
+ * nach einem Neustart einen Stand zeigt; den weiterer Konten führt der Kern nur im Arbeitsspeicher.
  */
 export interface AccountLimits {
   /** Das Limit der Session (5-Stunden-Fenster, `five_hour`). */
@@ -192,8 +195,11 @@ export interface TabUsage {
 export interface UsageSnapshot {
   /** Modell und Kosten pro Claude-Tab, nach Tab-Kennung; nur Tabs, die schon etwas gemeldet haben. */
   tabs: Record<string, TabUsage>;
-  /** Die Limits des Kontos; `null`, solange es keinen Stand gibt (etwa ohne Abo). */
-  limits: AccountLimits | null;
+  /**
+   * Die Limits je Claude-Konto (Ticket 54), nach Kennung des Kontos, mit Herkunft (Tab, Zeitpunkt). Ein Konto ohne Stand
+   * (noch keine Meldung, ohne Abo) fehlt.
+   */
+  limits: Record<string, AccountLimits>;
 }
 
 /**
@@ -256,6 +262,16 @@ export interface TabSnapshot {
    * bei normalen Terminals.
    */
   accountId?: string;
+  /**
+   * Das von Hand gewählte Konto des Tabs (Ticket 54, Wechsel in der Leiste), nur ein bekanntes; fehlt ohne Wahl. Neue
+   * Sessions im Tab starten damit, bis zum nächsten Wechsel.
+   */
+  chosenAccountId?: string;
+  /**
+   * Der Tab wechselt gerade auf dieses Konto (Ticket 54): Claude wird beendet und mit dem Konto neu gestartet. Solange
+   * bleibt der Verbrauchsbalken stehen und nennt dieses Konto; fehlt sonst.
+   */
+  switchingTo?: string;
 }
 
 /**
@@ -787,6 +803,12 @@ export type WorkspaceCommand =
   | { type: 'accountRuleChange'; folder: string; accountId: string }
   /** Eine Regel entfernen. */
   | { type: 'accountRuleRemove'; folder: string }
+  /**
+   * Konto eines Claude-Tabs wechseln (Ticket 54, Auswahl in der Leiste); die Rückfrage stellt die Oberfläche. Der Kern
+   * merkt sich das Konto als von Hand gewählt, beendet Claude im Tab und startet eine neue Session mit dem Konto. Endet
+   * Claude nicht innert der Frist, bleibt alles, wie es war (Hinweis `accountNotice`).
+   */
+  | { type: 'accountSwitch'; tabId: string; accountId: string }
   /**
    * Schriftgrösse einen Schritt grösser (1) oder kleiner (-1). Der Kern rechnet vom eigenen Stand aus,
    * damit bei schnellen Schritten (Mausrad, gehaltene Taste) keiner verloren geht.

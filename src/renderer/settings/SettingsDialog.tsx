@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   FONT_SIZE,
   type AccountLogin,
@@ -37,16 +37,21 @@ interface SettingsDialogProps {
   tabs: TabSnapshot[];
   /** Die Hinweise des Kerns; einer zu den Konten steht zusätzlich im Abschnitt „Claude-Konten“. */
   toasts: ToastSnapshot[];
+  /**
+   * Mit `accounts` steht beim Öffnen der Abschnitt „Claude-Konten“ oben im sichtbaren Bereich („Konten verwalten …“ in
+   * der Leiste, Ticket 54); sonst beginnt der Dialog oben.
+   */
+  initialSection?: 'accounts' | null;
   onClose(): void;
   /** „Alle Tastenkürzel …“ öffnet die Übersicht der Tastenkürzel. */
   onShowShortcuts(): void;
 }
 
 /**
- * Einstellungen, geöffnet über das Zahnrad: Standardordner, Standard-Shell, Design, Schriftgrösse, Verbrauchsbalken
- * (Ticket 38), Hinweise im Fenster, offene Punkte aus Claudes Antworten, der Abschnitt „Aufgaben“ (Ticket 48) und der
- * Abschnitt „Claude-Konten“ (Ticket 53), dessen Anmeldestand der Kern beim Öffnen neu holt; weitere Felder kommen mit
- * späteren Tickets dazu, je als eigene Zeile in ihrem Abschnitt.
+ * Einstellungen, geöffnet über das Zahnrad: Standardordner, Standard-Shell, Design, Schriftgrösse, Hinweise im Fenster,
+ * offene Punkte aus Claudes Antworten, der Abschnitt „Aufgaben“ (Ticket 48) und der Abschnitt „Claude-Konten“ (Ticket 53),
+ * dessen Anmeldestand der Kern beim Öffnen neu holt; weitere Felder kommen mit späteren Tickets dazu, je als eigene Zeile
+ * in ihrem Abschnitt. Den Schalter „Verbrauchsbalken anzeigen“ (Ticket 38) gibt es seit Ticket 54 nicht mehr.
  * Jede Änderung geht sofort an den Kern und wirkt ohne „Fertig“; der Dialog zeigt, was der Kern meldet.
  */
 export function SettingsDialog({
@@ -57,12 +62,19 @@ export function SettingsDialog({
   accountLogins,
   tabs,
   toasts,
+  initialSection = null,
   onClose,
   onShowShortcuts,
 }: SettingsDialogProps) {
   const changeRef = useRef<HTMLButtonElement>(null);
+  const accountsRef = useRef<HTMLDivElement>(null);
   const folder = settings.defaultCwd;
-  const { theme, fontSize, notifications, openPoints, usageBar } = settings;
+  const { theme, fontSize, notifications, openPoints } = settings;
+
+  // „Konten verwalten …“ (Ticket 54): der Abschnitt „Claude-Konten“ oben im sichtbaren Bereich des Dialogs.
+  useLayoutEffect(() => {
+    if (initialSection === 'accounts') accountsRef.current?.scrollIntoView({ block: 'start' });
+  }, [initialSection]);
 
   const update = (patch: Partial<Settings>) => api.send({ type: 'updateSettings', patch });
 
@@ -205,25 +217,6 @@ export function SettingsDialog({
             </div>
           </div>
         </div>
-        <div className="set-row">
-          <div>
-            <div className="set-label">Verbrauchsbalken anzeigen</div>
-            <div className="set-desc">
-              Zeigt in Claude-Tabs unten Modell, Verbrauch und Limits. Claudes eigene Statuszeile entfällt dafür; das gilt
-              ab dem nächsten Start von Claude.
-            </div>
-          </div>
-          <div className="set-ctl">
-            <button
-              type="button"
-              role="switch"
-              className={usageBar ? 'switch on' : 'switch'}
-              aria-checked={usageBar}
-              aria-label="Verbrauchsbalken anzeigen"
-              onClick={() => update({ usageBar: !usageBar })}
-            />
-          </div>
-        </div>
       </section>
 
       <section className="set-section">
@@ -265,6 +258,7 @@ export function SettingsDialog({
       </section>
 
       <TaskSettings reminderTime={settings.reminderTime} openAtLogin={settings.openAtLogin} onChange={update} />
+      <div ref={accountsRef} className="set-anchor" />
       <AccountSettings
         accounts={settings.claudeAccounts}
         logins={accountLogins}
