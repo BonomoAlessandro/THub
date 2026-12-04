@@ -76,9 +76,9 @@ export function SettingsDialog({
   useEffect(() => api.send({ type: 'accountsRefresh' }), []);
   const accountNotice = toasts.findLast((t) => t.kind === 'accountNotice') ?? null;
 
-  // Pfeiltasten, Pos1 und Ende wechseln den Bereich sofort; der Fokus geht mit.
+  // Pfeiltasten, Pos1 und Ende wechseln den Bereich sofort; der Fokus geht mit. Mit Ctrl, Shift, Alt oder Win nicht.
   const onTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const next = sectionAfterKey(section, e.key);
+    const next = sectionAfterKey(section, e);
     if (next === null) return;
     e.preventDefault();
     setSection(next);
@@ -115,36 +115,33 @@ export function SettingsDialog({
         </button>
       }
     >
-      <div className="set-nav">
-        {/* Der Fokus beim Öffnen liegt auf dem gezeigten Bereich, damit die Pfeiltasten sofort wirken. */}
-        <div
-          className="set-tabs"
-          role="tablist"
-          aria-orientation="vertical"
-          aria-label="Bereiche der Einstellungen"
-          onKeyDown={onTabKeyDown}
-        >
-          {SETTINGS_SECTIONS.map(({ id, name }) => {
-            const selected = id === section;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                id={tabId(id)}
-                className="set-tab"
-                aria-selected={selected}
-                aria-controls={panelId(id)}
-                tabIndex={selected ? 0 : -1}
-                data-autofocus={selected ? '' : undefined}
-                onClick={() => setSection(id)}
-              >
-                {name}
-              </button>
-            );
-          })}
-        </div>
-        <VersionLine />
+      {/* Der Fokus beim Öffnen liegt auf dem gezeigten Bereich, damit die Pfeiltasten sofort wirken. */}
+      <div
+        className="set-tabs"
+        role="tablist"
+        aria-orientation="vertical"
+        aria-label="Bereiche der Einstellungen"
+        onKeyDown={onTabKeyDown}
+      >
+        {SETTINGS_SECTIONS.map(({ id, name }) => {
+          const selected = id === section;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={tabId(id)}
+              className="set-tab"
+              aria-selected={selected}
+              aria-controls={panelId(id)}
+              tabIndex={selected ? 0 : -1}
+              data-autofocus={selected ? '' : undefined}
+              onClick={() => setSection(id)}
+            >
+              {name}
+            </button>
+          );
+        })}
       </div>
       <div className="set-pages">
         {SETTINGS_SECTIONS.map(({ id, name }) => (
@@ -163,6 +160,9 @@ export function SettingsDialog({
           </section>
         ))}
       </div>
+      {/* Steht unten in der Seitenleiste, kommt im Markup aber nach den Bereichen: Tab vom gewählten Reiter geht so in
+          die Einstellungen, nicht zuerst auf die Version. */}
+      <VersionLine />
     </Dialog>
   );
 }

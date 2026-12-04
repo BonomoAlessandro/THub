@@ -88,18 +88,27 @@ describe('Bereiche der Einstellungen (Ticket 56)', () => {
   });
 
   it('Pfeil runter und hoch gehen zum nächsten bzw. vorigen, ohne Umlauf an den Enden', () => {
-    expect(sectionAfterKey('general', 'ArrowDown')).toBe('appearance');
-    expect(sectionAfterKey('tasks', 'ArrowDown')).toBe('accounts');
-    expect(sectionAfterKey('shortcuts', 'ArrowDown')).toBe('shortcuts');
-    expect(sectionAfterKey('accounts', 'ArrowUp')).toBe('tasks');
-    expect(sectionAfterKey('general', 'ArrowUp')).toBe('general');
+    expect(sectionAfterKey('general', { key: 'ArrowDown' })).toBe('appearance');
+    expect(sectionAfterKey('tasks', { key: 'ArrowDown' })).toBe('accounts');
+    expect(sectionAfterKey('shortcuts', { key: 'ArrowDown' })).toBe('shortcuts');
+    expect(sectionAfterKey('accounts', { key: 'ArrowUp' })).toBe('tasks');
+    expect(sectionAfterKey('general', { key: 'ArrowUp' })).toBe('general');
   });
 
   it('Pos1 und Ende gehen zum ersten bzw. letzten; andere Tasten gehören nicht der Seitenleiste', () => {
-    expect(sectionAfterKey('notices', 'Home')).toBe('general');
-    expect(sectionAfterKey('notices', 'End')).toBe('shortcuts');
+    expect(sectionAfterKey('notices', { key: 'Home' })).toBe('general');
+    expect(sectionAfterKey('notices', { key: 'End' })).toBe('shortcuts');
     for (const key of ['ArrowLeft', 'ArrowRight', 'Enter', ' ', 'Tab', 'a', 'PageDown']) {
-      expect(sectionAfterKey('notices', key), key).toBeNull();
+      expect(sectionAfterKey('notices', { key }), key).toBeNull();
+    }
+  });
+
+  it('mit Ctrl, Shift, Alt oder Win wechselt keine Taste den Bereich', () => {
+    for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) {
+      for (const modifier of ['ctrlKey', 'shiftKey', 'altKey', 'metaKey'] as const) {
+        expect(sectionAfterKey('notices', { key, [modifier]: true }), `${modifier} ${key}`).toBeNull();
+      }
+      expect(sectionAfterKey('notices', { key, ctrlKey: false, shiftKey: false })).not.toBeNull();
     }
   });
 });
