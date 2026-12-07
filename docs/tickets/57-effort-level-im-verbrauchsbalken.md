@@ -1,6 +1,6 @@
 # 57 – Effort-Level im Verbrauchsbalken
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `erledigt` (2026-12-07, Abnahme von Hand siehe `docs/abnahme.md`) · Typ: AFK
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers am 2026-12-04: Das Effort-Level von Claude soll in der Leiste unten stehen.
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), User Stories 106 bis 109, Abschnitte „Verbrauchsbalken (Ticket 38)“ und „Präzisierungen aus der Umsetzung (Ticket 38)“; Messung in [claude-hooks.md](../spikes/claude-hooks.md), Abschnitt „Statuszeile (Ticket 38)“
@@ -59,7 +59,7 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
 4. **Doku:**
    - Im Handbuch, Abschnitt „Verbrauchsbalken“: die Beispielzeile mit „· high“, ein neuer Punkt „Effort“ und der Tooltip. Der Punkt sagt, was das Level ist, dass es so heisst wie bei `/effort`, dass man es mit `/effort` ändert und wann der Balken eine Änderung zeigt (nach der Messung).
    - In der Spezifikation `termhub-v2.md`:
-     - die neue User Story 110 im Abschnitt „Verbrauchsbalken“: „Als Nutzer möchte ich hinter dem Modell das Effort-Level sehen, mit dem Claude im angezeigten Tab arbeitet, damit ich nicht nachfragen muss.“;
+     - die neue User Story 114 im Abschnitt „Verbrauchsbalken“: „Als Nutzer möchte ich hinter dem Modell das Effort-Level sehen, mit dem Claude im angezeigten Tab arbeitet, damit ich nicht nachfragen muss.“;
      - ein Absatz „Präzisierungen aus der Umsetzung (Ticket 57)“;
      - Ticket 57 in der Liste der Erweiterungen am Anfang.
    - In `docs/entwicklung.md`: die Zeile `usage/` der Tabelle und die Tests.
@@ -67,30 +67,30 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
 
 ## Akzeptanzkriterien
 
-- [ ] Die Messung mit dem installierten Claude Code ist ausgeführt und dokumentiert: die Werte, der Takt nach `/effort` und ob `effort` fehlen kann.
-- [ ] Reine Tests in `test/workspace/usage.test.ts`:
+- [x] Die Messung mit dem installierten Claude Code ist ausgeführt und dokumentiert: die Werte, der Takt nach `/effort` und ob `effort` fehlen kann.
+- [x] Reine Tests in `test/workspace/usage.test.ts`:
   - `readStatusLine` liest `effort.level`;
   - `null`, eine Zahl, eine leere Zeichenkette, ein fehlendes `effort` und `effort` ohne `level` fallen weg;
   - `nextTabUsage` setzt, ersetzt und entfernt das Level nach der Regel oben und liefert ohne Änderung dasselbe Objekt.
-- [ ] Tests des Kerns mit echten HTTP-Anfragen an `/claude/statusline`, wie die übrigen Tests zum Verbrauchsbalken:
+- [x] Tests des Kerns mit echten HTTP-Anfragen an `/claude/statusline`, wie die übrigen Tests zum Verbrauchsbalken:
   - Das Level steht in `usage.tabs` beim Tab.
   - Eine neue Meldung mit anderem Level kommt als Ereignis `usage`.
   - Ein zweiter Tab hat sein eigenes Level.
   - Eine Meldung aus einer fremden Session ändert es nicht.
-- [ ] Reine Tests in `test/renderer/usageItems.test.ts`:
+- [x] Reine Tests in `test/renderer/usageItems.test.ts`:
   - der Eintrag `model` mit und ohne Level auf allen vier Stufen;
   - ohne Modellnamen kein Level;
   - die Tooltip-Zeile „Effort“ direkt nach „Modell“, ohne Level keine.
-- [ ] Ein Markup-Test des Balkens (`renderToStaticMarkup`): „Opus 5.5“, „·“ und „high“ im Eintrag des Modells; ohne Level kein „·“.
-- [ ] In der Test-App über CDP (Spielregeln in [`README.md`](README.md), Ablauf „Verbrauchsbalken prüfen“ in `docs/entwicklung.md`):
+- [x] Ein Markup-Test des Balkens (`renderToStaticMarkup`): „Opus 5.5“, „·“ und „high“ im Eintrag des Modells; ohne Level kein „·“.
+- [x] In der Test-App über CDP (Spielregeln in [`README.md`](README.md), Ablauf „Verbrauchsbalken prüfen“ in `docs/entwicklung.md`):
   - Das JSON der Statuszeile mit `effort.level` `high` an `/claude/statusline` schicken: Der Balken zeigt „Opus 5.5 · high“.
   - Danach mit `xhigh`, dann ohne `effort`: Der Balken folgt jeweils.
   - Je ein Screenshot per `PrintWindow` hell und dunkel.
   - Bei einem Fenster in Mindestgrösse bleibt die Zeile einzeilig, und das Level bleibt sichtbar.
-- [ ] Der gespeicherte Zustand ändert sich nicht (kein neues Feld in `schema.ts`).
-- [ ] Die bisherigen Tests laufen weiter.
-- [ ] Handbuch, Spezifikation, `docs/entwicklung.md` und Changelog beschreiben das Level.
-- [ ] Typecheck, `npm test` und der Build sind grün.
+- [x] Der gespeicherte Zustand ändert sich nicht (kein neues Feld in `schema.ts`).
+- [x] Die bisherigen Tests laufen weiter.
+- [x] Handbuch, Spezifikation, `docs/entwicklung.md` und Changelog beschreiben das Level.
+- [x] Typecheck, `npm test` und der Build sind grün.
 
 ## Abnahme von Hand
 
@@ -114,3 +114,19 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
   - Kern: `readStatusLine`, `nextTabUsage` und `StatusLineReport` in `src/main/workspace/usage.ts`, `claudeStatusLine` in `src/main/workspace/workspace.ts`, `TabUsage` in `src/shared/types.ts`;
   - Oberfläche: `usageBarItems`, `usageTooltip` und `UsageBarItem` in `src/renderer/usage/usageItems.ts`, `UsageItem` in `src/renderer/usage/UsageBar.tsx`, `.usage-model`, `.usage-value` und `.usage-reset` in `src/renderer/styles/app.css`;
   - Tests: `test/workspace/usage.test.ts`, `test/renderer/usageItems.test.ts`, Hilfen in `test/support/claudeTab.ts` (`statusLine`).
+
+## Hinweise aus der Umsetzung
+
+- **Die Messung bestätigt beide Festlegungen** (Claude Code 2.1.337, `docs/spikes/claude-hooks.md`, „Effort-Level (Ticket 57)“):
+  - Claude meldet das Level rund eine halbe Sekunde nach `/effort`, ohne Antwort der API. Der Balken folgt also sofort.
+  - `effort` fehlt genau bei einem Modell ohne Stufen (gemessen mit Haiku 4.5). Darum entfällt das Level mit einer Meldung, die ein Modell, aber kein Level nennt.
+  - `effort.level` ist die wirksame Stufe. Mit Sonnet 4.6, das `xhigh` nicht kennt, meldet Claude nach `/effort xhigh` `high`; nach `/effort auto` steht die Vorgabe des Modells da. Das Handbuch sagt das.
+- **Abweichung bei der Messung:** Sie läuft nicht mit der Konfiguration des Nutzers wie die übrigen Läufe von `statuszeile.mjs`. `/effort` und `/model` speichern ihre Wahl in der `settings.json`; die Messung hätte also die Vorgaben des Nutzers verstellt. Die Läufe `effort` und `effort-start` haben eigene Ordner, einen Platzhalter-Schlüssel und einen Empfänger statt der API.
+- **`statuszeile.mjs samples`** behält jetzt die Einträge von Läufen, deren Rohdaten nicht mehr da sind. Vorher hätte ein neuer Lauf die Befunde aus Ticket 38 gelöscht.
+- **User Story 114** statt 110: Die Nummern 110 bis 113 waren schon vergeben.
+- **Geprüft in der Test-App über CDP,** je einmal mit einem Konto und mit zwei Konten (Kontoname „Beispielfirma · nicht angemeldet“), mit Session und Woche auf 100 % und dreistelligen Kosten:
+  - „Opus 5.5 · high“ in der Farbe der Resets, hell und dunkel; der Tooltip mit „Effort“ direkt nach „Modell“;
+  - der Wechsel auf `xhigh`, auf ein Modell ohne Stufen und zurück; zwei Tabs mit eigenem Level; kein Balken im normalen Terminal;
+  - bei 1000, 900, 800, 700 und 600 px Breite eine Zeile, 26 px hoch, nichts abgeschnitten, das Level sichtbar.
+
+  Die Bilder stammen aus `Page.captureScreenshot` statt `PrintWindow`, die Fensterbreiten aus `Emulation.setDeviceMetricsOverride`, wie bei Ticket 56.

@@ -330,7 +330,7 @@ describe('Lokale Schnittstelle', () => {
 });
 
 describe('Statuszeile (Ticket 38): POST /claude/statusline', () => {
-  it('nimmt das JSON an, antwortet sofort leer und gibt Modell, Kosten und Limits an den Kern', async () => {
+  it('nimmt das JSON an, antwortet sofort leer und gibt Modell, Effort-Level, Kosten und Limits an den Kern', async () => {
     const h = await startWorkspaceWithApi();
     const tabId = h.activeTab()!.id;
     const launched = await h.api.launch({ tabId, case: 'new', cwd: 'C:\\proj' });
@@ -340,7 +340,12 @@ describe('Statuszeile (Ticket 38): POST /claude/statusline', () => {
 
     expectEmptySuccess(res);
     expect(res.ms).toBeLessThan(IMMEDIATE_MS);
-    expect(h.snapshot().usage.tabs[tabId]).toEqual({ modelId: 'claude-haiku-5-5', modelName: 'Haiku 5.5', costUsd: 0.014391390000000002 });
+    expect(h.snapshot().usage.tabs[tabId]).toEqual({
+      modelId: 'claude-haiku-5-5',
+      modelName: 'Haiku 5.5',
+      effort: 'medium',
+      costUsd: 0.014391390000000002,
+    });
     expect(h.snapshot().usage.limits.standard).toMatchObject({ session: { usedPercent: 56 }, week: { usedPercent: 26 }, tabId });
   });
 

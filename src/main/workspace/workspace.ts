@@ -650,8 +650,8 @@ interface TabRuntime {
   /** Stand von `output`, den der gesicherte Verlauf enthält. */
   saved: number;
   /**
-   * Modell und Kosten aus der letzten Statuszeile von Claude (Ticket 38); nur bei Claude-Tabs, fällt mit der
-   * Claude-Zuordnung weg und wird nicht gespeichert.
+   * Modell, Effort-Level und Kosten aus der letzten Statuszeile von Claude (Tickets 38 und 57); nur bei Claude-Tabs,
+   * fällt mit der Claude-Zuordnung weg und wird nicht gespeichert.
    */
   usage?: TabUsage;
   /** Die laufende Shell, so wie sie gestartet ist (für den Startbefehl nach einem Wechsel des Kontos, Ticket 54). */
@@ -2909,9 +2909,9 @@ class WorkspaceCore implements Workspace {
 
   /**
    * JSON der Statuszeile von Claude (Ticket 38). Es zählt nur, was aus der Claude-Session des Tabs kommt
-   * (`fromTabSession`, Ticket 54). Modell und Kosten gelten für den Tab; die Limits für das Konto der Session, egal aus
-   * welchem Tab, und pro Konto und Limit bleibt der neuere Stand (`mergeLimits`). Den Stand des heutigen Kontos speichert
-   * der Kern, den weiterer Konten nicht. Unbrauchbares ändert nichts. Eingefroren beim Beenden zählt nichts mehr.
+   * (`fromTabSession`, Ticket 54). Modell, Effort-Level und Kosten gelten für den Tab; die Limits für das Konto der
+   * Session, egal aus welchem Tab, und pro Konto und Limit bleibt der neuere Stand (`mergeLimits`). Den Stand des heutigen
+   * Kontos speichert der Kern, den weiterer Konten nicht. Unbrauchbares ändert nichts. Eingefroren beim Beenden zählt nichts mehr.
    */
   claudeStatusLine(tabId: string, payload: unknown): void {
     const tab = this.claudeTab(tabId);
@@ -2947,7 +2947,7 @@ class WorkspaceCore implements Workspace {
    * Claude meldet sich manchmal noch einmal, wenn der Tab schon keine Zuordnung mehr hat oder darin schon das nächste
    * Claude läuft, nach einem Wechsel mit einem anderen Konto. Die Statuszeile nennt kein Konto; zählte die Meldung, stünde
    * beim neuen Konto der Stand eines fremden, und wird dessen Woche später zurückgesetzt, hielte `mergeLimits` ihn bis zum
-   * Reset für den neueren. Dazu zeigte der Balken Modell und Kosten des beendeten Claude.
+   * Reset für den neueren. Dazu zeigte der Balken Modell, Effort-Level und Kosten des beendeten Claude.
    */
   private fromTabSession(link: PersistedClaudeLink, runtime: TabRuntime | undefined, sessionId: string | undefined): boolean {
     if (sessionId === undefined || link.sessionId === undefined || sessionId === link.sessionId) return true;
@@ -3003,8 +3003,8 @@ class WorkspaceCore implements Workspace {
   }
 
   /**
-   * Die Angaben für den Verbrauchsbalken: Modell und Kosten der Claude-Tabs, die schon gemeldet haben, und die Limits je
-   * Konto, das einen Stand hat (Ticket 54).
+   * Die Angaben für den Verbrauchsbalken: Modell, Effort-Level und Kosten der Claude-Tabs, die schon gemeldet haben, und
+   * die Limits je Konto, das einen Stand hat (Ticket 54).
    */
   private usageSnapshot(): UsageSnapshot {
     const tabs: Record<string, TabUsage> = {};
@@ -3171,7 +3171,7 @@ class WorkspaceCore implements Workspace {
         runtime.claude = IDLE_CLAUDE;
         runtime.finished = false;
         runtime.failed = undefined;
-        // Modell und Kosten gehören zur Claude-Zuordnung (Ticket 38).
+        // Modell, Effort-Level und Kosten gehören zur Claude-Zuordnung (Tickets 38 und 57).
         runtime.usage = undefined;
         this.cancelClaudeTimers(runtime);
       }

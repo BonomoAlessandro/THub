@@ -16,13 +16,21 @@
 //                      Eingabefeld (0 Prompts)
 //   nutzer             --settings ohne statusLine, ohne Projekteinstellungen: die Statuszeile des Nutzers erscheint
 //                      (0 Prompts)
-//   samples            redigiertes Beispiel und Zeitachsen aus den Rohdaten schreiben (ohne Claude)
+//   effort             Ticket 57: Effort-Level in der Statuszeile nach /effort, nach einem Wechsel des Modells und nach
+//                      /effort auto (0 Prompts, keine Anfrage an die echte API)
+//   effort-start       Ticket 57: dasselbe nach einem Start mit --effort high (0 Prompts, ebenso)
+//   samples            redigiertes Beispiel und Zeitachsen aus den Rohdaten schreiben (ohne Claude); Läufe ohne Rohdaten
+//                      behalten ihren Eintrag in befunde-statuszeile.json
 //
 // Aufbau wie die Messungen zu den Tickets 10 bis 13 und 37 (docs/spikes/claude-hooks.md): eigener HTTP-Empfänger auf
 // 127.0.0.1, eigene Datei per --settings, claude in node-pty in einem Temp-Ordner, ohne die geerbten CLAUDE*- und
 // THUB_*-Variablen, --model haiku. Die Einstellungen des Nutzers bleiben unverändert; die Statuszeile des Projekts
 // steht in .claude/settings.local.json des Arbeitsordners (Temp). Jeder Lauf hat eine harte Zeitgrenze: Danach beendet
 // das Skript den Prozessbaum des selbst gestarteten claude (taskkill /T über die eigene Prozess-ID) und sich selbst.
+//
+// Die Läufe `effort*` benutzen nicht die Konfiguration des Nutzers: `/effort` und `/model` speichern ihre Wahl in der
+// settings.json. Sie laufen wie api-fehler.mjs mit eigenen Ordnern für CLAUDE_CONFIG_DIR, HOME und USERPROFILE und einem
+// Platzhalter-Schlüssel; ANTHROPIC_BASE_URL zeigt auf den eigenen Empfänger, keine Anfrage erreicht die echte API.
 //
 // Rohdaten (Zeitachsen, Terminalausgabe, Debug-Log) landen unter SPIKE_DIR (Standard: %TEMP%\thub-spike-statuszeile)
 // und werden nicht eingecheckt; `samples` schreibt redigierte Beispiele nach samples/ und befunde-statuszeile.json.
@@ -44,6 +52,10 @@ const RAW_DIR = path.join(SPIKE_DIR, 'raw');
 const WS_DIR = path.join(SPIKE_DIR, 'ws');
 const LIMIT_MS = Number(process.env.SPIKE_LIMIT_MS || 180_000);
 const CURL = 'C:\\Windows\\System32\\curl.exe';
+/** Nur für die Läufe `effort*`: eigene Konfiguration und ein Schlüssel, den es nicht gibt. */
+const CONFIG_DIR = path.join(SPIKE_DIR, 'config');
+const HOME_DIR = path.join(SPIKE_DIR, 'home');
+const API_KEY = 'sk-ant-api03-' + 'P'.repeat(86) + '-SPIKEAA';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -80,7 +92,7 @@ function short(e) {
           .map(([k, v]) => `${k}=${v?.used_percentage ?? v?.utilization}%`)
           .join(',')
       : 'keine';
-    return `statusline ${e.path} model=${b.model?.display_name} cost=${b.cost?.total_cost_usd} limits=${lim} sid=${String(b.session_id ?? '-').slice(0, 8)}`;
+    return `statusline ${e.path} model=${b.model?.display_name} effort=${JSON.stringify(b.effort)} cost=${b.cost?.total_cost_usd} limits=${lim} sid=${String(b.session_id ?? '-').slice(0, 8)}`;
   }
   return `${b?.hook_event_name ?? e.path} sid=${String(b?.session_id ?? '-').slice(0, 8)}${b?.source ? ` source=${b.source}` : ''}`;
 }
@@ -93,6 +105,25 @@ function startServer(tl) {
     req.setEncoding('utf8');
     req.on('data', (c) => (body += c));
     req.on('end', () => {
+      // Anfragen an die API (nur in den Läufen `effort*`): `/model <Kennung>` prüft die Kennung mit einer kleinen Anfrage
+      // ohne Streaming, die bekommt eine leere Antwort. Alles andere wird abgelehnt.
+      if (!/^\/(statusline|hooks)\//.test(req.url)) {
+        let request = {};
+        try {
+          request = JSON.parse(body);
+        } catch {}
+        const check = req.url.startsWith('/v1/messages') && !request.stream;
+        tl.add({ kind: 'api', path: `${req.method} ${req.url}`, modell: request.model, beantwortet: check });
+        res.writeHead(check ? 200 : 401, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify(
+            check
+              ? { id: 'msg_spike', type: 'message', role: 'assistant', model: request.model, content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }
+              : { type: 'error', error: { type: 'authentication_error', message: 'spike' } },
+          ),
+        );
+        return;
+      }
       let json = null;
       try {
         json = body ? JSON.parse(body) : null;
@@ -202,6 +233,43 @@ function cleanEnv(extra) {
   }
   env.NO_PROXY = [env.NO_PROXY, '127.0.0.1,localhost'].filter(Boolean).join(',');
   return { ...env, ...extra };
+}
+
+/** Wie `cleanEnv`, dazu eigene Ordner und der eigene Empfänger statt der API (Läufe `effort*`). */
+function isolatedEnv(apiBase, extra) {
+  const env = cleanEnv({});
+  for (const k of Object.keys(env)) if (/^ANTHROPIC/i.test(k)) delete env[k];
+  return {
+    ...env,
+    CLAUDE_CONFIG_DIR: CONFIG_DIR,
+    HOME: HOME_DIR,
+    USERPROFILE: HOME_DIR,
+    ANTHROPIC_API_KEY: API_KEY,
+    ANTHROPIC_BASE_URL: apiBase,
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    DISABLE_AUTOUPDATER: '1',
+    ...extra,
+  };
+}
+
+/** Eigene, frische Konfiguration: Onboarding abgeschlossen, Platzhalter-Schlüssel freigegeben, Arbeitsordner vertraut. */
+function prepareConfig() {
+  fs.rmSync(CONFIG_DIR, { recursive: true, force: true });
+  for (const dir of [CONFIG_DIR, HOME_DIR, WS_DIR]) fs.mkdirSync(dir, { recursive: true });
+  const projects = {};
+  for (const dir of new Set([WS_DIR, fs.realpathSync.native(WS_DIR)])) {
+    for (const key of [dir, dir.replace(/\\/g, '/')]) {
+      projects[key] = { hasTrustDialogAccepted: true, hasCompletedProjectOnboarding: true, allowedTools: [] };
+    }
+  }
+  const config = {
+    hasCompletedOnboarding: true,
+    theme: 'dark',
+    customApiKeyResponses: { approved: [API_KEY.slice(-20)], rejected: [] },
+    projects,
+  };
+  fs.writeFileSync(path.join(CONFIG_DIR, '.claude.json'), JSON.stringify(config, null, 2));
+  fs.writeFileSync(path.join(CONFIG_DIR, 'settings.json'), '{}\n');
 }
 
 function runClaude(tl, { args, cwd, env, rawFile, cols = 120, rows = 40 }) {
@@ -382,7 +450,7 @@ function projectSettings(present) {
   fs.writeFileSync(file, JSON.stringify({ statusLine: { type: 'command', command: 'echo PROJEKT-STATUSZEILE' } }, null, 2));
 }
 
-async function start({ statusLine, project = true, extraArgs = [] }) {
+async function start({ statusLine, project = true, extraArgs = [], isolated = false }) {
   srv = await startServer(tl);
   projectSettings(project);
   const settingsFile = path.join(outDir, 'settings.json');
@@ -390,7 +458,10 @@ async function start({ statusLine, project = true, extraArgs = [] }) {
   fs.writeFileSync(settingsFile, JSON.stringify(hookSettings(srv.base, sl), null, 2));
   const args = ['--model', 'haiku', '--settings', settingsFile, '--debug-file', path.join(outDir, 'debug.log'), ...extraArgs];
   tl.step(`Start claude ${args.join(' ')}`);
-  claude = runClaude(tl, { args, cwd: WS_DIR, env: cleanEnv({ SPIKE_TAB_ID: tab, SPIKE_TOKEN: token }), rawFile: path.join(outDir, 'raw.txt') });
+  if (isolated) prepareConfig();
+  const own = { SPIKE_TAB_ID: tab, SPIKE_TOKEN: token };
+  const env = isolated ? isolatedEnv(srv.base, own) : cleanEnv(own);
+  claude = runClaude(tl, { args, cwd: WS_DIR, env, rawFile: path.join(outDir, 'raw.txt') });
   // Vertrauensdialog nur beim ersten Lauf im Arbeitsordner; vorausgewählt ist „No, exit“.
   if (await claude.waitScreen(/trust this folder/i, 8000)) {
     claude.snap('vertrauen');
@@ -442,6 +513,25 @@ function bottom(label, lines = 10) {
   const text = claude.snap(label);
   const rows = text.split('\n');
   result.checks[`unten-${label}`] = rows.slice(-lines);
+}
+
+/**
+ * Tippt einen Befehl von Claude und wartet `waitMs`: Welche Aufrufe der Statuszeile kommen danach, nach wie vielen ms
+ * und mit welchem Modell und Effort-Level? Dazu, was danach in der settings.json der eigenen Konfiguration steht.
+ */
+async function effortAfter(label, command, waitMs = 5000) {
+  const from = srv.events.length;
+  await claude.type(command);
+  const t = tl.now();
+  await sleep(waitMs);
+  const calls = srv.events.slice(from).filter(isStatus).map((e) => ({ nachMs: e.t - t, modell: e.body?.model?.id, effort: e.body?.effort ?? null }));
+  let settings = null;
+  try {
+    settings = JSON.parse(fs.readFileSync(path.join(CONFIG_DIR, 'settings.json'), 'utf8'));
+  } catch {}
+  result.checks[label] = { aufrufe: calls, settings };
+  claude.snap(label);
+  tl.step(`${label}: ${JSON.stringify(result.checks[label])}`);
 }
 
 async function runScenario() {
@@ -519,6 +609,29 @@ async function runScenario() {
       await sleep(12000);
       bottom('leerlauf');
       await exitClaude();
+    } else if (scenario === 'effort' || scenario === 'effort-start') {
+      const atStart = scenario === 'effort-start';
+      await start({
+        statusLine: (base) => statusLineFor('bash', base),
+        project: false,
+        isolated: true,
+        extraArgs: atStart ? ['--effort', 'high'] : [],
+      });
+      await sleep(6000);
+      claude.snap('start');
+      result.checks.start = srv.events.filter(isStatus).map((e) => ({ modell: e.body?.model?.id, effort: e.body?.effort ?? null }));
+      if (!atStart) {
+        for (const level of ['low', 'medium', 'high', 'xhigh', 'max', 'auto']) await effortAfter(`effort-${level}`, `/effort ${level}`);
+        // Ein Modell ohne Stufen und zurück zu einem mit Stufen.
+        await effortAfter('modell-ohne-stufen', '/model claude-haiku-4-5');
+        await effortAfter('modell-opus', '/model opus');
+        await effortAfter('opus-effort-xhigh', '/effort xhigh');
+        await effortAfter('opus-effort-max', '/effort max');
+        // Ein Modell mit Stufen, aber ohne xhigh.
+        await effortAfter('modell-ohne-xhigh', '/model claude-sonnet-4-6');
+        await effortAfter('ohne-xhigh-effort-xhigh', '/effort xhigh');
+      }
+      await exitClaude();
     } else {
       throw new Error('unbekanntes Szenario ' + scenario);
     }
@@ -536,7 +649,8 @@ function writeSamples() {
   const user = process.env.USERNAME || '';
   const shortUser = user ? user.slice(0, 6).toUpperCase() + '~1' : null;
   const runs = fs.existsSync(RAW_DIR) ? fs.readdirSync(RAW_DIR).filter((d) => fs.existsSync(path.join(RAW_DIR, d, 'timeline.jsonl'))) : [];
-  const befunde = {};
+  const befundeFile = path.join(HERE, 'befunde-statuszeile.json');
+  const befunde = fs.existsSync(befundeFile) ? JSON.parse(fs.readFileSync(befundeFile, 'utf8')) : {};
   let sample = null;
   for (const name of runs.sort()) {
     const lines = fs.readFileSync(path.join(RAW_DIR, name, 'timeline.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -557,13 +671,14 @@ function writeSamples() {
         const entry = { t, statuszeile: e.path.replace('/statusline/', ''), session: label(b.session_id) };
         if (b._unparsed !== undefined) return { ...entry, kein_json: true };
         entry.modell = b.model?.id;
+        if (name.startsWith('effort')) entry.effort = b.effort ?? null;
         entry.kosten = b.cost?.total_cost_usd;
         entry.limits = b.rate_limits ? Object.fromEntries(Object.entries(b.rate_limits).map(([k, v]) => [k, Object.keys(v ?? {})])) : null;
         entry.tab_kopfzeile = e.headers?.['x-spike-tab'] ? 'ja' : 'nein';
         return entry;
       });
     // Beispiel: der erste Aufruf nach einer Antwort (Kosten über 0) mit Limits aus einer Session von Claude.
-    if (name === 'shells') continue;
+    if (name === 'shells' || name.startsWith('effort')) continue;
     const calls = lines.filter((e) => e.kind === 'statusline' && e.body?.session_id);
     const best = calls.find((e) => e.body.rate_limits && e.body.cost?.total_cost_usd > 0);
     if (!sample?.body.rate_limits || !(sample.body.cost?.total_cost_usd > 0)) sample = best ?? sample ?? calls[0];
@@ -599,7 +714,7 @@ function writeSamples() {
     fs.writeFileSync(path.join(HERE, 'samples', 'StatusLine.json'), JSON.stringify(out, null, 2) + '\n');
     console.log('Beispiel aus', sample.path);
   }
-  fs.writeFileSync(path.join(HERE, 'befunde-statuszeile.json'), JSON.stringify(befunde, null, 2) + '\n');
+  fs.writeFileSync(befundeFile, JSON.stringify(befunde, null, 2) + '\n');
 }
 
 // ---------- kleiner Nachbau des Bildschirms (wie in agenten.mjs) ----------

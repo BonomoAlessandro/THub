@@ -743,5 +743,317 @@
       "limits": null,
       "tab_kopfzeile": "ja"
     }
+  ],
+  "effort": [
+    {
+      "t": 1.09,
+      "ereignis": "SessionStart",
+      "session": "S1",
+      "source": "startup"
+    },
+    {
+      "t": 1.46,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-haiku-5-5",
+      "effort": {
+        "level": "medium"
+      },
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 14.56,
+      "taste": "tippe: /effort low"
+    },
+    {
+      "t": 15.04,
+      "taste": "Enter"
+    },
+    {
+      "t": 15.56,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-haiku-5-5",
+      "effort": {
+        "level": "low"
+      },
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 20.05,
+      "taste": "tippe: /effort medium"
+    },
+    {
+      "t": 20.57,
+      "taste": "Enter"
+    },
+    {
+      "t": 21.09,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-haiku-5-5",
+      "effort": {
+        "level": "medium"
+      },
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 25.58,
+      "taste": "tippe: /effort high"
+    },
+    {
+      "t": 26.08,
+      "taste": "Enter"
+    },
+    {
+      "t": 26.59,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-haiku-5-5",
+      "effort": {
+        "level": "high"
+      },
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 31.09,
+      "taste": "tippe: /effort xhigh"
+    },
+    {
+      "t": 31.6,
+      "taste": "Enter"
+    },
+    {
+      "t": 32.13,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-haiku-5-5",
+      "effort": {
+        "level": "xhigh"
+      },
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 36.6,
+      "taste": "tippe: /effort max"
+    },
+    {
+      "t": 37.09,
+      "taste": "Enter"
+    },
+    {
+      "t": 37.55,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-haiku-5-5",
+      "effort": {
+        "level": "max"
+      },
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 42.11,
+      "taste": "tippe: /effort auto"
+    },
+    {
+      "t": 42.61,
+      "taste": "Enter"
+    },
+    {
+      "t": 43.16,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-haiku-5-5",
+      "effort": {
+        "level": "medium"
+      },
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 47.63,
+      "taste": "tippe: /model claude-haiku-4-5"
+    },
+    {
+      "t": 48.29,
+      "taste": "Enter"
+    },
+    {
+      "t": 48.6,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-haiku-4-5",
+      "effort": null,
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 53.3,
+      "taste": "tippe: /model opus"
+    },
+    {
+      "t": 53.79,
+      "taste": "Enter"
+    },
+    {
+      "t": 54.31,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-opus-5-5",
+      "effort": {
+        "level": "medium"
+      },
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 58.8,
+      "taste": "tippe: /effort xhigh"
+    },
+    {
+      "t": 59.31,
+      "taste": "Enter"
+    },
+    {
+      "t": 59.8,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-opus-5-5",
+      "effort": {
+        "level": "xhigh"
+      },
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 64.33,
+      "taste": "tippe: /effort max"
+    },
+    {
+      "t": 64.8,
+      "taste": "Enter"
+    },
+    {
+      "t": 65.46,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-opus-5-5",
+      "effort": {
+        "level": "max"
+      },
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 69.81,
+      "taste": "tippe: /model claude-sonnet-4-6"
+    },
+    {
+      "t": 70.49,
+      "taste": "Enter"
+    },
+    {
+      "t": 71,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-sonnet-4-6",
+      "effort": {
+        "level": "max"
+      },
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 75.5,
+      "taste": "tippe: /effort xhigh"
+    },
+    {
+      "t": 76.01,
+      "taste": "Enter"
+    },
+    {
+      "t": 76.7,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-sonnet-4-6",
+      "effort": {
+        "level": "high"
+      },
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 81.02,
+      "taste": "tippe: /exit"
+    },
+    {
+      "t": 81.4,
+      "taste": "Enter"
+    },
+    {
+      "t": 81.94,
+      "ereignis": "SessionEnd",
+      "session": "S1"
+    },
+    {
+      "t": 83,
+      "ende": 0
+    }
+  ],
+  "effort-start": [
+    {
+      "t": 0.88,
+      "ereignis": "SessionStart",
+      "session": "S1",
+      "source": "startup"
+    },
+    {
+      "t": 1.19,
+      "statuszeile": "bash",
+      "session": "S1",
+      "modell": "claude-haiku-5-5",
+      "effort": {
+        "level": "high"
+      },
+      "kosten": 0,
+      "limits": null,
+      "tab_kopfzeile": "ja"
+    },
+    {
+      "t": 14.56,
+      "taste": "tippe: /exit"
+    },
+    {
+      "t": 14.95,
+      "taste": "Enter"
+    },
+    {
+      "t": 15.04,
+      "ereignis": "SessionEnd",
+      "session": "S1"
+    },
+    {
+      "t": 16.09,
+      "ende": 0
+    }
   ]
 }

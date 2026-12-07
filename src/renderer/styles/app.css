@@ -1393,9 +1393,14 @@ button.task-title {
 .usage-value {
   color: var(--text);
 }
+.usage-effort,
 .usage-reset,
 .usage-note {
   color: var(--text-faint);
+}
+/* „· high“ hinter dem Modell (Ticket 57): vor dem Punkt so viel Abstand wie das Leerzeichen dahinter. */
+.usage-effort {
+  margin-left: -2px;
 }
 .usage-mini {
   display: inline-flex;

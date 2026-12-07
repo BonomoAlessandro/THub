@@ -2,6 +2,12 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## Unveröffentlicht
+
+**Neu**
+
+- Verbrauchsbalken mit Effort-Level: Hinter dem Modell steht, mit welchem Effort-Level Claude im angezeigten Tab arbeitet, etwa „Opus 5.5 · high“, mit denselben Wörtern wie bei `/effort`. Eine Änderung mit `/effort` zeigt der Balken sofort. Bei einem Modell ohne Stufen steht nur das Modell da. (57)
+
 ## 0.9.0 – 2026-12-04
 
 **Geändert**

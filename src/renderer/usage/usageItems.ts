@@ -16,7 +16,7 @@ export const LIMITS_NOTE =
 
 /**
  * Stufen für ein schmales Fenster, von voll bis knapp: Zuerst entfallen die Resets, dann die Mini-Balken, zuletzt die
- * Kosten („API“). Modell und Prozente bleiben immer. Reicht auch die letzte Stufe nicht, schneidet die Zeile ab, statt
+ * Kosten („API“). Modell, Effort-Level und Prozente bleiben immer. Reicht auch die letzte Stufe nicht, schneidet die Zeile ab, statt
  * umzubrechen.
  */
 export const LEVELS = ['alles', 'ohne Resets', 'ohne Mini-Balken', 'ohne Kosten'] as const;
@@ -24,8 +24,11 @@ export type UsageBarLevel = 0 | 1 | 2 | 3;
 
 /** Ein Eintrag der Zeile, von links nach rechts. */
 export type UsageBarItem =
-  /** Symbol des Claude-Tabs und, sobald bekannt, der Anzeigename des Modells. */
-  | { kind: 'model'; name?: string }
+  /**
+   * Symbol des Claude-Tabs und, sobald bekannt, der Anzeigename des Modells; dahinter das Effort-Level, wie Claude es
+   * nennt (Ticket 57), nie ohne Modell.
+   */
+  | { kind: 'model'; name?: string; effort?: string }
   | {
       kind: 'limit';
       label: 'Session' | 'Woche';
@@ -46,9 +49,9 @@ export type UsageBarItem =
   | { kind: 'note'; text: string };
 
 /**
- * Die Zeile für den angezeigten Claude-Tab. Modell und Kosten kommen von ihm; hat er noch keine (frisch gestartet oder
- * pausiert), entfallen beide. Die Limits stehen da, sobald es irgendeinen Stand gibt; ohne Abo gibt es keinen, dann nur
- * Modell und Kosten. Ganz ohne Angaben der Stern und „Noch keine Angaben von Claude“.
+ * Die Zeile für den angezeigten Claude-Tab. Modell, Effort-Level und Kosten kommen von ihm; hat er noch keine (frisch
+ * gestartet oder pausiert), entfallen sie. Die Limits stehen da, sobald es irgendeinen Stand gibt; ohne Abo gibt es keinen, dann
+ * nur Modell, Effort-Level und Kosten. Ganz ohne Angaben der Stern und „Noch keine Angaben von Claude“.
  */
 export function usageBarItems(
   tab: TabUsage | undefined,
@@ -56,7 +59,7 @@ export function usageBarItems(
   now: number,
   level: UsageBarLevel = 0,
 ): UsageBarItem[] {
-  const items: UsageBarItem[] = [{ kind: 'model', name: tab?.modelName }];
+  const items: UsageBarItem[] = [{ kind: 'model', name: tab?.modelName, effort: tab?.modelName && tab.effort }];
   const session = limits?.session && limitItem('Session', limits.session, now, level);
   const week = limits?.week && limitItem('Woche', limits.week, now, level);
   const cost = tab?.costUsd !== undefined && level < 3 ? ({ kind: 'cost', value: formatCost(tab.costUsd) } as const) : undefined;
@@ -163,7 +166,7 @@ const EXTRA_LABELS: Record<string, string> = {
 };
 
 /**
- * Der Tooltip des Balkens: Modell-Kennung, Kosten, die Limits mit Restzeit bis zum Reset, weitere Limits, der Stand
+ * Der Tooltip des Balkens: Modell-Kennung, Effort-Level und womit man es ändert, Kosten, die Limits mit Restzeit bis zum Reset, weitere Limits, der Stand
  * („Stand 10:45 aus Tab „web““) und der Hinweis, woher die Limits kommen.
  * @param tabName Name des Tabs, aus dem der Stand kommt, wie er jetzt heisst; ohne ihn der gespeicherte
  */
@@ -175,6 +178,7 @@ export function usageTooltip(
 ): UsageTooltip {
   const rows: TooltipRow[] = [];
   if (tab?.modelId) rows.push({ label: 'Modell', value: tab.modelId });
+  if (tab?.modelName && tab.effort) rows.push({ label: 'Effort', value: `${tab.effort} · ändern mit /effort` });
   if (tab?.costUsd !== undefined) rows.push({ label: 'API', value: `${formatCost(tab.costUsd)} für diese Session` });
   if (!limits) {
     return { rows, note: rows.length > 0 ? 'Ohne Abo meldet Claude keine Limits.' : `${NO_DATA_TEXT}.` };

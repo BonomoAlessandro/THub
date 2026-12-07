@@ -38,7 +38,7 @@ function line(items: UsageBarItem[]): string {
     .map((item) => {
       switch (item.kind) {
         case 'model':
-          return `✱${item.name ? ` ${item.name}` : ''}`;
+          return `✱${item.name ? ` ${item.name}` : ''}${item.effort ? ` · ${item.effort}` : ''}`;
         case 'limit': {
           const bar = item.segments === undefined ? '' : ` ${'▰'.repeat(item.segments)}${'▱'.repeat(SEGMENTS - item.segments)}`;
           const flags = `${item.warn ? ' [Warnung]' : ''}${item.expired ? ' [gedämpft]' : ''}`;
@@ -138,6 +138,36 @@ describe('Verbrauchsbalken (Ticket 38): Zeile', () => {
       expect(fitLevel(widths, 450)).toBe(2);
       expect(fitLevel(widths, 400)).toBe(3);
       expect(fitLevel(widths, 100)).toBe(3);
+    });
+  });
+
+  describe('Effort-Level (Ticket 57)', () => {
+    const HIGH: TabUsage = { ...OPUS, effort: 'high' };
+
+    it('steht hinter dem Modell und bleibt auf jeder Stufe für ein schmales Fenster', () => {
+      expect([0, 1, 2, 3].map((level) => line(usageBarItems(HIGH, LIMITS, NOW, level as 0 | 1 | 2 | 3)))).toEqual([
+        '✱ Opus 5.5 · high │ Session ▰▰▰▰▰▱▱▱▱▱▱▱ 38 %  Reset 15:40 │ API $4.12 │ Woche ▰▰▰▱▱▱▱▱▱▱▱▱ 21 %  Reset Mo 09:00',
+        '✱ Opus 5.5 · high │ Session ▰▰▰▰▰▱▱▱▱▱▱▱ 38 % │ API $4.12 │ Woche ▰▰▰▱▱▱▱▱▱▱▱▱ 21 %',
+        '✱ Opus 5.5 · high │ Session 38 % │ API $4.12 │ Woche 21 %',
+        '✱ Opus 5.5 · high │ Session 38 % │ Woche 21 %',
+      ]);
+    });
+
+    it('nie ohne Modell; allein zählt es nicht als Angabe', () => {
+      expect(line(usageBarItems({ effort: 'high' }, null, NOW))).toBe('✱ │ Noch keine Angaben von Claude');
+      expect(line(usageBarItems({ effort: 'high', costUsd: 1 }, null, NOW))).toBe('✱ │ API $1.00');
+    });
+
+    it('im Tooltip gleich nach dem Modell, mit dem Befehl zum Ändern; ohne Level keine Zeile', () => {
+      const rows = usageTooltip(HIGH, null, NOW).rows;
+
+      expect(rows.map((r) => `${r.label}: ${r.value}`)).toEqual([
+        'Modell: claude-opus-5-5',
+        'Effort: high · ändern mit /effort',
+        'API: $4.12 für diese Session',
+      ]);
+      expect(usageTooltip(OPUS, null, NOW).rows.map((r) => r.label)).toEqual(['Modell', 'API']);
+      expect(usageTooltip({ effort: 'high' }, null, NOW).rows).toEqual([]);
     });
   });
 

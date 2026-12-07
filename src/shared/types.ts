@@ -187,13 +187,15 @@ export interface TabUsage {
   modelId?: string;
   /** Anzeigename des Modells, z.B. `Opus 5.5`. */
   modelName?: string;
+  /** Effort-Level, wie Claude es nennt, z.B. `high` (Ticket 57); fehlt bei einem Modell ohne Stufen. */
+  effort?: string;
   /** Kosten der Session zum Listenpreis der API, in US-Dollar, wie Claude Code sie berechnet. */
   costUsd?: number;
 }
 
 /** Die Angaben für den Verbrauchsbalken (Ticket 38). */
 export interface UsageSnapshot {
-  /** Modell und Kosten pro Claude-Tab, nach Tab-Kennung; nur Tabs, die schon etwas gemeldet haben. */
+  /** Modell, Effort-Level und Kosten pro Claude-Tab, nach Tab-Kennung; nur Tabs, die schon etwas gemeldet haben. */
   tabs: Record<string, TabUsage>;
   /**
    * Die Limits je Claude-Konto (Ticket 54), nach Kennung des Kontos, mit Herkunft (Tab, Zeitpunkt). Ein Konto ohne Stand

@@ -6,6 +6,8 @@ Nachtrag 2026-11-27 (Ticket 37): Hook-Ereignisse zu Agenten, gemessen mit Claude
 
 Nachtrag 2026-11-27 (Ticket 38): die Statuszeile (`statusLine`) für den Verbrauchsbalken, gemessen mit Claude Code 2.1.332, im Abschnitt [Statuszeile (Ticket 38)](#statuszeile-ticket-38).
 
+Nachtrag 2026-12-07 (Ticket 57): das Effort-Level in der Statuszeile, gemessen mit Claude Code 2.1.337, im Abschnitt [Effort-Level (Ticket 57)](#effort-level-ticket-57).
+
 Nachtrag 2026-12-01 (Ticket 41): die Aufgaben-Werkzeuge über einen MCP-Server, gemessen mit Claude Code 2.1.333, im Abschnitt [MCP-Werkzeuge (Ticket 41)](#mcp-werkzeuge-ticket-41).
 
 Nachtrag 2026-12-03 (Ticket 49): Was Claude Code meldet, wenn ein API-Fehler eine Antwort beendet, gemessen mit Claude Code 2.1.335 gegen einen nachgemachten API-Server, im Abschnitt [API-Fehler (Ticket 49)](#api-fehler-ticket-49).
@@ -604,6 +606,20 @@ Nach einer Antwort in einer fortgesetzten Session (`fortsetzen bash`), gekürzt;
 - Ohne Git Bash führt Claude den Befehl mit PowerShell aus. Das liess sich am Rechner der Messung nicht in Claude selbst prüfen (Git Bash ist installiert, und `shell` fällt weg); geprüft ist die Zeichenkette in Windows PowerShell und PowerShell 7, aufgerufen wie Claude es tut.
 - Ein Konto mit API-Schlüssel statt Abo ist nur ohne Verbindung zur API geprüft. Ein Gateway mit Ausgabenlimit (`spend_limit`) ist nicht geprüft.
 - `disableAllHooks`, verwaltete Einstellungen mit eigener Statuszeile (`policySettings` gehen vor `--settings`) und `subagentStatusLine` sind nicht gemessen.
+
+### Effort-Level (Ticket 57)
+
+Stand: 2026-12-07 · Claude Code 2.1.337 · Windows 11 · Skript `spikes/claude-hooks/statuszeile.mjs`, Läufe `effort` und `effort-start`, Zeitachsen in `spikes/claude-hooks/befunde-statuszeile.json`.
+
+Fragen aus Ticket 57: Welche Werte stehen in `effort.level`? Wann meldet Claude eine Änderung mit `/effort`? Fehlt das Feld manchmal?
+
+1. **Werte:** `effort.level` ist nach `/effort low`, `medium`, `high`, `xhigh` und `max` genau dieses Wort (Haiku 5.5, `xhigh` und `max` auch mit Opus 5.5). Nach einem Start mit `--effort high` steht `high` schon im ersten Aufruf.
+2. **Die wirksame Stufe, nicht die gewünschte:** Nach `/effort auto` stand die Vorgabe des Modells da (`medium`), nie `auto`. Mit Sonnet 4.6, das `xhigh` nicht kennt, stand nach `/effort xhigh` `high` da, obwohl Claude „Set effort level to xhigh“ schreibt und `xhigh` speichert.
+3. **Takt:** Claude ruft die Statuszeile nach jedem `/effort` genau einmal auf, 0,4 bis 0,7 s nach Enter, ebenso nach `/model` (0,3 bis 0,6 s). Es braucht dafür keine Antwort der API.
+4. **Fehlt bei einem Modell ohne Stufen:** Nach `/model claude-haiku-4-5` kam die Meldung mit dem neuen Modell und ohne `effort`; nach `/model opus` war es wieder da. Im installierten Programm hängt das Feld nur daran, ob das Modell Stufen kennt.
+5. **`/effort` speichert:** `low` bis `xhigh` gelten als Vorgabe für neue Sessions und stehen danach pro Modell in der `settings.json` (`modelSettings.<Modell>.effortLevel`), `max` gilt nur für die Session. Auch `/model` speichert seine Wahl. Deshalb benutzen diese Läufe nicht die Konfiguration des Nutzers.
+
+**Aufbau:** wie oben, aber mit eigenen Ordnern für `CLAUDE_CONFIG_DIR`, `HOME` und `USERPROFILE` und einem Platzhalter-Schlüssel. `ANTHROPIC_BASE_URL` zeigt auf den eigenen Empfänger. `/model <Kennung>` prüft die Kennung mit einer kleinen Anfrage; der Empfänger beantwortet sie, jede andere lehnt er ab. Kein Prompt, keine Anfrage an die echte API.
 
 ## MCP-Werkzeuge (Ticket 41)
 
