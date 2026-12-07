@@ -130,3 +130,22 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
   - bei 1000, 900, 800, 700 und 600 px Breite eine Zeile, 26 px hoch, nichts abgeschnitten, das Level sichtbar.
 
   Die Bilder stammen aus `Page.captureScreenshot` statt `PrintWindow`, die Fensterbreiten aus `Emulation.setDeviceMetricsOverride`, wie bei Ticket 56.
+
+### Nacharbeit nach dem Review (2026-12-07)
+
+Das Review (`/code-review`, Stufe high) fand keine Fehler im Code, aber vier kleine Punkte.
+
+Behoben:
+
+- Handbuch und der Kommentar zu `usageBarItems` sagten noch, ohne Abo stünden „nur Modell und Kosten“ da; das Effort-Level steht dort auch.
+- `docs/entwicklung.md` behauptete, eine Meldung ohne die Kennung aus `/claude/launch` zähle nicht. Richtig ist: Eine fremde `session_id` zählt nicht, eine fehlende schon.
+- Drei Kommentare (`UsageBar`, `fromTabSession`, das Zurücksetzen der Claude-Zuordnung) nannten das Effort-Level noch nicht.
+
+Nicht geändert:
+
+- **Weniger Platz im schmalsten Fenster:** Weil das Level auf jeder Stufe bleibt, ist die knappste Zeile mit „medium“ 58 px breiter. In der Test-App nachgemessen bei 600 px Breite, mit zwei Konten:
+  - Mit „Opus 5.5“ passt die Zeile bei angemeldetem Konto auch mit einem Namen wie „Beispielfirma Schweiz AG“.
+  - Mit einem langen Modellnamen (angenommen „Opus 5.5 (1M context)“) passt sie mit „Inacta“, mit „Beispielfirma Schweiz AG“ oder dem Zusatz „· nicht angemeldet“ aber nicht mehr; rechts wird das Wochenlimit angeschnitten.
+  - Mit „Beispielfirma Schweiz AG · nicht angemeldet“ passt sie schon ohne Level nicht, also auch vor diesem Ticket nicht.
+
+  Der Nutzer hat gewählt, dass das Level so lange steht wie das Modell. In einem etwas breiteren Fenster ist alles wieder da, und der Tooltip nennt die Limits immer.

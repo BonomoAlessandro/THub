@@ -66,9 +66,10 @@ interface PendingSwitch {
  * Verbrauchsbalken (Ticket 38): eine Zeile ganz unten im Fenster, in jedem Claude-Tab (seit Ticket 54 ohne Schalter). Von
  * links, ab zwei Konten der Name des Kontos des Tabs als Knopf mit Pfeil (Ticket 54), dann das Symbol des Claude-Tabs mit
  * dem Modell und seinem Effort-Level (Ticket 57), die Session mit Mini-Balken und Reset, die Kosten zum Listenpreis der
- * API und die Woche mit Mini-Balken und Reset; die Limits sind die des Kontos des Tabs. Wird das Fenster schmal, entfallen zuerst die Resets, dann die
- * Mini-Balken, zuletzt die Kosten; die Zeile bricht nie um. Uhrzeiten und das Gedämpfte nach einem Reset folgen der Uhr,
- * mindestens einmal pro Minute; sonst ändert sich die Zeile nur mit neuen Meldungen.
+ * API und die Woche mit Mini-Balken und Reset; die Limits sind die des Kontos des Tabs. Wird das Fenster schmal,
+ * entfallen zuerst die Resets, dann die Mini-Balken, zuletzt die Kosten; die Zeile bricht nie um. Uhrzeiten und das
+ * Gedämpfte nach einem Reset folgen der Uhr, mindestens einmal pro Minute; sonst ändert sich die Zeile nur mit neuen
+ * Meldungen.
  *
  * Ein Klick auf den Kontonamen öffnet die Auswahl (Anmeldestand neu geholt); ein anderes Konto zu wählen fragt nach und
  * startet Claude im Tab dann mit diesem Konto neu.
