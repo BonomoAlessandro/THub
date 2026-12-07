@@ -129,6 +129,21 @@ function bar(accounts: ClaudeAccountSettings, shown: TabSnapshot, usage = USAGE,
   );
 }
 
+describe('Verbrauchsbalken mit Effort-Level (Ticket 57)', () => {
+  const model = (html: string) => /<span class="usage-item usage-model">.*?<\/svg><\/span>(.*?)<\/span>(?=<span class="usage-sep">)/.exec(html)![1];
+
+  it('das Level steht gedämpft im Eintrag des Modells', () => {
+    const usage = { ...USAGE, tabs: { a: { ...USAGE.tabs.a, effort: 'high' } } };
+    expect(model(bar(ONE, tab('a'), usage))).toBe(
+      '<span class="usage-value">Opus 5.5</span><span class="usage-effort">· high</span>',
+    );
+  });
+
+  it('ohne Level nur das Modell, ohne „·“', () => {
+    expect(model(bar(ONE, tab('a')))).toBe('<span class="usage-value">Opus 5.5</span>');
+  });
+});
+
 describe('Verbrauchsbalken mit Konto (Ticket 54)', () => {
   it('mit einem Konto wie bisher: kein Kontoname, die Limits des heutigen Kontos', () => {
     const html = bar(ONE, tab('a'));

@@ -513,6 +513,16 @@ Mit dem Installer oder `npm start`. Wie es gedacht ist, steht im [Handbuch](hand
 - [ ] Niedriges Fenster (so klein, wie es geht): Unter „Claude-Konten“ mit mehreren Konten und Regeln und unter „Tastenkürzel“ scrollt nur der rechte Teil, auch mit dem Mausrad und, nach `Tab` in den Bereich „Tastenkürzel“, mit den Pfeiltasten; Titel und „Fertig“ bleiben sichtbar, die Seitenleiste scrollt bei Bedarf selbst. (T56)
 - [ ] Aussehen hell und dunkel: Seitenleiste mit dem gewählten Bereich, jeder Bereich, eine Rückfrage zu den Konten über den Einstellungen. (T56)
 
+## Effort-Level im Verbrauchsbalken (Ticket 57)
+
+Mit dem Installer oder `npm start`. Wie es gedacht ist, steht im [Handbuch](handbuch.md#verbrauchsbalken).
+
+- [ ] In einem Claude-Tab steht unten hinter dem Modell gedämpft das Effort-Level, etwa „Opus 5.5 · high“. (T57)
+- [ ] `/effort low` in Claude: Der Balken zeigt gleich danach „· low“, ohne dass du etwas fragst. Achtung: Claude merkt sich die Stufe für neue Sessions; danach wieder auf deine gewohnte stellen. (T57)
+- [ ] Zwei Claude-Tabs mit verschiedenen Stufen: Beim Wechsel zeigt der Balken die des angezeigten Tabs. (T57)
+- [ ] Der Tooltip über dem Balken nennt unter „Modell“ die Zeile „Effort“ mit „ändern mit /effort“. (T57)
+- [ ] Aussehen hell und dunkel, auch in einem schmalen Fenster: Das Level bleibt stehen, die Zeile bricht nicht um. (T57)
+
 ## Gefundene Abweichungen
 
 Pro Abweichung einen Eintrag; daraus wird später ein Ticket in [docs/tickets](tickets/README.md).

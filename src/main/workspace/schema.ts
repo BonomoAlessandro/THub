@@ -159,8 +159,8 @@ export interface PersistedState {
   /**
    * Der letzte Stand der Limits des heutigen Claude-Kontos (`standard`) für den Verbrauchsbalken (Ticket 38), ohne neue
    * Schema-Version; fehlt, solange es keinen gibt. Die Limits weiterer Konten (Ticket 54) führt der Kern nur im
-   * Arbeitsspeicher. Eine ältere THub kennt das Feld nicht und lässt es weg. Modell und Kosten pro Tab werden nicht
-   * gespeichert.
+   * Arbeitsspeicher. Eine ältere THub kennt das Feld nicht und lässt es weg. Modell, Effort-Level und Kosten pro
+   * Tab werden nicht gespeichert.
    */
   usageLimits?: AccountLimits;
   /**

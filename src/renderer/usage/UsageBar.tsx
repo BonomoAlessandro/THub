@@ -41,7 +41,10 @@ const api = window.thub;
 
 interface UsageBarProps {
   usage: UsageSnapshot;
-  /** Der angezeigte Tab, ein Claude-Tab (oder einer, der gerade sein Konto wechselt): Modell und Kosten kommen von ihm. */
+  /**
+   * Der angezeigte Tab, ein Claude-Tab (oder einer, der gerade sein Konto wechselt): Modell, Effort-Level und Kosten
+   * kommen von ihm.
+   */
   tab: TabSnapshot;
   /** Alle Tabs, für den Namen des Tabs, aus dem der Stand der Limits kommt. */
   tabs: TabSnapshot[];
@@ -267,6 +270,7 @@ function UsageItem({ item }: { item: UsageBarItem }) {
             <SparkIcon />
           </span>
           {item.name && <span className="usage-value">{item.name}</span>}
+          {item.effort && <span className="usage-effort">· {item.effort}</span>}
         </span>
       );
     case 'limit':

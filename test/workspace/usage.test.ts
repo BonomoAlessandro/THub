@@ -4,6 +4,7 @@ import {
   SAME_WINDOW_MS,
   mergeLimits,
   newerLimit,
+  nextTabUsage,
   normalizeAccountLimits,
   readStatusLine,
   type ReportedLimits,
@@ -61,8 +62,8 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       await a.statusLine({ model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' }, cost: { total_cost_usd: 4.123 } });
 
       expect(usage(h).tabs).toEqual({
-        [a.id]: { modelId: 'claude-opus-5-5', modelName: 'Opus 5.5', costUsd: 4.123 },
-        [b.id]: { modelId: 'claude-haiku-5-5', modelName: 'Haiku 5.5', costUsd: 0.5 },
+        [a.id]: { modelId: 'claude-opus-5-5', modelName: 'Opus 5.5', effort: 'medium', costUsd: 4.123 },
+        [b.id]: { modelId: 'claude-haiku-5-5', modelName: 'Haiku 5.5', effort: 'medium', costUsd: 0.5 },
       });
       expect(h.eventsOfType('usage').at(-1)?.usage.tabs[a.id]).toMatchObject({ costUsd: 4.123 });
     });
@@ -135,6 +136,62 @@ describe('Verbrauchsbalken im Kern (Ticket 38)', () => {
       await a.statusLine({ session_id: undefined, cost: { total_cost_usd: 9 }, rate_limits: rateLimits(h, 12, 34) });
       expect(usage(h).tabs[a.id]).toMatchObject({ costUsd: 9 });
       expect(limitsOf(h)).toMatchObject({ session: { usedPercent: 12 }, week: { usedPercent: 34 }, tabId: a.id });
+    });
+  });
+
+  describe('Effort-Level pro Claude-Tab (Ticket 57)', () => {
+    it('folgt jeder Meldung des Tabs als Ereignis, jeder Tab für sich', async () => {
+      const h = await startWorkspaceWithApi();
+      const a = await claudeTab(h);
+      const b = await claudeTab(h, h.workspace.createTab());
+      await a.statusLine({ effort: { level: 'high' } });
+      await b.statusLine({ effort: { level: 'low' } });
+      expect(usage(h).tabs).toMatchObject({ [a.id]: { effort: 'high' }, [b.id]: { effort: 'low' } });
+
+      // `/effort xhigh`: Claude meldet sich gleich danach, sonst ändert sich nichts.
+      const before = h.eventsOfType('usage').length;
+      await a.statusLine({ effort: { level: 'xhigh' } });
+
+      const events = h.eventsOfType('usage').slice(before);
+      expect(events).toHaveLength(1);
+      expect(events[0].usage.tabs).toMatchObject({ [a.id]: { effort: 'xhigh' }, [b.id]: { effort: 'low' } });
+
+      await a.statusLine({ effort: { level: 'xhigh' } });
+      expect(h.eventsOfType('usage')).toHaveLength(before + 1);
+    });
+
+    it('entfällt mit einem Modell ohne Stufen und kommt mit einem anderen Modell wieder', async () => {
+      const h = await startWorkspaceWithApi();
+      const a = await claudeTab(h);
+      await a.statusLine({ effort: { level: 'max' } });
+
+      await a.statusLine({ model: { id: 'claude-haiku-4-5', display_name: 'Haiku 4.5' }, effort: undefined });
+      expect(usage(h).tabs[a.id]).toMatchObject({ modelName: 'Haiku 4.5' });
+      expect(usage(h).tabs[a.id]).not.toHaveProperty('effort');
+      expect(h.eventsOfType('usage').at(-1)?.usage.tabs[a.id]).not.toHaveProperty('effort');
+
+      await a.statusLine({ model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' }, effort: { level: 'medium' } });
+      expect(usage(h).tabs[a.id]).toMatchObject({ modelName: 'Opus 5.5', effort: 'medium' });
+    });
+
+    it('zählt nur aus der Session des Tabs', async () => {
+      const h = await startWorkspaceWithApi();
+      const a = await claudeTab(h);
+      await a.statusLine({ effort: { level: 'high' } });
+
+      await a.statusLine({ session_id: 'eine-andere', effort: { level: 'low' } });
+
+      expect(usage(h).tabs[a.id]).toMatchObject({ effort: 'high' });
+    });
+
+    it('wird nicht gespeichert', async () => {
+      const h = await startWorkspaceWithApi();
+      const a = await claudeTab(h);
+      await a.answer();
+      await a.statusLine({ effort: { level: 'xhigh' } });
+      h.workspace.createTab();
+
+      expect(JSON.stringify(h.storedState())).not.toMatch(/effort|xhigh/);
     });
   });
 
@@ -351,6 +408,7 @@ describe('Regeln zum JSON der Statuszeile (Ticket 38)', () => {
         sessionId: '<session-id>',
         modelId: 'claude-haiku-5-5',
         modelName: 'Haiku 5.5',
+        effort: 'medium',
         costUsd: 0.014391390000000002,
         limits: {
           session: { usedPercent: 56, resetsAt: 1795780800_000 },
@@ -394,6 +452,26 @@ describe('Regeln zum JSON der Statuszeile (Ticket 38)', () => {
       expect(readStatusLine('Opus')).toEqual({});
     });
 
+    it.each([
+      ['low', { level: 'low' }, 'low'],
+      ['xhigh', { level: 'xhigh' }, 'xhigh'],
+      ['max', { level: 'max' }, 'max'],
+      ['eine unbekannte Stufe', { level: 'ultra' }, 'ultra'],
+      ['mit Leerraum', { level: ' high ' }, 'high'],
+      ['ohne effort', undefined, undefined],
+      ['null', null, undefined],
+      ['eine Zeichenkette statt eines Objekts', 'high', undefined],
+      ['ohne level', {}, undefined],
+      ['level null', { level: null }, undefined],
+      ['level als Zahl', { level: 3 }, undefined],
+      ['level leer', { level: '  ' }, undefined],
+    ])('Effort-Level (Ticket 57): %s', (_label, effort, expected) => {
+      const report = readStatusLine({ effort });
+
+      expect(report.effort).toBe(expected);
+      expect('effort' in report).toBe(expected !== undefined);
+    });
+
     it('liest ein Ausgabenlimit hinter einem Gateway mit Dollarbeträgen', () => {
       const report = readStatusLine({
         rate_limits: { spend_limit: { used_percentage: 42, resets_at: 1795834800, used_usd: 21, limit_usd: 50, period: 'monthly' } },
@@ -402,6 +480,30 @@ describe('Regeln zum JSON der Statuszeile (Ticket 38)', () => {
       expect(report.limits).toEqual({
         extra: [{ key: 'spend_limit', usedPercent: 42, resetsAt: 1795834800_000, usedUsd: 21, limitUsd: 50 }],
       });
+    });
+  });
+
+  describe('Effort-Level nach einer Meldung (Ticket 57)', () => {
+    const OPUS = { modelId: 'claude-opus-5-5', modelName: 'Opus 5.5' };
+    const before = { ...OPUS, effort: 'high', costUsd: 1 };
+
+    it('eine Meldung mit Level setzt und ersetzt es', () => {
+      expect(nextTabUsage(undefined, { ...OPUS, effort: 'high' })).toEqual({ ...OPUS, effort: 'high' });
+      expect(nextTabUsage(before, { ...OPUS, effort: 'low' })).toEqual({ ...before, effort: 'low' });
+      expect(nextTabUsage(before, { effort: 'low' })).toEqual({ ...before, effort: 'low' });
+    });
+
+    it('nennt sie ein Modell, aber kein Level, entfällt es; ohne Modell bleibt es', () => {
+      expect(nextTabUsage(before, { ...OPUS, costUsd: 2 })).toStrictEqual({ ...OPUS, costUsd: 2 });
+      expect(nextTabUsage(before, { costUsd: 2 })).toEqual({ ...before, costUsd: 2 });
+    });
+
+    it('ohne Änderung bleibt es dasselbe Objekt', () => {
+      const without = { ...OPUS, costUsd: 1 };
+
+      expect(nextTabUsage(before, { ...OPUS, effort: 'high', costUsd: 1 })).toBe(before);
+      expect(nextTabUsage(before, {})).toBe(before);
+      expect(nextTabUsage(without, { ...OPUS, costUsd: 1 })).toBe(without);
     });
   });
 

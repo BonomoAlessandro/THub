@@ -255,7 +255,7 @@ describe('Konto in der Leiste (Ticket 54)', () => {
 
       expect(h.snapshot().usage.limits).not.toHaveProperty(STANDARD_ACCOUNT_ID);
       expect(h.storedState().usageLimits).toBeUndefined();
-      expect(h.snapshot().usage.tabs[tab]).toEqual({ modelId: 'claude-haiku-5-5', modelName: 'Haiku 5.5', costUsd: 0 });
+      expect(h.snapshot().usage.tabs[tab]).toEqual({ modelId: 'claude-haiku-5-5', modelName: 'Haiku 5.5', effort: 'medium', costUsd: 0 });
 
       // Die Meldung des neuen Claude zählt, auch mit dem früheren Reset der Woche.
       await reportLimits(h, tab, next.sessionId!, rateLimits(h, 1, 97, 5 * HOUR, 19 * HOUR));

@@ -1,7 +1,7 @@
 // Verbrauchsbalken (Ticket 38): reine Regeln zum JSON der Statuszeile von Claude Code. Der Kern wendet sie an.
 // Befunde der Messung in docs/spikes/claude-hooks.md, Abschnitt „Statuszeile (Ticket 38)“.
 //
-// - Pro Claude-Tab: Modell und Kosten der Session aus der letzten Meldung.
+// - Pro Claude-Tab: Modell, Effort-Level und Kosten der Session aus der letzten Meldung.
 // - Die Session der Meldung (`session_id`): Die Statuszeile nennt kein Konto; der Kern ordnet die Limits über sie zu.
 // - Für das Konto: Session- und Wochenlimit samt Reset, weitere Limits für den Tooltip. Claude kennt sie aus der letzten
 //   Antwort der API und schickt sie bei jeder Meldung mit, auch nach einer neuen Grösse des Terminals Stunden später.
@@ -24,6 +24,8 @@ export interface StatusLineReport {
   sessionId?: string;
   modelId?: string;
   modelName?: string;
+  /** Das Effort-Level (`effort.level`, Ticket 57), auch ein unbekanntes; fehlt bei einem Modell ohne Stufen. */
+  effort?: string;
   costUsd?: number;
   /** Fehlt ohne `rate_limits` (ohne Abo, oder vor der ersten Antwort der API) und wenn kein Limit brauchbar ist. */
   limits?: ReportedLimits;
@@ -58,6 +60,8 @@ export function readStatusLine(payload: unknown): StatusLineReport {
   const modelName = text(model.display_name) ?? modelId;
   if (modelId !== undefined) report.modelId = modelId;
   if (modelName !== undefined) report.modelName = modelName;
+  const effort = isRecord(p.effort) ? text(p.effort.level) : undefined;
+  if (effort !== undefined) report.effort = effort;
   const cost = isRecord(p.cost) ? number(p.cost.total_cost_usd) : undefined;
   if (cost !== undefined && cost >= 0) report.costUsd = cost;
   const limits = readLimits(p.rate_limits);
@@ -105,19 +109,24 @@ function readExtra(key: string, raw: Record<string, unknown>, limit: UsageLimit)
 }
 
 /**
- * Modell und Kosten eines Claude-Tabs nach einer Meldung: Was sie brauchbar mitbringt, ersetzt den bisherigen Wert; was
- * fehlt, bleibt. Liefert den bisherigen Stand (dasselbe Objekt), wenn sich nichts ändert.
+ * Modell, Effort-Level und Kosten eines Claude-Tabs nach einer Meldung: Was sie brauchbar mitbringt, ersetzt den
+ * bisherigen Wert; was fehlt, bleibt. Ausnahme ist das Effort-Level (Ticket 57): Nennt die Meldung ein Modell, aber kein
+ * Level, entfällt es, denn Claude lässt es genau bei einem Modell ohne Stufen weg. Liefert den bisherigen Stand (dasselbe
+ * Objekt), wenn sich nichts ändert.
  */
 export function nextTabUsage(previous: TabUsage | undefined, report: StatusLineReport): TabUsage | undefined {
   const next: TabUsage = { ...previous };
   if (report.modelId !== undefined) next.modelId = report.modelId;
   if (report.modelName !== undefined) next.modelName = report.modelName;
+  if (report.effort !== undefined) next.effort = report.effort;
+  else if (report.modelName !== undefined) delete next.effort;
   if (report.costUsd !== undefined) next.costUsd = report.costUsd;
   if (Object.keys(next).length === 0) return previous;
   if (
     previous &&
     previous.modelId === next.modelId &&
     previous.modelName === next.modelName &&
+    previous.effort === next.effort &&
     previous.costUsd === next.costUsd
   ) {
     return previous;
