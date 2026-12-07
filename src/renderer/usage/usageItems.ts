@@ -50,8 +50,8 @@ export type UsageBarItem =
 
 /**
  * Die Zeile für den angezeigten Claude-Tab. Modell, Effort-Level und Kosten kommen von ihm; hat er noch keine (frisch
- * gestartet oder pausiert), entfallen sie. Die Limits stehen da, sobald es irgendeinen Stand gibt; ohne Abo gibt es keinen, dann nur
- * Modell und Kosten. Ganz ohne Angaben der Stern und „Noch keine Angaben von Claude“.
+ * gestartet oder pausiert), entfallen sie. Die Limits stehen da, sobald es irgendeinen Stand gibt; ohne Abo gibt es keinen, dann
+ * nur Modell, Effort-Level und Kosten. Ganz ohne Angaben der Stern und „Noch keine Angaben von Claude“.
  */
 export function usageBarItems(
   tab: TabUsage | undefined,

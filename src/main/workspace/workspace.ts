@@ -2947,7 +2947,7 @@ class WorkspaceCore implements Workspace {
    * Claude meldet sich manchmal noch einmal, wenn der Tab schon keine Zuordnung mehr hat oder darin schon das nächste
    * Claude läuft, nach einem Wechsel mit einem anderen Konto. Die Statuszeile nennt kein Konto; zählte die Meldung, stünde
    * beim neuen Konto der Stand eines fremden, und wird dessen Woche später zurückgesetzt, hielte `mergeLimits` ihn bis zum
-   * Reset für den neueren. Dazu zeigte der Balken Modell und Kosten des beendeten Claude.
+   * Reset für den neueren. Dazu zeigte der Balken Modell, Effort-Level und Kosten des beendeten Claude.
    */
   private fromTabSession(link: PersistedClaudeLink, runtime: TabRuntime | undefined, sessionId: string | undefined): boolean {
     if (sessionId === undefined || link.sessionId === undefined || sessionId === link.sessionId) return true;
@@ -3171,7 +3171,7 @@ class WorkspaceCore implements Workspace {
         runtime.claude = IDLE_CLAUDE;
         runtime.finished = false;
         runtime.failed = undefined;
-        // Modell und Kosten gehören zur Claude-Zuordnung (Ticket 38).
+        // Modell, Effort-Level und Kosten gehören zur Claude-Zuordnung (Tickets 38 und 57).
         runtime.usage = undefined;
         this.cancelClaudeTimers(runtime);
       }
