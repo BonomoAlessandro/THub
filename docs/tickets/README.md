@@ -66,6 +66,7 @@ Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, 
 | 49 | [API-Fehler von Claude als Fehler-Hinweis](49-api-fehler-als-hinweis.md) | AFK | – | erledigt |
 | 56 | [Einstellungen nach Bereichen ordnen](56-einstellungen-nach-bereichen.md) | AFK | – | erledigt |
 | 57 | [Effort-Level im Verbrauchsbalken](57-effort-level-im-verbrauchsbalken.md) | AFK | – | erledigt |
+| 58 | [Kein Scrollbalken in Claude-Tabs](58-kein-scrollbalken-in-claude-tabs.md) | AFK | – | offen |
 
 ```mermaid
 flowchart LR
