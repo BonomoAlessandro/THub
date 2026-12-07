@@ -65,7 +65,7 @@ Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, 
 | 40 | [Gruppen-Tab zeigt den Status des gewählten Tabs](40-gruppenstatus-gewaehlter-tab.md) | AFK | 37 | erledigt |
 | 49 | [API-Fehler von Claude als Fehler-Hinweis](49-api-fehler-als-hinweis.md) | AFK | – | erledigt |
 | 56 | [Einstellungen nach Bereichen ordnen](56-einstellungen-nach-bereichen.md) | AFK | – | erledigt |
-| 57 | [Effort-Level im Verbrauchsbalken](57-effort-level-im-verbrauchsbalken.md) | AFK | – | offen |
+| 57 | [Effort-Level im Verbrauchsbalken](57-effort-level-im-verbrauchsbalken.md) | AFK | – | in Arbeit |
 
 ```mermaid
 flowchart LR

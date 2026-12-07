@@ -1,6 +1,6 @@
 # 57 – Effort-Level im Verbrauchsbalken
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers am 2026-12-04: Das Effort-Level von Claude soll in der Leiste unten stehen.
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), User Stories 106 bis 109, Abschnitte „Verbrauchsbalken (Ticket 38)“ und „Präzisierungen aus der Umsetzung (Ticket 38)“; Messung in [claude-hooks.md](../spikes/claude-hooks.md), Abschnitt „Statuszeile (Ticket 38)“
