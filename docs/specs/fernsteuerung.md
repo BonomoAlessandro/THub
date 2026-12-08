@@ -1,7 +1,7 @@
 # THub: Fernsteuerung zwischen Rechnern
 
 > Status: `ready-for-agent`
-> Entstanden aus einer Befragung am 2026-12-07 (vier Runden). Baut auf THub 2 auf ([termhub-v2.md](termhub-v2.md)): Begriffe wie „Workspace-Kern“, „Port“, „Ansicht bereit“, „Hinweis“, „Claude-Tab“, „pausiert“ und „Datenordner“ haben dort ihre Bedeutung; den Aufgaben-Tab beschreibt [aufgaben.md](aufgaben.md), Konten und Verbrauchsbalken [claude-konten.md](claude-konten.md).
+> Entstanden aus einer Befragung am 2026-12-07 (vier Runden), am 2026-12-08 nach zwei Reviews präzisiert. Baut auf THub 2 auf ([termhub-v2.md](termhub-v2.md)): Begriffe wie „Workspace-Kern“, „Port“, „Ansicht bereit“, „Hinweis“, „Claude-Tab“, „pausiert“ und „Datenordner“ haben dort ihre Bedeutung; den Aufgaben-Tab beschreibt [aufgaben.md](aufgaben.md), Konten und Verbrauchsbalken [claude-konten.md](claude-konten.md). Umsetzung in den Tickets 59 bis 72 ([docs/tickets](../tickets/README.md#fernsteuerung)).
 
 ## Problemstellung
 
@@ -201,7 +201,7 @@ flowchart LR
   - **Cloudflare:** die Aufrufe zum Einrichten.
   - **Geheimnisse:** Text mit der Windows-Anmeldung verschlüsseln und lesen (`safeStorage` von Electron).
   - **Fernsteuerungs-Speicher:** laden und speichern wie der Aufgaben-Speicher.
-  - **Energie:** Netzteil oder Akku, Aufwachen nach dem Schlaf.
+  - **Energie:** Netzteil oder Akku, Einschlafen und Aufwachen, Eingaben am Rechner nach dem Aufwachen.
   - **Zwischenablage:** Text lesen und schreiben, Änderungen melden.
 - **Nicht die lokale Schnittstelle:** Sie bleibt nur auf `127.0.0.1`. Ihr Token kennt jeder Prozess in einem Tab, es taugt also nicht als Zugang von aussen. Die Fernsteuerung öffnet auf keinem Rechner einen Port nach aussen; beide Seiten bauen nur ausgehende Verbindungen auf.
 
@@ -209,10 +209,12 @@ flowchart LR
 
 - **Aufbau:** ein Cloudflare Worker mit einem Durable Object (mit SQLite-Speicher, weil das Gratis-Angebot nur diese Art erlaubt) und der WebSocket-API mit „Hibernation“. Ruhende Verbindungen bleiben damit offen und kosten keine Laufzeit.
 - **Eine Verbindung pro Rechner:** Jede THub hält genau eine WebSocket-Verbindung, auch wenn sie mehrere Rechner kennt. Jedes Paket nennt den Empfänger; der Vermittler setzt den Absender ein und leitet weiter. Den Inhalt kann er nicht lesen.
-- **Zugang:** Beim Einrichten erzeugt THub einen zufälligen Zugangsschlüssel (256 Bit) und hinterlegt ihn als Geheimnis im Worker. Jede Verbindung schickt ihn in einer Kopfzeile, nie in der Adresse. Ohne ihn lehnt der Vermittler ab, bevor das Durable Object beteiligt ist.
+- **Zugang:** Beim Einrichten erzeugt THub einen zufälligen Zugangsschlüssel (256 Bit) und hinterlegt ihn als Geheimnis im Worker. Jede Verbindung schickt ihn in einer Kopfzeile, nie in der Adresse. Ohne ihn lehnt der Worker ab, bevor das Durable Object beteiligt ist. Einzige Ausnahme ist das Beitreten zu einem Raum beim Koppeln, über einen eigenen Pfad: Eine solche Verbindung erreicht nur den offenen Raum, mit Nachrichten bis 4 KB, und endet mit ihm.
+- **Kennung beweisen:** Jeder Rechner hat neben dem Schlüssel für die Sitzungen ein Schlüsselpaar zum Unterschreiben (Ed25519); seine Kennung ist dessen Hash. Beim Verbinden unterschreibt er Adresse, Kennung und Zeit, und der Worker prüft das (höchstens fünf Minuten alt). Geht die Uhr eines Rechners falsch, nennt der Vermittler seine Zeit; THub rechnet die Abweichung ein und unterschreibt neu. So kann auch ein früher gekoppelter Rechner, der den Zugangsschlüssel noch kennt, keinen anderen verdrängen oder in dessen Namen senden.
 - **Anwesenheit:** Der Vermittler meldet jedem Rechner, wenn ein anderer mit ihm verbunden oder getrennt ist, nur mit dessen Kennung.
-- **Nichts gespeichert:** Der Vermittler hält keine Pakete vor. Ist der Empfänger nicht verbunden, verwirft er das Paket und sagt es dem Absender.
-- **Lebenszeichen:** alle 60 Sekunden eine feste Nachricht, die Cloudflare beantwortet, ohne das Durable Object zu wecken. Bleiben zwei Antworten aus, gilt die Verbindung als unterbrochen.
+- **Nichts gespeichert:** Der Vermittler hält keine Pakete vor. Ist der Empfänger nicht verbunden, verwirft er das Paket und sagt es dem Absender. Eine Zusicherung ist das nicht; ob etwas ankam, klären die Rechner selbst (siehe „Verbindung“ → „Quittungen“).
+- **Lebenszeichen:** alle 60 Sekunden eine feste Nachricht, die Cloudflare beantwortet, ohne das Durable Object zu wecken. Bleiben zwei Antworten aus, gilt die eigene Verbindung als unterbrochen.
+- **Verschwundene Rechner:** Schläft ein Rechner ein oder fällt sein Netz aus, schliesst sich seine Verbindung nicht von selbst. Der Vermittler wertet deshalb aus, wann Cloudflare ihm zuletzt ein Lebenszeichen beantwortet hat, anfangs ab dem Verbinden: beim Weiterleiten und alle zwei Minuten über einen Alarm, solange mindestens zwei Rechner verbunden sind. Nach 150 Sekunden ohne Lebenszeichen trennt er ihn und meldet ihn als getrennt. Vor dem Einschlafen trennt sich THub selbst.
 - **Version:** Der Vermittler nennt beim Verbinden seine Version. Braucht THub eine neuere, steht das im Bereich „Fernsteuerung“ mit „Vermittler aktualisieren“.
 - **Verworfen:**
   - ein VPN wie Tailscale (zusätzliche Software);
@@ -222,10 +224,10 @@ flowchart LR
 
 ### Einrichten bei Cloudflare
 
-1. „Vermittler einrichten“ öffnet im Browser das Formular für einen Zugangsschlüssel, über die Vorlagen-Adresse von Cloudflare mit Name „THub“ und der Berechtigung `workers_scripts` (bearbeiten) vorausgefüllt.
+1. „Vermittler einrichten“ öffnet im Browser das Formular für einen Zugangsschlüssel, über die Vorlagen-Adresse von Cloudflare mit Name „THub“ und den Berechtigungen `workers_scripts` (bearbeiten) und `account_settings` (lesen) vorausgefüllt.
 2. Der Nutzer fügt den Schlüssel in THub ein. THub prüft ihn und liest die erreichbaren Cloudflare-Konten; bei mehreren wählt der Nutzer.
 3. THub liest die `workers.dev`-Adresse des Kontos. Fehlt sie, legt THub eine an, und der Nutzer bestätigt den vorgeschlagenen Namen.
-4. THub lädt den Worker mit dem Namen `thub` hoch, samt Bindung an das Durable Object, dessen Migration und dem Zugangsschlüssel, und schaltet ihn auf `workers.dev` frei.
+4. THub lädt den Worker hoch, samt Bindung an das Durable Object, dessen Migration und dem Zugangsschlüssel, und schaltet ihn auf `workers.dev` frei. Er heisst `thub-` und sechs zufällige Zeichen: Der Name des Kontos steht in öffentlichen Verzeichnissen von Zertifikaten, und wer die Adresse kennt, könnte das Tageslimit mit abgelehnten Anfragen aufbrauchen.
 5. THub wartet, bis der Vermittler antwortet. Direkt nach dem ersten Hochladen kann Cloudflare rund eine Minute lang Fehler liefern; THub versucht es bis zu zwei Minuten.
 6. THub speichert Adresse und Zugangsschlüssel des Vermittlers und verwirft den Cloudflare-Schlüssel. Er steht nie in einer Datei, einer Ausgabe oder einer Fehlermeldung.
 
@@ -236,30 +238,40 @@ flowchart LR
 
 ### Koppeln
 
-- **Identität:** Jede THub erzeugt beim ersten Gebrauch ein dauerhaftes Schlüsselpaar (X25519). Die Kennung eines Rechners folgt aus seinem öffentlichen Schlüssel.
+- **Identität:** Jede THub erzeugt beim ersten Gebrauch zwei dauerhafte Schlüsselpaare: X25519 für die Sitzungen und Ed25519 für die Anmeldung beim Vermittler. Die Kennung eines Rechners ist der Hash des zweiten. Beim Koppeln werden beide öffentlichen Schlüssel ausgetauscht.
 - **Ablauf:**
   1. Am zu steuernden Rechner „Rechner koppeln“: THub öffnet beim Vermittler einen Raum für zehn Minuten und zeigt die Adresse und einen Code aus acht Zeichen (ohne verwechselbare wie `0`/`O` und `1`/`I`).
   2. Am anderen Rechner Adresse und Code eingeben. Für diesen Raum genügt der Code; den Zugangsschlüssel kennt der Rechner noch nicht.
-  3. Beide tauschen ihre Schlüssel aus. Der erste legt sich dabei mit einem Hash fest, bevor er den Schlüssel des anderen sieht. Aus dem ganzen Austausch berechnen beide dieselbe sechsstellige Prüfzahl.
+  3. Beide tauschen ihre Schlüssel aus, jede Seite mit 32 frischen Zufallsbytes:
+     - Der zu steuernde Rechner schickt zuerst nur den Hash über Raum, eigene Schlüssel und Zufall.
+     - Der andere schickt seine Schlüssel und seinen Zufall.
+     - Der erste deckt Schlüssel und Zufall auf, und der andere prüft den Hash; stimmt er nicht, bricht er ab.
+     - Aus dem Hash über den ganzen Austausch entsteht auf beiden Seiten die sechsstellige Prüfzahl. Ohne den frischen Zufall könnte ein Vermittler, der die dauerhaften Schlüssel kennt, in Minuten passende eigene suchen.
   4. Am zu steuernden Rechner steht „Notebook möchte diesen Rechner steuern“ mit der Prüfzahl, „Erlauben“ und „Ablehnen“. Der andere zeigt dieselbe Zahl und wartet.
   5. Nach „Erlauben“ schickt der zu steuernde Rechner über den schon verschlüsselten Weg seinen Namen und den Zugangsschlüssel des Vermittlers. Beide speichern die Kopplung.
-- **Schutz:** höchstens ein Teilnehmer pro Raum, der Code gilt einmal, nach fünf falschen Versuchen schliesst der Vermittler den Raum und begrenzt weitere.
+- **Schutz:** Der Vermittler hat höchstens einen offenen Raum; ein neuer ersetzt den alten. Wer beitritt, schickt den Hash des Codes. Ein falscher zählt gegen den offenen Raum, und nach zwanzig falschen schliesst ihn der Vermittler; bei rund einer Billion möglicher Codes ist das sicher genug. Der Code gilt einmal und für höchstens einen Teilnehmer. Gegen den Vermittler selbst schützt nicht der Code, sondern die Prüfzahl.
 - **Eine Richtung pro Kopplung:** Bestätigt wird am Rechner, der gesteuert werden soll, und nur das gilt. Für die Gegenrichtung koppelt man dort noch einmal. Die Einstellungen führen deshalb zwei Listen: „Dürfen diesen Rechner steuern“ und „Diese Rechner kann ich steuern“.
-- **Entfernen:** auf jeder Seite, nach einer Rückfrage. Der Gastgeber trennt den Gast sofort und lehnt ihn danach ab. Die andere Seite zeigt den Rechner als „nicht mehr gekoppelt“, bis man ihn dort auch entfernt.
-- **Verlorenes Gerät:** Am Gastgeber entfernen. Ist man unterwegs, löscht man den Vermittler bei Cloudflare; dann kommt niemand mehr durch. Das Handbuch beschreibt beides.
+- **Entfernen:** auf jeder Seite, nach einer Rückfrage. Der Gastgeber trennt den Gast sofort und lehnt ihn danach ab. Die andere Seite zeigt den Rechner als „nicht mehr gekoppelt“, bis man ihn dort auch entfernt. Diese Meldung kann der Gast nicht prüfen; sie ist nur Anzeige und löscht nie etwas.
+- **Verlorenes Gerät:** Am Gastgeber entfernen. Ist man unterwegs, löscht man den Vermittler bei Cloudflare; dann kommt niemand mehr durch. Entfernen allein entzieht dem Gerät nicht den Zugang zum Vermittler: Es kann sich dort noch anmelden, sieht die Kennungen der verbundenen Rechner und kann das Tageslimit aufbrauchen, aber nichts mehr lesen oder steuern. Ganz aussperren lässt es sich, indem man den Vermittler ersetzt und neu koppelt. Das Handbuch beschreibt das.
 
 ### Verschlüsselte Sitzung
 
 - **Verfahren:** das Noise-Protokoll mit dem Muster KK (beide kennen den Schlüssel des anderen aus der Kopplung), mit X25519, AES-256-GCM und SHA-256. Das ist ein veröffentlichtes Verfahren mit Testvektoren und braucht nur die Bausteine aus Node; kein eigenes Verfahren und kein neues Paket. Geprüft: X25519, AES-256-GCM und HKDF gibt es in Electron 45; ChaCha20-Poly1305 dort nicht.
-- **Eigenschaften:** gegenseitige Anmeldung, neue Schlüssel pro Verbindung, zählende Nonces gegen Wiederholen und Vertauschen. Ein Paket, das sich nicht prüfen lässt, beendet die Sitzung.
+- **Eigenschaften:** gegenseitige Anmeldung, neue Schlüssel pro Verbindung, zählende Nonces gegen Wiederholen und Vertauschen.
+- **Sitzungskennung:** Jede Sitzung hat eine zufällige Kennung und eine Richtung (wer Gast ist). Beides steht aussen am Paket und geht in die Schlüssel ein. Pakete einer unbekannten oder alten Sitzung übergeht THub; nur ein nicht prüfbares Paket der eigenen Sitzung beendet sie. Die erste Nachricht lässt sich wiederholen; der Gastgeber zählt einen Gast deshalb erst nach dessen zweiter gültiger Nachricht als verbunden und ersetzt erst dann eine bestehende Sitzung.
+- **Grosse Inhalte:** Noise erlaubt höchstens 65'535 Bytes pro Nachricht. Ein Paket enthält deshalb beliebig viele davon hintereinander, zusammen höchstens 4 MiB; mehrere Nachrichten in einem Paket zählen bei Cloudflare als eine.
 - **Berechtigung:** Der Gastgeber nimmt eine Sitzung nur an, wenn die Freigabe an ist und der Schlüssel in „Dürfen diesen Rechner steuern“ steht.
-- **Verträglichkeit:** Der erste Austausch nennt die Protokollversion mit der ältesten noch verstandenen, die THub-Version und die Fähigkeiten. Überschneiden sich die Protokollversionen nicht, endet die Sitzung mit „Auf Zuhause läuft THub 0.10.0, dieser Rechner braucht ein Update“ oder umgekehrt. Unbekannte Nachrichten und Felder übergeht THub; eine Funktion ohne passende Fähigkeit der anderen Seite ist ausgeblendet.
+- **Verträglichkeit:** Der erste Austausch nennt die Protokollversion mit der ältesten noch verstandenen, die THub-Version und die Fähigkeiten. Überschneiden sich die Protokollversionen nicht, endet die Sitzung mit „Auf Zuhause läuft THub 0.10.0, dieser Rechner braucht ein Update“ oder umgekehrt. Unbekannte Nachrichten und Felder übergeht THub; eine Funktion ohne passende Fähigkeit der anderen Seite ist ausgeblendet. Die erste Fassung nennt noch keine Fähigkeiten; alles in dieser Spezifikation gehört zur Protokollversion 1.
 
 ### Verbindung
 
-- **Über Chromium:** Die Verbindung läuft über `WebSocket` aus dem Modul `net` von Electron, also über den Netzwerk-Teil von Chromium. Damit gelten der Proxy und die Zertifikate von Windows, auch in Firmennetzen, die verschlüsselte Verbindungen prüfen. Node hat ein eigenes `WebSocket`, das beides nicht berücksichtigt.
-- **Wann:** THub verbindet sich nach dem Start, sobald ein Vermittler eingerichtet ist und die Freigabe an ist oder mindestens ein Rechner steuerbar ist. Zu jedem erreichbaren steuerbaren Rechner baut es eine Sitzung auf.
-- **Neu verbinden:** nach 1 Sekunde, danach mit wachsendem Abstand bis 30 Sekunden, nach dem Aufwachen und bei wiederkehrendem Netz sofort.
+- **Über Chromium:** Die Verbindung läuft über `WebSocket` aus dem Modul `net` von Electron, also über den Netzwerk-Teil von Chromium. Damit gelten der Proxy und die Zertifikate von Windows, auch in Firmennetzen, die verschlüsselte Verbindungen prüfen. Node hat ein eigenes `WebSocket`, das beides nicht berücksichtigt. Aus demselben Grund laufen die Aufrufe beim Einrichten über `net.fetch`.
+- **Grund einer Ablehnung:** `WebSocket` nennt bei einem gescheiterten Aufbau weder Status noch Text. THub fragt danach einmal mit `net.fetch` denselben Vermittler und wertet dessen Antwort aus: Zugang abgelehnt, Tageslimit, Fehler. Fehler des Durable Object übersetzt der Worker in eine eigene Antwort.
+- **Wann:** THub verbindet sich nach dem Start, sobald ein Vermittler eingerichtet ist und die Freigabe an ist oder eine der beiden Listen nicht leer ist. So kann ein Rechner auch „nicht freigegeben“ antworten und meldet es den anwesenden Gästen, sobald die Freigabe wieder an ist. Ohne Freigabe und Kopplung bleibt THub getrennt, und der Bereich „Fernsteuerung“ zeigt „bereit, noch kein Rechner gekoppelt“. Zu jedem anwesenden steuerbaren Rechner baut es eine Sitzung auf.
+- **Neu verbinden:** nach 1 Sekunde, danach mit wachsendem Abstand bis 30 Sekunden, nach dem Aufwachen und bei wiederkehrendem Netz sofort. Ob es ein Netz gibt, fragt THub nur während eines Unterbruchs ab, alle 5 Sekunden.
+- **Quittungen:** Der Gastgeber bestätigt jede Eingabe und jede Bildanforderung zusammen mit der nächsten Ausgabe, ohne Ausgabe gesammelt nach höchstens 1 Sekunde; Mausbewegungen ohne gedrückte Taste brauchen keine. Ist etwas unbestätigt und kommt 5 Sekunden lang gar kein gültiges Paket, gilt die Sitzung als unterbrochen, und der Gast baut eine neue auf. Eine langsame, aber lebende Verbindung bleibt so bestehen.
+- **Alte Eingaben:** Jedes Paket des Gasts nennt die Zeit, zu der es wirklich gesendet wurde, seit Beginn der Sitzung. War eine Eingabe mehr als 5 Sekunden länger unterwegs als das schnellste Paket der letzten zehn Minuten, beendet der Gastgeber die Sitzung, und alles Weitere daraus verfällt ohne Bestätigung. Einzelne zu alte Tasten zu überspringen wäre gefährlich: Aus `echo del x` könnte `del x` werden. Der Vergleich nur mit den letzten zehn Minuten verträgt Uhren, die über Tage auseinanderlaufen.
+- **Grosse Einfügungen** gehen in Paketen zu höchstens 64 KB. Der Gastgeber gibt eine Einfügung erst weiter, wenn sie vollständig da ist.
 - **Im Hintergrund** überträgt eine Sitzung nur Zustand und Hinweise. Terminal-Ausgabe bekommt ein Gast nur für den Tab, den er gerade sichtbar zeigt; bei minimiertem Fenster keine.
 
 ### Was der Gast bekommt und darf
@@ -280,7 +292,7 @@ Die Gastgeber-Seite filtert, nicht die Oberfläche des Gasts. Erlaubt ist nur, w
 - **Befehle ohne Steuerung:** Steuerung übernehmen, Bild anfordern, Hinweis wegklicken oder anhalten, Wachhalten aussetzen und fortsetzen, zuletzt benutzte Ordner und geschlossene Tabs abfragen.
 - **Ordner vorschlagen:** Zu einem angefangenen Pfad liefert der Gastgeber höchstens 50 passende Unterordner, nur Namen.
 - **Aufgabe erfasst:** Der Gast, der steuert, bekommt zur Kurzmeldung nur den Titel. Sie heisst dort „Aufgabe erfasst auf Zuhause“ und hat keinen Klick und keine Knöpfe.
-- **Werte prüfen:** Der Gastgeber prüft jeden Befehl wie Daten von aussen. Unbrauchbares übergeht er.
+- **Werte prüfen:** Der Gastgeber prüft jeden Befehl wie Daten von aussen. Unbrauchbares übergeht er. Geprüft wird auch das Ziel: Ein Befehl zu einem Tab oder Hinweis, den der Gast nicht bekommt, hat keine Wirkung, auch wenn er die Kennung errät.
 
 ### Steuerung im Workspace-Kern
 
@@ -290,52 +302,62 @@ Die Gastgeber-Seite filtert, nicht die Oberfläche des Gasts. Erlaubt ist nur, w
   - Der eigene Rechner übernimmt mit „Steuerung zurückholen“.
   - Die Steuerung bleibt sonst, wo sie ist, auch wenn der Gast zurückschaltet oder die Verbindung abbricht.
   - Freigabe aus oder Kopplung entfernt: zurück zum eigenen Rechner.
-- **Wirkung:** Befehle zu Tabs und „Ansicht bereit“ zählen nur von der steuernden Seite. Andere übergeht der Kern. Das Ereignis zum Wechsel geht an alle Seiten.
-- **Grösse:** Es gilt die Grösse der steuernden Seite. Ein Gast bestimmt die Grösse eines Tabs, wenn er ihn anzeigt; Tabs, die er nie anzeigt, behalten ihre. Holt der eigene Rechner die Steuerung zurück, bekommt jeder abweichende Tab wieder dessen Grösse. Zuschauende Seiten erfahren die geltende Grösse mit einem Ereignis.
+- **Wirkung:** Befehle zu Tabs zählen nur von der steuernden Seite. Andere übergeht der Kern. Das Ereignis zum Wechsel geht an alle Seiten. Den Verlauf zum Sichern liefert immer der eigene Rechner, auch wenn ein Gast steuert, und nie ein Gast.
+- **Bereit und Grösse je Seite:** „Ansicht bereit“ und Grösse merkt sich der Kern für jede Seite, auch für die zuschauende; wirksam ist die Angabe der steuernden. Beim Wechsel der Steuerung gilt sofort die gemerkte der neuen. Ausgabe, für die am eigenen Rechner noch keine Ansicht da ist, hält der Kern zurück, bis sie bereit ist.
+- **Grösse:** Es gilt die Grösse der steuernden Seite. Ein Gast bestimmt die Grösse eines Tabs, wenn er ihn anzeigt; Tabs, die er nie anzeigt, behalten ihre. Holt der eigene Rechner die Steuerung zurück, bekommt jeder abweichende Tab wieder dessen Grösse. Jede Seite ausser dem selbst steuernden eigenen Rechner ändert ihre Ansicht erst mit dem nummerierten Ereignis des Kerns, auch der steuernde Gast; er schickt vorher nur die gewünschte Grösse. Sonst landete Ausgabe für die alte Grösse in einer neuen Ansicht. Gemeldet wird immer die Grösse, die in die eigene Fläche passt, auch beim Zuschauen, nie die der gerade angezeigten Ansicht; nur so stellt das Zurückholen die richtige wieder her.
 - **Start einer Shell:** Wie heute erst nach „Ansicht bereit“, jetzt von der steuernden Seite. Ein Tab, den ein Gast kurz vor einem Abbruch öffnet, startet nach dem Verbinden oder wenn der eigene Rechner übernimmt.
-- **Aktiver Tab:** Er gilt für alle Seiten gemeinsam.
-- **Ausnahme Aufgaben-Tab:** Er gehört immer dem eigenen Rechner, samt seinem Claude-Fenster. Steuerung, gemeinsame Grösse und gemeinsamer aktiver Tab betreffen ihn nicht. Öffnet man ihn am gesteuerten Rechner, bleibt der gemeinsame aktive Tab im Hintergrund derselbe, und der Gast merkt nichts davon.
+- **Aktiver Tab:** Er gilt für alle Seiten gemeinsam und ist nie der Aufgaben-Tab. Übernimmt ein Gast und ist der gemeinsame Tab pausiert, setzt er fort.
+- **Ausnahme Aufgaben-Tab:** Er gehört immer dem eigenen Rechner, samt seinem Claude-Fenster. Steuerung, gemeinsame Grösse und gemeinsamer aktiver Tab betreffen ihn nicht. Ob der eigene Rechner ihn gerade zeigt, führt der Kern getrennt; solange er das tut, zeigt er den gemeinsamen Tab nicht, und der gilt dort auch nicht als angeschaut. Öffnet man ihn am gesteuerten Rechner, bleibt der gemeinsame aktive Tab im Hintergrund derselbe, und der Gast merkt nichts davon. Ein Klick auf einen anderen Tab verlässt ihn und zeigt wieder den gemeinsamen, ohne die Steuerung zu ändern. Ob er als angeschaut gilt, richtet sich nach dem eigenen Fenster.
+- **Positionen eines Gasts** zählen in seiner Leiste ohne Aufgaben-Tab: verschieben, nächster und vorheriger Tab, Tab an einer Stelle. „Andere Tabs schliessen“ eines Gasts lässt den Aufgaben-Tab offen, und nach dem Schliessen des aktiven Tabs wird nie er der gemeinsame aktive.
+- **Wirkung am zuschauenden eigenen Rechner:** Ein Klick auf einen eigenen Hinweis zu einem Tab (nicht zum Aufgaben-Tab) und „Anmelden“ bei einem Claude-Konto (öffnet einen Tab) holen die Steuerung zurück. Beides sind ausdrückliche Handlungen am Rechner selbst.
 - **Letzter Tab:** Schliesst ein Gast den letzten Tab, läuft THub beim Gastgeber weiter.
 
 ### Spiegel und Bild
 
 - **Warum:** Den Inhalt eines Terminals kennt heute nur die Oberfläche. Bei minimiertem Fenster oder gesperrtem Bildschirm bremst Chromium sie stark, und genau dann wird gesteuert. Das Bremsen abzuschalten geht nicht ohne Nebenwirkung: Die Seite meldete sich dann immer als sichtbar, und die Countdowns der Hinweise (Ticket 33) liefen falsch.
-- **Lösung:** Solange die Freigabe an ist, führt der Hauptprozess pro laufender Shell ein xterm.js ohne Anzeige (`@xterm/headless`, dieselbe Version wie in der Oberfläche) mit 1000 Zeilen Scrollback. Es bekommt dieselbe Ausgabe und dieselben Grössen. Ohne Freigabe gibt es keine Spiegel und keine Kosten.
-- **Einschalten bei laufenden Shells:** Der Spiegel beginnt mit dem Inhalt, den die Oberfläche in diesem Moment liefert, ähnlich wie beim Sichern des Verlaufs, aber mit Vollbild-Puffer und Modi.
-- **Bild:** Der Spiegel serialisiert den normalen Puffer, den Vollbild-Puffer und die Modi. Der Serialisierer von xterm.js lässt einiges aus, das Programme wie Claude brauchen, mindestens die Kodierung der Mausmeldungen (`?1006`) und den versteckten Cursor; der Spiegel merkt sich das selbst und ergänzt es.
+- **Lösung:** Solange die Freigabe an ist, führt der Hauptprozess pro laufender Shell ein xterm.js ohne Anzeige (`@xterm/headless`, dieselbe Version wie in der Oberfläche) mit 1000 Zeilen Scrollback. Es bekommt dieselbe Ausgabe und dieselben Grössen. Ohne Freigabe gibt es keine Spiegel und keine Kosten. Der Aufgaben-Tab hat nie einen.
+- **Einschalten bei laufenden Shells:** Der Spiegel beginnt mit dem Inhalt, den die Oberfläche in diesem Moment liefert, ähnlich wie beim Sichern des Verlaufs, aber mit Vollbild-Puffer und Modi. Antwortet sie nicht, beginnt er leer und füllt sich mit der weiteren Ausgabe.
+- **Auch was THub selbst ins Terminal schreibt** (wiederhergestellter Verlauf, Hinweise, „Prozess beendet“, der leere Bereich vor einem Neustart der Shell), steht im Spiegel. Diese Texte entstehen deshalb an einer gemeinsamen Stelle für Oberfläche und Spiegel.
+- **Bild:** Der Spiegel serialisiert den normalen Puffer, den Vollbild-Puffer und die Modi. Der Serialisierer von xterm.js lässt einiges aus, das Programme wie Claude brauchen, mindestens die Kodierung der Mausmeldungen (`?1006`) und den versteckten Cursor; der Spiegel merkt sich das selbst und ergänzt es. Auch eine angefangene Escape-Sequenz am Ende der Ausgabe kennt er nicht; der Spiegel führt sie mit und hängt sie roh ans Bild.
+- **Gleiche Einstellungen:** Spiegel und Ansicht des Gasts laufen mit derselben Angabe zu ConPTY wie die Ansicht des eigenen Rechners. Eine neue Grösse gilt überall erst, nachdem alle frühere Ausgabe verarbeitet ist; xterm.js zöge sie sonst vor.
+- **Überlauf:** xterm.js wirft ab 50 MB unverarbeiteter Ausgabe einen Fehler. Der Spiegel fängt ihn ab und beginnt neu, die Shell merkt nichts.
 - **Ohne Lücke:** Die Ausgabe jedes Tabs ist fortlaufend nummeriert. Das Bild nennt die letzte enthaltene Nummer, danach bekommt der Gast alles ab der nächsten. So geht nichts verloren und nichts kommt doppelt.
 - **Pro Anzeige ein neues Bild:** Zeigt der Gast einen Tab an, baut er dessen Ansicht aus einem neuen Bild auf, auch beim Zurückwechseln.
-- **Antworten an Programme:** Programme fragen das Terminal nach Merkmalen, Cursor und Farben. Antworten darf nur eine Stelle. Steuert der eigene Rechner, antwortet wie heute seine Oberfläche. Steuert ein Gast, antwortet der Spiegel, auch für Tabs, die der Gast nicht zeigt, mit den Farben des Gastgebers. Die Ansicht des Gasts beantwortet solche Anfragen nie und schickt nur echte Eingaben, Mausmeldungen und Fokus.
+- **Antworten an Programme:** Programme fragen das Terminal nach Merkmalen, Cursor und Farben. Antworten darf nur eine Stelle. Solange ein Tab einen Spiegel hat, ist das immer der Spiegel, egal wer steuert; die Ansichten des eigenen Rechners und des Gasts unterdrücken ihre Antworten und schicken nur echte Eingaben, Mausmeldungen und Fokus. Ohne Spiegel antwortet wie heute die Oberfläche. Den Übergang gibt es damit nur beim Ein- und Ausschalten der Freigabe, gebunden an die Nummer der Ausgabe. Eine Antwort nach der steuernden Seite zu verteilen ginge schief: Die Oberfläche liest verzögert und beantwortete beim Wechsel Anfragen doppelt oder gar nicht.
+- **Farben für Antworten:** Der Spiegel nennt die Terminal-Farben des geltenden Designs. Sie stehen dafür an einer Stelle, die Hauptprozess und Oberfläche lesen; ein Test hält sie mit den Design-Variablen gleich.
 
 ### Übertragung und Limit
 
 Im Gratis-Angebot von Cloudflare sind 100'000 Anfragen pro Tag enthalten, und jede Nachricht an den Vermittler zählt dazu. Für die Abrechnung zählt Cloudflare 20 eingehende WebSocket-Nachrichten als eine Anfrage; ob das auch für das Gratis-Limit gilt, sagt die Doku nicht. THub plant deshalb ohne diesen Vorteil. Ausgehende Nachrichten des Vermittlers sind kostenlos.
 
-- **Bündeln:** Ausgabe nach einer Ruhepause geht sofort weg, damit ein Echo ohne Verzögerung kommt. Danach bündelt THub: kurz nach einer Eingabe höchstens alle 50 ms, bei länger laufender Ausgabe ohne Eingabe höchstens alle 250 ms. Eine durchgehend sichtbare, ständig zeichnende Session braucht damit höchstens 14'400 Nachrichten pro Stunde; das Limit reichte ohne Weiteres knapp 7 Stunden, mit der Sparstufe (unten) rund 13, Eingaben nicht gerechnet.
-- **Zustand** (Tabs, Verbrauch, Hinweise) wird ebenfalls gebündelt, höchstens alle 250 ms, und nur bei Änderungen.
-- **Eingaben** gehen einzeln und sofort; schnell aufeinander folgende Zeichen innerhalb von 15 ms gehen zusammen.
+- **Bündeln:** Ausgabe nach einer Ruhepause und die erste nach einer Eingabe gehen sofort weg, damit ein Echo ohne Verzögerung kommt. Bis eine halbe Sekunde nach einer Eingabe folgt weitere höchstens alle 100 ms, sonst höchstens alle 250 ms.
+- **Zustand** (Tabs, Verbrauch, Hinweise) fährt mit der Ausgabe mit. Gibt es keine, geht er gebündelt, höchstens alle 250 ms und nur bei Änderungen.
+- **Eingaben** gehen sofort; was innerhalb von 15 ms dazukommt, geht zusammen. Ein Bündel behält die einzelnen Stücke, und der Gastgeber gibt sie einzeln an den Kern, weil der aus einzelnen Tasten den Claude-Status ableitet.
+- **Mausbewegungen:** Claude im Vollbild lässt sich jede Bewegung melden. Von Bewegungen ohne gedrückte Taste geht nur die letzte, höchstens alle 250 ms, und sie zählen beim Bündeln nicht als Eingabe.
 - **Komprimieren:** Bilder und grössere Bündel werden vor dem Verschlüsseln komprimiert.
-- **Rückstau:** Kommt das Netz nicht nach, verwirft der Gastgeber aufgelaufene Ausgabe und schickt stattdessen ein neues Bild, sobald wieder Platz ist. Ein `cat` einer grossen Datei blockiert so weder die Shell noch die Eingabe.
-- **Sparstufe:** Jede Seite zählt ihre gesendeten Nachrichten pro Tag (UTC). Ab 70 % des Limits bündelt THub grober, höchstens eine Ausgabe pro Sekunde ausser direkt nach einer Eingabe.
+- **Rückstau:** Der Gast bestätigt die zuletzt verarbeitete Nummer der Ausgabe, spätestens alle 128 KB oder 5 Sekunden, möglichst zusammen mit einer Eingabe. Sind mehr als 256 KB unbestätigt, verwirft der Gastgeber aufgelaufene Ausgabe und schickt stattdessen ein neues Bild, sobald der Gast aufgeholt hat. Der Sendepuffer allein genügt nicht: Er zeigt nur den Weg bis Cloudflare, nicht eine langsame Leitung des Gasts. Ein `cat` einer grossen Datei blockiert so weder die Shell noch die Eingabe.
+- **Verbrauch:** Eine durchgehend sichtbare, ständig zeichnende Session braucht höchstens 14'400 Nachrichten pro Stunde für die Ausgabe, dazu bis 720 Bestätigungen und 120 Lebenszeichen. Das Limit reicht damit gut 6 Stunden, mit der Sparstufe rund 11. Ein gemischter Tag mit 4 Stunden ständig zeichnender Session und 10'000 Tastendrücken bleibt darunter.
+- **Sparstufe:** Jede Seite zählt ihre gesendeten Nachrichten pro Tag (UTC). Die Zahl fährt in Nachrichten mit, die ohnehin gehen, und löst nie selbst eine aus. Ab 70 % des Limits bündelt THub grober, höchstens eine Ausgabe pro Sekunde ausser direkt nach einer Eingabe.
 - **Limit erreicht:** Lehnt Cloudflare deshalb ab, zeigt THub „Tageslimit bei Cloudflare erreicht, weiter ab 01:00“ mit der lokalen Uhrzeit von 00:00 UTC und versucht es erst dann wieder. Das Handbuch nennt das Bezahlangebot als Ausweg.
 
 ### Oberfläche
 
 - **Umschalter:**
   - ganz links in der Titelleiste, erst wenn „Diese Rechner kann ich steuern“ nicht leer ist;
-  - Menü wie die übrigen Menüs: eigener Rechner, dann die anderen mit Zustand und „2 fertig“ bzw. „1 wartet“;
+  - Menü wie die übrigen Menüs: eigener Rechner, dann die anderen mit Zustand und „2 fertig“ bzw. „1 wartet“; wählbar sind nur erreichbare;
   - je erreichbarem entfernten Rechner „Wach halten“ als Eintrag mit Häkchen.
 - **Farbe:** Bei einem entfernten Rechner hat die Titelleiste samt Fensterknöpfen eine eigene Farbe, dieselbe für alle entfernten, in hell und dunkel. Sie ist keine Statusfarbe.
 - **Zwei Arbeitsflächen:** Die Terminal-Ansichten des eigenen Rechners bleiben beim Umschalten bestehen und werden nur verdeckt, wie heute inaktive Tabs. Ein entfernter Rechner hat eine eigene Fläche mit höchstens der Ansicht des angezeigten Tabs.
 - **Quelle statt globaler Schnittstelle:** Alles, was Tabs zeigt oder bedient (Tab-Leiste, Menüs, Palette, Terminal, Verbrauchsbalken), bekommt seinen Rechner hineingereicht, statt die eine globale Schnittstelle zu benutzen. Für den eigenen Rechner ist das die heutige Schnittstelle.
 - **Immer vom eigenen Rechner:** rechts in der Titelleiste alles, Einstellungen, Aufgaben, Design, Schriftgrösse, Tastenkürzel. Die Befehlspalette zeigt die Tab-Befehle des angezeigten Rechners und sonst die eigenen.
-- **`Ctrl+Shift+R`:** nach dem erzeugten Buchstaben wie `Ctrl+Shift+A`, in der Übersicht der Tastenkürzel unter „Fenster“, ohne steuerbaren Rechner ohne Wirkung.
+- **`Ctrl+Shift+R`:** nach dem erzeugten Buchstaben wie `Ctrl+Shift+A`, in der Übersicht der Tastenkürzel unter „Fenster“. Bei genau einem steuerbaren, erreichbaren Rechner wechselt es hin und her, sonst öffnet es das Menü. Ohne steuerbaren Rechner geht die Taste ans Terminal.
 - **Zuschauen:**
   - Balken über dem Terminal: „Wird von Notebook gesteuert“ mit „Steuerung zurückholen“ bzw. „Zuhause steuert“ mit „Steuerung übernehmen“;
   - Das Terminal hat die Spalten und Zeilen der steuernden Seite und wird, wenn nötig, verkleinert, nie vergrössert.
   - Scrollen und Kopieren gehen; Tasten, Einfügen und Mausklicks gehen nicht ans Programm. Tippt man, blinkt der Balken kurz auf.
 - **Unterbrochen:** Das letzte Bild wird blass, darüber „Verbindung unterbrochen, wird neu aufgebaut“. Die Tab-Leiste bleibt stehen und ist gesperrt. Eingaben werden verworfen. Nach dem Verbinden kommt ein neues Bild; die Steuerung liegt, wo sie lag.
-- **Neuer Tab in einem Ordner:** Beim entfernten Rechner öffnet „Anderer Ordner …“ statt des Windows-Dialogs ein Textfeld mit Vorschlägen. Die zuletzt benutzten Ordner stehen wie gewohnt im Menü.
+- **Neuer Tab in einem Ordner:** Beim entfernten Rechner öffnet „Ordner wählen …“ statt des Windows-Dialogs ein Textfeld mit Vorschlägen. Die zuletzt benutzten Ordner stehen wie gewohnt im Menü.
+- **Klicks, die sonst dem Programm gehören:** Schaltet ein Programm die Maus ein (Claude im Vollbild), bekommt es lokal auch Rechtsklick und `Ctrl` + Klick; Claude fügt dann selbst aus der Zwischenablage ein und öffnet Links selbst, also auf seinem Rechner. Bei einem entfernten Tab nimmt THub beide immer selbst: Rechtsklick fügt den Text des Gasts ein bzw. kopiert, wenn THub etwas markiert hat, und `Ctrl` + Linksklick öffnet einen Link beim Gast und bewirkt ohne Link nichts. Alle anderen Klicks bekommt das Programm.
 - **Links:** `http` und `https` öffnen im eigenen Browser. Bei `localhost`, `127.0.0.0/8`, `0.0.0.0` und `[::1]` erscheint stattdessen ein Hinweis mit dem Namen des Rechners und „Adresse kopieren“.
 - **Symbol der Freigabe:** rechts in der Titelleiste neben dem Wachhalten, nur bei eingeschalteter Freigabe. Menü: verbundene Rechner, „Freigabe ausschalten“, „Einstellungen …“.
 - **Bereich „Fernsteuerung“** in den Einstellungen, zwischen „Claude-Konten“ und „Tastenkürzel“:
@@ -357,8 +379,9 @@ Im Gratis-Angebot von Cloudflare sind 100'000 Anfragen pro Tag enthalten, und je
 - **Welche:** „wartet“, „fertig“, API-Fehler, offene Punkte, Meldungen zum Konto eines Tabs und der Fehler beim Wachhalten. Nie Erinnerungen und Meldungen zu Aufgaben.
 - **Anzeige:** im selben Stapel wie die eigenen, mit dem Namen des Rechners vor dem Tab („Zuhause · termhub“). Ein Klick schaltet um, übernimmt die Steuerung und zeigt den Tab.
 - **Gemeinsam:** Der Kern des Gastgebers führt jeden Hinweis einmal. Wegklicken, Anschauen oder Ablaufen gilt für alle Seiten.
-- **Angeschaut** ist ein Tab, wenn er bei der steuernden Seite aktiv und deren Fenster im Vordergrund ist, beim Gast nur, wenn es diesen Rechner zeigt.
+- **Angeschaut** ist ein Tab, wenn die steuernde Seite ihn gerade zeigt und ihr Fenster im Vordergrund ist: beim Gast nur, wenn er diesen Rechner zeigt, beim eigenen Rechner nur, wenn er nicht den Aufgaben-Tab zeigt.
 - **Countdown** von „fertig“: Er läuft, solange das Fenster auf mindestens einer verbundenen Seite sichtbar ist, die den Hinweis zeigt; die Maus auf dem Hinweis hält ihn auf jeder Seite an.
+- **Ohne Tab:** Der Fehler beim Wachhalten und Meldungen zum Konto gehören zu keinem Tab. Ein Klick schliesst sie nur, und sie erscheinen wie lokal unabhängig von „Hinweise im Fenster“.
 - **Einstellung:** Der Kern erzeugt Hinweise, sobald mindestens eine verbundene Seite „Hinweise im Fenster“ eingeschaltet hat. Jede Seite zeigt sie nach ihrer eigenen Einstellung.
 
 ### Wachhalten
@@ -366,7 +389,7 @@ Im Gratis-Angebot von Cloudflare sind 100'000 Anfragen pro Tag enthalten, und je
 - **Wirksame Stufe** des Kerns ist die höhere aus zwei Gründen:
   - von Hand, wie heute;
   - durch die Freigabe: „nur Rechner“, wenn die Freigabe und ihre Einstellung an sind und der Rechner am Netzteil hängt oder keinen Akku hat.
-- **Aussetzen durch einen Gast:** hebt beide Gründe sofort auf, ohne die Einstellungen zu ändern. Es endet, wenn ein Gast „Wach halten“ wieder einschaltet, nach dem nächsten Aufwachen, wenn jemand am Rechner selbst die Steuerung zurückholt oder das Wachhalten dort von Hand einschaltet, und mit dem Ende von THub.
+- **Aussetzen durch einen Gast:** hebt beide Gründe sofort auf, ohne die Einstellungen zu ändern. Es endet, wenn ein Gast „Wach halten“ wieder einschaltet, wenn nach dem nächsten Aufwachen jemand den Rechner benutzt, wenn jemand am Rechner selbst die Steuerung zurückholt oder das Wachhalten dort von Hand einschaltet, sobald die Freigabe ausgeht und mit dem Ende von THub. Ein Aufwachen ohne Eingabe am Rechner zählt nicht: Windows weckt ihn nachts auch für Updates, und danach soll er wieder einschlafen.
 - **Hinweis beim Aussetzen:** „Zuhause schläft nach der dort eingestellten Zeit ein, auch wenn Claude noch arbeitet oder du gerade steuerst. Aufwecken geht von hier aus nicht.“ mit „Einschlafen lassen“ und „Abbrechen“. Eingaben über die Fernsteuerung zählen für Windows nicht als Aktivität.
 - **Anzeige am Rechner:** Der Schalter in der Titelleiste zeigt weiter nur die eigene Wahl. Sein Tooltip nennt zusätzlich „durch die Freigabe wach gehalten“ bzw. „von Notebook ausgesetzt“.
 - **Fehler** beim Wachhalten durch die Freigabe erscheinen wie heute, schalten aber die Freigabe nicht aus.
@@ -375,23 +398,26 @@ Im Gratis-Angebot von Cloudflare sind 100'000 Anfragen pro Tag enthalten, und je
 ### Schliessen
 
 - Ist die Freigabe an, fragt THub beim Schliessen des Fensters: „Dieser Rechner ist für die Fernsteuerung freigegeben. Nach dem Schliessen ist er nicht mehr erreichbar.“ mit „THub schliessen“ und „Abbrechen“.
-- Keine Rückfrage bei Abmeldung, Neustart oder Herunterfahren von Windows und beim Installer.
+- Ist das Fenster minimiert, stellt THub es vorher wieder her und holt es nach vorne.
+- Keine Rückfrage bei Abmeldung, Neustart oder Herunterfahren von Windows.
+- Der Installer beendet THub hart oder wie ein Klick auf `×` und wartet nicht auf eine Antwort. Damit dabei nichts verloren geht, sichert THub Zustand und Verlauf schon, wenn die Rückfrage erscheint.
 - Ein Symbol im Infobereich gibt es nicht; minimiert läuft alles weiter.
 
 ### Datenmodell
 
 - **Eigene Datei** `fernsteuerung.json` im Datenordner, getrennt von `state.json`, mit eigener Schema-Version, tolerant gelesen und bei einem Schaden beiseitegelegt wie `aufgaben.json`:
-  - Adresse und Version des Vermittlers;
+  - Adresse, Name und Version des Vermittlers;
   - Name dieses Rechners, Freigabe, Wachhalten durch die Freigabe;
   - beide Listen von Kopplungen: Kennung, öffentlicher Schlüssel, zuletzt gemeldeter Name, gekoppelt am, zuletzt verbunden am;
   - Zählung der gesendeten Nachrichten für den laufenden Tag.
-- **Geheimnisse** (eigener privater Schlüssel, Zugangsschlüssel des Vermittlers) stehen darin nur über den Port Geheimnisse verschlüsselt. Lassen sie sich nicht mehr lesen, etwa auf einem anderen Windows-Konto, gelten alle Kopplungen als verloren, und der Bereich „Fernsteuerung“ erklärt das.
+- **Geheimnisse** (eigene private Schlüssel, Zugangsschlüssel des Vermittlers) stehen darin nur über den Port Geheimnisse verschlüsselt. Lassen sie sich nicht mehr lesen, etwa auf einem anderen Windows-Konto, gelten alle Kopplungen als verloren, und der Bereich „Fernsteuerung“ erklärt das.
 - **Löschen:** Die Datei liegt im Datenordner und verschwindet mit „alle Daten löschen“ im Deinstaller; dessen Text nennt die Kopplungen. Der Vermittler bleibt bei Cloudflare, bis man ihn dort löscht.
 - **Entwicklungs-THub:** eigener Datenordner, also eigene Schlüssel und Kopplungen.
 
 ### Entwicklung und Testmodus
 
-- **Zwei THub auf einem Rechner:** Der Testmodus erlaubt einen eigenen Datenordner pro Instanz, damit zwei Test-THub nebeneinander laufen und sich koppeln.
+- **Zwei THub auf einem Rechner:** Zwei Test-THub mit je eigenem Datenordner (den gibt es im Testmodus schon) laufen nebeneinander und koppeln sich.
+- **Bis zur Freischaltung versteckt:** Eine einzige Stelle entscheidet, ob es die Fernsteuerung gibt, samt Bereich, Tastenkürzel und Einträgen der Palette. Bis zum letzten Ticket nur im Testmodus und im Entwicklungsstart, nie in der installierten THub.
 - **Lokaler Vermittler:** Im Testmodus und im Entwicklungsstart darf die Adresse ein Vermittler auf `127.0.0.1` ohne TLS sein. Die installierte THub nimmt nur `https`-Adressen.
 - **Nie echt im Testmodus:** kein Aufruf bei Cloudflare, keine echte Zwischenablage, kein echtes Wachhalten, kein Browser.
 
@@ -409,13 +435,13 @@ Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen,
 
 Die wichtigste Teststelle, als Erweiterung des bestehenden Gerüsts: zwei Workspace-Kerne mit ihren nachgemachten Ports und der echten Fernsteuerung, verbunden über die echten Regeln des Vermittlers im Arbeitsspeicher. Die Uhr ist steuerbar. Die Verbindung lässt sich trennen, verzögern und stauen. Verschlüsselung und Spiegel laufen echt.
 
-- **Koppeln:** gleiche Prüfzahl, Erlauben, Ablehnen, falscher Code, abgelaufener Code, zweiter Versuch mit demselben Code, dritter Teilnehmer, vertauschte Schlüssel durch einen Angreifer in der Mitte ergeben verschiedene Prüfzahlen, nur eine Richtung, Neustart beider Seiten.
+- **Koppeln:** gleiche Prüfzahl, Erlauben, Ablehnen, falscher Code, abgelaufener Code, zweiter Versuch mit demselben Code, dritter Teilnehmer, vertauschte Schlüssel durch einen Angreifer in der Mitte ergeben verschiedene Prüfzahlen, dieselben Rechner ergeben bei jedem Versuch eine andere Prüfzahl, eine falsche Aufdeckung bricht ab, nur eine Richtung, Neustart beider Seiten.
 - **Freigabe:** aus heisst kein Zugriff, Ausschalten trennt und gibt die Steuerung zurück, Entfernen trennt sofort, unbekannter Schlüssel abgelehnt.
 - **Filter:** kein Aufgaben-Tab, keine Aufgaben, Einstellungen und Erinnerungen im Zustand des Gasts; jeder nicht erlaubte Befehl ohne Wirkung, auch mit Steuerung; Befehle zu Tabs ohne Steuerung ohne Wirkung.
 - **Steuern:** Umschalten übernimmt, Eingabe kommt an, Grösse folgt, Zurückholen stellt die Grössen wieder her, Zurückschalten behält die Steuerung, dritter Rechner übernimmt, neuer Tab startet mit der Grösse des Gasts, pausierter Claude-Tab setzt fort, Schliessen mit Rückfrage, Aufgaben-Tab am gesteuerten Rechner bleibt bedienbar.
 - **Bild:** 1000 Zeilen, Vollbild-Puffer, Modi samt Mauskodierung und verstecktem Cursor; Ausgabe während des Bilds ohne Lücke und ohne Doppeltes; Freigabe bei laufender Shell eingeschaltet; Oberfläche des Gastgebers antwortet nicht (minimiert) und das Bild stimmt trotzdem. Verglichen wird der Inhalt zweier xterm.js, nicht die Zeichenkette.
-- **Antworten an Programme:** genau eine Antwort auf eine Anfrage, je nachdem, wer steuert, auch für einen Tab, den der Gast nicht zeigt.
-- **Verbindung:** Abbruch mit verworfenen Eingaben, neu verbinden mit aktuellem Bild, Aufwachen, Abstände beim Wiederholen, ältere und unverträgliche Protokollversion, Tageslimit mit Uhrzeit.
+- **Antworten an Programme:** genau eine Antwort auf eine Anfrage, egal wer steuert und wer den Tab zeigt, auch beim Ein- und Ausschalten der Freigabe.
+- **Verbindung:** Gegenstelle verstummt, ohne sich zu schliessen, Abbruch mit verworfenen Eingaben, neu verbinden mit aktuellem Bild, Aufwachen, Abstände beim Wiederholen, ältere und unverträgliche Protokollversion, Tageslimit mit Uhrzeit.
 - **Übertragung:** Zahl der Nachrichten für eine aufgezeichnete, ständig zeichnende Claude-Session über eine Stunde innerhalb des Ziels; nichts für unsichtbare Tabs und minimierte Fenster; Rückstau führt zu einem neuen Bild; Sparstufe ab 70 %.
 - **Hinweise:** auf beiden Seiten, Wegklicken und Anschauen gelten gemeinsam, Einstellung je Seite, Klick schaltet um, keine Erinnerungen, Kurzmeldung mit dem Namen des Rechners.
 - **Wachhalten:** Netzteil, Akku, kein Akku, Einstellung aus, zusammen mit dem Schalter von Hand, Aussetzen und jedes seiner Enden.
@@ -444,7 +470,7 @@ Ein eigener Testlauf wie der für die echten Shells: Das Programm für Cloudflar
 
 - Das Einrichten in einem echten Cloudflare-Konto, die Verzögerung über das Internet, der tatsächliche Verbrauch und fremde Netze.
 - Echter Schlaf und echtes Aufwachen.
-- Beides steht in der Abnahme von Hand. Agenten rufen Cloudflare nie mit einem echten Schlüssel auf.
+- Beides steht in der Abnahme von Hand. Agenten rufen die API von Cloudflare nie auf.
 
 ## Ausserhalb des Umfangs
 
@@ -471,6 +497,8 @@ Ein eigener Testlauf wie der für die echten Shells: Das Programm für Cloudflar
   - Text aus Passwortmanagern ist von der geteilten Zwischenablage ausgenommen.
   - Ab 70 % des Tageslimits bündelt THub grober.
   - Das Aussetzen des Wachhaltens fragt einmal nach.
+  - Bei einem entfernten Tab nimmt THub Rechtsklick und `Ctrl` + Klick auf Links immer selbst.
+  - Ein Klick auf einen Hinweis zu einem Tab holt am gesteuerten Rechner die Steuerung zurück.
 - **Risiko der gewählten Reihenfolge:** Die Vorprüfung läuft nur lokal, und ausgeliefert wird erst, wenn alles fertig ist. Verzögerung, Verbrauch des Gratis-Limits und das Einrichten in einem neuen Konto zeigen sich also erst in der Abnahme. Dagegen helfen das echte Programm des Vermittlers in Teststelle 3, das Ziel für die Zahl der Nachrichten und dass die Verbindung ein Port ist: Ein anderer Weg liesse sich einsetzen, ohne den Rest zu ändern.
 - **Schon geprüft am 2026-12-07:**
   - Aus dem Netz, in dem der Entwicklungsrechner an diesem Tag war, ist eine bestehende `workers.dev`-Adresse erreichbar, und eine WebSocket-Verbindung dorthin lässt sich öffnen (246 ms). Daten hin und zurück sind nicht gemessen.
@@ -481,24 +509,23 @@ Ein eigener Testlauf wie der für die echten Shells: Das Programm für Cloudflar
   - Gratis-Angebot: [100'000 Anfragen pro Tag](https://developers.cloudflare.com/durable-objects/platform/pricing/), neu ab 00:00 UTC, danach Fehler; [WebSocket-Nachrichten bis 32 MiB](https://developers.cloudflare.com/durable-objects/platform/limits/).
   - [Ruhende Verbindungen](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) kosten keine Laufzeit. `setTimeout` und `setInterval` im Durable Object verhindern das Ruhen; der Ablauf eines Raums darf es also nicht dauerhaft wach halten.
   - [Vorlagen-Adresse für Zugangsschlüssel](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/), [Hochladen mit Durable Object, Migration und Geheimnis](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/) und [Freischalten auf `workers.dev`](https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/subdomain/) gehen über die API.
-  - **Nicht belegt** und in der Abnahme zu prüfen: ob die Berechtigung `workers_scripts` auch für die `workers.dev`-Adresse des Kontos reicht und ob sich diese in einem ganz neuen Konto über die API anlegen lässt. Reicht sie nicht, fragt die Vorlagen-Adresse eine weitere Berechtigung an, oder der Nutzer legt den Namen einmal bei Cloudflare an, und THub führt ihn dorthin.
+  - Für die `workers.dev`-Adresse des Kontos [genügt das Recht, Worker zu bearbeiten](https://developers.cloudflare.com/api/resources/workers/subresources/subdomains/methods/update/).
+  - Durable Objects lassen sich auf zwei Wegen anlegen, [`migrations` oder das neuere `exports`](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/). Ein Worker kann nur einen benutzen, und von `exports` führt kein Weg zurück. THub nimmt `migrations`, weil die Doku zum Hochladen über die API diesen Weg beschreibt.
+  - **Nicht belegt** und in der Abnahme zu prüfen: welche Berechtigung das Auflisten der Konten braucht (die Doku nennt keine; angefragt wird `account_settings`, lesen) und ob sich die `workers.dev`-Adresse in einem ganz neuen Konto über die API anlegen lässt. Für beides gibt es einen Ausweg von Hand: die Kontokennung eingeben bzw. den Namen einmal bei Cloudflare anlegen.
 - **Vorprüfung** (Wegwerf-Code, ohne Cloudflare-Konto), Befunde in eigenen Spike-Notizen:
-  1. Ein laufendes Claude, auch im Vollbild, über Spiegel und Bild in einem zweiten xterm.js: Was fehlt im Bild, welche Anfragen stellen ConPTY, Claude und die Shells, und beantwortet der Spiegel sie richtig?
+  1. Ein laufendes Claude, auch im Vollbild, über Spiegel und Bild in einem zweiten xterm.js, auch mitten in einer Escape-Sequenz: Was fehlt im Bild, welche Anfragen stellen ConPTY, Claude und die Shells, und beantwortet der Spiegel sie richtig?
   2. Grössenwechsel bei laufendem Claude hin und zurück.
   3. Kosten der Spiegel bei 20 Tabs und starker Ausgabe.
   4. Zahl und Grösse der Nachrichten einer typischen Stunde mit den geplanten Abständen.
-  5. Die geplante Verschlüsselung und das Programm des Vermittlers in `miniflare`, mit einer künstlichen Verzögerung von 50 und 150 ms: Wie fühlt sich Tippen an?
-  6. `WebSocket` aus `net`: Kopfzeilen, Rückstau, Verhalten nach dem Aufwachen und mit Proxy.
-- **Reihenfolge der Umsetzung:**
-  1. Vorprüfung.
-  2. Vermittler und Einrichten.
-  3. Koppeln und Freigabe.
-  4. Umschalten und Zuschauen.
-  5. Steuern und Übernehmen.
-  6. Zwischenablage, Ordner und Links.
-  7. Hinweise von allen Rechnern.
-  8. Wachhalten und Schliessen.
-- **Auslieferung:** ein Installer erst, wenn alle Schritte fertig sind. Bis dahin darf ein Zwischenstand auf `main` in einem anderen Installer mitgehen; ohne eingerichteten Vermittler ändert er nichts, und der Bereich „Fernsteuerung“ erscheint erst mit dem letzten Schritt.
+  5. Die geplante Verschlüsselung und das Programm des Vermittlers in `miniflare`: Zeit von der Taste bis zum Echo, ohne und mit einer künstlichen Verzögerung von 50 und 150 ms.
+  6. `WebSocket` aus `net`: Kopfzeilen, Rückstau, Verhalten nach dem Aufwachen und mit Proxy; der Grund einer abgelehnten Verbindung über `net.fetch`.
+- **Reihenfolge der Umsetzung** (Nummern der Tickets):
+  - 59 Vorprüfung; 60 und 61 Umbau von Oberfläche und Workspace-Kern, ohne sichtbare Änderung.
+  - 62 Vermittler und Verbindung; 63 Einrichten bei Cloudflare; 64 Koppeln und Freigabe.
+  - 65 Umschalter und Tabs eines entfernten Rechners; 66 Terminals live mitsehen; 67 Steuern und übernehmen.
+  - 68 Zwischenablage, Ordner und Links; 69 Hinweise von allen Rechnern; 70 Wachhalten und Schliessen; 71 sparsam übertragen und Tageslimit.
+  - 72 Freischalten, Handbuch und Abnahme mit echtem Cloudflare.
+- **Auslieferung:** ein Installer mit der Fernsteuerung erst, wenn alle Schritte fertig sind. Bis dahin darf ein Zwischenstand auf `main` in einem anderen Installer mitgehen, weil die Fernsteuerung in der installierten THub bis Ticket 72 versteckt ist.
 - **Doku anpassen:** Abschnitt „Fernsteuerung“ im Handbuch samt Einrichten, verlorenem Gerät und Grenzen; Aufbau und Teststelle 3 in der Entwicklungsdoku; in der Spezifikation von THub 2 und im Handbuch die Stellen zu Wachhalten (jetzt auch durch die Freigabe), Schliessen, Titelleiste und Deinstallation.
 - **Abnahme von Hand** (Sammlung für die Prüflisten der Tickets), mit zwei echten Rechnern:
   - Vermittler in einem neuen Cloudflare-Konto einrichten, danach den Schlüssel bei Cloudflare löschen;

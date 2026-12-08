@@ -1,6 +1,6 @@
 # Tickets für THub 2
 
-Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, die sich einzeln umsetzen lassen. Die Tickets 41 bis 48 setzen die eigene Spezifikation der [Aufgaben](../specs/aufgaben.md) um (siehe [unten](#aufgaben)). Die Tickets 52 bis 55 setzen die Spezifikation [Mehrere Claude-Konten](../specs/claude-konten.md) um (siehe [unten](#claude-konten)). Jedes Ticket ist ein durchgehender Schnitt (Kern, Oberfläche, Tests) und lässt sich für sich prüfen.
+Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, die sich einzeln umsetzen lassen. Die Tickets 41 bis 48 setzen die eigene Spezifikation der [Aufgaben](../specs/aufgaben.md) um (siehe [unten](#aufgaben)). Die Tickets 52 bis 55 setzen die Spezifikation [Mehrere Claude-Konten](../specs/claude-konten.md) um (siehe [unten](#claude-konten)). Die Tickets 59 bis 72 setzen die Spezifikation [Fernsteuerung zwischen Rechnern](../specs/fernsteuerung.md) um (siehe [unten](#fernsteuerung)). Jedes Ticket ist ein durchgehender Schnitt (Kern, Oberfläche, Tests) und lässt sich für sich prüfen.
 
 ## Spielregeln
 
@@ -187,3 +187,53 @@ flowchart LR
 
 - **Parallel möglich:** 55 neben allen anderen; es berührt nur das Skript des Installers.
 - **Ab Ticket 53** laufen Tabs nach Regeln mit dem richtigen Konto, **ab 54** siehst und wechselst du das Konto in der Leiste.
+
+## Fernsteuerung
+
+Die Tickets 59 bis 72 setzen die [Spezifikation „Fernsteuerung zwischen Rechnern“](../specs/fernsteuerung.md) um: THub auf einem Rechner zeigt und steuert die Tabs von THub auf einem anderen, über einen Vermittler im eigenen Cloudflare-Konto und ohne weitere Software. Begriffe wie „Vermittler“, „Freigabe“, „Kopplung“, „Gastgeber“, „Gast“, „Steuerung“, „Spiegel“ und „Bild“ erklärt diese Spezifikation. Die Spielregeln oben gelten unverändert, dazu:
+
+- **Kein echtes Cloudflare:** Agenten rufen die API von Cloudflare nie auf, auch nicht ohne Schlüssel, und führen nie `wrangler deploy` aus. Der Vermittler läuft für Tests in `miniflare` auf `127.0.0.1` mit zufälligem Port. Die einzige Ausnahme ist Ticket 72; dort gibt der Nutzer seinen Schlüssel selbst in THub ein.
+- **Zwei Test-Apps:** Für Prüfungen mit zwei Rechnern zwei Test-Apps mit `THUB_TEST_HIDDEN=1`, je eigenem `THUB_TEST_DATA_DIR` und eigenem zufälligem Debug-Port starten. Beide gehören dem Agenten; nie eine davon mit der echten THub des Nutzers koppeln.
+- **Versteckt bis Ticket 72:** In der installierten THub gibt es die Fernsteuerung nicht. Ein Installer, der vorher für etwas anderes entsteht, darf sie nicht zeigen.
+- **Nie echt:** keine echte Zwischenablage, kein echter Schlaf, keine geänderten Energieeinstellungen.
+- **Sicherheit im Review:** Das Review der Tickets 62 bis 71 prüft zusätzlich ausdrücklich, was ein Gast ohne Berechtigung erreicht und ob ein Geheimnis in Ausgabe, Datei oder Ereignis gelangt.
+
+| Nr. | Ticket | Typ | Blockiert durch | Stand |
+|---|---|---|---|---|
+| 59 | [Vorprüfung: Fernsteuerung ohne Cloudflare-Konto](59-vorpruefung-fernsteuerung.md) | AFK | – | offen |
+| 60 | [Umbau: Die Oberfläche bekommt ihren Rechner hineingereicht](60-oberflaeche-mit-rechner.md) | AFK | – | offen |
+| 61 | [Umbau: Der Workspace-Kern kennt mehrere Seiten, und eine steuert](61-kern-mit-steuernder-seite.md) | AFK | – | offen |
+| 62 | [Vermittler und Verbindung](62-vermittler-und-verbindung.md) | AFK | 59 | offen |
+| 63 | [Vermittler bei Cloudflare einrichten](63-einrichten-bei-cloudflare.md) | AFK | 62 | offen |
+| 64 | [Rechner koppeln und freigeben](64-koppeln-und-freigabe.md) | AFK | 62 | offen |
+| 65 | [Umschalter und Tabs eines entfernten Rechners](65-umschalter-und-entfernte-tabs.md) | AFK | 60, 64 | offen |
+| 66 | [Terminals eines entfernten Rechners live mitsehen](66-terminals-live-mitsehen.md) | AFK | 65 | offen |
+| 67 | [Entfernten Rechner steuern und die Steuerung übernehmen](67-steuern-und-uebernehmen.md) | AFK | 61, 66 | offen |
+| 68 | [Zwischenablage, Ordner und Links beim entfernten Rechner](68-zwischenablage-ordner-links.md) | AFK | 67 | offen |
+| 69 | [Hinweise von allen Rechnern](69-hinweise-von-allen-rechnern.md) | AFK | 67 | offen |
+| 70 | [Freigegebenen Rechner wach halten, einschlafen lassen, Rückfrage beim Schliessen](70-wachhalten-und-schliessen.md) | AFK | 67 | offen |
+| 71 | [Sparsam übertragen und Tageslimit](71-sparsam-uebertragen.md) | AFK | 69 | offen |
+| 72 | [Fernsteuerung freischalten: echtes Cloudflare, Handbuch, Abnahme](72-fernsteuerung-freischalten.md) | HITL | 63, 68, 70, 71 | offen |
+
+```mermaid
+flowchart LR
+  T59[59 Vorprüfung] --> T62[62 Vermittler + Verbindung]
+  T62 --> T63[63 Einrichten bei Cloudflare]
+  T62 --> T64[64 Koppeln + Freigabe]
+  T60[60 Umbau Oberfläche] --> T65[65 Umschalter + Tabs]
+  T64 --> T65
+  T65 --> T66[66 Live mitsehen]
+  T61[61 Umbau Kern] --> T67[67 Steuern]
+  T66 --> T67
+  T67 --> T68[68 Zwischenablage, Ordner, Links]
+  T67 --> T69[69 Hinweise]
+  T67 --> T70[70 Wachhalten + Schliessen]
+  T69 --> T71[71 Sparsam übertragen]
+  T63 --> T72[72 Freischalten + Abnahme]
+  T68 --> T72
+  T70 --> T72
+  T71 --> T72
+```
+
+- **Parallel möglich:** 59, 60 und 61 zu Beginn; 63 neben 64 bis 71; 68, 69 und 70 nebeneinander. 61 und 66 bis 70 arbeiten am Workspace-Kern und werden nacheinander zusammengeführt.
+- **Ab Ticket 66** sieht man den anderen Rechner live, **ab 67** lässt er sich steuern; ausgeliefert wird erst nach **72**.
