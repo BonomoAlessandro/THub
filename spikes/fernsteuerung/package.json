@@ -1,0 +1,11 @@
+{
+  "name": "spike-fernsteuerung",
+  "private": true,
+  "type": "module",
+  "description": "Wegwerf-Spike zu Ticket 59: Vorprüfung der Fernsteuerung ohne Cloudflare-Konto. node-pty und @xterm/xterm kommen aus dem Wurzelordner; hier nur, was THub nicht hat.",
+  "dependencies": {
+    "@xterm/addon-serialize": "0.14.0",
+    "@xterm/headless": "6.0.0",
+    "miniflare": "4.20260730.0"
+  }
+}

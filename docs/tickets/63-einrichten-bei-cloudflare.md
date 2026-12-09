@@ -23,7 +23,7 @@ Der Nutzer holt bei Cloudflare über ein ausgefülltes Formular einen Schlüssel
 
 ## Was gebaut wird
 
-1. **Port Cloudflare:** im Betrieb `net.fetch` von Electron, damit Proxy und Zertifikate von Windows gelten wie bei der Verbindung. Er kann:
+1. **Port Cloudflare:** im Betrieb `fetch` derselben Session wie die Verbindung, damit Proxy und Zertifikate von Windows gelten wie dort; `net.fetch` liefe an einem Proxy der Session vorbei. Er kann:
    - Schlüssel prüfen und Konten auflisten;
    - die `workers.dev`-Adresse eines Kontos lesen und anlegen;
    - einen vorhandenen Vermittler von THub erkennen (Name `thub-` mit sechs Zeichen) samt Stand seiner Migration;

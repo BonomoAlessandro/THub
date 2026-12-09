@@ -1,0 +1,133 @@
+{
+ "teil": "aufbau",
+ "datum": "2026-12-09T08:58:37.670Z",
+ "versionen": {
+  "nodeServer": "24.22.1",
+  "ws": "8.21.0",
+  "electronPaket": "45.4.1"
+ },
+ "optionen": {
+  "aufbau": 300
+ },
+ "ereignisse": [
+  {
+   "q": "runner",
+   "t": 1796806476169,
+   "art": "electron-gestartet",
+   "pid": 43712,
+   "teil": "aufbau",
+   "zusatz": {
+    "aufbauSek": 300
+   },
+   "rel": 2
+  },
+  {
+   "q": "client",
+   "t": 1796806476385,
+   "art": "ready",
+   "versionen": {
+    "electron": "45.4.1",
+    "chrome": "156.0.8078.100",
+    "node": "24.22.3"
+   },
+   "online": true,
+   "isOnline": true,
+   "rel": 218
+  },
+  {
+   "t": 1796806476698,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/stumm-aufbau",
+   "kopf": [
+    "Host",
+    "127.0.0.1:50598",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:50598",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "rQ/5lW6fcWntmnmSykyT9w==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 531
+  },
+  {
+   "q": "client",
+   "t": 1796806716472,
+   "fall": "stumm-aufbau-lang",
+   "art": "ws-error",
+   "nachMs": 240081,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "error",
+    "klasse": "Event",
+    "felder": []
+   },
+   "rel": 240305
+  },
+  {
+   "q": "client",
+   "t": 1796806716472,
+   "fall": "stumm-aufbau-lang",
+   "art": "ws-close",
+   "nachMs": 240081,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "WebSocket opening handshake timed out (net::ERR_TIMED_OUT)",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 240305
+  },
+  {
+   "q": "client",
+   "t": 1796806716472,
+   "fall": "stumm-aufbau-lang",
+   "art": "ende",
+   "ergebnis": "close",
+   "readyState": 3,
+   "rel": 240305
+  },
+  {
+   "q": "client",
+   "t": 1796806716472,
+   "art": "fertig",
+   "rel": 240305
+  },
+  {
+   "q": "runner",
+   "t": 1796806716625,
+   "art": "electron-beendet",
+   "code": 0,
+   "signal": null,
+   "laufzeitMs": 240456,
+   "rel": 240458
+  }
+ ],
+ "stderr": []
+}

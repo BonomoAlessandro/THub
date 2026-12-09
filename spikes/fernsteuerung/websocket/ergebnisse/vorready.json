@@ -1,0 +1,65 @@
+{
+ "teil": "vorready",
+ "datum": "2026-12-09T08:34:54.022Z",
+ "versionen": {
+  "nodeServer": "24.22.1",
+  "ws": "8.21.0",
+  "electronPaket": "45.4.1"
+ },
+ "optionen": {},
+ "ereignisse": [
+  {
+   "q": "runner",
+   "t": 1796805292789,
+   "art": "electron-gestartet",
+   "pid": 26024,
+   "teil": "vorready",
+   "zusatz": {},
+   "rel": 1
+  },
+  {
+   "q": "client",
+   "t": 1796805292920,
+   "fall": "vorready",
+   "art": "synchron",
+   "istReadyBeimStart": false,
+   "ws": {
+    "erzeugt": false,
+    "fehler": "Error: net.WebSocket can only be used after app is ready"
+   },
+   "fetch": {
+    "aufgerufen": false,
+    "fehler": "TypeError: Session can only be received when app is ready"
+   },
+   "session": {
+    "ok": false,
+    "fehler": "TypeError: Session can only be received when app is ready"
+   },
+   "online": true,
+   "rel": 132
+  },
+  {
+   "q": "client",
+   "t": 1796805292971,
+   "fall": "vorready",
+   "art": "ready",
+   "rel": 183
+  },
+  {
+   "q": "client",
+   "t": 1796805292971,
+   "art": "fertig",
+   "rel": 183
+  },
+  {
+   "q": "runner",
+   "t": 1796805292996,
+   "art": "electron-beendet",
+   "code": 0,
+   "signal": null,
+   "laufzeitMs": 207,
+   "rel": 208
+  }
+ ],
+ "stderr": []
+}

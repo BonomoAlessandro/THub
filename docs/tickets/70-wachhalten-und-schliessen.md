@@ -39,7 +39,7 @@ Ein freigegebener Rechner schläft nicht von selbst ein, ein Notebook nur am Net
 8. **Schliessen:** Ist die Freigabe an, fragt THub beim Schliessen des Fensters nach, auch über die Taskleiste: „Dieser Rechner ist für die Fernsteuerung freigegeben. Nach dem Schliessen ist er nicht mehr erreichbar.“ mit „THub schliessen“ und „Abbrechen“. Steuert gerade ein Rechner, nennt sie ihn.
    - Ein minimiertes Fenster stellt THub vorher wieder her und holt es nach vorne.
    - Keine Rückfrage bei Abmeldung, Neustart und Herunterfahren von Windows.
-   - Der Installer lässt sich nicht erkennen: Er beendet THub hart oder wie ein Klick auf `×` und wartet gut eine Sekunde. Deshalb sichert THub Zustand und Verlauf schon, wenn die Rückfrage erscheint, ohne etwas einzufrieren; nach „Abbrechen“ läuft alles weiter.
+   - Der Installer lässt sich nicht erkennen: Er beendet THub hart oder wie ein Klick auf `×` und wartet gut eine Sekunde. Deshalb sichert THub Zustand und Verlauf schon, wenn die Rückfrage erscheint, ohne etwas einzufrieren; den Verlauf liefern dabei die Spiegel (Ticket 66), weil die Oberfläche eines eben noch minimierten Fensters bis zu Sekunden für ihren Rückstand braucht; nach „Abbrechen“ läuft alles weiter.
    - Antwortet die Oberfläche nicht, schliesst ein zweiter Versuch ohne Rückfrage.
 9. **Doku:** Handbuch und `termhub-v2.md`, Abschnitte „Rechner wach halten“ und Beenden, werden in Ticket 72 mit dem Rest geändert; hier `docs/entwicklung.md` (Port Energie, Testmodus).
 

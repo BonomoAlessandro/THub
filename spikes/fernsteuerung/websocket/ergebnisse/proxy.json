@@ -1,0 +1,1961 @@
+{
+ "teil": "proxy",
+ "datum": "2026-12-09T08:53:25.805Z",
+ "versionen": {
+  "nodeServer": "24.22.1",
+  "ws": "8.21.0",
+  "electronPaket": "45.4.1"
+ },
+ "optionen": {},
+ "ereignisse": [
+  {
+   "q": "runner",
+   "t": 1796806403273,
+   "art": "electron-gestartet",
+   "pid": 43904,
+   "teil": "proxy",
+   "zusatz": {},
+   "rel": 2
+  },
+  {
+   "q": "client",
+   "t": 1796806403559,
+   "art": "ready",
+   "versionen": {
+    "electron": "45.4.1",
+    "chrome": "156.0.8078.100",
+    "node": "24.22.3"
+   },
+   "online": true,
+   "isOnline": true,
+   "rel": 288
+  },
+  {
+   "t": 1796806403815,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61621",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61621",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "8oo+H6YfOI9ZcJFJOU7PKQ==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 544
+  },
+  {
+   "t": 1796806403819,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 548
+  },
+  {
+   "q": "client",
+   "t": 1796806403821,
+   "fall": "p0-ohne-loopback-regel-ws",
+   "art": "ws-open",
+   "nachMs": 97,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61621/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 550
+  },
+  {
+   "t": 1796806403824,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 15,
+   "binaer": false,
+   "gelesenSeitStart": 21,
+   "rel": 553
+  },
+  {
+   "q": "client",
+   "t": 1796806403827,
+   "fall": "p0-ohne-loopback-regel-ws",
+   "art": "ws-message",
+   "nachMs": 103,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 15,
+   "text": "durch den proxy",
+   "rel": 556
+  },
+  {
+   "t": 1796806403830,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1005,
+   "grund": "",
+   "rel": 559
+  },
+  {
+   "q": "client",
+   "t": 1796806403830,
+   "fall": "p0-ohne-loopback-regel-ws",
+   "art": "ws-close",
+   "nachMs": 106,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1005,
+    "reason": "",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 559
+  },
+  {
+   "t": 1796806403837,
+   "q": "server",
+   "art": "http-anfrage",
+   "methode": "GET",
+   "pfad": "/reject/401",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61621",
+    "Connection",
+    "keep-alive",
+    "x-thub-zugang",
+    "abc",
+    "Sec-Fetch-Site",
+    "none",
+    "Sec-Fetch-Mode",
+    "no-cors",
+    "Sec-Fetch-Dest",
+    "empty",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de"
+   ],
+   "rel": 566
+  },
+  {
+   "q": "client",
+   "t": 1796806403844,
+   "fall": "p0-ohne-loopback-regel-ses.fetch-http",
+   "art": "fetch",
+   "nachMs": 14,
+   "status": 401,
+   "statusText": "Unauthorized",
+   "kopf": {
+    "connection": "keep-alive",
+    "content-type": "application/json; charset=utf-8",
+    "date": "Wed, 09 Dec 2026 08:53:23 GMT",
+    "keep-alive": "timeout=5",
+    "transfer-encoding": "chunked",
+    "x-grund": "zugang"
+   },
+   "body": "{\"grund\":\"zugang\",\"text\":\"Zugang abgelehnt\"}",
+   "rel": 573
+  },
+  {
+   "q": "client",
+   "t": 1796806403850,
+   "fall": "p0-ohne-loopback-regel-ses.fetch-https",
+   "art": "fetch-fehler",
+   "nachMs": 6,
+   "name": "Error",
+   "message": "net::ERR_SSL_PROTOCOL_ERROR",
+   "rel": 579
+  },
+  {
+   "q": "client",
+   "t": 1796806403853,
+   "fall": "p0-ohne-loopback-regel",
+   "art": "zusammenfassung",
+   "entscheidung": {
+    "ws": "DIRECT",
+    "http": "DIRECT",
+    "https": "DIRECT"
+   },
+   "wsOffen": true,
+   "fetchHttp": 401,
+   "fetchHttps": "net::ERR_SSL_PROTOCOL_ERROR",
+   "proxyAnfragen": [],
+   "rel": 582
+  },
+  {
+   "t": 1796806403863,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "ok",
+   "rel": 592
+  },
+  {
+   "t": 1796806403869,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61621",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61621",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "gaWsVJJ5UeYmEEQQhMZpXw==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 598
+  },
+  {
+   "t": 1796806403869,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 598
+  },
+  {
+   "q": "client",
+   "t": 1796806403872,
+   "fall": "p1-mit-loopback-regel-ws",
+   "art": "ws-open",
+   "nachMs": 10,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61621/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 601
+  },
+  {
+   "t": 1796806403872,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 15,
+   "binaer": false,
+   "gelesenSeitStart": 21,
+   "rel": 601
+  },
+  {
+   "q": "client",
+   "t": 1796806403874,
+   "fall": "p1-mit-loopback-regel-ws",
+   "art": "ws-message",
+   "nachMs": 12,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 15,
+   "text": "durch den proxy",
+   "rel": 603
+  },
+  {
+   "q": "client",
+   "t": 1796806403876,
+   "fall": "p1-mit-loopback-regel-ws",
+   "art": "ws-close",
+   "nachMs": 14,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1005,
+    "reason": "",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 605
+  },
+  {
+   "t": 1796806403877,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1005,
+   "grund": "",
+   "rel": 606
+  },
+  {
+   "t": 1796806403879,
+   "q": "proxy",
+   "art": "anfrage",
+   "methode": "GET",
+   "ziel": "http://127.0.0.1:61621/reject/401",
+   "modus": "ok",
+   "rel": 608
+  },
+  {
+   "t": 1796806403889,
+   "q": "server",
+   "art": "http-anfrage",
+   "methode": "GET",
+   "pfad": "/reject/401",
+   "kopf": [
+    "host",
+    "127.0.0.1:61621",
+    "x-thub-zugang",
+    "abc",
+    "sec-fetch-site",
+    "none",
+    "sec-fetch-mode",
+    "no-cors",
+    "sec-fetch-dest",
+    "empty",
+    "user-agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "accept-encoding",
+    "gzip, deflate, br, zstd",
+    "accept-language",
+    "de",
+    "Connection",
+    "keep-alive"
+   ],
+   "rel": 618
+  },
+  {
+   "q": "client",
+   "t": 1796806403896,
+   "fall": "p1-mit-loopback-regel-ses.fetch-http",
+   "art": "fetch",
+   "nachMs": 19,
+   "status": 401,
+   "statusText": "Unauthorized",
+   "kopf": {
+    "connection": "keep-alive",
+    "content-type": "application/json; charset=utf-8",
+    "date": "Wed, 09 Dec 2026 08:53:23 GMT",
+    "keep-alive": "timeout=5",
+    "transfer-encoding": "chunked",
+    "x-grund": "zugang"
+   },
+   "body": "{\"grund\":\"zugang\",\"text\":\"Zugang abgelehnt\"}",
+   "rel": 625
+  },
+  {
+   "t": 1796806403897,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "ok",
+   "rel": 626
+  },
+  {
+   "t": 1796806403904,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "ok",
+   "rel": 633
+  },
+  {
+   "q": "client",
+   "t": 1796806403908,
+   "fall": "p1-mit-loopback-regel-ses.fetch-https",
+   "art": "fetch-fehler",
+   "nachMs": 12,
+   "name": "Error",
+   "message": "net::ERR_SSL_PROTOCOL_ERROR",
+   "rel": 637
+  },
+  {
+   "q": "client",
+   "t": 1796806403911,
+   "fall": "p1-mit-loopback-regel",
+   "art": "zusammenfassung",
+   "entscheidung": {
+    "ws": "PROXY 127.0.0.1:61622",
+    "http": "PROXY 127.0.0.1:61622",
+    "https": "PROXY 127.0.0.1:61622"
+   },
+   "wsOffen": true,
+   "fetchHttp": 401,
+   "fetchHttps": "net::ERR_SSL_PROTOCOL_ERROR",
+   "proxyAnfragen": [
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    },
+    {
+     "methode": "GET",
+     "ziel": "http://127.0.0.1:61621/reject/401",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "x-thub-zugang",
+      "Sec-Fetch-Site",
+      "Sec-Fetch-Mode",
+      "Sec-Fetch-Dest",
+      "User-Agent",
+      "Accept-Encoding",
+      "Accept-Language"
+     ]
+    },
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    },
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    }
+   ],
+   "rel": 640
+  },
+  {
+   "t": 1796806403914,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "ok",
+   "rel": 643
+  },
+  {
+   "t": 1796806403916,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61621",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61621",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "EdWASKl6EHhyeEmUdqcFug==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 645
+  },
+  {
+   "t": 1796806403916,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 645
+  },
+  {
+   "q": "client",
+   "t": 1796806403917,
+   "fall": "p1b-partition-ws",
+   "art": "ws-open",
+   "nachMs": 3,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61621/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 646
+  },
+  {
+   "t": 1796806403918,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 15,
+   "binaer": false,
+   "gelesenSeitStart": 21,
+   "rel": 647
+  },
+  {
+   "q": "client",
+   "t": 1796806403920,
+   "fall": "p1b-partition-ws",
+   "art": "ws-message",
+   "nachMs": 6,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 15,
+   "text": "durch den proxy",
+   "rel": 649
+  },
+  {
+   "t": 1796806403921,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1005,
+   "grund": "",
+   "rel": 650
+  },
+  {
+   "q": "client",
+   "t": 1796806403921,
+   "fall": "p1b-partition-ws",
+   "art": "ws-close",
+   "nachMs": 7,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1005,
+    "reason": "",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 650
+  },
+  {
+   "q": "client",
+   "t": 1796806403923,
+   "fall": "p1b-partition",
+   "art": "zusammenfassung",
+   "wsOffen": true,
+   "proxyAnfragen": [
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    }
+   ],
+   "rel": 652
+  },
+  {
+   "t": 1796806403984,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61621",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61621",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "MUb4U7fyrZu9uZC6zeu6ow==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 713
+  },
+  {
+   "t": 1796806403985,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 714
+  },
+  {
+   "q": "client",
+   "t": 1796806403986,
+   "fall": "p1c-standard-ws",
+   "art": "ws-open",
+   "nachMs": 57,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61621/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 715
+  },
+  {
+   "t": 1796806403986,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 15,
+   "binaer": false,
+   "gelesenSeitStart": 21,
+   "rel": 715
+  },
+  {
+   "q": "client",
+   "t": 1796806403988,
+   "fall": "p1c-standard-ws",
+   "art": "ws-message",
+   "nachMs": 59,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 15,
+   "text": "durch den proxy",
+   "rel": 717
+  },
+  {
+   "t": 1796806403988,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1005,
+   "grund": "",
+   "rel": 717
+  },
+  {
+   "q": "client",
+   "t": 1796806403989,
+   "fall": "p1c-standard-ws",
+   "art": "ws-close",
+   "nachMs": 60,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1005,
+    "reason": "",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 718
+  },
+  {
+   "t": 1796806403992,
+   "q": "server",
+   "art": "http-anfrage",
+   "methode": "GET",
+   "pfad": "/reject/401",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61621",
+    "Connection",
+    "keep-alive",
+    "Sec-Fetch-Site",
+    "none",
+    "Sec-Fetch-Mode",
+    "no-cors",
+    "Sec-Fetch-Dest",
+    "empty",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de"
+   ],
+   "rel": 721
+  },
+  {
+   "q": "client",
+   "t": 1796806403995,
+   "fall": "p1c-net.fetch",
+   "art": "fetch",
+   "nachMs": 6,
+   "status": 401,
+   "statusText": "Unauthorized",
+   "kopf": {
+    "connection": "keep-alive",
+    "content-type": "application/json; charset=utf-8",
+    "date": "Wed, 09 Dec 2026 08:53:23 GMT",
+    "keep-alive": "timeout=5",
+    "transfer-encoding": "chunked",
+    "x-grund": "zugang"
+   },
+   "body": "{\"grund\":\"zugang\",\"text\":\"Zugang abgelehnt\"}",
+   "rel": 724
+  },
+  {
+   "q": "client",
+   "t": 1796806403998,
+   "fall": "p1c-standard-session",
+   "art": "zusammenfassung",
+   "wsOffen": true,
+   "fetch": 401,
+   "proxyAnfragen": [],
+   "rel": 727
+  },
+  {
+   "t": 1796806404006,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "ok",
+   "rel": 735
+  },
+  {
+   "t": 1796806404009,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61621",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61621",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "K7zVaeOIp4E0VDW8pPkZGg==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 738
+  },
+  {
+   "t": 1796806404009,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 738
+  },
+  {
+   "q": "client",
+   "t": 1796806404011,
+   "fall": "p1d-nur-http-regel-ws",
+   "art": "ws-open",
+   "nachMs": 5,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61621/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 740
+  },
+  {
+   "t": 1796806404011,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 15,
+   "binaer": false,
+   "gelesenSeitStart": 21,
+   "rel": 740
+  },
+  {
+   "q": "client",
+   "t": 1796806404014,
+   "fall": "p1d-nur-http-regel-ws",
+   "art": "ws-message",
+   "nachMs": 8,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 15,
+   "text": "durch den proxy",
+   "rel": 743
+  },
+  {
+   "t": 1796806404015,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1005,
+   "grund": "",
+   "rel": 744
+  },
+  {
+   "q": "client",
+   "t": 1796806404016,
+   "fall": "p1d-nur-http-regel-ws",
+   "art": "ws-close",
+   "nachMs": 10,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1005,
+    "reason": "",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 745
+  },
+  {
+   "t": 1796806404018,
+   "q": "proxy",
+   "art": "anfrage",
+   "methode": "GET",
+   "ziel": "http://127.0.0.1:61621/reject/401",
+   "modus": "ok",
+   "rel": 747
+  },
+  {
+   "t": 1796806404019,
+   "q": "server",
+   "art": "http-anfrage",
+   "methode": "GET",
+   "pfad": "/reject/401",
+   "kopf": [
+    "host",
+    "127.0.0.1:61621",
+    "x-thub-zugang",
+    "abc",
+    "sec-fetch-site",
+    "none",
+    "sec-fetch-mode",
+    "no-cors",
+    "sec-fetch-dest",
+    "empty",
+    "user-agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "accept-encoding",
+    "gzip, deflate, br, zstd",
+    "accept-language",
+    "de",
+    "Connection",
+    "keep-alive"
+   ],
+   "rel": 748
+  },
+  {
+   "q": "client",
+   "t": 1796806404023,
+   "fall": "p1d-nur-http-regel-ses.fetch-http",
+   "art": "fetch",
+   "nachMs": 7,
+   "status": 401,
+   "statusText": "Unauthorized",
+   "kopf": {
+    "connection": "keep-alive",
+    "content-type": "application/json; charset=utf-8",
+    "date": "Wed, 09 Dec 2026 08:53:24 GMT",
+    "keep-alive": "timeout=5",
+    "transfer-encoding": "chunked",
+    "x-grund": "zugang"
+   },
+   "body": "{\"grund\":\"zugang\",\"text\":\"Zugang abgelehnt\"}",
+   "rel": 752
+  },
+  {
+   "q": "client",
+   "t": 1796806404030,
+   "fall": "p1d-nur-http-regel-ses.fetch-https",
+   "art": "fetch-fehler",
+   "nachMs": 7,
+   "name": "Error",
+   "message": "net::ERR_SSL_PROTOCOL_ERROR",
+   "rel": 759
+  },
+  {
+   "q": "client",
+   "t": 1796806404033,
+   "fall": "p1d-nur-http-regel",
+   "art": "zusammenfassung",
+   "entscheidung": {
+    "ws": "PROXY 127.0.0.1:61622",
+    "http": "PROXY 127.0.0.1:61622",
+    "https": "DIRECT"
+   },
+   "wsOffen": true,
+   "fetchHttp": 401,
+   "fetchHttps": "net::ERR_SSL_PROTOCOL_ERROR",
+   "proxyAnfragen": [
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    },
+    {
+     "methode": "GET",
+     "ziel": "http://127.0.0.1:61621/reject/401",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "x-thub-zugang",
+      "Sec-Fetch-Site",
+      "Sec-Fetch-Mode",
+      "Sec-Fetch-Dest",
+      "User-Agent",
+      "Accept-Encoding",
+      "Accept-Language"
+     ]
+    }
+   ],
+   "rel": 762
+  },
+  {
+   "t": 1796806404043,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "ok",
+   "rel": 772
+  },
+  {
+   "t": 1796806404045,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61621",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61621",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "kFI0Iy48rTw16OOpbS0c8A==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 774
+  },
+  {
+   "t": 1796806404045,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 774
+  },
+  {
+   "q": "client",
+   "t": 1796806404047,
+   "fall": "p1e-nur-https-regel-ws",
+   "art": "ws-open",
+   "nachMs": 5,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61621/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 776
+  },
+  {
+   "t": 1796806404047,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 15,
+   "binaer": false,
+   "gelesenSeitStart": 21,
+   "rel": 776
+  },
+  {
+   "q": "client",
+   "t": 1796806404048,
+   "fall": "p1e-nur-https-regel-ws",
+   "art": "ws-message",
+   "nachMs": 6,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 15,
+   "text": "durch den proxy",
+   "rel": 777
+  },
+  {
+   "t": 1796806404050,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1005,
+   "grund": "",
+   "rel": 779
+  },
+  {
+   "q": "client",
+   "t": 1796806404050,
+   "fall": "p1e-nur-https-regel-ws",
+   "art": "ws-close",
+   "nachMs": 8,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1005,
+    "reason": "",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 779
+  },
+  {
+   "t": 1796806404052,
+   "q": "server",
+   "art": "http-anfrage",
+   "methode": "GET",
+   "pfad": "/reject/401",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61621",
+    "Connection",
+    "keep-alive",
+    "x-thub-zugang",
+    "abc",
+    "Sec-Fetch-Site",
+    "none",
+    "Sec-Fetch-Mode",
+    "no-cors",
+    "Sec-Fetch-Dest",
+    "empty",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de"
+   ],
+   "rel": 781
+  },
+  {
+   "q": "client",
+   "t": 1796806404055,
+   "fall": "p1e-nur-https-regel-ses.fetch-http",
+   "art": "fetch",
+   "nachMs": 5,
+   "status": 401,
+   "statusText": "Unauthorized",
+   "kopf": {
+    "connection": "keep-alive",
+    "content-type": "application/json; charset=utf-8",
+    "date": "Wed, 09 Dec 2026 08:53:24 GMT",
+    "keep-alive": "timeout=5",
+    "transfer-encoding": "chunked",
+    "x-grund": "zugang"
+   },
+   "body": "{\"grund\":\"zugang\",\"text\":\"Zugang abgelehnt\"}",
+   "rel": 784
+  },
+  {
+   "t": 1796806404057,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "ok",
+   "rel": 786
+  },
+  {
+   "t": 1796806404060,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "ok",
+   "rel": 789
+  },
+  {
+   "q": "client",
+   "t": 1796806404064,
+   "fall": "p1e-nur-https-regel-ses.fetch-https",
+   "art": "fetch-fehler",
+   "nachMs": 8,
+   "name": "Error",
+   "message": "net::ERR_SSL_PROTOCOL_ERROR",
+   "rel": 793
+  },
+  {
+   "q": "client",
+   "t": 1796806404066,
+   "fall": "p1e-nur-https-regel",
+   "art": "zusammenfassung",
+   "entscheidung": {
+    "ws": "PROXY 127.0.0.1:61622",
+    "http": "DIRECT",
+    "https": "PROXY 127.0.0.1:61622"
+   },
+   "wsOffen": true,
+   "fetchHttp": 401,
+   "fetchHttps": "net::ERR_SSL_PROTOCOL_ERROR",
+   "proxyAnfragen": [
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    },
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    },
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    }
+   ],
+   "rel": 795
+  },
+  {
+   "t": 1796806404072,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "403",
+   "rel": 801
+  },
+  {
+   "q": "client",
+   "t": 1796806404074,
+   "fall": "p2-proxy-403-ws",
+   "art": "ws-error",
+   "nachMs": 2,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "error",
+    "klasse": "Event",
+    "felder": []
+   },
+   "rel": 803
+  },
+  {
+   "q": "client",
+   "t": 1796806404074,
+   "fall": "p2-proxy-403-ws",
+   "art": "ws-close",
+   "nachMs": 2,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "Establishing a tunnel via proxy server failed. (net::ERR_TUNNEL_CONNECTION_FAILED)",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 803
+  },
+  {
+   "t": 1796806404074,
+   "q": "proxy",
+   "art": "anfrage",
+   "methode": "GET",
+   "ziel": "http://127.0.0.1:61621/reject/401",
+   "modus": "403",
+   "rel": 803
+  },
+  {
+   "q": "client",
+   "t": 1796806404077,
+   "fall": "p2-proxy-403-ses.fetch-http",
+   "art": "fetch",
+   "nachMs": 3,
+   "status": 403,
+   "statusText": "Forbidden",
+   "kopf": {
+    "connection": "keep-alive",
+    "content-type": "text/plain",
+    "date": "Wed, 09 Dec 2026 08:53:24 GMT",
+    "keep-alive": "timeout=5",
+    "transfer-encoding": "chunked"
+   },
+   "body": "Proxy: verboten",
+   "rel": 806
+  },
+  {
+   "t": 1796806404078,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "403",
+   "rel": 807
+  },
+  {
+   "q": "client",
+   "t": 1796806404079,
+   "fall": "p2-proxy-403-ses.fetch-https",
+   "art": "fetch-fehler",
+   "nachMs": 2,
+   "name": "Error",
+   "message": "net::ERR_TUNNEL_CONNECTION_FAILED",
+   "rel": 808
+  },
+  {
+   "q": "client",
+   "t": 1796806404081,
+   "fall": "p2-proxy-403",
+   "art": "zusammenfassung",
+   "entscheidung": {
+    "ws": "PROXY 127.0.0.1:61622",
+    "http": "PROXY 127.0.0.1:61622",
+    "https": "PROXY 127.0.0.1:61622"
+   },
+   "wsOffen": false,
+   "fetchHttp": 403,
+   "fetchHttps": "net::ERR_TUNNEL_CONNECTION_FAILED",
+   "proxyAnfragen": [
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    },
+    {
+     "methode": "GET",
+     "ziel": "http://127.0.0.1:61621/reject/401",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "x-thub-zugang",
+      "Sec-Fetch-Site",
+      "Sec-Fetch-Mode",
+      "Sec-Fetch-Dest",
+      "User-Agent",
+      "Accept-Encoding",
+      "Accept-Language"
+     ]
+    },
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    }
+   ],
+   "rel": 810
+  },
+  {
+   "t": 1796806404086,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "407",
+   "rel": 815
+  },
+  {
+   "q": "client",
+   "t": 1796806404088,
+   "fall": "p2-proxy-407-ws",
+   "art": "ws-error",
+   "nachMs": 2,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "error",
+    "klasse": "Event",
+    "felder": []
+   },
+   "rel": 817
+  },
+  {
+   "q": "client",
+   "t": 1796806404088,
+   "fall": "p2-proxy-407-ws",
+   "art": "ws-close",
+   "nachMs": 2,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "Proxy authentication failed (net::OK)",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 817
+  },
+  {
+   "t": 1796806404089,
+   "q": "proxy",
+   "art": "anfrage",
+   "methode": "GET",
+   "ziel": "http://127.0.0.1:61621/reject/401",
+   "modus": "407",
+   "rel": 818
+  },
+  {
+   "q": "client",
+   "t": 1796806404091,
+   "fall": "p2-proxy-407-ses.fetch-http",
+   "art": "fetch",
+   "nachMs": 3,
+   "status": 407,
+   "statusText": "Proxy Authentication Required",
+   "kopf": {
+    "connection": "keep-alive",
+    "content-type": "text/plain",
+    "date": "Wed, 09 Dec 2026 08:53:24 GMT",
+    "keep-alive": "timeout=5",
+    "proxy-authenticate": "Basic realm=\"spike\"",
+    "transfer-encoding": "chunked"
+   },
+   "body": "Proxy: Anmeldung",
+   "rel": 820
+  },
+  {
+   "t": 1796806404092,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "407",
+   "rel": 821
+  },
+  {
+   "q": "client",
+   "t": 1796806404096,
+   "fall": "p2-proxy-407-ses.fetch-https",
+   "art": "fetch-fehler",
+   "nachMs": 5,
+   "name": "Error",
+   "message": "net::ERR_TUNNEL_CONNECTION_FAILED",
+   "rel": 825
+  },
+  {
+   "q": "client",
+   "t": 1796806404098,
+   "fall": "p2-proxy-407",
+   "art": "zusammenfassung",
+   "entscheidung": {
+    "ws": "PROXY 127.0.0.1:61622",
+    "http": "PROXY 127.0.0.1:61622",
+    "https": "PROXY 127.0.0.1:61622"
+   },
+   "wsOffen": false,
+   "fetchHttp": 407,
+   "fetchHttps": "net::ERR_TUNNEL_CONNECTION_FAILED",
+   "proxyAnfragen": [
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    },
+    {
+     "methode": "GET",
+     "ziel": "http://127.0.0.1:61621/reject/401",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "x-thub-zugang",
+      "Sec-Fetch-Site",
+      "Sec-Fetch-Mode",
+      "Sec-Fetch-Dest",
+      "User-Agent",
+      "Accept-Encoding",
+      "Accept-Language"
+     ]
+    },
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    }
+   ],
+   "rel": 827
+  },
+  {
+   "t": 1796806404103,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "schliessen",
+   "rel": 832
+  },
+  {
+   "q": "client",
+   "t": 1796806404105,
+   "fall": "p2-proxy-schliessen-ws",
+   "art": "ws-error",
+   "nachMs": 3,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "error",
+    "klasse": "Event",
+    "felder": []
+   },
+   "rel": 834
+  },
+  {
+   "q": "client",
+   "t": 1796806404105,
+   "fall": "p2-proxy-schliessen-ws",
+   "art": "ws-close",
+   "nachMs": 3,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "Error in connection establishment: net::ERR_EMPTY_RESPONSE",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 834
+  },
+  {
+   "t": 1796806404105,
+   "q": "proxy",
+   "art": "anfrage",
+   "methode": "GET",
+   "ziel": "http://127.0.0.1:61621/reject/401",
+   "modus": "schliessen",
+   "rel": 834
+  },
+  {
+   "t": 1796806404107,
+   "q": "proxy",
+   "art": "anfrage",
+   "methode": "GET",
+   "ziel": "http://127.0.0.1:61621/reject/401",
+   "modus": "schliessen",
+   "rel": 836
+  },
+  {
+   "q": "client",
+   "t": 1796806404108,
+   "fall": "p2-proxy-schliessen-ses.fetch-http",
+   "art": "fetch-fehler",
+   "nachMs": 3,
+   "name": "Error",
+   "message": "net::ERR_EMPTY_RESPONSE",
+   "rel": 837
+  },
+  {
+   "t": 1796806404109,
+   "q": "proxy",
+   "art": "connect",
+   "ziel": "127.0.0.1:61621",
+   "modus": "schliessen",
+   "rel": 838
+  },
+  {
+   "q": "client",
+   "t": 1796806404110,
+   "fall": "p2-proxy-schliessen-ses.fetch-https",
+   "art": "fetch-fehler",
+   "nachMs": 2,
+   "name": "Error",
+   "message": "net::ERR_EMPTY_RESPONSE",
+   "rel": 839
+  },
+  {
+   "q": "client",
+   "t": 1796806404112,
+   "fall": "p2-proxy-schliessen",
+   "art": "zusammenfassung",
+   "entscheidung": {
+    "ws": "PROXY 127.0.0.1:61622",
+    "http": "PROXY 127.0.0.1:61622",
+    "https": "PROXY 127.0.0.1:61622"
+   },
+   "wsOffen": false,
+   "fetchHttp": "net::ERR_EMPTY_RESPONSE",
+   "fetchHttps": "net::ERR_EMPTY_RESPONSE",
+   "proxyAnfragen": [
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    },
+    {
+     "methode": "GET",
+     "ziel": "http://127.0.0.1:61621/reject/401",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "x-thub-zugang",
+      "Sec-Fetch-Site",
+      "Sec-Fetch-Mode",
+      "Sec-Fetch-Dest",
+      "User-Agent",
+      "Accept-Encoding",
+      "Accept-Language"
+     ]
+    },
+    {
+     "methode": "GET",
+     "ziel": "http://127.0.0.1:61621/reject/401",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "x-thub-zugang",
+      "Sec-Fetch-Site",
+      "Sec-Fetch-Mode",
+      "Sec-Fetch-Dest",
+      "User-Agent",
+      "Accept-Encoding",
+      "Accept-Language"
+     ]
+    },
+    {
+     "methode": "CONNECT",
+     "ziel": "127.0.0.1:61621",
+     "kopf": [
+      "Host",
+      "Proxy-Connection",
+      "User-Agent"
+     ]
+    }
+   ],
+   "rel": 841
+  },
+  {
+   "q": "client",
+   "t": 1796806404123,
+   "fall": "p3-proxy-tot-ws",
+   "art": "ws-error",
+   "nachMs": 2,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "error",
+    "klasse": "Event",
+    "felder": []
+   },
+   "rel": 852
+  },
+  {
+   "q": "client",
+   "t": 1796806404123,
+   "fall": "p3-proxy-tot-ws",
+   "art": "ws-close",
+   "nachMs": 3,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "Error in connection establishment: net::ERR_PROXY_CONNECTION_FAILED",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 852
+  },
+  {
+   "q": "client",
+   "t": 1796806404125,
+   "fall": "p3-proxy-tot-ses.fetch-http",
+   "art": "fetch-fehler",
+   "nachMs": 2,
+   "name": "Error",
+   "message": "net::ERR_PROXY_CONNECTION_FAILED",
+   "rel": 854
+  },
+  {
+   "q": "client",
+   "t": 1796806404128,
+   "fall": "p3-proxy-tot-ses.fetch-https",
+   "art": "fetch-fehler",
+   "nachMs": 3,
+   "name": "Error",
+   "message": "net::ERR_PROXY_CONNECTION_FAILED",
+   "rel": 857
+  },
+  {
+   "q": "client",
+   "t": 1796806404130,
+   "fall": "p3-proxy-tot",
+   "art": "zusammenfassung",
+   "entscheidung": {
+    "ws": "PROXY 127.0.0.1:61623",
+    "http": "PROXY 127.0.0.1:61623",
+    "https": "PROXY 127.0.0.1:61623"
+   },
+   "wsOffen": false,
+   "fetchHttp": "net::ERR_PROXY_CONNECTION_FAILED",
+   "fetchHttps": "net::ERR_PROXY_CONNECTION_FAILED",
+   "proxyAnfragen": [],
+   "rel": 859
+  },
+  {
+   "t": 1796806404139,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61621",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61621",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "ZawfOE3wt0Leedf21Hgz/w==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 868
+  },
+  {
+   "t": 1796806404139,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 868
+  },
+  {
+   "q": "client",
+   "t": 1796806404140,
+   "fall": "p4-proxy-tot-mit-direct-ws",
+   "art": "ws-open",
+   "nachMs": 3,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61621/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 869
+  },
+  {
+   "t": 1796806404140,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 15,
+   "binaer": false,
+   "gelesenSeitStart": 21,
+   "rel": 869
+  },
+  {
+   "q": "client",
+   "t": 1796806404142,
+   "fall": "p4-proxy-tot-mit-direct-ws",
+   "art": "ws-message",
+   "nachMs": 5,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 15,
+   "text": "durch den proxy",
+   "rel": 871
+  },
+  {
+   "t": 1796806404142,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1005,
+   "grund": "",
+   "rel": 871
+  },
+  {
+   "q": "client",
+   "t": 1796806404143,
+   "fall": "p4-proxy-tot-mit-direct-ws",
+   "art": "ws-close",
+   "nachMs": 6,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1005,
+    "reason": "",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 872
+  },
+  {
+   "t": 1796806404144,
+   "q": "server",
+   "art": "http-anfrage",
+   "methode": "GET",
+   "pfad": "/reject/401",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61621",
+    "Connection",
+    "keep-alive",
+    "x-thub-zugang",
+    "abc",
+    "Sec-Fetch-Site",
+    "none",
+    "Sec-Fetch-Mode",
+    "no-cors",
+    "Sec-Fetch-Dest",
+    "empty",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de"
+   ],
+   "rel": 873
+  },
+  {
+   "q": "client",
+   "t": 1796806404147,
+   "fall": "p4-proxy-tot-mit-direct-ses.fetch-http",
+   "art": "fetch",
+   "nachMs": 4,
+   "status": 401,
+   "statusText": "Unauthorized",
+   "kopf": {
+    "connection": "keep-alive",
+    "content-type": "application/json; charset=utf-8",
+    "date": "Wed, 09 Dec 2026 08:53:24 GMT",
+    "keep-alive": "timeout=5",
+    "transfer-encoding": "chunked",
+    "x-grund": "zugang"
+   },
+   "body": "{\"grund\":\"zugang\",\"text\":\"Zugang abgelehnt\"}",
+   "rel": 876
+  },
+  {
+   "q": "client",
+   "t": 1796806404151,
+   "fall": "p4-proxy-tot-mit-direct-ses.fetch-https",
+   "art": "fetch-fehler",
+   "nachMs": 4,
+   "name": "Error",
+   "message": "net::ERR_SSL_PROTOCOL_ERROR",
+   "rel": 880
+  },
+  {
+   "q": "client",
+   "t": 1796806404154,
+   "fall": "p4-proxy-tot-mit-direct",
+   "art": "zusammenfassung",
+   "entscheidung": {
+    "ws": "PROXY 127.0.0.1:61623;DIRECT",
+    "http": "PROXY 127.0.0.1:61623;DIRECT",
+    "https": "PROXY 127.0.0.1:61623;DIRECT"
+   },
+   "wsOffen": true,
+   "fetchHttp": 401,
+   "fetchHttps": "net::ERR_SSL_PROTOCOL_ERROR",
+   "proxyAnfragen": [],
+   "rel": 883
+  },
+  {
+   "q": "client",
+   "t": 1796806404154,
+   "art": "fertig",
+   "rel": 883
+  },
+  {
+   "q": "runner",
+   "t": 1796806404761,
+   "art": "electron-beendet",
+   "code": 0,
+   "signal": null,
+   "laufzeitMs": 1488,
+   "rel": 1490
+  }
+ ],
+ "stderr": []
+}

@@ -1,0 +1,181 @@
+{
+ "teil": "still",
+ "datum": "2026-12-09T09:10:16.944Z",
+ "versionen": {
+  "nodeServer": "24.22.1",
+  "ws": "8.21.0",
+  "electronPaket": "45.4.1"
+ },
+ "optionen": {
+  "still": 300
+ },
+ "ereignisse": [
+  {
+   "q": "runner",
+   "t": 1796807115417,
+   "art": "electron-gestartet",
+   "pid": 47132,
+   "teil": "still",
+   "zusatz": {
+    "stillSek": 300
+   },
+   "rel": 2
+  },
+  {
+   "q": "client",
+   "t": 1796807115600,
+   "art": "ready",
+   "versionen": {
+    "electron": "45.4.1",
+    "chrome": "156.0.8078.100",
+    "node": "24.22.3"
+   },
+   "online": true,
+   "isOnline": true,
+   "rel": 185
+  },
+  {
+   "t": 1796807115714,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/still-lang",
+   "kopf": [
+    "Host",
+    "127.0.0.1:57036",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:57036",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "5I/GUnGl+omWZpLdm8WMyQ==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 299
+  },
+  {
+   "t": 1796807115715,
+   "q": "roh",
+   "id": "still-lang",
+   "art": "offen",
+   "lesen": true,
+   "rel": 300
+  },
+  {
+   "q": "client",
+   "t": 1796807115716,
+   "fall": "still-lang",
+   "art": "ws-open",
+   "nachMs": 109,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:57036/roh/still-lang",
+   "binaryType": "nodebuffer",
+   "rel": 301
+  },
+  {
+   "q": "client",
+   "t": 1796807415750,
+   "fall": "still-lang",
+   "art": "ergebnis",
+   "sekunden": 300,
+   "framesVomClient": {
+    "text": 0,
+    "binaer": 0,
+    "fortsetzung": 0,
+    "close": 0,
+    "ping": 0,
+    "pong": 0
+   },
+   "gelesenBytes": 550,
+   "ereignisseClient": [
+    "ws-open"
+   ],
+   "readyState": 1,
+   "rel": 300335
+  },
+  {
+   "t": 1796807415751,
+   "q": "roh",
+   "id": "still-lang",
+   "art": "close-frame-vom-client",
+   "code": null,
+   "grund": "",
+   "rel": 300336
+  },
+  {
+   "t": 1796807415753,
+   "q": "roh",
+   "id": "still-lang",
+   "art": "fin-vom-client",
+   "rel": 300338
+  },
+  {
+   "t": 1796807415753,
+   "q": "roh",
+   "id": "still-lang",
+   "art": "socket-zu",
+   "fehler": false,
+   "rel": 300338
+  },
+  {
+   "q": "client",
+   "t": 1796807415753,
+   "fall": "still-lang",
+   "art": "ws-close",
+   "nachMs": 300147,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1005,
+    "reason": "",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 300338
+  },
+  {
+   "q": "client",
+   "t": 1796807415753,
+   "art": "fertig",
+   "rel": 300338
+  },
+  {
+   "q": "runner",
+   "t": 1796807415894,
+   "art": "electron-beendet",
+   "code": 0,
+   "signal": null,
+   "laufzeitMs": 300477,
+   "rel": 300479
+  }
+ ],
+ "stderr": []
+}

@@ -1,0 +1,1251 @@
+{
+ "teil": "getrennt",
+ "datum": "2026-12-09T08:52:57.750Z",
+ "versionen": {
+  "nodeServer": "24.22.1",
+  "ws": "8.21.0",
+  "electronPaket": "45.4.1"
+ },
+ "optionen": {},
+ "ereignisse": [
+  {
+   "q": "runner",
+   "t": 1796806236954,
+   "art": "electron-gestartet",
+   "pid": 54340,
+   "teil": "getrennt",
+   "zusatz": {},
+   "rel": 4
+  },
+  {
+   "q": "client",
+   "t": 1796806237796,
+   "art": "ready",
+   "versionen": {
+    "electron": "45.4.1",
+    "chrome": "156.0.8078.100",
+    "node": "24.22.3"
+   },
+   "online": true,
+   "isOnline": true,
+   "rel": 846
+  },
+  {
+   "t": 1796806238146,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/g1-close-frame-und-fin",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61860",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61860",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "BNW+ZrZu8GZKL11tzNDZjg==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1196
+  },
+  {
+   "t": 1796806238148,
+   "q": "roh",
+   "id": "g1-close-frame-und-fin",
+   "art": "offen",
+   "lesen": true,
+   "rel": 1198
+  },
+  {
+   "q": "client",
+   "t": 1796806238149,
+   "fall": "g1-close-frame-und-fin",
+   "art": "ws-open",
+   "nachMs": 343,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61860/roh/g1-close-frame-und-fin",
+   "binaryType": "nodebuffer",
+   "rel": 1199
+  },
+  {
+   "t": 1796806238160,
+   "q": "roh",
+   "id": "g1-close-frame-und-fin",
+   "art": "close-frame-gesendet",
+   "code": 4001,
+   "grund": "ersetzt",
+   "danach": "fin",
+   "rel": 1210
+  },
+  {
+   "t": 1796806238170,
+   "q": "roh",
+   "id": "g1-close-frame-und-fin",
+   "art": "close-frame-vom-client",
+   "code": 4001,
+   "grund": "ersetzt",
+   "rel": 1220
+  },
+  {
+   "t": 1796806238171,
+   "q": "server",
+   "art": "upgrade-socket-fehler",
+   "pfad": "/roh/g1-close-frame-und-fin",
+   "fehler": "ERR_STREAM_WRITE_AFTER_END",
+   "rel": 1221
+  },
+  {
+   "t": 1796806238171,
+   "q": "roh",
+   "id": "g1-close-frame-und-fin",
+   "art": "socket-fehler",
+   "fehler": "ERR_STREAM_WRITE_AFTER_END",
+   "rel": 1221
+  },
+  {
+   "q": "client",
+   "t": 1796806238171,
+   "fall": "g1-close-frame-und-fin",
+   "art": "ws-close",
+   "nachMs": 365,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 4001,
+    "reason": "ersetzt",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1221
+  },
+  {
+   "q": "client",
+   "t": 1796806238171,
+   "fall": "g1-close-frame-und-fin",
+   "art": "ergebnis",
+   "befehl": "close",
+   "arg": "4001:ersetzt:fin",
+   "msVonAktionBisClose": 12,
+   "close": {
+    "code": 4001,
+    "reason": "ersetzt",
+    "wasClean": true
+   },
+   "ereignisse": [
+    "ws-open",
+    "ws-close"
+   ],
+   "readyState": 3,
+   "rel": 1221
+  },
+  {
+   "t": 1796806238172,
+   "q": "roh",
+   "id": "g1-close-frame-und-fin",
+   "art": "socket-zu",
+   "fehler": true,
+   "rel": 1222
+  },
+  {
+   "t": 1796806238173,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/g2-close-frame-ohne-fin?close=still",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61860",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61860",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "M+1z9r7zRouIIxn9D9+GuQ==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1223
+  },
+  {
+   "t": 1796806238174,
+   "q": "roh",
+   "id": "g2-close-frame-ohne-fin",
+   "art": "offen",
+   "lesen": true,
+   "rel": 1224
+  },
+  {
+   "q": "client",
+   "t": 1796806238174,
+   "fall": "g2-close-frame-ohne-fin",
+   "art": "ws-open",
+   "nachMs": 2,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61860/roh/g2-close-frame-ohne-fin?close=still",
+   "binaryType": "nodebuffer",
+   "rel": 1224
+  },
+  {
+   "t": 1796806238176,
+   "q": "roh",
+   "id": "g2-close-frame-ohne-fin",
+   "art": "close-frame-gesendet",
+   "code": 4002,
+   "grund": "ohne-fin",
+   "danach": "",
+   "rel": 1226
+  },
+  {
+   "t": 1796806238177,
+   "q": "roh",
+   "id": "g2-close-frame-ohne-fin",
+   "art": "close-frame-vom-client",
+   "code": 4002,
+   "grund": "ohne-fin",
+   "rel": 1227
+  },
+  {
+   "t": 1796806240188,
+   "q": "roh",
+   "id": "g2-close-frame-ohne-fin",
+   "art": "fin-vom-client",
+   "rel": 3238
+  },
+  {
+   "q": "client",
+   "t": 1796806240189,
+   "fall": "g2-close-frame-ohne-fin",
+   "art": "ws-close",
+   "nachMs": 2017,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 4002,
+    "reason": "ohne-fin",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 3239
+  },
+  {
+   "q": "client",
+   "t": 1796806240189,
+   "fall": "g2-close-frame-ohne-fin",
+   "art": "ergebnis",
+   "befehl": "close",
+   "arg": "4002:ohne-fin:",
+   "msVonAktionBisClose": 2013,
+   "close": {
+    "code": 4002,
+    "reason": "ohne-fin",
+    "wasClean": true
+   },
+   "ereignisse": [
+    "ws-open",
+    "ws-close"
+   ],
+   "readyState": 3,
+   "rel": 3239
+  },
+  {
+   "t": 1796806240190,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/g3-fin-ohne-close-frame",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61860",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61860",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "BGKz8N66AorO9s3sIcBRwQ==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 3240
+  },
+  {
+   "t": 1796806240190,
+   "q": "roh",
+   "id": "g3-fin-ohne-close-frame",
+   "art": "offen",
+   "lesen": true,
+   "rel": 3240
+  },
+  {
+   "q": "client",
+   "t": 1796806240191,
+   "fall": "g3-fin-ohne-close-frame",
+   "art": "ws-open",
+   "nachMs": 2,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61860/roh/g3-fin-ohne-close-frame",
+   "binaryType": "nodebuffer",
+   "rel": 3241
+  },
+  {
+   "t": 1796806240193,
+   "q": "roh",
+   "id": "g3-fin-ohne-close-frame",
+   "art": "fin-gesendet",
+   "rel": 3243
+  },
+  {
+   "t": 1796806240193,
+   "q": "roh",
+   "id": "g3-fin-ohne-close-frame",
+   "art": "fin-vom-client",
+   "rel": 3243
+  },
+  {
+   "t": 1796806240193,
+   "q": "roh",
+   "id": "g3-fin-ohne-close-frame",
+   "art": "socket-zu",
+   "fehler": false,
+   "rel": 3243
+  },
+  {
+   "q": "client",
+   "t": 1796806240194,
+   "fall": "g3-fin-ohne-close-frame",
+   "art": "ws-close",
+   "nachMs": 5,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 3244
+  },
+  {
+   "q": "client",
+   "t": 1796806240194,
+   "fall": "g3-fin-ohne-close-frame",
+   "art": "ergebnis",
+   "befehl": "fin",
+   "arg": "",
+   "msVonAktionBisClose": 1,
+   "close": {
+    "code": 1006,
+    "reason": "",
+    "wasClean": false
+   },
+   "ereignisse": [
+    "ws-open",
+    "ws-close"
+   ],
+   "readyState": 3,
+   "rel": 3244
+  },
+  {
+   "t": 1796806240205,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/g4-rst",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61860",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61860",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "Ek6gpYLD67YwAJD9LZw2qQ==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 3255
+  },
+  {
+   "t": 1796806240205,
+   "q": "roh",
+   "id": "g4-rst",
+   "art": "offen",
+   "lesen": true,
+   "rel": 3255
+  },
+  {
+   "q": "client",
+   "t": 1796806240206,
+   "fall": "g4-rst",
+   "art": "ws-open",
+   "nachMs": 12,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61860/roh/g4-rst",
+   "binaryType": "nodebuffer",
+   "rel": 3256
+  },
+  {
+   "t": 1796806240207,
+   "q": "roh",
+   "id": "g4-rst",
+   "art": "rst-gesendet",
+   "rel": 3257
+  },
+  {
+   "q": "client",
+   "t": 1796806240208,
+   "fall": "g4-rst",
+   "art": "ws-close",
+   "nachMs": 14,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 3258
+  },
+  {
+   "t": 1796806240209,
+   "q": "roh",
+   "id": "g4-rst",
+   "art": "socket-zu",
+   "fehler": false,
+   "rel": 3259
+  },
+  {
+   "q": "client",
+   "t": 1796806240209,
+   "fall": "g4-rst",
+   "art": "ergebnis",
+   "befehl": "rst",
+   "arg": "",
+   "msVonAktionBisClose": 1,
+   "close": {
+    "code": 1006,
+    "reason": "",
+    "wasClean": false
+   },
+   "ereignisse": [
+    "ws-open",
+    "ws-close"
+   ],
+   "readyState": 3,
+   "rel": 3259
+  },
+  {
+   "t": 1796806240220,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/g4b-zerstoeren",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61860",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61860",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "UvwrenLqKE8dvJvZTQTykw==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 3270
+  },
+  {
+   "t": 1796806240220,
+   "q": "roh",
+   "id": "g4b-zerstoeren",
+   "art": "offen",
+   "lesen": true,
+   "rel": 3270
+  },
+  {
+   "q": "client",
+   "t": 1796806240221,
+   "fall": "g4b-zerstoeren",
+   "art": "ws-open",
+   "nachMs": 12,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61860/roh/g4b-zerstoeren",
+   "binaryType": "nodebuffer",
+   "rel": 3271
+  },
+  {
+   "t": 1796806240222,
+   "q": "roh",
+   "id": "g4b-zerstoeren",
+   "art": "zerstoert",
+   "rel": 3272
+  },
+  {
+   "t": 1796806240223,
+   "q": "roh",
+   "id": "g4b-zerstoeren",
+   "art": "socket-zu",
+   "fehler": false,
+   "rel": 3273
+  },
+  {
+   "q": "client",
+   "t": 1796806240224,
+   "fall": "g4b-zerstoeren",
+   "art": "ws-close",
+   "nachMs": 15,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 3274
+  },
+  {
+   "q": "client",
+   "t": 1796806240224,
+   "fall": "g4b-zerstoeren",
+   "art": "ergebnis",
+   "befehl": "zerstoeren",
+   "arg": "",
+   "msVonAktionBisClose": 2,
+   "close": {
+    "code": 1006,
+    "reason": "",
+    "wasClean": false
+   },
+   "ereignisse": [
+    "ws-open",
+    "ws-close"
+   ],
+   "readyState": 3,
+   "rel": 3274
+  },
+  {
+   "t": 1796806240235,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/g5-ping",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61860",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61860",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "JPYcyqgaQ9QX36OEJjQq/Q==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 3285
+  },
+  {
+   "t": 1796806240236,
+   "q": "roh",
+   "id": "g5-ping",
+   "art": "offen",
+   "lesen": true,
+   "rel": 3286
+  },
+  {
+   "q": "client",
+   "t": 1796806240237,
+   "fall": "g5-ping",
+   "art": "ws-open",
+   "nachMs": 13,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61860/roh/g5-ping",
+   "binaryType": "nodebuffer",
+   "rel": 3287
+  },
+  {
+   "t": 1796806240238,
+   "q": "roh",
+   "id": "g5-ping",
+   "art": "ping-gesendet",
+   "rel": 3288
+  },
+  {
+   "t": 1796806240238,
+   "q": "roh",
+   "id": "g5-ping",
+   "art": "pong-vom-client",
+   "laenge": 5,
+   "rel": 3288
+  },
+  {
+   "q": "client",
+   "t": 1796806240745,
+   "fall": "g5-ping",
+   "art": "ergebnis",
+   "frames": {
+    "text": 0,
+    "binaer": 0,
+    "fortsetzung": 0,
+    "close": 0,
+    "ping": 0,
+    "pong": 1
+   },
+   "ereignisseClient": [
+    "ws-open"
+   ],
+   "rel": 3795
+  },
+  {
+   "t": 1796806240745,
+   "q": "roh",
+   "id": "g5-ping",
+   "art": "close-frame-vom-client",
+   "code": null,
+   "grund": "",
+   "rel": 3795
+  },
+  {
+   "t": 1796806240745,
+   "q": "roh",
+   "id": "g5-ping",
+   "art": "fin-vom-client",
+   "rel": 3795
+  },
+  {
+   "t": 1796806240745,
+   "q": "roh",
+   "id": "g5-ping",
+   "art": "socket-zu",
+   "fehler": false,
+   "rel": 3795
+  },
+  {
+   "q": "client",
+   "t": 1796806240746,
+   "fall": "g5-ping",
+   "art": "ws-close",
+   "nachMs": 522,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1005,
+    "reason": "",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 3796
+  },
+  {
+   "t": 1796806240747,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/g6-client-close",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61860",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61860",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "0dCTbWY98fZMj0kbkajNPQ==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 3797
+  },
+  {
+   "t": 1796806240747,
+   "q": "roh",
+   "id": "g6-client-close",
+   "art": "offen",
+   "lesen": true,
+   "rel": 3797
+  },
+  {
+   "q": "client",
+   "t": 1796806240748,
+   "fall": "g6-client-close",
+   "art": "ws-open",
+   "nachMs": 2,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61860/roh/g6-client-close",
+   "binaryType": "nodebuffer",
+   "rel": 3798
+  },
+  {
+   "t": 1796806240748,
+   "q": "roh",
+   "id": "g6-client-close",
+   "art": "close-frame-vom-client",
+   "code": 4100,
+   "grund": "tschüss",
+   "rel": 3798
+  },
+  {
+   "t": 1796806240749,
+   "q": "roh",
+   "id": "g6-client-close",
+   "art": "fin-vom-client",
+   "rel": 3799
+  },
+  {
+   "t": 1796806240749,
+   "q": "roh",
+   "id": "g6-client-close",
+   "art": "socket-zu",
+   "fehler": false,
+   "rel": 3799
+  },
+  {
+   "q": "client",
+   "t": 1796806240749,
+   "fall": "g6-client-close",
+   "art": "ws-close",
+   "nachMs": 3,
+   "readyState": 3,
+   "buffered": 10,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 4100,
+    "reason": "tschüss",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 3799
+  },
+  {
+   "q": "client",
+   "t": 1796806240752,
+   "fall": "g6-client-close",
+   "art": "ergebnis",
+   "readyNachClose": 2,
+   "sendNachClose": "kein Fehler, buffered 10",
+   "msBisClose": 4,
+   "close": {
+    "code": 4100,
+    "reason": "tschüss",
+    "wasClean": true
+   },
+   "serverSah": {
+    "code": 4100,
+    "grund": "tschüss"
+   },
+   "rel": 3802
+  },
+  {
+   "t": 1796806240774,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/g7-stumm?close=still",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61860",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61860",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "0Khs6+hgb3MXqqTb7kFnmQ==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 3824
+  },
+  {
+   "t": 1796806240774,
+   "q": "roh",
+   "id": "g7-stumm",
+   "art": "offen",
+   "lesen": true,
+   "rel": 3824
+  },
+  {
+   "q": "client",
+   "t": 1796806240775,
+   "fall": "g7-stumm",
+   "art": "ws-open",
+   "nachMs": 23,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61860/roh/g7-stumm?close=still",
+   "binaryType": "nodebuffer",
+   "rel": 3825
+  },
+  {
+   "t": 1796806240777,
+   "q": "roh",
+   "id": "g7-stumm",
+   "art": "stumm",
+   "rel": 3827
+  },
+  {
+   "q": "client",
+   "t": 1796806260938,
+   "fall": "g7-stumm",
+   "art": "lebenszeichen-20s",
+   "bufferedNachJederSekunde": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ereignisse": [
+    "ws-open"
+   ],
+   "readyState": 1,
+   "rel": 23988
+  },
+  {
+   "q": "client",
+   "t": 1796806260938,
+   "fall": "g7-stumm",
+   "art": "close-aufgerufen",
+   "readyState": 2,
+   "rel": 23988
+  },
+  {
+   "q": "client",
+   "t": 1796806320951,
+   "fall": "g7-stumm",
+   "art": "ws-close",
+   "nachMs": 80198,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 84001
+  },
+  {
+   "q": "client",
+   "t": 1796806320951,
+   "fall": "g7-stumm",
+   "art": "nach-close",
+   "msBisClose": 60013,
+   "close": {
+    "code": 1006,
+    "reason": "",
+    "wasClean": false
+   },
+   "rel": 84001
+  },
+  {
+   "q": "client",
+   "t": 1796806320954,
+   "fall": "g7-stumm",
+   "art": "server",
+   "ok": true,
+   "gelesen": 2156,
+   "nutzdaten": 0,
+   "frames": {
+    "text": 0,
+    "binaer": 0,
+    "fortsetzung": 0,
+    "close": 0,
+    "ping": 0,
+    "pong": 0
+   },
+   "closeVomClient": null,
+   "geschrieben": 129,
+   "liest": false,
+   "rel": 84004
+  },
+  {
+   "t": 1796806320957,
+   "q": "roh",
+   "id": "g7-stumm",
+   "art": "zerstoert",
+   "rel": 84007
+  },
+  {
+   "t": 1796806320957,
+   "q": "roh",
+   "id": "g7-stumm",
+   "art": "socket-zu",
+   "fehler": false,
+   "rel": 84007
+  },
+  {
+   "t": 1796806320959,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/g8-still",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61860",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61860",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "frxrNm+hOStan7Kmq8fMvg==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 84009
+  },
+  {
+   "t": 1796806320960,
+   "q": "roh",
+   "id": "g8-still",
+   "art": "offen",
+   "lesen": true,
+   "rel": 84010
+  },
+  {
+   "q": "client",
+   "t": 1796806320962,
+   "fall": "g8-still",
+   "art": "ws-open",
+   "nachMs": 4,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61860/roh/g8-still",
+   "binaryType": "nodebuffer",
+   "rel": 84012
+  },
+  {
+   "q": "client",
+   "t": 1796806350966,
+   "fall": "g8-still",
+   "art": "ergebnis",
+   "sekunden": 30,
+   "framesVomClient": {
+    "text": 0,
+    "binaer": 0,
+    "fortsetzung": 0,
+    "close": 0,
+    "ping": 0,
+    "pong": 0
+   },
+   "gelesenBytes": 548,
+   "ereignisseClient": [
+    "ws-open"
+   ],
+   "readyState": 1,
+   "rel": 114016
+  },
+  {
+   "t": 1796806350966,
+   "q": "roh",
+   "id": "g8-still",
+   "art": "close-frame-vom-client",
+   "code": null,
+   "grund": "",
+   "rel": 114016
+  },
+  {
+   "t": 1796806350966,
+   "q": "roh",
+   "id": "g8-still",
+   "art": "fin-vom-client",
+   "rel": 114016
+  },
+  {
+   "t": 1796806350966,
+   "q": "roh",
+   "id": "g8-still",
+   "art": "socket-zu",
+   "fehler": false,
+   "rel": 114016
+  },
+  {
+   "q": "client",
+   "t": 1796806350967,
+   "fall": "g8-still",
+   "art": "ws-close",
+   "nachMs": 30009,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1005,
+    "reason": "",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 114017
+  },
+  {
+   "q": "client",
+   "t": 1796806350967,
+   "art": "fertig",
+   "rel": 114017
+  },
+  {
+   "q": "runner",
+   "t": 1796806376685,
+   "art": "electron-beendet",
+   "code": 0,
+   "signal": null,
+   "laufzeitMs": 139731,
+   "rel": 139735
+  }
+ ],
+ "stderr": []
+}

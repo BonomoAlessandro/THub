@@ -1,0 +1,1367 @@
+{
+ "teil": "rueckstau",
+ "datum": "2026-12-09T08:50:02.679Z",
+ "versionen": {
+  "nodeServer": "24.22.1",
+  "ws": "8.21.0",
+  "electronPaket": "45.4.1"
+ },
+ "optionen": {},
+ "ereignisse": [
+  {
+   "q": "runner",
+   "t": 1796806025109,
+   "art": "electron-gestartet",
+   "pid": 55868,
+   "teil": "rueckstau",
+   "zusatz": {},
+   "rel": 1
+  },
+  {
+   "q": "client",
+   "t": 1796806025372,
+   "art": "ready",
+   "versionen": {
+    "electron": "45.4.1",
+    "chrome": "156.0.8078.100",
+    "node": "24.22.3"
+   },
+   "online": true,
+   "isOnline": true,
+   "rel": 264
+  },
+  {
+   "t": 1796806025645,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/r0",
+   "kopf": [
+    "Host",
+    "127.0.0.1:64611",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:64611",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "PTr+4jd8aBWqlpcYz7d7zA==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 537
+  },
+  {
+   "t": 1796806025647,
+   "q": "roh",
+   "id": "r0",
+   "art": "offen",
+   "lesen": true,
+   "rel": 539
+  },
+  {
+   "q": "client",
+   "t": 1796806025648,
+   "fall": "r0",
+   "art": "ws-open",
+   "nachMs": 267,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:64611/roh/r0",
+   "binaryType": "nodebuffer",
+   "rel": 540
+  },
+  {
+   "q": "client",
+   "t": 1796806025868,
+   "fall": "r0-uebergabe",
+   "art": "messung",
+   "groesse": 1024,
+   "vor": 0,
+   "direktNachSend": 0,
+   "leer": true,
+   "ms": 0,
+   "serverNutzdaten": 1024,
+   "rel": 760
+  },
+  {
+   "q": "client",
+   "t": 1796806026076,
+   "fall": "r0-uebergabe",
+   "art": "messung",
+   "groesse": 65536,
+   "vor": 0,
+   "direktNachSend": 0,
+   "leer": true,
+   "ms": 0,
+   "serverNutzdaten": 66560,
+   "rel": 968
+  },
+  {
+   "q": "client",
+   "t": 1796806026294,
+   "fall": "r0-uebergabe",
+   "art": "messung",
+   "groesse": 1048576,
+   "vor": 0,
+   "direktNachSend": 917576,
+   "leer": true,
+   "ms": 13,
+   "serverNutzdaten": 1115136,
+   "rel": 1186
+  },
+  {
+   "q": "client",
+   "t": 1796806026576,
+   "fall": "r0-uebergabe",
+   "art": "messung",
+   "groesse": 16777216,
+   "vor": 0,
+   "direktNachSend": 16646216,
+   "leer": true,
+   "ms": 64,
+   "serverNutzdaten": 17892352,
+   "rel": 1468
+  },
+  {
+   "t": 1796806026577,
+   "q": "roh",
+   "id": "r0",
+   "art": "close-frame-vom-client",
+   "code": null,
+   "grund": "",
+   "rel": 1469
+  },
+  {
+   "t": 1796806026578,
+   "q": "roh",
+   "id": "r0",
+   "art": "fin-vom-client",
+   "rel": 1470
+  },
+  {
+   "t": 1796806026578,
+   "q": "roh",
+   "id": "r0",
+   "art": "socket-zu",
+   "fehler": false,
+   "rel": 1470
+  },
+  {
+   "q": "client",
+   "t": 1796806026578,
+   "fall": "r0",
+   "art": "ws-close",
+   "nachMs": 1197,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1005,
+    "reason": "",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1470
+  },
+  {
+   "t": 1796806026580,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/r1?lesen=nein&close=still",
+   "kopf": [
+    "Host",
+    "127.0.0.1:64611",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:64611",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "N9HTPM9hU8VdOXgwiRd+4Q==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1472
+  },
+  {
+   "t": 1796806026581,
+   "q": "roh",
+   "id": "r1",
+   "art": "offen",
+   "lesen": false,
+   "rel": 1473
+  },
+  {
+   "q": "client",
+   "t": 1796806026581,
+   "fall": "r1",
+   "art": "ws-open",
+   "nachMs": 3,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:64611/roh/r1?lesen=nein&close=still",
+   "binaryType": "nodebuffer",
+   "rel": 1473
+  },
+  {
+   "q": "client",
+   "t": 1796806034666,
+   "fall": "r1-fuellstand",
+   "art": "proben",
+   "proben": [
+    {
+     "ms": 7,
+     "gesendet": 16384,
+     "buffered": 0,
+     "imNetz": 16384
+    },
+    {
+     "ms": 272,
+     "gesendet": 294912,
+     "buffered": 0,
+     "imNetz": 294912
+    },
+    {
+     "ms": 522,
+     "gesendet": 557056,
+     "buffered": 229448,
+     "imNetz": 327608
+    },
+    {
+     "ms": 786,
+     "gesendet": 835584,
+     "buffered": 507976,
+     "imNetz": 327608
+    },
+    {
+     "ms": 1049,
+     "gesendet": 1130496,
+     "buffered": 802888,
+     "imNetz": 327608
+    },
+    {
+     "ms": 1313,
+     "gesendet": 1409024,
+     "buffered": 1081416,
+     "imNetz": 327608
+    },
+    {
+     "ms": 1576,
+     "gesendet": 1687552,
+     "buffered": 1359944,
+     "imNetz": 327608
+    },
+    {
+     "ms": 1839,
+     "gesendet": 1966080,
+     "buffered": 1638472,
+     "imNetz": 327608
+    },
+    {
+     "ms": 2103,
+     "gesendet": 2244608,
+     "buffered": 1917000,
+     "imNetz": 327608
+    },
+    {
+     "ms": 2355,
+     "gesendet": 2506752,
+     "buffered": 2179144,
+     "imNetz": 327608
+    },
+    {
+     "ms": 2620,
+     "gesendet": 2785280,
+     "buffered": 2457672,
+     "imNetz": 327608
+    },
+    {
+     "ms": 2883,
+     "gesendet": 3063808,
+     "buffered": 2736200,
+     "imNetz": 327608
+    },
+    {
+     "ms": 3148,
+     "gesendet": 3342336,
+     "buffered": 3014728,
+     "imNetz": 327608
+    },
+    {
+     "ms": 3411,
+     "gesendet": 3620864,
+     "buffered": 3293256,
+     "imNetz": 327608
+    },
+    {
+     "ms": 3673,
+     "gesendet": 3899392,
+     "buffered": 3571784,
+     "imNetz": 327608
+    },
+    {
+     "ms": 3938,
+     "gesendet": 4177920,
+     "buffered": 3850312,
+     "imNetz": 327608
+    },
+    {
+     "ms": 4201,
+     "gesendet": 4456448,
+     "buffered": 4128840,
+     "imNetz": 327608
+    },
+    {
+     "ms": 4466,
+     "gesendet": 4734976,
+     "buffered": 4407368,
+     "imNetz": 327608
+    },
+    {
+     "ms": 4729,
+     "gesendet": 5013504,
+     "buffered": 4685896,
+     "imNetz": 327608
+    },
+    {
+     "ms": 4994,
+     "gesendet": 5292032,
+     "buffered": 4964424,
+     "imNetz": 327608
+    },
+    {
+     "ms": 5257,
+     "gesendet": 5570560,
+     "buffered": 5242952,
+     "imNetz": 327608
+    },
+    {
+     "ms": 5518,
+     "gesendet": 5849088,
+     "buffered": 5521480,
+     "imNetz": 327608
+    },
+    {
+     "ms": 5768,
+     "gesendet": 6111232,
+     "buffered": 5783624,
+     "imNetz": 327608
+    },
+    {
+     "ms": 6020,
+     "gesendet": 6373376,
+     "buffered": 6045768,
+     "imNetz": 327608
+    },
+    {
+     "ms": 6282,
+     "gesendet": 6651904,
+     "buffered": 6324296,
+     "imNetz": 327608
+    },
+    {
+     "ms": 6546,
+     "gesendet": 6930432,
+     "buffered": 6602824,
+     "imNetz": 327608
+    },
+    {
+     "ms": 6812,
+     "gesendet": 7208960,
+     "buffered": 6881352,
+     "imNetz": 327608
+    },
+    {
+     "ms": 7074,
+     "gesendet": 7585792,
+     "buffered": 7258184,
+     "imNetz": 327608
+    },
+    {
+     "ms": 7326,
+     "gesendet": 7880704,
+     "buffered": 7553096,
+     "imNetz": 327608
+    },
+    {
+     "ms": 7587,
+     "gesendet": 8175616,
+     "buffered": 7848008,
+     "imNetz": 327608
+    },
+    {
+     "ms": 7848,
+     "gesendet": 8470528,
+     "buffered": 8142920,
+     "imNetz": 327608
+    }
+   ],
+   "erstesWachstumUeber1MiB": {
+    "gesendet": 1376256,
+    "buffered": 1048648,
+    "imNetz": 327608,
+    "ms": 1282
+   },
+   "serverGelesen": 16957,
+   "serverNutzdaten": 0,
+   "maxImNetz": 327608,
+   "rel": 9558
+  },
+  {
+   "q": "client",
+   "t": 1796806037676,
+   "fall": "r1-fuellstand",
+   "art": "nach-3s-ruhe",
+   "bufferedVor": 8388680,
+   "bufferedNach": 8388680,
+   "imNetz": 327608,
+   "rel": 12568
+  },
+  {
+   "t": 1796806037679,
+   "q": "roh",
+   "id": "r1",
+   "art": "weiter",
+   "rel": 12571
+  },
+  {
+   "q": "client",
+   "t": 1796806037758,
+   "fall": "r1-fuellstand",
+   "art": "nach-weiter",
+   "leer": true,
+   "ms": 75,
+   "msBisAllesBeimServer": 81,
+   "gesendet": 8716288,
+   "serverNutzdaten": 8716288,
+   "rel": 12650
+  },
+  {
+   "t": 1796806037759,
+   "q": "roh",
+   "id": "r1",
+   "art": "close-frame-vom-client",
+   "code": null,
+   "grund": "",
+   "rel": 12651
+  },
+  {
+   "t": 1796806042765,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/r2?close=still",
+   "kopf": [
+    "Host",
+    "127.0.0.1:64611",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:64611",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "TRoCWRIhZwYRZrUD3n98dw==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 17657
+  },
+  {
+   "t": 1796806042765,
+   "q": "roh",
+   "id": "r2",
+   "art": "offen",
+   "lesen": true,
+   "rel": 17657
+  },
+  {
+   "q": "client",
+   "t": 1796806042766,
+   "fall": "r2",
+   "art": "ws-open",
+   "nachMs": 7,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:64611/roh/r2?close=still",
+   "binaryType": "nodebuffer",
+   "rel": 17658
+  },
+  {
+   "t": 1796806042769,
+   "q": "roh",
+   "id": "r2",
+   "art": "drosseln",
+   "rate": 262144,
+   "rel": 17661
+  },
+  {
+   "t": 1796806055034,
+   "q": "roh",
+   "id": "r2",
+   "art": "weiter",
+   "rel": 29926
+  },
+  {
+   "q": "client",
+   "t": 1796806055463,
+   "fall": "r2-langsam",
+   "art": "ergebnis",
+   "nachSenden": {
+    "ms": 58,
+    "buffered": 51511800
+   },
+   "proben": [
+    {
+     "s": 1,
+     "buffered": 51249800,
+     "imNetz": 1179000,
+     "serverNutzdaten": 393061,
+     "unterwegs": 785939
+    },
+    {
+     "s": 2,
+     "buffered": 51118800,
+     "imNetz": 1310000,
+     "serverNutzdaten": 655177,
+     "unterwegs": 654823
+    },
+    {
+     "s": 3,
+     "buffered": 50725800,
+     "imNetz": 1703000,
+     "serverNutzdaten": 851771,
+     "unterwegs": 851229
+    },
+    {
+     "s": 4,
+     "buffered": 50463800,
+     "imNetz": 1965000,
+     "serverNutzdaten": 1113879,
+     "unterwegs": 851121
+    },
+    {
+     "s": 5,
+     "buffered": 50201800,
+     "imNetz": 2227000,
+     "serverNutzdaten": 1375995,
+     "unterwegs": 851005
+    },
+    {
+     "s": 6,
+     "buffered": 50070800,
+     "imNetz": 2358000,
+     "serverNutzdaten": 1638111,
+     "unterwegs": 719889
+    },
+    {
+     "s": 7,
+     "buffered": 49677800,
+     "imNetz": 2751000,
+     "serverNutzdaten": 1900227,
+     "unterwegs": 850773
+    },
+    {
+     "s": 8,
+     "buffered": 49415800,
+     "imNetz": 3013000,
+     "serverNutzdaten": 2162335,
+     "unterwegs": 850665
+    },
+    {
+     "s": 9,
+     "buffered": 49153800,
+     "imNetz": 3275000,
+     "serverNutzdaten": 2424451,
+     "unterwegs": 850549
+    },
+    {
+     "s": 10,
+     "buffered": 49022800,
+     "imNetz": 3406000,
+     "serverNutzdaten": 2686567,
+     "unterwegs": 719433
+    },
+    {
+     "s": 11,
+     "buffered": 48760800,
+     "imNetz": 3668000,
+     "serverNutzdaten": 2883147,
+     "unterwegs": 784853
+    },
+    {
+     "s": 12,
+     "buffered": 48498800,
+     "imNetz": 3930000,
+     "serverNutzdaten": 3145269,
+     "unterwegs": 784731
+    }
+   ],
+   "leer": {
+    "leer": true,
+    "ms": 425
+   },
+   "msBisAllesBeimServer": 432,
+   "serverNutzdaten": 52428800,
+   "speicherVor": {
+    "hauptRssMb": 145,
+    "hauptExternMb": 21,
+    "hauptArrayBuffersMb": 0,
+    "prozesse": [
+     {
+      "typ": "Browser",
+      "mb": 145
+     },
+     {
+      "typ": "GPU",
+      "mb": 99
+     },
+     {
+      "typ": "Utility",
+      "name": "Network Service",
+      "mb": 96
+     },
+     {
+      "typ": "Tab",
+      "mb": 94
+     }
+    ]
+   },
+   "speicherNachSenden": {
+    "hauptRssMb": 246,
+    "hauptExternMb": 71,
+    "hauptArrayBuffersMb": 0,
+    "prozesse": [
+     {
+      "typ": "Browser",
+      "mb": 246
+     },
+     {
+      "typ": "GPU",
+      "mb": 99
+     },
+     {
+      "typ": "Utility",
+      "name": "Network Service",
+      "mb": 96
+     },
+     {
+      "typ": "Tab",
+      "mb": 94
+     }
+    ]
+   },
+   "speicherNachLeer": {
+    "hauptRssMb": 136,
+    "hauptExternMb": 13,
+    "hauptArrayBuffersMb": 0,
+    "prozesse": [
+     {
+      "typ": "Browser",
+      "mb": 136
+     },
+     {
+      "typ": "GPU",
+      "mb": 99
+     },
+     {
+      "typ": "Utility",
+      "name": "Network Service",
+      "mb": 96
+     },
+     {
+      "typ": "Tab",
+      "mb": 94
+     }
+    ]
+   },
+   "readyState": 1,
+   "rel": 30355
+  },
+  {
+   "t": 1796806055465,
+   "q": "roh",
+   "id": "r2",
+   "art": "close-frame-vom-client",
+   "code": null,
+   "grund": "",
+   "rel": 30357
+  },
+  {
+   "t": 1796806060474,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/r3?lesen=nein&close=still",
+   "kopf": [
+    "Host",
+    "127.0.0.1:64611",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:64611",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "ilo24c5Y6bjz/Q+0B8HR3w==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 35366
+  },
+  {
+   "t": 1796806060475,
+   "q": "roh",
+   "id": "r3",
+   "art": "offen",
+   "lesen": false,
+   "rel": 35367
+  },
+  {
+   "q": "client",
+   "t": 1796806060476,
+   "fall": "r3",
+   "art": "ws-open",
+   "nachMs": 8,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:64611/roh/r3?lesen=nein&close=still",
+   "binaryType": "nodebuffer",
+   "rel": 35368
+  },
+  {
+   "q": "client",
+   "t": 1796806062954,
+   "fall": "r3-grenze",
+   "art": "stufen",
+   "stufen": [
+    {
+     "zielMiB": 50,
+     "gesendetMiB": 50,
+     "bufferedMiB": 49.38,
+     "readyState": 1,
+     "speicher": {
+      "hauptRssMb": 188,
+      "hauptExternMb": 14,
+      "hauptArrayBuffersMb": 0,
+      "prozesse": [
+       {
+        "typ": "Browser",
+        "mb": 188
+       },
+       {
+        "typ": "GPU",
+        "mb": 99
+       },
+       {
+        "typ": "Utility",
+        "name": "Network Service",
+        "mb": 96
+       },
+       {
+        "typ": "Tab",
+        "mb": 94
+       }
+      ]
+     }
+    },
+    {
+     "zielMiB": 128,
+     "gesendetMiB": 128,
+     "bufferedMiB": 127.38,
+     "readyState": 1,
+     "speicher": {
+      "hauptRssMb": 266,
+      "hauptExternMb": 14,
+      "hauptArrayBuffersMb": 0,
+      "prozesse": [
+       {
+        "typ": "Browser",
+        "mb": 266
+       },
+       {
+        "typ": "GPU",
+        "mb": 99
+       },
+       {
+        "typ": "Utility",
+        "name": "Network Service",
+        "mb": 96
+       },
+       {
+        "typ": "Tab",
+        "mb": 94
+       }
+      ]
+     }
+    },
+    {
+     "zielMiB": 256,
+     "gesendetMiB": 256,
+     "bufferedMiB": 255.38,
+     "readyState": 1,
+     "speicher": {
+      "hauptRssMb": 395,
+      "hauptExternMb": 14,
+      "hauptArrayBuffersMb": 0,
+      "prozesse": [
+       {
+        "typ": "Browser",
+        "mb": 395
+       },
+       {
+        "typ": "GPU",
+        "mb": 99
+       },
+       {
+        "typ": "Utility",
+        "name": "Network Service",
+        "mb": 96
+       },
+       {
+        "typ": "Tab",
+        "mb": 94
+       }
+      ]
+     }
+    },
+    {
+     "zielMiB": 512,
+     "gesendetMiB": 512,
+     "bufferedMiB": 511.38,
+     "readyState": 1,
+     "speicher": {
+      "hauptRssMb": 653,
+      "hauptExternMb": 14,
+      "hauptArrayBuffersMb": 0,
+      "prozesse": [
+       {
+        "typ": "Browser",
+        "mb": 653
+       },
+       {
+        "typ": "GPU",
+        "mb": 99
+       },
+       {
+        "typ": "Utility",
+        "name": "Network Service",
+        "mb": 96
+       },
+       {
+        "typ": "Tab",
+        "mb": 94
+       }
+      ]
+     }
+    },
+    {
+     "einzeln100MiB": "angenommen",
+     "bufferedMiB": 611.38
+    }
+   ],
+   "fehler": null,
+   "ereignisse": [
+    {
+     "fall": "r3",
+     "art": "ws-open",
+     "nachMs": 8,
+     "readyState": 1,
+     "buffered": 0,
+     "ereignis": {
+      "type": "open",
+      "klasse": "Event",
+      "felder": []
+     },
+     "extensions": "",
+     "protocol": "",
+     "url": "ws://127.0.0.1:64611/roh/r3?lesen=nein&close=still",
+     "binaryType": "nodebuffer"
+    }
+   ],
+   "rel": 37846
+  },
+  {
+   "q": "client",
+   "t": 1796806062954,
+   "fall": "r3-grenze",
+   "art": "close-aufgerufen",
+   "readyState": 2,
+   "bufferedMiB": 611.38,
+   "rel": 37846
+  },
+  {
+   "t": 1796806097766,
+   "q": "roh",
+   "id": "r1",
+   "art": "fin-vom-client",
+   "rel": 72658
+  },
+  {
+   "q": "client",
+   "t": 1796806097766,
+   "fall": "r1",
+   "art": "ws-close",
+   "nachMs": 71188,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 72658
+  },
+  {
+   "t": 1796806115467,
+   "q": "roh",
+   "id": "r2",
+   "art": "fin-vom-client",
+   "rel": 90359
+  },
+  {
+   "q": "client",
+   "t": 1796806115468,
+   "fall": "r2",
+   "art": "ws-close",
+   "nachMs": 72709,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 90360
+  },
+  {
+   "q": "client",
+   "t": 1796806152966,
+   "fall": "r3-grenze",
+   "art": "nach-close",
+   "msBisClose": null,
+   "close": {
+    "zeitueberschritten": 90000
+   },
+   "speicher": {
+    "hauptRssMb": 742,
+    "hauptExternMb": 5,
+    "hauptArrayBuffersMb": 0,
+    "prozesse": [
+     {
+      "typ": "Browser",
+      "mb": 742
+     },
+     {
+      "typ": "GPU",
+      "mb": 99
+     },
+     {
+      "typ": "Utility",
+      "name": "Network Service",
+      "mb": 96
+     },
+     {
+      "typ": "Tab",
+      "mb": 94
+     }
+    ]
+   },
+   "rel": 127858
+  },
+  {
+   "t": 1796806152968,
+   "q": "roh",
+   "id": "r3",
+   "art": "zerstoert",
+   "rel": 127860
+  },
+  {
+   "t": 1796806152969,
+   "q": "roh",
+   "id": "r3",
+   "art": "socket-zu",
+   "fehler": false,
+   "rel": 127861
+  },
+  {
+   "q": "client",
+   "t": 1796806152969,
+   "fall": "r3",
+   "art": "ws-close",
+   "nachMs": 92501,
+   "readyState": 3,
+   "buffered": 641073512,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 127861
+  },
+  {
+   "q": "client",
+   "t": 1796806154068,
+   "fall": "r3-grenze",
+   "art": "speicher-am-ende",
+   "speicher": {
+    "hauptRssMb": 126,
+    "hauptExternMb": 5,
+    "hauptArrayBuffersMb": 0,
+    "prozesse": [
+     {
+      "typ": "Browser",
+      "mb": 126
+     },
+     {
+      "typ": "GPU",
+      "mb": 99
+     },
+     {
+      "typ": "Utility",
+      "name": "Network Service",
+      "mb": 95
+     },
+     {
+      "typ": "Tab",
+      "mb": 94
+     }
+    ]
+   },
+   "rel": 128960
+  },
+  {
+   "t": 1796806154071,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:64611",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:64611",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "VfNjVygl94MdFHLl3HO4Gg==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 128963
+  },
+  {
+   "t": 1796806154073,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 128965
+  },
+  {
+   "q": "client",
+   "t": 1796806154073,
+   "fall": "r4-gross",
+   "art": "ws-open",
+   "nachMs": 5,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:64611/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 128965
+  },
+  {
+   "t": 1796806154126,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 4194304,
+   "binaer": true,
+   "gelesenSeitStart": 4194760,
+   "rel": 129018
+  },
+  {
+   "q": "client",
+   "t": 1796806154172,
+   "fall": "r4-gross",
+   "art": "echo",
+   "mib": 4,
+   "ms": 99,
+   "angekommen": 4194304,
+   "rel": 129064
+  },
+  {
+   "t": 1796806154580,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 33554432,
+   "binaer": true,
+   "gelesenSeitStart": 37752800,
+   "rel": 129472
+  },
+  {
+   "q": "client",
+   "t": 1796806154871,
+   "fall": "r4-gross",
+   "art": "echo",
+   "mib": 32,
+   "ms": 699,
+   "angekommen": 33554432,
+   "rel": 129763
+  },
+  {
+   "t": 1796806155724,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 104857600,
+   "binaer": true,
+   "gelesenSeitStart": 142621806,
+   "rel": 130616
+  },
+  {
+   "q": "client",
+   "t": 1796806156081,
+   "fall": "r4-gross",
+   "art": "echo",
+   "mib": 100,
+   "ms": 1210,
+   "angekommen": 104857600,
+   "rel": 130973
+  },
+  {
+   "t": 1796806156083,
+   "q": "server",
+   "art": "echo-ohne-sende",
+   "bytes": 4194304,
+   "rel": 130975
+  },
+  {
+   "q": "client",
+   "t": 1796806156139,
+   "fall": "r4-gross",
+   "art": "empfang",
+   "mib": 4,
+   "ms": 57,
+   "ergebnis": 4194304,
+   "rel": 131031
+  },
+  {
+   "t": 1796806156140,
+   "q": "server",
+   "art": "echo-ohne-sende",
+   "bytes": 33554432,
+   "rel": 131032
+  },
+  {
+   "q": "client",
+   "t": 1796806156392,
+   "fall": "r4-gross",
+   "art": "empfang",
+   "mib": 32,
+   "ms": 253,
+   "ergebnis": 33554432,
+   "rel": 131284
+  },
+  {
+   "t": 1796806156393,
+   "q": "server",
+   "art": "echo-ohne-sende",
+   "bytes": 134217728,
+   "rel": 131285
+  },
+  {
+   "q": "client",
+   "t": 1796806157808,
+   "fall": "r4-gross",
+   "art": "empfang",
+   "mib": 128,
+   "ms": 1415,
+   "ergebnis": 134217728,
+   "rel": 132700
+  },
+  {
+   "t": 1796806157818,
+   "q": "server",
+   "art": "echo-ohne-sende",
+   "bytes": 209715200,
+   "rel": 132710
+  },
+  {
+   "q": "client",
+   "t": 1796806159423,
+   "fall": "r4-gross",
+   "art": "empfang",
+   "mib": 200,
+   "ms": 1615,
+   "ergebnis": 209715200,
+   "rel": 134315
+  },
+  {
+   "t": 1796806159431,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1005,
+   "grund": "",
+   "rel": 134323
+  },
+  {
+   "q": "client",
+   "t": 1796806159473,
+   "fall": "r4-gross",
+   "art": "ws-close",
+   "nachMs": 5405,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1005,
+    "reason": "",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 134365
+  },
+  {
+   "q": "client",
+   "t": 1796806159473,
+   "art": "fertig",
+   "rel": 134365
+  },
+  {
+   "q": "runner",
+   "t": 1796806201619,
+   "art": "electron-beendet",
+   "code": 0,
+   "signal": null,
+   "laufzeitMs": 176510,
+   "rel": 176511
+  }
+ ],
+ "stderr": []
+}

@@ -14,14 +14,15 @@ Die Fernsteuerung läuft zwischen zwei echten Rechnern über ein echtes Cloudfla
 1. **Probelauf mit echtem Cloudflare** (der Nutzer gibt den Schlüssel ein, der Agent wertet aus): Einrichten aus der Entwicklungs-THub in einem neuen Konto. Zu klären ist, was die Doku nicht belegt:
    - Reichen die angefragten Berechtigungen für das Auflisten der Konten, und lässt sich die `workers.dev`-Adresse in einem neuen Konto über die API anlegen?
    - Wie lange dauert es bis zur ersten Antwort?
-   - Zählt das Gratis-Limit WebSocket-Nachrichten einzeln oder im Verhältnis 20 zu 1?
+   - Zählt das Gratis-Limit WebSocket-Nachrichten einzeln oder im Verhältnis 20 zu 1, und zählen Alarme des Durable Object mit (bei zwei dauernd verbundenen Rechnern 720 pro Tag)?
+   - Ruht das Durable Object bei Cloudflare wie lokal, und bleiben Verbindungen dabei offen?
    - Wie sieht die Ablehnung beim Erreichen des Limits wirklich aus? Nur aus der Doku und, falls es im Alltag passiert; das Limit nicht absichtlich ausschöpfen.
    - Was abweicht, wird behoben, mit Test.
 2. **Messen im Alltag:** Zeit von der Taste bis zum Echo über das Internet aus mindestens zwei Netzen, Nachrichten eines Arbeitstags. Reicht eines von beiden nicht, entscheidet der Nutzer über ein Folgeticket (Abstände, Bezahlangebot, direkte Verbindung), bevor ausgeliefert wird.
 3. **Freischalten:** Die eine Bedingung aus Ticket 62 fällt weg; die Fernsteuerung gibt es auch in der installierten THub. Ohne eingerichteten Vermittler bleibt sie ohne jede Wirkung.
    - Der Deinstaller nennt bei „alle Daten löschen“ auch die Kopplungen der Fernsteuerung.
 4. **Doku:**
-   - Handbuch: Abschnitt „Fernsteuerung“ (einrichten mit Bildern der Schritte in Worten, koppeln, umschalten, steuern und zuschauen, Zwischenablage, Hinweise, Wachhalten, Grenzen, Tageslimit und Bezahlangebot, verlorenes Gerät, Vermittler bei Cloudflare löschen und dass „Entfernen“ allein den Zugang zum Vermittler nicht entzieht); geändert: Titelleiste, Tastenkürzel, Einstellungen, Rechner wach halten, Beenden, Deinstallation, „Bekannte Grenzen und bewusst weggelassen“.
+   - Handbuch: Abschnitt „Fernsteuerung“ (einrichten mit Bildern der Schritte in Worten, koppeln, umschalten, steuern und zuschauen, Zwischenablage, Hinweise, Wachhalten, Grenzen, Tageslimit und Bezahlangebot, Proxy (eine Anmeldung am Proxy mit Basic geht nicht), verlorenes Gerät, Vermittler bei Cloudflare löschen und dass „Entfernen“ allein den Zugang zum Vermittler nicht entzieht); geändert: Titelleiste, Tastenkürzel, Einstellungen, Rechner wach halten, Beenden, Deinstallation, „Bekannte Grenzen und bewusst weggelassen“.
    - Spezifikation `termhub-v2.md`: Verweise bei Titelleiste, Tastenkürzeln, Wachhalten, Beenden und „Ausserhalb des Umfangs“.
    - `docs/abnahme.md`: die Prüfliste unten. README: ein Satz mit Verweis.
    - `fernsteuerung.md`: was die Umsetzung anders gemacht hat.

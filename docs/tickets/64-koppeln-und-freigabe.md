@@ -25,7 +25,7 @@ Zuhause                                         Notebook
 
 ## Was gebaut wird
 
-1. **Verschlüsselung** (reines Modul, `src/main/remote/`): Noise mit dem Muster KK, X25519, AES-256-GCM und SHA-256, nur mit `node:crypto`. Zählende Nonces.
+1. **Verschlüsselung** (reines Modul, `src/main/remote/`): Noise mit dem Muster KK, X25519, AES-256-GCM und SHA-256, nur mit `node:crypto`. Zählende Nonces. Vorlage samt Testvektoren aus Ticket 59: `spikes/fernsteuerung/vermittler/noise.mjs` und `vektoren-kk.json`.
    - Aussen am Paket stehen eine zufällige Sitzungskennung und die Richtung (wer Gast ist); beides geht über den Prologue in die Schlüssel ein. Pakete einer unbekannten oder alten Sitzung übergeht THub. Ein verändertes, wiederholtes oder vertauschtes der eigenen Sitzung beendet sie.
    - Ein Paket enthält beliebig viele Noise-Nachrichten zu höchstens 65'535 Bytes hintereinander, zusammen höchstens 4 MiB.
    - Der Gastgeber zählt einen Gast erst nach dessen zweiter gültiger Nachricht als verbunden und ersetzt erst dann eine bestehende Sitzung; die erste lässt sich wiederholen.
