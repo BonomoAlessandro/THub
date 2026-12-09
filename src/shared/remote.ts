@@ -1,0 +1,51 @@
+// Fernsteuerung, wie die Oberfläche sie sieht (Ticket 62): Adresse des Vermittlers und Zustand der Verbindung für den
+// Bereich „Fernsteuerung“ der Einstellungen, dazu die Befehle daraus. Eigene Kanäle neben dem Workspace-Kern (siehe
+// `IPC.remote*` in types.ts); ist die Fernsteuerung aus, liefert der Hauptprozess `null`, und es gibt keinen Bereich.
+
+/** Warum die Verbindung gerade unterbrochen ist. */
+export type RemoteInterruption =
+  /** Ohne Antwort: kein Netz, Name nicht auflösbar, Verbindung abgewiesen. */
+  | 'offline'
+  /** Ein Proxy lässt die Verbindung nicht zu. */
+  | 'proxy'
+  /** Der Aufbau blieb 20 Sekunden ohne Antwort. */
+  | 'timeout'
+  /** Der Vermittler oder etwas dazwischen meldet einen Fehler. */
+  | 'error'
+  /** Das Tageslimit bei Cloudflare ist erreicht (Meldung und Wartezeit kommen mit Ticket 71). */
+  | 'dailyLimit'
+  /** Die Uhr dieses Rechners weicht zu weit ab, auch nach dem Einrechnen. */
+  | 'clock'
+  /** Zwei Lebenszeichen blieben ohne Antwort. */
+  | 'heartbeat'
+  /** Die Verbindung ging zu. */
+  | 'closed'
+  /** Eine andere THub mit derselben Kennung hat sich verbunden; THub versucht es erst nach dem Aufwachen wieder. */
+  | 'replaced'
+  /** Der Rechner schläft; nach dem Aufwachen verbindet sich THub sofort. */
+  | 'sleep';
+
+/** Zustand der Verbindung zum Vermittler. */
+export type RemoteStatus =
+  /** Kein Vermittler eingerichtet; `unreadable`: Seine gespeicherten Schlüssel liessen sich nicht lesen. */
+  | { kind: 'notConfigured'; unreadable: boolean }
+  | { kind: 'connecting' }
+  | { kind: 'connected' }
+  /** Unterbrochen; `retryAt` ist der nächste Versuch (ms seit 1970), `null` ohne geplanten. */
+  | { kind: 'interrupted'; reason: RemoteInterruption; retryAt: number | null }
+  /** Der Vermittler lehnt den Zugang ab; kein weiterer Versuch, bis sich die Einrichtung ändert. */
+  | { kind: 'accessDenied' }
+  /** Der Vermittler ist älter, als diese THub braucht. */
+  | { kind: 'relayTooOld'; version: number; required: number };
+
+/** Was der Bereich „Fernsteuerung“ zeigt. */
+export interface RemoteView {
+  /** Adresse des Vermittlers, `null` ohne eingerichteten. */
+  address: string | null;
+  status: RemoteStatus;
+}
+
+/** Befehle aus dem Bereich „Fernsteuerung“. */
+export type RemoteCommand =
+  /** „Vermittler vergessen“: Adresse, Name und Zugangsschlüssel verschwinden, die Verbindung endet. */
+  { type: 'forgetRelay' };

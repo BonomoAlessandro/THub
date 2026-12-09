@@ -1,6 +1,7 @@
 // Der eigene Rechner (Ticket 60). Was Tabs zeigt oder bedient, bekommt seinen Rechner hineingereicht; für den eigenen
 // ist das die Schnittstelle des Hauptprozesses, `window.thub`, mit fester Kennung und festem Namen. Zwischenablage,
-// Links, Ordner-Dialog, Explorer, Version und Design gehören immer zum Rechner, an dem man sitzt (`ownApi`).
+// Links, Ordner-Dialog, Explorer, Version, Design und die Einrichtung der Fernsteuerung gehören immer zum Rechner, an dem
+// man sitzt (`ownApi`).
 //
 // Beide lesen `window.thub` erst beim Aufruf. So lassen sich Module, die ihren Rechner hineingereicht bekommen, ohne
 // Fenster laden.
@@ -29,4 +30,8 @@ export const ownApi: OwnComputerApi = {
   loadAppInfo: () => window.thub.loadAppInfo(),
   loadTheme: () => window.thub.loadTheme(),
   onThemeChange: (listener) => window.thub.onThemeChange(listener),
+  // Fernsteuerung (Ticket 62): Einrichtung und Zustand gehören immer dem eigenen Rechner.
+  loadRemote: () => window.thub.loadRemote(),
+  onRemoteChange: (listener) => window.thub.onRemoteChange(listener),
+  sendRemote: (command) => window.thub.sendRemote(command),
 };
