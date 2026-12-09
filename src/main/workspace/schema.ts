@@ -149,7 +149,14 @@ export interface PersistedState {
   tabs: PersistedTab[];
   /** Die Gruppen (Ticket 36), jede mit mindestens einem Tab; ihre Stelle ergibt sich aus `tabs`. */
   groups: PersistedGroup[];
+  /** Der Tab, den der eigene Rechner zeigt: der Aufgaben-Tab oder der gemeinsame aktive Tab (Ticket 61). */
   activeTabId: string | null;
+  /**
+   * Der gemeinsame aktive Tab (Ticket 61), nur solange der eigene Rechner den Aufgaben-Tab zeigt; sonst ist es
+   * `activeTabId`. Nie der Aufgaben-Tab. Ohne neue Schema-Version: Fehlt das Feld oder nennt es keinen anderen offenen
+   * Tab, gilt der erste andere Tab. Eine ältere THub kennt es nicht und zeigt den Aufgaben-Tab wie bisher.
+   */
+  sharedActiveTabId?: string;
   /** Zuletzt benutzte Ordner, neueste zuerst, ohne Doppelte (Ticket 05). */
   recentDirs: string[];
   /** Zuletzt geschlossene Tabs, neueste zuerst (Ticket 15). */
@@ -362,6 +369,8 @@ function normalizeV2(raw: Record<string, unknown>, ctx: SchemaContext): Persiste
     closedTabs: normalizeClosedTabs(raw.closedTabs, seen, ctx),
     tasksView: normalizeTasksView(raw.tasksView),
   };
+  const shared = sharedActiveTabId(raw.sharedActiveTabId, grouped.tabs, activeTabId);
+  if (shared) state.sharedActiveTabId = shared;
   const window = normalizeWindow(raw.window);
   if (window) state.window = window;
   const usageLimits = normalizeAccountLimits(raw.usageLimits);
@@ -576,6 +585,17 @@ export function normalizeWindow(raw: unknown): WindowState | null {
 function validActiveTabId(raw: unknown, tabs: PersistedTab[]): string | null {
   if (typeof raw === 'string' && tabs.some((t) => t.id === raw)) return raw;
   return tabs[0]?.id ?? null;
+}
+
+/**
+ * Der gemeinsame aktive Tab (Ticket 61), nur wenn der eigene Rechner den Aufgaben-Tab zeigt: der gespeicherte, wenn er
+ * ein anderer offener Tab ist, sonst der erste andere Tab; ohne einen keiner.
+ */
+function sharedActiveTabId(raw: unknown, tabs: PersistedTab[], activeTabId: string | null): string | undefined {
+  if (!tabs.some((t) => t.id === activeTabId && t.special === 'tasks')) return undefined;
+  const others = tabs.filter((t) => t.special !== 'tasks');
+  if (typeof raw === 'string' && others.some((t) => t.id === raw)) return raw;
+  return others[0]?.id;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
