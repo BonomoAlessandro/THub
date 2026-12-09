@@ -45,6 +45,13 @@ export interface HarnessOptions {
   cloudflare?: (port: CloudflarePort) => CloudflarePort;
   testRelay?: RelaySetupDeps['testRelay'];
   log?: (line: string) => void;
+  /**
+   * Die Fernsteuerung liest beim Start noch ihre Geheimnisse (mit nachgemachten Geheimnissen angehalten); `release` im
+   * Ergebnis gibt das Lesen frei.
+   */
+  loading?: boolean;
+  /** Was das Einrichten von der Fernsteuerung sieht, etwa um das Speichern anzuhalten. */
+  wrapRemote?: (remote: RelaySetupDeps['remote']) => RelaySetupDeps['remote'];
 }
 
 export async function harness(options: HarnessOptions = {}) {
@@ -57,7 +64,12 @@ export async function harness(options: HarnessOptions = {}) {
   const clock = new FakeClock(NOW);
   const uploads: Upload[] = [];
   /** Ob der Vermittler schon antwortet; `false`: Cloudflare liefert noch seine eigene Seite. */
-  const relay = { answers: true, asks: 0 };
+  const relay: { answers: boolean; asks: number; answer: ((ask: number) => Response | null) | null } = {
+    answers: true,
+    asks: 0,
+    /** Eine eigene Antwort für die n-te Frage (ab 1), etwa die eines älteren Vermittlers; `null`: die übliche. */
+    answer: null,
+  };
 
   const cloudflareFetch = createScenarioFetch({
     scenario: () => scenario,
@@ -75,6 +87,8 @@ export async function harness(options: HarnessOptions = {}) {
   /** Der hochgeladene Vermittler: antwortet erst nach dem Hochladen und prüft die Anmeldung. */
   async function relayAnswer(request: RecordedRequest): Promise<Response> {
     relay.asks++;
+    const own = relay.answer?.(relay.asks);
+    if (own) return own;
     const upload = uploads.at(-1);
     if (!upload || !relay.answers) return new Response('There is nothing here yet', { status: 404 });
     const accessKey = upload.metadata.bindings.find((b) => b.type === 'secret_text')?.text ?? '';
@@ -92,8 +106,14 @@ export async function harness(options: HarnessOptions = {}) {
   const storage = options.storage ?? new MemoryRemoteStorage();
   const secrets = options.secrets ?? new FakeSecrets();
   const remote = createRemoteControl({ connector, clock, storage, secrets, allowLocalRelay: true, log });
-  await remote.start();
-  if (options.configured) await remote.configure(options.configured);
+  let release: () => void = () => {};
+  if (options.loading) {
+    release = (secrets as FakeSecrets).hold();
+    void remote.start();
+  } else {
+    await remote.start();
+    if (options.configured) await remote.configure(options.configured);
+  }
   const remoteViews: RemoteView[] = [];
   remote.subscribe((view) => remoteViews.push(view));
 
@@ -102,7 +122,7 @@ export async function harness(options: HarnessOptions = {}) {
   const accessKeys = ['zugang-eins-0123456789', 'zugang-zwei-0123456789', 'zugang-drei-0123456789'];
   const setup = createRelaySetup({
     cloudflare,
-    remote,
+    remote: options.wrapRemote ? options.wrapRemote(remote) : remote,
     workerSource: async () => SOURCE,
     clock,
     openBrowser: (url) => opened.push(url),
@@ -118,6 +138,8 @@ export async function harness(options: HarnessOptions = {}) {
   return {
     setup,
     remote,
+    secrets,
+    release,
     connector,
     storage,
     clock,

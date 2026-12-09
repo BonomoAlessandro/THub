@@ -93,7 +93,7 @@ describe('Einrichten gegen das hochgeladene Programm', () => {
     const setup = createRelaySetup({
       cloudflare: createCloudflarePort({ fetch }),
       remote: {
-        configured: () => null,
+        configuredRelay: async () => null,
         configure: async (s) => {
           configured.push(s);
           return true;

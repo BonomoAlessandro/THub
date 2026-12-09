@@ -19,6 +19,8 @@ import {
   failureText,
   foreignRelayText,
   keyFormIntro,
+  ownUnreadableText,
+  renewQuestion,
   replaceQuestion,
   stepText,
   SUBDOMAIN_INVALID,
@@ -56,7 +58,8 @@ export interface RelaySetupProps {
  * Vermittler bei Cloudflare einrichten (Ticket 63): ohne Vermittler die zwei Schritte „Schlüssel bei Cloudflare
  * erstellen“ und „Schlüssel einfügen“; mit Vermittler „Erneut hochladen …“ bzw. „Vermittler aktualisieren …“, wenn diese
  * THub einen neueren braucht. Während des Einrichtens die gelungenen Schritte, der laufende und, wo nötig, eine Wahl:
- * Konto, Kontokennung, `workers.dev`-Adresse, fremder Vermittler mit Rückfrage. Abbrechen geht in jedem Schritt.
+ * Konto, Kontokennung, `workers.dev`-Adresse, fremder Vermittler bzw. eigener mit unlesbarem Zugangsschlüssel mit
+ * Rückfrage. Abbrechen geht in jedem Schritt bis zum Speichern.
  */
 export function RelaySetup({ view, configured, tooOld, send, initialOpen = false, initialQuestion = false }: RelaySetupProps) {
   const { phase } = view;
@@ -89,7 +92,7 @@ export function RelaySetup({ view, configured, tooOld, send, initialOpen = false
       {phase.kind === 'idle' && (
         <KeyForm kind={formKind} send={send} focus={open} onClose={configured ? () => setOpen(false) : undefined} closeLabel="Abbrechen" />
       )}
-      {phase.kind === 'running' && (
+      {phase.kind === 'running' && phase.step !== 'save' && (
         <div className="relay-actions">
           <button type="button" className="btn sm" data-setup-focus onClick={cancel}>
             Abbrechen
@@ -121,7 +124,24 @@ export function RelaySetup({ view, configured, tooOld, send, initialOpen = false
         </div>
       )}
       {phase.kind === 'foreignRelay' && (
-        <ForeignRelay name={phase.name} send={send} onCancel={cancel} initialQuestion={initialQuestion} />
+        <ReplaceRelay
+          lines={foreignRelayText(phase.name)}
+          action="Ersetzen"
+          question={replaceQuestion(phase.name)}
+          send={send}
+          onCancel={cancel}
+          initialQuestion={initialQuestion}
+        />
+      )}
+      {phase.kind === 'ownUnreadable' && (
+        <ReplaceRelay
+          lines={ownUnreadableText(phase.name)}
+          action="Neu einrichten"
+          question={renewQuestion(phase.name)}
+          send={send}
+          onCancel={cancel}
+          initialQuestion={initialQuestion}
+        />
       )}
       {phase.kind === 'failed' && (
         <>
@@ -386,31 +406,38 @@ function SubdomainForm({
   );
 }
 
-/** Ein fremder Vermittler im Konto: erklären, „Ersetzen …“ mit Rückfrage oder abbrechen. */
-function ForeignRelay({
-  name,
+/**
+ * Ein Vermittler im Konto, den THub nur mit neuem Zugangsschlüssel hochladen kann (ein fremder oder der eigene mit
+ * unlesbarem Zugangsschlüssel): erklären, „Ersetzen …“ bzw. „Neu einrichten …“ mit Rückfrage oder abbrechen.
+ */
+function ReplaceRelay({
+  lines,
+  action,
+  question,
   send,
   onCancel,
   initialQuestion,
 }: {
-  name: string;
+  lines: string[];
+  action: string;
+  question: { title: string; text: string[] };
   send(command: RelaySetupCommand): void;
   onCancel(): void;
   initialQuestion: boolean;
 }) {
   const [asking, setAsking] = useState(initialQuestion);
   const replaceButton = useRef<HTMLButtonElement>(null);
-  const { title, text } = replaceQuestion(name);
+  const { title, text } = question;
   return (
     <div className="relay-form relay-foreign">
-      {foreignRelayText(name).map((line, i) => (
+      {lines.map((line, i) => (
         <p key={i} className="set-desc">
           {line}
         </p>
       ))}
       <div className="relay-actions">
         <button type="button" ref={replaceButton} className="btn sm danger" onClick={() => setAsking(true)}>
-          Ersetzen …
+          {action} …
         </button>
         <button type="button" className="btn sm" data-setup-focus onClick={onCancel}>
           Abbrechen
@@ -441,10 +468,10 @@ function ForeignRelay({
                 className="btn danger"
                 onClick={() => {
                   setAsking(false);
-                  send({ type: 'replaceForeign' });
+                  send({ type: 'replaceRelay' });
                 }}
               >
-                Ersetzen
+                {action}
               </button>
             </>
           }

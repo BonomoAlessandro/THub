@@ -28,8 +28,14 @@ export type RelaySetupFailure =
   /** Dem Schlüssel fehlt eine Berechtigung; `message` ist die Meldung von Cloudflare. */
   | { kind: 'permission'; message: string | null }
   | { kind: 'unreachable' }
-  /** Hochgeladen, aber nach zwei Minuten noch keine Antwort. */
+  /** Cloudflare kennt kein Konto mit dieser Kennung, auf das der Schlüssel Zugriff hat; mit der Meldung von Cloudflare. */
+  | { kind: 'unknownAccount'; message: string | null }
+  /** Hochgeladen, aber nach zwei Minuten noch keine Antwort der neuen Version. */
   | { kind: 'relayNotResponding' }
+  /** Der hochgeladene Vermittler lehnt den Zugangsschlüssel auch nach einer Minute noch ab. */
+  | { kind: 'relayAccessDenied' }
+  /** Der hochgeladene Vermittler meldet das Tageslimit von Cloudflare. */
+  | { kind: 'dailyLimit' }
   /** Eine unerwartete Antwort, mit der Meldung von Cloudflare. */
   | { kind: 'unexpected'; message: string };
 
@@ -60,6 +66,11 @@ export type RelaySetupPhase =
   | { kind: 'subdomainByHand'; message: string | null; stillMissing: boolean }
   /** Im Konto ist schon ein Vermittler von THub, dessen Zugangsschlüssel dieser Rechner nicht kennt. */
   | { kind: 'foreignRelay'; name: string }
+  /**
+   * Im Konto steht der Vermittler dieses Rechners (gleicher Name wie gespeichert), aber sein Zugangsschlüssel lässt sich
+   * hier nicht lesen: Aktualisieren geht nicht, nur neu einrichten mit neuem Zugangsschlüssel.
+   */
+  | { kind: 'ownUnreadable'; name: string }
   | { kind: 'failed'; step: RelaySetupStep; failure: RelaySetupFailure }
   | { kind: 'done'; address: string };
 
@@ -85,8 +96,11 @@ export type RelaySetupCommand =
   | { type: 'openSubdomainPage' }
   /** Nach dem Anlegen der `workers.dev`-Adresse von Hand. */
   | { type: 'continue' }
-  /** Den fremden Vermittler ersetzen; die Oberfläche hat vorher nachgefragt. */
-  | { type: 'replaceForeign' }
+  /**
+   * Den Vermittler im Konto mit einem neuen Zugangsschlüssel hochladen: einen fremden oder den eigenen mit unlesbarem
+   * Zugangsschlüssel. Die Oberfläche hat vorher nachgefragt.
+   */
+  | { type: 'replaceRelay' }
   | { type: 'cancel' }
   /** Öffnet nach dem Einrichten die Liste der Schlüssel bei Cloudflare, um den benutzten zu löschen. */
   | { type: 'openTokenList' }

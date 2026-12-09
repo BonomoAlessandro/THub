@@ -28,7 +28,7 @@ const realClock: Clock = {
 
 function fakeRemote(): RemoteControl {
   return {
-    configured: () => null,
+    configuredRelay: async () => null,
     configure: vi.fn(async () => true),
     forget: vi.fn(),
   } as unknown as RemoteControl;

@@ -6,7 +6,8 @@
 // Gebaut nach der Doku von Cloudflare (abgerufen am 2026-12-09; die Fundstellen stehen in docs/entwicklung.md):
 // - Konten: `GET /accounts` (Seiten zu höchstens 50).
 // - Schlüssel prüfen: `GET /accounts/{konto}/tokens/verify` für Kontoschlüssel, wie sie die Vorlagen-Adresse erzeugt;
-//   für einen Benutzerschlüssel `GET /user/tokens/verify`. Gültig ist nur `status: active`.
+//   für einen Benutzerschlüssel `GET /user/tokens/verify` und danach das Konto mit `GET /accounts/{konto}` (das geht
+//   unter anderem mit „Workers Scripts Read“). Gültig ist nur `status: active`.
 // - `workers.dev`-Adresse des Kontos: `GET` bzw. `PUT /accounts/{konto}/workers/subdomain` mit `{ subdomain }`.
 // - Worker: `GET /accounts/{konto}/workers/scripts` (Name in `id`, Stand der Migration in `migration_tag`), Hochladen
 //   mit `PUT /accounts/{konto}/workers/scripts/{name}` als `multipart/form-data` mit dem Teil `metadata` (JSON) und dem
@@ -17,8 +18,9 @@
 // Hochladen. Ticket 72 prüft sie in einem echten Konto.
 //
 // Fehler: 401 oder die Codes für einen ungültigen Schlüssel heissen „Schlüssel ungültig“, 403 „Berechtigung fehlt“,
-// keine Antwort „nicht erreichbar“, alles andere „unerwartete Antwort“ mit der Meldung von Cloudflare. Der Schlüssel
-// steht nur in der Kopfzeile `Authorization`, nie in der Adresse, und nie in einem Fehler.
+// keine Antwort „nicht erreichbar“, alles andere „unerwartete Antwort“ mit der Meldung von Cloudflare. Kennt Cloudflare
+// das Konto zu einem Benutzerschlüssel nicht, heisst das „Konto unbekannt“. Der Schlüssel steht nur in der Kopfzeile
+// `Authorization`, nie in der Adresse, und nie in einem Fehler.
 
 import * as crypto from 'node:crypto';
 import { parseRelayReply } from '../relay/protocol';
@@ -49,11 +51,15 @@ const ACCOUNTS_PER_PAGE = 50;
 const MAX_ACCOUNT_PAGES = 20;
 
 /**
- * Codes, mit denen Cloudflare einen Schlüssel ablehnt, den es nicht kennt oder der keiner ist: 1000 „Invalid API Token“,
- * 6003 „Invalid request headers“, 6111 „Invalid format for Authorization header“. Die Doku nennt keine Liste; Ticket 72
- * prüft nach.
+ * Codes, mit denen Cloudflare einen Schlüssel ablehnt, den es nicht kennt oder der keiner ist: 1000 „Invalid API Token“
+ * und 6111 „Invalid format for Authorization header“. Die Doku nennt keine Liste; Ticket 72 prüft nach.
  */
-const INVALID_KEY_CODES = new Set([1000, 6003, 6111]);
+const INVALID_KEY_CODES = new Set([1000, 6111]);
+/**
+ * 6003 „Invalid request headers“ sagt nur beim Prüfen des Schlüssels und beim Auflisten der Konten, dass der Schlüssel
+ * nicht taugt; bei den anderen Aufrufen kann es eine andere Kopfzeile sein, und es bleibt eine unerwartete Antwort.
+ */
+const INVALID_HEADERS_CODE = 6003;
 
 /** Wie `fetch`, soweit der Port es braucht; im Betrieb `session.fetch` von Electron. */
 export type FetchLike = (url: string, init: FetchInit) => Promise<Response>;
@@ -98,7 +104,7 @@ class Session implements CloudflareSession {
   async listAccounts(): Promise<CloudflareAccount[]> {
     const accounts: CloudflareAccount[] = [];
     for (let page = 1; page <= MAX_ACCOUNT_PAGES; page++) {
-      const result = this.result(await this.request('GET', `/accounts?page=${page}&per_page=${ACCOUNTS_PER_PAGE}`));
+      const result = this.result(await this.request('GET', `/accounts?page=${page}&per_page=${ACCOUNTS_PER_PAGE}`), true);
       if (!Array.isArray(result)) throw this.unexpected('Die Liste der Konten fehlt.');
       for (const item of result) {
         if (isRecord(item) && typeof item.id === 'string' && validAccountId(item.id)) {
@@ -112,16 +118,26 @@ class Session implements CloudflareSession {
 
   async verifyKey(accountId: string): Promise<void> {
     const account = await this.request('GET', `/accounts/${path(accountId)}/tokens/verify`);
-    const failure = this.failureOf(account);
+    const failure = this.failureOf(account, true);
     if (!failure) return this.checkActive(account);
     if (serverTrouble(account)) throw new CloudflareError(failure);
     // Kein Kontoschlüssel dieses Kontos; vielleicht ein Benutzerschlüssel.
     const user = await this.request('GET', '/user/tokens/verify');
-    const userFailure = this.failureOf(user);
-    if (!userFailure) return this.checkActive(user);
-    if (serverTrouble(user)) throw new CloudflareError(userFailure);
-    // Weder noch: Cloudflare kennt den Schlüssel nicht, oder er gehört nicht zu diesem Konto.
-    throw new CloudflareError({ kind: 'invalidKey' });
+    const userFailure = this.failureOf(user, true);
+    if (userFailure) {
+      if (serverTrouble(user)) throw new CloudflareError(userFailure);
+      // Weder noch: Cloudflare kennt den Schlüssel nicht, oder er gehört nicht zu diesem Konto.
+      throw new CloudflareError({ kind: 'invalidKey' });
+    }
+    this.checkActive(user);
+    // Ein Benutzerschlüssel gilt für alle Konten seines Benutzers: Gibt es dieses, und darf er es sehen?
+    const details = await this.request('GET', `/accounts/${path(accountId)}`);
+    const detailsFailure = this.failureOf(details, true);
+    if (!detailsFailure) return;
+    if (details.status === 403 || details.status === 404) {
+      throw new CloudflareError({ kind: 'unknownAccount', message: this.messageOf(errorsOf(details.json)) });
+    }
+    throw new CloudflareError(detailsFailure);
   }
 
   async readSubdomain(accountId: string): Promise<string | null> {
@@ -214,20 +230,24 @@ class Session implements CloudflareSession {
     }
   }
 
-  /** `result` einer erfolgreichen Antwort; sonst ein Fehler. */
-  private result(answer: Answer): unknown {
-    const failure = this.failureOf(answer);
+  /** `result` einer erfolgreichen Antwort; sonst ein Fehler. `keyCheck` wie bei {@link failureOf}. */
+  private result(answer: Answer, keyCheck = false): unknown {
+    const failure = this.failureOf(answer, keyCheck);
     if (failure) throw new CloudflareError(failure);
     return (answer.json as { result?: unknown }).result ?? null;
   }
 
-  /** Was an einer Antwort falsch ist; `null` für eine erfolgreiche. */
-  private failureOf({ status, json }: Answer): CloudflareFailure | null {
-    const errors = isRecord(json) && Array.isArray(json.errors) ? json.errors.filter(isRecord) : [];
+  /**
+   * Was an einer Antwort falsch ist; `null` für eine erfolgreiche. `keyCheck`: ein Aufruf, der den Schlüssel prüft
+   * (Prüfen, Konten auflisten); nur dort heisst 6003 „Schlüssel ungültig“.
+   */
+  private failureOf({ status, json }: Answer, keyCheck = false): CloudflareFailure | null {
+    const errors = errorsOf(json);
     const codes = errors.map((e) => e.code).filter((c): c is number => typeof c === 'number');
     if (status >= 200 && status < 300 && isRecord(json) && json.success === true) return null;
     const message = this.messageOf(errors);
-    if (status === 401 || codes.some((c) => INVALID_KEY_CODES.has(c))) return { kind: 'invalidKey' };
+    const invalidKey = codes.some((c) => INVALID_KEY_CODES.has(c) || (keyCheck && c === INVALID_HEADERS_CODE));
+    if (status === 401 || invalidKey) return { kind: 'invalidKey' };
     if (status === 403) return { kind: 'permission', message };
     if (!isRecord(json)) return { kind: 'unexpected', message: `HTTP ${status} ohne Antwort von Cloudflare` };
     return { kind: 'unexpected', message: message ?? `HTTP ${status}` };
@@ -303,6 +323,11 @@ export function multipart(parts: MultipartPart[]): { body: Uint8Array<ArrayBuffe
     body: new TextEncoder().encode(`${chunks.join('')}--${boundary}--\r\n`),
     contentType: `multipart/form-data; boundary=${boundary}`,
   };
+}
+
+/** Die Einträge von `errors` einer Antwort. */
+function errorsOf(body: unknown): Record<string, unknown>[] {
+  return isRecord(body) && Array.isArray(body.errors) ? body.errors.filter(isRecord) : [];
 }
 
 /** Eine Antwort, die nichts über den Schlüssel sagt: ein Fehler bei Cloudflare oder etwas anderes als JSON. */

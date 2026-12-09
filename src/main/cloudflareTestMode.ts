@@ -139,6 +139,8 @@ function answer(scenario: CloudflareScenario, method: string, apiPath: string, b
       return ok(result, { page, per_page: perPage, count: result.length, total_count: scenario.accounts.length });
     }
     case 'verify':
+      // Das Konto zu einem Benutzerschlüssel; sonst die Prüfung des Schlüssels.
+      if (route === 'GET /accounts/:konto') return ok({ id: parts[1], name: accountName(scenario, parts[1]), type: 'standard' });
       return ok({ id: 'testmodus', status: 'active' });
     case 'subdomain':
       return scenario.subdomain
@@ -170,12 +172,18 @@ const STEP_OF: Record<string, ScenarioStep> = {
   'GET /accounts': 'accounts',
   'GET /accounts/:konto/tokens/verify': 'verify',
   'GET /user/tokens/verify': 'verify',
+  'GET /accounts/:konto': 'verify',
   'GET /accounts/:konto/workers/subdomain': 'subdomain',
   'PUT /accounts/:konto/workers/subdomain': 'createSubdomain',
   'GET /accounts/:konto/workers/scripts': 'scripts',
   'PUT /accounts/:konto/workers/scripts/:name': 'upload',
   'POST /accounts/:konto/workers/scripts/:name/subdomain': 'enable',
 };
+
+/** Name eines Kontos aus dem Ablauf; eines, das das Auflisten nicht nennt, heisst wie seine Kennung. */
+function accountName(scenario: CloudflareScenario, id: string): string {
+  return (scenario.accounts !== 'refused' && scenario.accounts.find((a) => a.id === id)?.name) || id;
+}
 
 /** Die Antwort auf einen nachgestellten Fehler, wie Cloudflare sie geben könnte. */
 function failure(kind: ScenarioFailure, message: string | null): Response {

@@ -73,12 +73,43 @@ describe('Port Cloudflare: Anfragen nach der Doku', () => {
     expect(await failureOf(disabled.session.verifyKey(ACCOUNT))).toEqual({ kind: 'invalidKey' });
   });
 
-  it('Schlüssel prüfen: ein Benutzerschlüssel über /user/tokens/verify', async () => {
+  it('Schlüssel prüfen: ein Benutzerschlüssel über /user/tokens/verify, danach das Konto', async () => {
     const t = port((r) =>
-      r.path.startsWith('/user/') ? cfOk({ id: 'abc', status: 'active' }) : cfError(401, [{ code: 1000, message: 'Invalid API Token' }]),
+      r.path.startsWith('/user/')
+        ? cfOk({ id: 'abc', status: 'active' })
+        : r.path === `/accounts/${ACCOUNT}`
+          ? cfOk({ id: ACCOUNT, name: 'Konto', type: 'standard' })
+          : cfError(401, [{ code: 1000, message: 'Invalid API Token' }]),
     );
     await t.session.verifyKey(ACCOUNT);
-    expect(t.recorder.routes()).toEqual([`GET /accounts/${ACCOUNT}/tokens/verify`, 'GET /user/tokens/verify']);
+    expect(t.recorder.routes()).toEqual([`GET /accounts/${ACCOUNT}/tokens/verify`, 'GET /user/tokens/verify', `GET /accounts/${ACCOUNT}`]);
+  });
+
+  it('Schlüssel prüfen: ein Benutzerschlüssel ohne dieses Konto ist „Konto unbekannt“, mit der Meldung', async () => {
+    const answers = [
+      () => cfError(404, [{ code: 7003, message: 'Could not route to /accounts/x' }]),
+      () => cfError(403, [{ code: 9109, message: 'Unauthorized to access requested resource' }]),
+    ];
+    const messages = ['Could not route to /accounts/x (7003)', 'Unauthorized to access requested resource (9109)'];
+    for (const [i, answer] of answers.entries()) {
+      const t = port((r) =>
+        r.path.startsWith('/user/')
+          ? cfOk({ id: 'abc', status: 'active' })
+          : r.path === `/accounts/${ACCOUNT}`
+            ? answer()
+            : cfError(401, [{ code: 1000, message: 'Invalid API Token' }]),
+      );
+      expect(await failureOf(t.session.verifyKey(ACCOUNT))).toEqual({ kind: 'unknownAccount', message: messages[i] });
+    }
+    // Ein Fehler bei Cloudflare bleibt einer.
+    const broken = port((r) =>
+      r.path.startsWith('/user/')
+        ? cfOk({ id: 'abc', status: 'active' })
+        : r.path === `/accounts/${ACCOUNT}`
+          ? cfError(500, [{ code: 10013, message: 'Boom' }])
+          : cfError(401, []),
+    );
+    expect(await failureOf(broken.session.verifyKey(ACCOUNT))).toEqual({ kind: 'unexpected', message: 'Boom (10013)' });
   });
 
   it('Schlüssel prüfen: weder Konto- noch Benutzerschlüssel ist „Schlüssel ungültig“; ein Fehler bei Cloudflare bleibt einer', async () => {
@@ -181,12 +212,25 @@ describe('Port Cloudflare: Fehler', () => {
   it('401 und die Codes eines ungültigen Schlüssels: „Schlüssel ungültig“', async () => {
     for (const response of [
       () => cfError(401, [{ code: 1000, message: 'Invalid API Token' }]),
-      () => cfError(400, [{ code: 6003, message: 'Invalid request headers' }]),
       () => cfError(400, [{ code: 6111, message: 'Invalid format for Authorization header' }]),
       () => cfError(401, []),
     ]) {
       expect(await failureOf(port(response).session.listRelays(ACCOUNT))).toEqual({ kind: 'invalidKey' });
     }
+  });
+
+  it('6003 nur beim Prüfen des Schlüssels und beim Auflisten der Konten „Schlüssel ungültig“, sonst unerwartet', async () => {
+    const headers = () => cfError(400, [{ code: 6003, message: 'Invalid request headers' }]);
+    expect(await failureOf(port(headers).session.listAccounts())).toEqual({ kind: 'invalidKey' });
+    expect(await failureOf(port(headers).session.verifyKey(ACCOUNT))).toEqual({ kind: 'invalidKey' });
+    expect(await failureOf(port(headers).session.listRelays(ACCOUNT))).toEqual({
+      kind: 'unexpected',
+      message: 'Invalid request headers (6003)',
+    });
+    expect(await failureOf(port(headers).session.createSubdomain(ACCOUNT, 'x'))).toEqual({
+      kind: 'unexpected',
+      message: 'Invalid request headers (6003)',
+    });
   });
 
   it('403: „Berechtigung fehlt“, mit der Meldung von Cloudflare, auch ohne', async () => {

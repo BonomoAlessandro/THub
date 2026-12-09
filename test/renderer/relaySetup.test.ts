@@ -122,14 +122,16 @@ describe('Mit Vermittler: erneut hochladen und aktualisieren', () => {
 });
 
 describe('Jeder Schritt', () => {
-  it.each(STEPS)('%s: laufend mit „Abbrechen“, danach gelungen, gescheitert mit Namen', (step) => {
+  it.each(STEPS)('%s: laufend (bis zum Speichern mit „Abbrechen“), danach gelungen, gescheitert mit Namen', (step) => {
     const before = STEPS.slice(0, STEPS.indexOf(step)).filter((s) => s !== 'createSubdomain');
     const html = render(view({ kind: 'running', step }, before));
     expect(progress(html)).toEqual([
       ...before.map((s): [string, string] => ['done', text.stepText(s, 'done')]),
       ['running', text.stepText(step, 'running')],
     ]);
-    expect(html).toContain('<button type="button" class="btn sm" data-setup-focus="true">Abbrechen</button>');
+    // Ab dem Speichern lässt sich nicht mehr abbrechen.
+    if (step === 'save') expect(html).not.toContain('Abbrechen');
+    else expect(html).toContain('<button type="button" class="btn sm" data-setup-focus="true">Abbrechen</button>');
     expect(text.stepText(step, 'running')).toMatch(/ …$/);
     const failed = render(view({ kind: 'failed', step, failure: { kind: 'unreachable' } }, before));
     expect(progress(failed).at(-1)).toEqual(['failed', text.stepText(step, 'failed')]);
@@ -226,6 +228,21 @@ describe('Fremder Vermittler', () => {
   });
 });
 
+describe('Eigener Vermittler mit unlesbarem Zugangsschlüssel', () => {
+  it('erklärt es statt „fremd“, mit „Neu einrichten …“ und Rückfrage', () => {
+    const html = render(view({ kind: 'ownUnreadable', name: 'thub-abc123' }, ['verify', 'subdomain', 'inspect']));
+    for (const line of text.ownUnreadableText('thub-abc123')) expect(html).toContain(line);
+    expect(html).not.toContain(text.foreignRelayText('thub-abc123')[0]);
+    expect(html).toContain('<button type="button" class="btn sm danger">Neu einrichten …</button>');
+    expect(html).not.toContain('Ersetzen');
+    const asking = render(view({ kind: 'ownUnreadable', name: 'thub-abc123' }), { initialQuestion: true });
+    const { title, text: lines } = text.renewQuestion('thub-abc123');
+    expect(asking).toContain(title);
+    for (const line of lines) expect(asking).toContain(`<p>${line}</p>`);
+    expect(asking).toContain('<button type="button" class="btn danger">Neu einrichten</button>');
+  });
+});
+
 describe('Jeder Fehler', () => {
   const failures: RelaySetupFailure[] = [
     { kind: 'invalidKey' },
@@ -233,6 +250,9 @@ describe('Jeder Fehler', () => {
     { kind: 'unreachable' },
     { kind: 'relayNotResponding' },
     { kind: 'unexpected', message: 'Boom (10013)' },
+    { kind: 'unknownAccount', message: 'Unauthorized to access requested resource (9109)' },
+    { kind: 'relayAccessDenied' },
+    { kind: 'dailyLimit' },
   ];
 
   it.each(failures)('$kind: eigener Titel und Text, das Formular zum erneuten Versuch', (failure) => {
@@ -255,7 +275,11 @@ describe('Jeder Fehler', () => {
       'Cloudflare nicht erreichbar',
       'Vermittler antwortet nicht',
       'Unerwartete Antwort',
+      'Konto unbekannt',
+      'Zugang abgelehnt',
+      'Tageslimit erreicht',
     ]);
+    expect(text.failureText({ kind: 'unknownAccount', message: 'Z' }).message).toBe('Cloudflare meldet: Z');
     expect(text.failureText({ kind: 'permission', message: 'X' }).message).toBe('Cloudflare meldet: X');
     expect(text.failureText({ kind: 'permission', message: null }).message).toBeNull();
     expect(text.failureText({ kind: 'unexpected', message: 'Y' }).message).toBe('Y');

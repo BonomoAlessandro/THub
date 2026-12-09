@@ -16,6 +16,8 @@ export type CloudflareFailure =
   | { kind: 'permission'; message: string | null }
   /** Keine Antwort: kein Netz, Name nicht auflösbar, Zeitgrenze. */
   | { kind: 'unreachable'; detail: string }
+  /** Ein Konto mit dieser Kennung, auf das der Schlüssel Zugriff hat, gibt es nicht; mit der Meldung von Cloudflare. */
+  | { kind: 'unknownAccount'; message: string | null }
   /** Eine Antwort, mit der THub nichts anfangen kann, mit der Meldung von Cloudflare. */
   | { kind: 'unexpected'; message: string };
 
@@ -35,6 +37,8 @@ function failureSummary(failure: CloudflareFailure): string {
       return `Berechtigung fehlt${failure.message ? ` (${failure.message})` : ''}`;
     case 'unreachable':
       return `nicht erreichbar (${failure.detail})`;
+    case 'unknownAccount':
+      return `Konto unbekannt${failure.message ? ` (${failure.message})` : ''}`;
     case 'unexpected':
       return `unerwartete Antwort (${failure.message})`;
   }
@@ -91,7 +95,10 @@ export interface RelayUpload {
 export interface CloudflareSession {
   /** Die erreichbaren Konten; lehnt Cloudflare das Auflisten ab, ein Fehler `permission`. */
   listAccounts(): Promise<CloudflareAccount[]>;
-  /** Prüft, ob der Schlüssel für dieses Konto gilt (Kontoschlüssel, sonst Benutzerschlüssel). */
+  /**
+   * Prüft, ob der Schlüssel für dieses Konto gilt: als Kontoschlüssel des Kontos, sonst als Benutzerschlüssel mit Zugriff
+   * auf das Konto (sonst ein Fehler `unknownAccount`).
+   */
   verifyKey(accountId: string): Promise<void>;
   /** Die `workers.dev`-Adresse des Kontos (nur der eigene Teil, etwa `beispiel`); `null`, wenn es keine gibt. */
   readSubdomain(accountId: string): Promise<string | null>;

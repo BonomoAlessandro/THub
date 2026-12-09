@@ -57,10 +57,28 @@ export function failureText(failure: RelaySetupFailure): { title: string; text: 
         text: 'THub erreicht Cloudflare nicht. Prüfe die Verbindung ins Internet und versuche es erneut.',
         message: null,
       };
+    case 'unknownAccount':
+      return {
+        title: 'Konto unbekannt',
+        text: 'Cloudflare kennt kein Konto mit dieser Kennung, auf das der Schlüssel Zugriff hat. Prüfe die Kontokennung.',
+        message: failure.message ? `Cloudflare meldet: ${failure.message}` : null,
+      };
     case 'relayNotResponding':
       return {
         title: 'Vermittler antwortet nicht',
         text: 'Der Vermittler ist hochgeladen, antwortet aber nach zwei Minuten noch nicht. Versuche es in ein paar Minuten erneut; THub benutzt dann denselben Vermittler weiter.',
+        message: null,
+      };
+    case 'relayAccessDenied':
+      return {
+        title: 'Zugang abgelehnt',
+        text: 'Der Vermittler ist hochgeladen, nimmt den Zugangsschlüssel aber auch nach einer Minute nicht an. Versuche es erneut; THub lädt ihn dann noch einmal hoch.',
+        message: null,
+      };
+    case 'dailyLimit':
+      return {
+        title: 'Tageslimit erreicht',
+        text: 'Der Vermittler ist hochgeladen, aber das Tageslimit von Cloudflare ist für heute aufgebraucht. Versuche es nach Mitternacht (UTC) erneut; THub benutzt dann denselben Vermittler weiter.',
         message: null,
       };
     case 'unexpected':
@@ -120,13 +138,32 @@ export function foreignRelayText(name: string): string[] {
   ];
 }
 
+/** Der eigene Vermittler steht im Konto, aber sein Zugangsschlüssel lässt sich mit diesem Windows-Konto nicht lesen. */
+export function ownUnreadableText(name: string): string[] {
+  return [
+    `Im Konto steht der Vermittler dieses Rechners (${name}), aber sein Zugangsschlüssel lässt sich mit diesem Windows-Konto nicht lesen, etwa nach einem Wechsel des Kontos. Aktualisieren geht deshalb nicht.`,
+    'Neu einrichten lädt ihn mit einem neuen Zugangsschlüssel hoch. Alle Rechner, die mit ihm gekoppelt sind, müssen danach neu gekoppelt werden.',
+  ];
+}
+
+/** Die Rückfrage vor dem Neueinrichten des eigenen Vermittlers mit unlesbarem Zugangsschlüssel. */
+export function renewQuestion(name: string): { title: string; text: string[] } {
+  return {
+    title: 'Vermittler neu einrichten?',
+    text: [
+      `THub lädt den Vermittler ${name} mit einem neuen Zugangsschlüssel hoch. Alle Rechner, die mit ihm gekoppelt sind, verlieren die Verbindung und müssen neu gekoppelt werden.`,
+      'Was dieser Rechner bisher eingerichtet hatte, vergisst er dabei wie mit „Vermittler vergessen“, sobald der neue Vermittler antwortet.',
+    ],
+  };
+}
+
 /** Die Rückfrage vor dem Ersetzen eines fremden Vermittlers. */
 export function replaceQuestion(name: string): { title: string; text: string[] } {
   return {
     title: 'Vermittler ersetzen?',
     text: [
       `THub lädt den Vermittler ${name} mit einem neuen Zugangsschlüssel hoch. Alle Rechner, die mit ihm gekoppelt sind, verlieren die Verbindung und müssen neu gekoppelt werden.`,
-      'Was dieser Rechner bisher eingerichtet hatte, vergisst er dabei wie mit „Vermittler vergessen“.',
+      'Was dieser Rechner bisher eingerichtet hatte, vergisst er dabei wie mit „Vermittler vergessen“, sobald der neue Vermittler antwortet. Scheitert das Ersetzen vorher, bleibt alles, wie es war.',
     ],
   };
 }

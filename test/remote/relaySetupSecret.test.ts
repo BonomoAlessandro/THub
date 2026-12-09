@@ -72,7 +72,7 @@ async function run(scenario: Record<string, unknown>, options: { relayAnswers?: 
       else if (phase.kind === 'subdomainByHand') {
         if (phase.stillMissing) await t.send({ type: 'cancel' });
         else await t.send({ type: 'continue' });
-      } else if (phase.kind === 'foreignRelay') await t.send({ type: 'replaceForeign' });
+      } else if (phase.kind === 'foreignRelay') await t.send({ type: 'replaceRelay' });
       else if (phase.kind === 'running' && phase.step === 'wait') await t.advance(WAIT_LIMIT_MS + 5000);
       else break;
     }

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { WAIT_LIMIT_MS, WAIT_POLL_MS } from '../../src/main/remote/relaySetup';
+import { createScenarioFetch } from '../../src/main/cloudflareTestMode';
+import { ACCESS_GRACE_MS, WAIT_LIMIT_MS, WAIT_POLL_MS } from '../../src/main/remote/relaySetup';
 import { tokenListUrl, tokenTemplateUrl, workersPageUrl } from '../../src/main/remote/relayDeployment';
-import { RELAY_COMPATIBILITY_DATE } from '../../src/relay/protocol';
-import { ACCOUNT, harness, KEY, SOURCE } from './relaySetupHarness';
-import { FakeSecrets } from './remoteFakes';
+import type { RelaySetup } from '../../src/main/remote/remoteControl';
+import { RELAY_COMPATIBILITY_DATE, RELAY_VERSION } from '../../src/relay/protocol';
+import { cfError, json, settle } from './cloudflareSupport';
+import { ACCOUNT, harness, KEY, NOW, SOURCE } from './relaySetupHarness';
+import { FakeSecrets, MemoryRemoteStorage } from './remoteFakes';
 
 // Einrichten des Vermittlers bei Cloudflare (Ticket 63): der Ablauf mit dem echten Port über dem nachgemachten
 // Cloudflare, nach den sechs Schritten der Spezifikation. Erstes Einrichten; fehlende workers.dev-Adresse, anlegbar und
@@ -44,7 +47,7 @@ describe('Einrichten: erstes Mal', () => {
       },
     ]);
     // Gespeichert über die Fernsteuerung, die sich gleich verbindet.
-    expect(t.remote.configured()).toEqual({ address: ADDRESS, accessKey: 'zugang-eins-0123456789', name: 'thub-abc123' });
+    expect(await t.remote.configuredRelay()).toEqual({ address: ADDRESS, accessKey: 'zugang-eins-0123456789', name: 'thub-abc123' });
     expect(t.file()?.relay).toMatchObject({ address: ADDRESS, name: 'thub-abc123' });
     expect(t.connector.last.target.wsUrl).toBe('wss://thub-abc123.testkonto.workers.dev/connect');
     expect(t.remote.view().status).toEqual({ kind: 'connecting' });
@@ -172,7 +175,7 @@ describe('Aktualisieren', () => {
     expect(t.uploads[0].scriptName).toBe('thub-abc123');
     expect(t.uploads[0].metadata).not.toHaveProperty('migrations');
     expect(t.uploads[0].metadata.bindings[1]).toEqual({ type: 'secret_text', name: 'ACCESS_KEY', text: 'bisheriger-zugang-0123' });
-    expect(t.remote.configured()).toEqual({ address: ADDRESS, accessKey: 'bisheriger-zugang-0123', name: 'thub-abc123' });
+    expect(await t.remote.configuredRelay()).toEqual({ address: ADDRESS, accessKey: 'bisheriger-zugang-0123', name: 'thub-abc123' });
   });
 
   it('fehlt der eigene im Konto (bei Cloudflare gelöscht), entsteht er neu mit Namen, Schlüssel und Migration', async () => {
@@ -212,7 +215,7 @@ describe('Fremder Vermittler', () => {
     });
     await t.start();
     expect(t.phase()).toEqual({ kind: 'foreignRelay', name: 'thub-zzz999' });
-    await t.send({ type: 'replaceForeign' });
+    await t.send({ type: 'replaceRelay' });
     expect(t.phase()).toEqual({ kind: 'done', address: 'https://thub-zzz999.testkonto.workers.dev' });
     expect(t.uploads).toHaveLength(1);
     expect(t.uploads[0].scriptName).toBe('thub-zzz999');
@@ -220,7 +223,7 @@ describe('Fremder Vermittler', () => {
     expect(t.uploads[0].metadata.bindings[1].text).toBe('zugang-eins-0123456789');
     expect(t.logs).toContain('Fernsteuerung: Vermittler vergessen.');
     expect(t.remoteViews.some((v) => v.status.kind === 'notConfigured')).toBe(true);
-    expect(t.remote.configured()).toEqual({
+    expect(await t.remote.configuredRelay()).toEqual({
       address: 'https://thub-zzz999.testkonto.workers.dev',
       accessKey: 'zugang-eins-0123456789',
       name: 'thub-zzz999',
@@ -244,7 +247,7 @@ describe('Halb fertiger Vermittler', () => {
     const t = await harness({ scenario: { fail: { step: 'enable', kind: 'unexpected', message: 'kaputt' } } });
     await t.start();
     expect(t.phase()).toEqual({ kind: 'failed', step: 'enable', failure: { kind: 'unexpected', message: 'kaputt (10013)' } });
-    expect(t.remote.configured()).toBeNull();
+    expect(await t.remote.configuredRelay()).toBeNull();
     // Cloudflare kennt ihn jetzt.
     t.changeScenario({ relays: [{ name: 'thub-abc123', migrationTag: 'v1' }] });
     await t.start();
@@ -299,7 +302,7 @@ describe('Fehler', () => {
     const t = await harness({ scenario: { fail: { step, kind } } });
     await t.start();
     expect(t.phase()).toEqual({ kind: 'failed', step: failedStep, failure });
-    expect(t.remote.configured()).toBeNull();
+    expect(await t.remote.configuredRelay()).toBeNull();
     // Danach geht es mit einem neuen Versuch.
     t.changeScenario({});
     await t.start();
@@ -319,7 +322,7 @@ describe('Fehler', () => {
     await t.advance(2000);
     expect(t.phase()).toEqual({ kind: 'failed', step: 'wait', failure: { kind: 'relayNotResponding' } });
     expect(t.relay.asks).toBe(WAIT_LIMIT_MS / WAIT_POLL_MS + 1);
-    expect(t.remote.configured()).toBeNull();
+    expect(await t.remote.configuredRelay()).toBeNull();
   });
 
   it('antwortet er nach einer Minute, geht es weiter', async () => {
@@ -385,7 +388,7 @@ describe('Abbrechen', () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       expect(t.recorder.requests.length, step).toBe(count);
       expect(t.phase()).toEqual({ kind: 'idle' });
-      expect(t.remote.configured()).toBeNull();
+      expect(await t.remote.configuredRelay()).toBeNull();
     }
   });
 
@@ -427,7 +430,7 @@ describe('Abbrechen', () => {
       { type: 'enterAccountId', accountId: ACCOUNT },
       { type: 'createSubdomain', name: 'x' },
       { type: 'continue' },
-      { type: 'replaceForeign' },
+      { type: 'replaceRelay' },
       { type: 'cancel' },
       { type: 'dismiss' },
       { type: 'unbekannt' },
@@ -456,8 +459,193 @@ describe('Testmodus: relay:dev statt des hochgeladenen Workers', () => {
     await t.start();
     expect(t.phase()).toEqual({ kind: 'done', address: 'http://127.0.0.1:5555' });
     expect(t.uploads[0].metadata.bindings[1].text).toBe('schluessel-von-relay-dev');
-    expect(t.remote.configured()).toEqual({ address: 'http://127.0.0.1:5555', accessKey: 'schluessel-von-relay-dev', name: 'thub-abc123' });
+    expect(await t.remote.configuredRelay()).toEqual({ address: 'http://127.0.0.1:5555', accessKey: 'schluessel-von-relay-dev', name: 'thub-abc123' });
     expect(t.recorder.requests.at(-1)?.url).toBe('http://127.0.0.1:5555/connect');
     expect(KEY).not.toBe('schluessel-von-relay-dev');
+  });
+});
+
+describe('Nach dem Review', () => {
+  const OLD: RelaySetup = { address: 'https://thub-alt111.anders.workers.dev', accessKey: 'alter-zugang-0123456789', name: 'thub-alt111' };
+  const ready = (version: number) => json(200, { thubRelay: 1, reason: 'ready', version, time: NOW });
+
+  /** Ein Speicher mit einem eingerichteten Vermittler, dessen Zugangsschlüssel die nachgemachten Geheimnisse lesen. */
+  async function storedRelay(): Promise<MemoryRemoteStorage> {
+    const storage = new MemoryRemoteStorage();
+    storage.file = {
+      version: 1,
+      relay: { address: ADDRESS, name: 'thub-abc123', version: 1, accessKey: await new FakeSecrets().seal('bisheriger-zugang-0123') },
+    };
+    return storage;
+  }
+
+  it('nur „bereit“ von der Version des mitgelieferten Programms zählt; ein älterer, der zuerst antwortet, nicht', async () => {
+    const t = await harness();
+    t.relay.answer = (ask) => (ask <= 2 ? ready(RELAY_VERSION - 1) : null);
+    await t.start();
+    expect(t.phase()).toEqual({ kind: 'running', step: 'wait' });
+    await t.advance(WAIT_POLL_MS);
+    expect(t.phase()).toEqual({ kind: 'running', step: 'wait' });
+    await t.advance(WAIT_POLL_MS);
+    expect(t.phase()).toEqual({ kind: 'done', address: ADDRESS });
+    expect(t.relay.asks).toBe(3);
+  });
+
+  it('antwortet nur ein älterer, ist es nach zwei Minuten „Vermittler antwortet nicht“', async () => {
+    const t = await harness();
+    t.relay.answer = () => ready(RELAY_VERSION - 1);
+    await t.start();
+    await t.advance(WAIT_LIMIT_MS + 1000);
+    expect(t.phase()).toEqual({ kind: 'failed', step: 'wait', failure: { kind: 'relayNotResponding' } });
+    expect(await t.remote.configuredRelay()).toBeNull();
+  });
+
+  it('das Tageslimit beendet das Warten sofort', async () => {
+    const t = await harness();
+    t.relay.answer = () => json(429, { thubRelay: 1, reason: 'dailyLimit', version: RELAY_VERSION });
+    await t.start();
+    expect(t.phase()).toEqual({ kind: 'failed', step: 'wait', failure: { kind: 'dailyLimit' } });
+    expect(t.relay.asks).toBe(1);
+  });
+
+  it('ein abgelehnter Zugang beendet das Warten nach einer Minute; ein kurzer nicht', async () => {
+    const denied = () => json(401, { thubRelay: 1, reason: 'access', version: RELAY_VERSION });
+    const t = await harness();
+    t.relay.answer = denied;
+    await t.start();
+    await t.advance(ACCESS_GRACE_MS - WAIT_POLL_MS);
+    expect(t.phase()).toEqual({ kind: 'running', step: 'wait' });
+    await t.advance(WAIT_POLL_MS);
+    expect(t.phase()).toEqual({ kind: 'failed', step: 'wait', failure: { kind: 'relayAccessDenied' } });
+
+    // Erst der bisherige mit seinem Zugangsschlüssel, dann der neue.
+    const u = await harness();
+    u.relay.answer = (ask) => (ask <= 5 ? denied() : null);
+    await u.start();
+    await u.advance(5 * WAIT_POLL_MS);
+    expect(u.phase()).toEqual({ kind: 'done', address: ADDRESS });
+  });
+
+  it('Ersetzen vergisst den bisherigen erst, wenn der neue antwortet; scheitert es vorher, bleibt er eingerichtet und verbunden', async () => {
+    const t = await harness({ configured: OLD, scenario: { relays: [{ name: 'thub-zzz999', migrationTag: 'v1' }] } });
+    t.connector.last.accept(t.clock.now());
+    t.relay.answers = false;
+    await t.start();
+    expect(t.phase()).toEqual({ kind: 'foreignRelay', name: 'thub-zzz999' });
+    await t.send({ type: 'replaceRelay' });
+    expect(t.phase()).toEqual({ kind: 'running', step: 'wait' });
+    expect(await t.remote.configuredRelay()).toEqual(OLD);
+    expect(t.remote.view().status).toEqual({ kind: 'connected' });
+    await t.advance(WAIT_LIMIT_MS + 1000);
+    expect(t.phase()).toEqual({ kind: 'failed', step: 'wait', failure: { kind: 'relayNotResponding' } });
+    expect(await t.remote.configuredRelay()).toEqual(OLD);
+    expect(t.remote.view()).toEqual({ address: OLD.address, status: { kind: 'connected' } });
+    expect(t.logs).not.toContain('Fernsteuerung: Vermittler vergessen.');
+
+    // Abgebrochen beim Warten ebenso.
+    t.relay.answers = true;
+    t.relay.answer = () => ready(RELAY_VERSION - 1);
+    await t.start();
+    await t.send({ type: 'replaceRelay' });
+    await t.send({ type: 'cancel' });
+    expect(await t.remote.configuredRelay()).toEqual(OLD);
+
+    // Der nächste Versuch benutzt den halb ersetzten ohne neue Rückfrage weiter. Antwortet er, vergisst THub den bisherigen
+    // direkt vor dem Speichern.
+    t.relay.answer = null;
+    await t.start();
+    expect(t.phase()).toEqual({ kind: 'done', address: 'https://thub-zzz999.testkonto.workers.dev' });
+    expect(t.uploads.map((u) => u.scriptName)).toEqual(['thub-zzz999', 'thub-zzz999', 'thub-zzz999']);
+    expect(t.logs).toContain('Fernsteuerung: Vermittler vergessen.');
+    expect((await t.remote.configuredRelay())?.name).toBe('thub-zzz999');
+  });
+
+  it('ab dem Speichern kein Abbrechen mehr; gespeichert heisst eingerichtet, und der halb eingerichtete ist vergessen', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const t = await harness({
+      wrapRemote: (remote) => ({
+        configuredRelay: () => remote.configuredRelay(),
+        forget: () => remote.forget(),
+        configure: async (setup) => {
+          await gate;
+          return remote.configure(setup);
+        },
+      }),
+    });
+    await t.start();
+    expect(t.phase()).toEqual({ kind: 'running', step: 'save' });
+    await t.send({ type: 'cancel' });
+    expect(t.phase()).toEqual({ kind: 'running', step: 'save' });
+    release();
+    await settle();
+    expect(t.phase()).toEqual({ kind: 'done', address: ADDRESS });
+    expect(t.logs).not.toContain('Fernsteuerung: Einrichten abgebrochen.');
+    // Nach „Vergessen“ entsteht ein neuer: Der hochgeladene gilt nicht mehr als halb eingerichtet.
+    t.remote.forget();
+    await t.send({ type: 'dismiss' });
+    await t.start();
+    expect(t.uploads.map((u) => u.scriptName)).toEqual(['thub-abc123', 'thub-def456']);
+  });
+
+  it('der eigene gilt nicht als fremd, solange der Start die Geheimnisse noch liest', async () => {
+    const t = await harness({ loading: true, storage: await storedRelay(), scenario: { relays: [{ name: 'thub-abc123', migrationTag: 'v1' }] } });
+    await t.start();
+    expect(t.phase()).toEqual({ kind: 'running', step: 'verify' });
+    t.release();
+    await settle();
+    expect(t.setup.view()).toMatchObject({ mode: 'update', phase: { kind: 'done', address: ADDRESS } });
+    expect(t.views.some((v) => v.phase.kind === 'foreignRelay')).toBe(false);
+    expect(t.uploads[0].metadata).not.toHaveProperty('migrations');
+    expect(t.uploads[0].metadata.bindings[1].text).toBe('bisheriger-zugang-0123');
+  });
+
+  it('der eigene mit unlesbarem Zugangsschlüssel: erklärt, nicht fremd; „Neu einrichten“ mit neuem Zugangsschlüssel', async () => {
+    const secrets = new FakeSecrets();
+    secrets.broken = true;
+    const t = await harness({ storage: await storedRelay(), secrets, scenario: { relays: [{ name: 'thub-abc123', migrationTag: 'v1' }] } });
+    expect(t.remote.view().status).toEqual({ kind: 'notConfigured', unreadable: true });
+    expect(await t.remote.configuredRelay()).toEqual({ address: ADDRESS, name: 'thub-abc123', accessKey: null });
+    await t.start();
+    expect(t.phase()).toEqual({ kind: 'ownUnreadable', name: 'thub-abc123' });
+    expect(t.views.some((v) => v.phase.kind === 'foreignRelay')).toBe(false);
+    expect(t.uploads).toEqual([]);
+    await t.send({ type: 'replaceRelay' });
+    expect(t.phase()).toEqual({ kind: 'done', address: ADDRESS });
+    expect(t.uploads.map((u) => [u.scriptName, u.metadata.bindings[1].text])).toEqual([['thub-abc123', 'zugang-eins-0123456789']]);
+    expect(await t.remote.configuredRelay()).toEqual({ address: ADDRESS, name: 'thub-abc123', accessKey: 'zugang-eins-0123456789' });
+  });
+
+  it('beim Aktualisieren hat der eingerichtete Vorrang vor einem halb eingerichteten', async () => {
+    const t = await harness({ scenario: { fail: { step: 'enable', kind: 'unreachable' } } });
+    await t.start();
+    expect(t.phase()).toMatchObject({ kind: 'failed', step: 'enable' });
+    // Inzwischen ist ein anderer eingerichtet; beide stehen im Konto, der halb eingerichtete zuerst.
+    await t.remote.configure({ address: 'https://thub-cfg111.testkonto.workers.dev', accessKey: 'eingerichteter-zugang-01', name: 'thub-cfg111' });
+    t.changeScenario({ relays: [{ name: 'thub-abc123', migrationTag: 'v1' }, { name: 'thub-cfg111', migrationTag: 'v1' }] });
+    await t.start();
+    expect(t.setup.view()).toMatchObject({ mode: 'update', phase: { kind: 'done', address: 'https://thub-cfg111.testkonto.workers.dev' } });
+    expect(t.uploads.map((u) => [u.scriptName, u.metadata.bindings[1].text])).toEqual([
+      ['thub-abc123', 'zugang-eins-0123456789'],
+      ['thub-cfg111', 'eingerichteter-zugang-01'],
+    ]);
+  });
+
+  it('eine Kontokennung, die ein Benutzerschlüssel nicht kennt: „Konto unbekannt“', async () => {
+    const t = await harness({ scenario: { accounts: 'refused' } });
+    const cloudflare = createScenarioFetch({ scenario: () => t.scenario, relayFetch: () => Promise.reject(new Error('-')), log: () => {} });
+    t.recorder.respond((request, init) => {
+      if (request.path === `/accounts/${OTHER}/tokens/verify`) return cfError(401, [{ code: 1000, message: 'Invalid API Token' }]);
+      if (request.path === `/accounts/${OTHER}`) return cfError(403, [{ code: 9109, message: 'Unauthorized to access requested resource' }]);
+      return cloudflare(request.url, init);
+    });
+    await t.start();
+    await t.send({ type: 'enterAccountId', accountId: OTHER });
+    expect(t.phase()).toEqual({
+      kind: 'failed',
+      step: 'verify',
+      failure: { kind: 'unknownAccount', message: 'Unauthorized to access requested resource (9109)' },
+    });
+    expect(t.routes()).toEqual(['GET /accounts', `GET /accounts/${OTHER}/tokens/verify`, 'GET /user/tokens/verify', `GET /accounts/${OTHER}`]);
   });
 });
