@@ -9,6 +9,7 @@
 //   Hash); dagegen schützt die Prüfzahl (src/main/remote/pairingCrypto.ts).
 // - Der Raum steht im Speicher des Durable Object ({@link RoomStore}), nicht im Arbeitsspeicher, weil der das Ruhen nicht
 //   übersteht. Er läuft über den Alarm ab, der das Ruhen nicht verhindert; zusätzlich prüft jeder Zugriff den Ablauf.
+//   Er endet auch, wenn sein Rechner geht oder sich neu verbindet (dann hat THub das Koppeln schon aufgegeben).
 //   Geschrieben wird nur beim Öffnen, Beitreten, bei einem falschen Code und beim Schliessen, nie im Weg eines Pakets.
 
 import {
@@ -112,8 +113,10 @@ export class RoomRules<S> {
    * Rechner, der den Raum geöffnet hat, erfährt es.
    */
   join(socket: S, codeHash: string, now: number): void {
-    this.host.setJoinerInfo(socket, { connectedAt: now });
+    // Erst den Raum prüfen, dann die Verbindung als beigetreten führen: Läuft dabei ein abgelaufener oder verwaister Raum
+    // ab, endete sie sonst mit ihm, bevor sie ihren Grund bekommt.
     const room = this.current(now);
+    this.host.setJoinerInfo(socket, { connectedAt: now });
     if (!room) return this.refuse(socket, 'noRoom', now);
     if (room.used) return this.refuse(socket, 'used', now);
     if (!isCodeHash(codeHash) || !sameText(codeHash, room.codeHash)) {
@@ -157,6 +160,15 @@ export class RoomRules<S> {
   /** Der Rechner, der den Raum geöffnet hat, ist nicht mehr verbunden: Der Raum endet ohne Meldung. */
   ownerGone(ownerId: string, now: number): void {
     const room = this.current(now);
+    if (room?.owner === ownerId) this.end(room, null, 'geschlossen', now);
+  }
+
+  /**
+   * Ein Rechner verbindet sich (neu), etwa nach einem Unterbruch: Sein Raum endet ohne Meldung. THub hat das Koppeln mit
+   * der alten Verbindung aufgegeben; ein Beigetretener bliebe sonst in einem Raum, zu dem niemand mehr gehört.
+   */
+  ownerConnected(ownerId: string, now: number): void {
+    const room = this.store.load();
     if (room?.owner === ownerId) this.end(room, null, 'geschlossen', now);
   }
 

@@ -243,6 +243,8 @@ export interface MemoryRelayOptions {
   silentAfterMs?: number;
   checkMs?: number;
   roomMs?: number;
+  /** So weit geht die Uhr des Vermittlers anders als die der Rechner (etwa für „Uhr“ und das Ende eines Raums). */
+  skewMs?: number;
 }
 
 /**
@@ -272,10 +274,15 @@ export class MemoryRelay {
     private readonly options: MemoryRelayOptions = {},
   ) {}
 
+  /** Die Uhr des Vermittlers. */
+  now(): number {
+    return this.net.clock.now() + (this.options.skewMs ?? 0);
+  }
+
   /** Ein Aufbau ist angekommen: Anmeldung prüfen bzw. dem Raum beitreten. */
   async arrive(connection: Connection): Promise<void> {
     const url = new URL(connection.target.wsUrl);
-    const now = this.net.clock.now();
+    const now = this.now();
     if (url.pathname === JOIN_PATH) {
       const socket = new RelaySocket(connection, ['join']);
       connection.socket = socket;
@@ -292,7 +299,7 @@ export class MemoryRelay {
     const login = await checkLogin(
       { header: (name) => headers[name.toLowerCase()] ?? null, hostAndPath: `${url.host}${url.pathname}` },
       this.net.accessKey,
-      this.net.clock.now(),
+      this.now(),
       syncCrypto,
     );
     if (!login.ok) {
@@ -300,12 +307,13 @@ export class MemoryRelay {
       connection.strand.down.deliver(() => connection.refused(failure));
       return;
     }
-    const rules = this.rules();
+    const { rules, rooms } = this.parts();
     if (rules.alarmWantedFor(login.id, now)) this.alarmBy(now + this.checkMs());
     const socket = new RelaySocket(connection, [login.id]);
     connection.socket = socket;
     this.sockets.push(socket);
     connection.strand.down.deliver(() => connection.accepted());
+    rooms.ownerConnected(login.id, now);
     rules.accept(socket, login.id, now);
   }
 
@@ -313,7 +321,7 @@ export class MemoryRelay {
   fromClient(connection: Connection, data: string | Uint8Array): void {
     const socket = connection.socket;
     if (!socket || !this.sockets.includes(socket)) return;
-    const now = this.net.clock.now();
+    const now = this.now();
     if (data === HEARTBEAT_REQUEST) {
       socket.heartbeat = now;
       this.toClient(socket, HEARTBEAT_RESPONSE);
@@ -355,6 +363,11 @@ export class MemoryRelay {
     for (const payload of replaced) this.inject(packet.from, packet.to, payload);
   }
 
+  /** Für Prüfungen: Text an alle Beigetretenen, als käme er vom Rechner des Raums (ein Vermittler, der etwas unterschiebt). */
+  sendToJoiners(text: string): void {
+    for (const s of this.sockets) if (s.joiner && s.joiner.endedAt === undefined) this.toClient(s, text);
+  }
+
   /** Leitet einen Inhalt weiter, als hätte ihn dieser Rechner geschickt (etwa ein wiederholtes altes Paket). */
   inject(from: string, to: string, payload: Uint8Array): void {
     const socket = this.sockets.find((s) => isLive(s.info) && s.info!.id === from);
@@ -362,7 +375,7 @@ export class MemoryRelay {
     const data = new Uint8Array(32 + payload.length);
     data.set(Buffer.from(to, 'hex'), 0);
     data.set(payload, 32);
-    this.rules().message(socket, data, this.net.clock.now());
+    this.rules().message(socket, data, this.now());
   }
 
   /** Ein Rechner hat geschlossen (Close-Frame kam an). */
@@ -379,7 +392,7 @@ export class MemoryRelay {
   }
 
   private gone(socket: RelaySocket): void {
-    const now = this.net.clock.now();
+    const now = this.now();
     const { rules, rooms } = this.parts();
     if (socket.joiner) {
       rooms.joinerGone(socket, now);
@@ -463,13 +476,13 @@ export class MemoryRelay {
   private setAlarm(due: number): void {
     this.cancelAlarm?.();
     this.alarmAt = due;
-    this.cancelAlarm = this.net.clock.schedule(due - this.net.clock.now(), () => this.alarm());
+    this.cancelAlarm = this.net.clock.schedule(due - this.now(), () => this.alarm());
   }
 
   private alarm(): void {
     this.alarmAt = null;
     this.cancelAlarm = null;
-    const now = this.net.clock.now();
+    const now = this.now();
     const { rules, rooms } = this.parts();
     const again = rules.alarm(now).again;
     rooms.alarm(now);
@@ -653,10 +666,15 @@ export class TestNetwork {
   }
 
   /**
-   * Koppelt: `host` öffnet den Raum (die Freigabe muss an sein), `guest` tritt mit dem Code bei, `host` erlaubt; danach
-   * schliessen beide den Dialog. Liefert die beiden Prüfzahlen.
+   * Koppelt: `host` öffnet den Raum (die Freigabe muss an sein), `guest` tritt mit dem Code bei, `host` erlaubt, `guest`
+   * bestätigt die Zahl (mit `guestFirst` in umgekehrter Reihenfolge); danach schliessen beide den Dialog. Liefert die
+   * beiden Prüfzahlen.
    */
-  async pair(host: TestMachine, guest: TestMachine, options: { allow?: boolean } = {}): Promise<{ host: string; guest: string }> {
+  async pair(
+    host: TestMachine,
+    guest: TestMachine,
+    options: { allow?: boolean; guestFirst?: boolean } = {},
+  ): Promise<{ host: string; guest: string }> {
     host.command({ type: 'startPairing' });
     await this.settle();
     const code = host.pairing;
@@ -668,8 +686,15 @@ export class TestNetwork {
     if (atHost?.stage !== 'confirm' || atGuest?.stage !== 'compare') {
       throw new Error(`Keine Prüfzahl: ${JSON.stringify(atHost)} / ${JSON.stringify(atGuest)}`);
     }
-    host.command({ type: 'answerPairing', allow: options.allow ?? true });
-    await this.settle();
+    const answers = [
+      () => host.command({ type: 'answerPairing', allow: options.allow ?? true }),
+      () => guest.command({ type: 'answerPairing', allow: true }),
+    ];
+    if (options.guestFirst) answers.reverse();
+    for (const answer of answers) {
+      answer();
+      await this.settle();
+    }
     host.command({ type: 'cancelPairing' });
     guest.command({ type: 'cancelPairing' });
     await this.settle();

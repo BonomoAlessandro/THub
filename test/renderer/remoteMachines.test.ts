@@ -87,11 +87,24 @@ describe('Dialoge zum Koppeln, wie in der Skizze', () => {
     expect(render(machines({ sharing: false }), { address: null, initial: { join: true } })).toContain('value=""');
   });
 
-  it('Notebook: Vergleiche die Zahl mit der auf dem anderen Rechner und bestätige dort, mit „Abbrechen“', () => {
-    const html = withPairing({ role: 'guest', stage: 'compare', number: '482913' });
-    expect(text(html)).toContain('Vergleiche die Zahl mit der auf dem anderen Rechner und bestätige dort: 482 913');
+  it('Notebook: dieselbe Zahl mit „Zahl stimmt überein“ und „Abbrechen“; danach wartet es auf „Erlauben“', () => {
+    const html = withPairing({ role: 'guest', stage: 'compare', number: '482913', confirmed: false });
+    expect(text(html)).toContain(
+      'Steht auf dem anderen Rechner dieselbe Zahl? Bestätige sie hier und erlaube das Koppeln dort: 482 913',
+    );
+    expect(html).toContain('<button type="button" class="btn" data-autofocus="true">Abbrechen</button>');
+    expect(html).toContain('<button type="button" class="btn primary">Zahl stimmt überein</button>');
+    expect(html).not.toContain('Erlauben</button>');
+    const confirmed = withPairing({ role: 'guest', stage: 'compare', number: '482913', confirmed: true });
+    expect(text(confirmed)).toContain('Bestätigt. Warte, bis der andere Rechner das Koppeln erlaubt: 482 913');
+    expect(confirmed).not.toContain('Zahl stimmt überein');
+    expect(confirmed).toContain('>Abbrechen</button>');
+  });
+
+  it('Zuhause nach „Erlauben“: wartet, bis der andere Rechner die Zahl bestätigt, mit „Abbrechen“', () => {
+    const html = withPairing({ role: 'host', stage: 'waiting', guestName: 'Notebook' });
+    expect(text(html)).toContain('Warte, bis „Notebook“ die Zahl dort ebenfalls bestätigt …');
     expect(html).toContain('>Abbrechen</button>');
-    expect(html).not.toContain('Erlauben');
   });
 
   it('jeder Zwischenschritt und das Ende auf beiden Seiten', () => {

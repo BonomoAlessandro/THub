@@ -30,7 +30,8 @@ function setup() {
       (s as JoinerSocket).joiner = { ...info };
     },
     owners: (id) => rules.liveSockets(id),
-    send: (s, data) => machines.send(s, data),
+    // Wie im Durable Object: An eine geschlossene Verbindung geht nichts mehr.
+    send: (s, data) => (s.closed ? false : machines.send(s, data)),
     close: (s, code, reason) => machines.close(s, code, reason),
   };
   const rooms = new RoomRules(host, {
@@ -149,6 +150,34 @@ describe('Räume', () => {
     expect(big.closed?.code).toBe(CLOSE_CODES.roomTooLarge);
     // Eine Verbindung zum Raum sieht keine Anwesenheit und gilt für die Regeln der Rechner nicht.
     expect(t.rules.liveCount()).toBe(2);
+  });
+
+  it('ein Beitritt zu einem abgelaufenen oder verwaisten Raum bekommt „kein Raum“, bevor die Verbindung endet', () => {
+    const t = setup();
+    t.open();
+    const late = t.join(HASH, NOW + ROOM_LIFETIME_MS);
+    expect(texts(late)).toEqual([{ type: 'join', ok: false, reason: 'noRoom' }]);
+    expect(late.closed?.code).toBe(CLOSE_CODES.roomEnded);
+    expect(texts(t.owner).at(-1)).toEqual({ type: 'room', event: 'closed', reason: 'expired' });
+    // Verwaist: Der Rechner des Raums ist weg, ohne dass die Räume es erfuhren.
+    const u = setup();
+    u.open();
+    u.rules.disconnected(u.owner, NOW);
+    const orphan = u.join(HASH);
+    expect(texts(orphan)).toEqual([{ type: 'join', ok: false, reason: 'noRoom' }]);
+    expect(u.room()).toBeNull();
+  });
+
+  it('verbindet sich der Rechner des Raums neu, endet sein Raum samt Beigetretenem; der Raum eines anderen bleibt', () => {
+    const t = setup();
+    t.open();
+    const joiner = t.join(HASH);
+    t.rooms.ownerConnected(OTHER, NOW);
+    expect(t.room()).not.toBeNull();
+    t.rooms.ownerConnected(OWNER, NOW);
+    expect(t.room()).toBeNull();
+    expect(joiner.closed?.code).toBe(CLOSE_CODES.roomEnded);
+    expect(texts(t.owner).filter((m) => m.event === 'closed')).toEqual([]);
   });
 
   it('geht der Rechner des Raums, endet der Raum ohne Meldung; ein Fremder kann ihn weder schliessen noch beschicken', () => {

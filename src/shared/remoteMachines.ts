@@ -76,10 +76,13 @@ export type PairingView =
   | { role: 'host'; stage: 'code'; code: string; address: string; expiresAt: number }
   | { role: 'host'; stage: 'exchanging' }
   | { role: 'host'; stage: 'confirm'; guestName: string; number: string }
+  /** Erlaubt; wartet, bis der Gast die Zahl ebenfalls bestätigt und gespeichert hat. */
+  | { role: 'host'; stage: 'waiting'; guestName: string }
   | { role: 'host'; stage: 'done'; guestName: string }
   | { role: 'guest'; stage: 'joining' }
   | { role: 'guest'; stage: 'exchanging' }
-  | { role: 'guest'; stage: 'compare'; number: string }
+  /** Dieselbe Zahl wie am Gastgeber; `confirmed`, sobald der eigene Nutzer „Zahl stimmt überein“ gewählt hat. */
+  | { role: 'guest'; stage: 'compare'; number: string; confirmed: boolean }
   | { role: 'guest'; stage: 'done'; hostName: string }
   | { role: 'host' | 'guest'; stage: 'failed'; reason: PairingFailure };
 
@@ -106,7 +109,7 @@ export type MachinesCommand =
   | { type: 'startPairing' }
   /** „Mit Code koppeln“; `switchRelay` bestätigt den Wechsel auf eine andere Adresse. */
   | { type: 'joinPairing'; address: string; code: string; switchRelay?: boolean }
-  /** „Erlauben“ bzw. „Ablehnen“ am zu steuernden Rechner. */
+  /** „Erlauben“ bzw. „Ablehnen“ am zu steuernden Rechner, „Zahl stimmt überein“ bzw. „Abbrechen“ am anderen. */
   | { type: 'answerPairing'; allow: boolean }
   /** Abbrechen oder den Dialog schliessen. */
   | { type: 'cancelPairing' }

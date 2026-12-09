@@ -510,6 +510,35 @@ describe.each([
     b.close();
   });
 
+  it('gewöhnliche Anfragen an /join beantwortet der Worker selbst, ohne das Durable Object zu wecken', async () => {
+    const before = await relay.state();
+    await relay.hibernate();
+    for (let i = 0; i < 3; i++) {
+      const answer = await fetch(relay.joinUrl.replace(/^ws/, 'http'), { headers: { 'x-thub-room': WRONG_HASH } });
+      expect([answer.status, relayReply(await answer.text()).reason]).toEqual([200, 'ready']);
+    }
+    // Nur die Abfrage des Zustands weckte es.
+    expect((await relay.state()).constructions).toBe(before.constructions + 1);
+  });
+
+  it('verbindet sich der Rechner des Raums neu, endet sein Raum samt Beigetretenem', async () => {
+    const owner = newIdentity();
+    const a = await relay.connect(owner);
+    clients.push(a);
+    a.ws.send(roomText({ op: 'open', codeHash: CODE_HASH }));
+    await a.next(isRoom('opened'));
+    const j = await relay.join(CODE_HASH);
+    clients.push(j);
+    await a.next(isRoom('joined'), 15000);
+    await resting.before();
+    const a2 = await relay.connect(owner);
+    clients.push(a2);
+    await vi.waitFor(() => expect(j.closing()).toBe(true));
+    expect((await relay.state()).room).toBeNull();
+    await resting.after();
+    a2.close();
+  });
+
   it('falsche Codes zählen gegen den Raum; nach zwanzig ist er zu, auch für den richtigen', async () => {
     const a = await connect();
     a.ws.send(roomText({ op: 'open', codeHash: CODE_HASH }));

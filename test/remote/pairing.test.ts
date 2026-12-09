@@ -10,6 +10,7 @@ import {
   type PairingKeys,
 } from '../../src/main/remote/pairingCrypto';
 import { ROOM_LIFETIME_MS, ROOM_MAX_WRONG } from '../../src/relay/protocol';
+import { encodeJson } from '../../src/main/remote/session';
 import { TestNetwork, type TestMachine } from '../support/remoteNetwork';
 import * as crypto from 'node:crypto';
 
@@ -58,7 +59,16 @@ describe('Koppeln: der gewöhnliche Weg', () => {
     expect(atHost?.stage === 'confirm' && atHost.number).toMatch(/^\d{6}$/);
     expect(atHost?.stage === 'confirm' && atGuest?.stage === 'compare' && atHost.number === atGuest.number).toBe(true);
 
+    expect(atGuest).toMatchObject({ confirmed: false });
+
+    // Beide bestätigen: Erst danach speichert der Gast, und erst mit seinem „gespeichert“ ist der Gastgeber fertig.
     home.command({ type: 'answerPairing', allow: true });
+    await net.settle();
+    expect(home.pairing).toEqual({ role: 'host', stage: 'waiting', guestName: 'Notebook' });
+    expect(notebook.pairing).toMatchObject({ role: 'guest', stage: 'compare', confirmed: false });
+    expect(notebook.machines.hosts).toEqual([]);
+    expect(net.relay.room).not.toBeNull();
+    notebook.command({ type: 'answerPairing', allow: true });
     await net.settle();
     expect(home.pairing).toEqual({ role: 'host', stage: 'done', guestName: 'Notebook' });
     expect(notebook.pairing).toEqual({ role: 'guest', stage: 'done', hostName: 'Zuhause' });
@@ -255,6 +265,7 @@ describe('Koppeln: Schutz gegen den Vermittler', () => {
     expect(notebook.storage.saves - notebookSaves).toBeLessThanOrEqual(2);
     // Auch nach „Erlauben“ steht keines von beiden im Klartext auf dem Weg.
     home.command({ type: 'answerPairing', allow: true });
+    notebook.command({ type: 'answerPairing', allow: true });
     await net.settle();
     expect(net.relay.roomTexts.map((t) => t.text).join('\n')).not.toContain(net.accessKey);
     expect(notebook.host(home)?.name).toBe('Geheimer Zuhause-Name');
@@ -331,6 +342,7 @@ describe('Koppeln: Richtungen, Adresse und Neustart', () => {
     // Dieselbe Adresse braucht keine Bestätigung.
     notebook.command({ type: 'cancelPairing' });
     expect((await join(net, notebook, await openRoom(net, home)))?.stage).toBe('compare');
+    notebook.command({ type: 'answerPairing', allow: true });
     home.command({ type: 'answerPairing', allow: true });
     await net.settle();
     expect(notebook.machines.hosts.map((h) => h.name).sort()).toEqual(['Büro', 'Zuhause']);
@@ -360,6 +372,186 @@ describe('Koppeln: Richtungen, Adresse und Neustart', () => {
     ]);
     expect(notebook.host(home)?.state.kind).toBe('reachable');
     expect(office.host(home)?.state.kind).toBe('reachable');
+  });
+});
+
+describe('Koppeln: beide bestätigen (Entscheidung nach dem Review)', () => {
+  it('in beliebiger Reihenfolge: bestätigt der Gast zuerst, speichert er erst mit „Erlauben“', async () => {
+    const { net, home, notebook } = await setup();
+    await join(net, notebook, await openRoom(net, home));
+    notebook.command({ type: 'answerPairing', allow: true });
+    await net.settle();
+    expect(notebook.pairing).toMatchObject({ role: 'guest', stage: 'compare', confirmed: true });
+    expect(home.pairing?.stage).toBe('confirm');
+    expect(notebook.machines.hosts).toEqual([]);
+    expect(notebook.storage.file?.relay).toBeUndefined();
+    home.command({ type: 'answerPairing', allow: true });
+    await net.settle();
+    expect(home.pairing?.stage).toBe('done');
+    expect(notebook.stateOf(home)).toBe('reachable');
+  });
+
+  it('ein Vermittler, der dem Gast einen eigenen Gastgeber unterschiebt und sofort „Erlauben“ schickt: ohne Klick nichts gespeichert', async () => {
+    const { net, home, notebook } = await setup();
+    const mitm = new ManInTheMiddle();
+    net.relay.tamperRoom = (from, text) => mitm.tamper(from, text);
+    await join(net, notebook, await openRoom(net, home));
+    expect(notebook.pairing).toMatchObject({ stage: 'compare', confirmed: false });
+    net.relay.sendToJoiners(mitm.allowToGuest());
+    await net.advance(60 * 1000);
+    expect(notebook.pairing).toMatchObject({ stage: 'compare', confirmed: false });
+    expect(notebook.machines.hosts).toEqual([]);
+    expect(notebook.storage.file?.relay).toBeUndefined();
+    expect(notebook.storage.file?.hosts).toBeUndefined();
+    // Der Nutzer sieht verschiedene Zahlen und bricht ab: weiterhin nichts.
+    notebook.command({ type: 'answerPairing', allow: false });
+    await net.settle();
+    expect(notebook.pairing).toBeNull();
+    expect(notebook.machines.hosts).toEqual([]);
+    expect(home.machines.guests).toEqual([]);
+  });
+
+  it('bricht der Gast nach „Erlauben“ ab, nimmt der Gastgeber ihn wieder heraus; keine einseitige Kopplung', async () => {
+    const { net, home, notebook } = await setup();
+    await join(net, notebook, await openRoom(net, home));
+    home.command({ type: 'answerPairing', allow: true });
+    await net.settle();
+    expect(home.machines.guests.map((g) => g.name)).toEqual(['Notebook']);
+    notebook.command({ type: 'cancelPairing' });
+    await net.settle();
+    expect(home.pairing).toEqual({ role: 'host', stage: 'failed', reason: 'cancelled' });
+    expect(home.machines.guests).toEqual([]);
+    expect(home.storage.file?.guests).toEqual([]);
+    expect(notebook.machines.hosts).toEqual([]);
+    expect(home.view().status.kind).toBe('connected');
+  });
+
+  it('scheitert das Speichern beim Gast, nimmt der Gastgeber ihn wieder heraus', async () => {
+    const { net, home, notebook } = await setup();
+    await join(net, notebook, await openRoom(net, home));
+    notebook.secrets.sealFails = true;
+    home.command({ type: 'answerPairing', allow: true });
+    notebook.command({ type: 'answerPairing', allow: true });
+    await net.settle();
+    expect(notebook.pairing).toEqual({ role: 'guest', stage: 'failed', reason: 'storage' });
+    expect(notebook.machines.hosts).toEqual([]);
+    expect(home.pairing).toEqual({ role: 'host', stage: 'failed', reason: 'cancelled' });
+    expect(home.machines.guests).toEqual([]);
+  });
+
+  it('Abbrechen beim Gast, während er speichert: der Gastgeber kommt nicht in seine Liste, beim Gastgeber keiner hinein', async () => {
+    const { net, home, notebook } = await setup();
+    await join(net, notebook, await openRoom(net, home));
+    home.command({ type: 'answerPairing', allow: true });
+    await net.settle();
+    const release = notebook.secrets.holdSeal();
+    notebook.command({ type: 'answerPairing', allow: true });
+    await net.settle();
+    notebook.command({ type: 'cancelPairing' });
+    release();
+    await net.settle();
+    expect(notebook.machines.hosts).toEqual([]);
+    expect(notebook.storage.file?.hosts ?? []).toEqual([]);
+    expect(home.machines.guests).toEqual([]);
+  });
+
+  it('Freigabe aus beendet ein laufendes Koppeln: kein Zugangsschlüssel mehr, auch nicht mit „Erlauben“', async () => {
+    const { net, home, notebook } = await setup();
+    await join(net, notebook, await openRoom(net, home));
+    home.command({ type: 'setSharing', on: false });
+    await net.settle();
+    expect(home.pairing).toEqual({ role: 'host', stage: 'failed', reason: 'notShared' });
+    expect(notebook.pairing).toEqual({ role: 'guest', stage: 'failed', reason: 'cancelled' });
+    expect(net.relay.room).toBeNull();
+    const before = net.relay.roomTexts.length;
+    home.command({ type: 'answerPairing', allow: true });
+    await net.settle();
+    expect(net.relay.roomTexts.length).toBe(before);
+    expect(home.machines.guests).toEqual([]);
+    // Ebenso, wenn schon erlaubt war: Der Gast kommt wieder heraus.
+    home.command({ type: 'cancelPairing' });
+    notebook.command({ type: 'cancelPairing' });
+    home.command({ type: 'setSharing', on: true });
+    await net.settle();
+    await join(net, notebook, await openRoom(net, home));
+    home.command({ type: 'answerPairing', allow: true });
+    await net.settle();
+    home.command({ type: 'setSharing', on: false });
+    await net.settle();
+    expect(home.machines.guests).toEqual([]);
+    expect(notebook.machines.hosts).toEqual([]);
+  });
+
+  it('der Countdown rechnet mit der eigenen Uhr, auch wenn die des Vermittlers zwei Stunden anders geht', async () => {
+    const net = new TestNetwork({ skewMs: 2 * 60 * 60 * 1000 });
+    const home = await net.machine('Zuhause', { relay: true });
+    home.command({ type: 'setSharing', on: true });
+    await net.settle();
+    expect(home.view().status.kind).toBe('connected');
+    await openRoom(net, home);
+    const pairing = home.pairing;
+    expect(pairing?.stage === 'code' && pairing.expiresAt - net.clock.now()).toBe(ROOM_LIFETIME_MS);
+    expect(net.relay.room!.expiresAt - net.relay.now()).toBe(ROOM_LIFETIME_MS);
+  });
+
+  it('verbindet sich der Gastgeber neu, während seine alte Verbindung beim Vermittler noch gilt, endet sein Raum', async () => {
+    const { net, home, notebook } = await setup();
+    const code = await openRoom(net, home);
+    await join(net, notebook, code);
+    expect(notebook.pairing?.stage).toBe('compare');
+    // Die alte Verbindung geht ohne Schliessen verloren (der Vermittler erfährt nichts), dann verbindet Zuhause neu.
+    home.strand.mute();
+    home.energy.resume();
+    await net.settle();
+    home.strand.unmute();
+    expect(home.pairing).toEqual({ role: 'host', stage: 'failed', reason: 'notConnected' });
+    await net.advance(30 * 1000);
+    expect(home.view().status.kind).toBe('connected');
+    expect(net.relay.room).toBeNull();
+    expect(notebook.pairing).toEqual({ role: 'guest', stage: 'failed', reason: 'cancelled' });
+    // Nach `hello` schliesst Zuhause auch selbst einen Raum, zu dem kein Koppeln mehr gehört.
+    const texts = net.relay.roomTexts.filter((t) => t.from === 'owner').map((t) => JSON.parse(t.text) as { op: string });
+    expect(texts.at(-1)?.op).toBe('close');
+    notebook.command({ type: 'cancelPairing' });
+    expect(await join(net, notebook, code)).toEqual({ role: 'guest', stage: 'failed', reason: 'noRoom' });
+    expect(home.machines.guests).toEqual([]);
+  });
+
+  it('die Rückfrage vor einem anderen Vermittler gilt auch, solange der Start die Geheimnisse noch liest', async () => {
+    const { net, home, notebook } = await setup();
+    await net.pair(home, notebook);
+    notebook.stop();
+    await net.settle();
+    const release = notebook.secrets.hold();
+    const starting = notebook.start();
+    notebook.command({ type: 'joinPairing', address: 'http://127.0.0.1:9999', code: 'K7PM-4XWD' });
+    await net.settle();
+    expect(notebook.pairing).toEqual({ role: 'guest', stage: 'failed', reason: 'needsSwitch' });
+    release();
+    await starting;
+    expect(notebook.machines.hosts.map((h) => h.name)).toEqual(['Zuhause']);
+    expect(notebook.stateOf(home)).toBe('reachable');
+  });
+
+  it('am selben Vermittler mit anderem Namen des Workers: kein Neuverbinden, die Sitzungen bleiben', async () => {
+    const { net, home, notebook } = await setup();
+    await net.pair(home, notebook);
+    const office = await net.machine('Büro', { relay: true });
+    // Wie nach dem Einrichten bei Cloudflare: ein Name des Workers, gestartet mit dem gespeicherten Vermittler.
+    office.storage.file!.relay!.name = 'thub-abc123';
+    await office.restart({ relay: false });
+    office.command({ type: 'setSharing', on: true });
+    await net.settle();
+    const events: string[] = [];
+    notebook.control.machines().subscribeSessions({ closed: (_id, role) => events.push(`zu ${role}`) });
+    const attempts = notebook.strand.attempts;
+    await net.pair(office, notebook);
+    // Nur die Verbindung zum Raum kam dazu.
+    expect(notebook.strand.attempts).toBe(attempts + 1);
+    expect(events).toEqual([]);
+    expect(notebook.stateOf(home)).toBe('reachable');
+    expect(notebook.stateOf(office)).toBe('reachable');
+    expect(notebook.storage.file?.relay?.name).toBe('thub-abc123');
   });
 });
 
@@ -471,4 +663,10 @@ class ManInTheMiddle {
 
   /** Die eigene Antwort an den Gast; sie geht an Stelle der Antwort des Gastgebers. */
   private pendingReply: Buffer | null = null;
+
+  /** Ein „Erlauben“ an den Gast über den Weg, den der Vermittler mit ihm aufgebaut hat, mit eigenem Zugangsschlüssel. */
+  allowToGuest(): string {
+    const message = encodeJson({ type: 'allow', name: 'Zuhause', accessKey: 'untergeschobener-zugang-0123', relayName: null });
+    return JSON.stringify({ t: 'noise', m: this.towardsGuest!.send!.encrypt(message).toString('base64') });
+  }
 }

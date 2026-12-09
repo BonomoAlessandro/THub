@@ -128,27 +128,24 @@ async function handle(request: Request, env: RelayEnv): Promise<Response> {
 }
 
 /**
- * Beitreten zu einem Raum (Ticket 64), ohne Zugangsschlüssel: Die Verbindung geht mit dem Hash des Codes an das Durable
- * Object, das sie nur mit dem Raum verbindet. Eine gewöhnliche Anfrage nennt nur, ob der Vermittler bereit ist; sie zählt
- * nie als Versuch und verrät nichts über einen Raum.
+ * Beitreten zu einem Raum (Ticket 64), ohne Zugangsschlüssel: Nur ein WebSocket-Aufbau mit gültig geformtem Hash des Codes
+ * geht an das Durable Object, das die Verbindung nur mit dem Raum verbindet. Eine gewöhnliche Anfrage beantwortet der
+ * Worker selbst mit „bereit“, ohne das Durable Object: Sie zählt nie als Versuch, weckt nichts und verrät nichts über
+ * einen Raum.
  */
 async function join(request: Request, env: RelayEnv): Promise<Response> {
   const upgrade = (request.headers.get('upgrade') ?? '').toLowerCase() === 'websocket';
-  if (upgrade && !isCodeHash(request.headers.get(ROOM_HEADER))) return reply('access');
+  if (!upgrade) return reply('ready', { time: Date.now() });
+  if (!isCodeHash(request.headers.get(ROOM_HEADER))) return reply('access');
   // Eine Kennung aus einer Anmeldung gibt es hier nicht; eine mitgeschickte gilt nie.
-  const headers = new Headers(upgrade ? request.headers : undefined);
+  const headers = new Headers(request.headers);
   headers.delete(VERIFIED_HEADER);
   headers.delete(TEST_FAIL_HEADER);
-  let response: Response;
   try {
-    response = await relayObject(env).fetch(
-      upgrade ? new Request(request, { headers }) : new Request('https://relay/ready', { headers }),
-    );
+    return await relayObject(env).fetch(new Request(request, { headers }));
   } catch (err) {
     return reply(isDailyLimit(err) ? 'dailyLimit' : 'error');
   }
-  if (upgrade) return response;
-  return response.ok ? reply('ready', { time: Date.now() }) : reply('error');
 }
 
 /** Eine eigene Antwort als JSON mit Kennzeichnung. */
@@ -229,7 +226,7 @@ export class Relay extends DurableObject<RelayEnv> {
       return new Response(null, { status: 400 });
     }
     const now = Date.now();
-    const rules = this.rules();
+    const { rules, rooms } = this.parts();
     // Der Alarm vor dem Annehmen: Scheitert er (etwa am Tageslimit), ist noch keine Verbindung angenommen und niemandem
     // gemeldet; sonst bliebe eine, die andere als anwesend sehen. Der Schreibvorgang hält `hello` und `joined` kurz auf;
     // das betrifft nur das Verbinden, nie den Weg eines Pakets, und nur, wenn noch kein Alarm gesetzt ist.
@@ -242,6 +239,8 @@ export class Relay extends DurableObject<RelayEnv> {
     const server = pair[1];
     this.ctx.acceptWebSocket(server, [id]);
     try {
+      // Ticket 64: Ein Raum dieses Rechners endet mit seiner alten Verbindung.
+      rooms.ownerConnected(id, now);
       rules.accept(server, id, now);
     } catch (err) {
       // Nichts Angenommenes zurücklassen: schliessen und als beendet führen, die anderen erfahren es.

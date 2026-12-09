@@ -109,7 +109,20 @@ export class FakeSecrets implements Secrets {
     };
   }
 
+  private sealGate: Promise<void> | null = null;
+
+  /** Hält das Verschlüsseln an, bis die gelieferte Funktion es freigibt (Ticket 64: Abbrechen beim Speichern). */
+  holdSeal(): () => void {
+    let release: () => void = () => {};
+    this.sealGate = new Promise((resolve) => (release = resolve));
+    return () => {
+      this.sealGate = null;
+      release();
+    };
+  }
+
   async seal(text: string): Promise<string> {
+    if (this.sealGate) await this.sealGate;
     if (this.sealFails) throw new Error('Die Verschlüsselung von Windows ist nicht verfügbar.');
     return Buffer.from(Buffer.from(text, 'utf8').map((b) => b ^ 0x5a)).toString('base64');
   }

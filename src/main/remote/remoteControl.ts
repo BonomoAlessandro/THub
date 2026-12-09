@@ -203,6 +203,7 @@ class RemoteControlImpl implements RemoteControl {
           return true;
         },
         adoptRelay: (setup) => this.configure(setup),
+        relayTimeOffset: () => this.clockOffset,
       },
       { hostName: deps.hostName ?? 'Dieser Rechner', appVersion: deps.appVersion ?? '0.0.0', protocol: deps.protocol },
     );

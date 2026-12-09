@@ -171,6 +171,7 @@ describe('Entfernen und „Vermittler vergessen“', () => {
     notebook.command({ type: 'joinPairing', address: 'http://127.0.0.1:9999', code, switchRelay: true });
     await net.settle();
     office.command({ type: 'answerPairing', allow: true });
+    notebook.command({ type: 'answerPairing', allow: true });
     await net.settle();
     expect(notebook.view().address).toBe('http://127.0.0.1:9999');
     expect(notebook.machines).toMatchObject({ sharing: false, guests: [] });

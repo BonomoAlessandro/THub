@@ -14,12 +14,17 @@
 //   beide: Prüfzahl aus dem Hash des Austauschs
 //                                    ◄── noise: Handshake KK, Nachricht 1 (Name des Gasts)
 //   noise: Nachricht 2 (leer)        ──►
-//   zeigt „… möchte diesen Rechner steuern“ mit der Zahl; der Gast zeigt dieselbe Zahl und wartet
-//   „Erlauben“: noise (Name, Zugangsschlüssel) ──►   speichert Vermittler und Gastgeber
-//   speichert den Gast               ◄── noise: gespeichert; der Gastgeber schliesst den Raum
+//   beide zeigen die Zahl: der Gastgeber „… möchte diesen Rechner steuern“ mit „Erlauben“, der Gast „Zahl stimmt
+//   überein“; beide Nutzer bestätigen, in beliebiger Reihenfolge
+//   „Erlauben“: speichert den Gast, noise (Name, Zugangsschlüssel) ──►
+//                                             speichert Vermittler und Gastgeber erst, wenn auch sein Nutzer bestätigt hat
+//   fertig, schliesst den Raum       ◄── noise: gespeichert
 //
 // Vor „Erlauben“ verlassen weder der Name des Gastgebers noch der Zugangsschlüssel den Rechner, und keine Seite speichert
-// etwas. Jede Seite kann abbrechen (`cancel`); der Raum endet dann, und die andere Seite zeigt es.
+// etwas. Der Gast speichert nur, wenn sein Nutzer die Zahl bestätigt hat: Ein Vermittler, der ihm einen eigenen Gastgeber
+// unterschiebt und sofort „Erlauben“ schickt, kommt so nicht durch. Jede Seite kann abbrechen (`cancel`); der Raum endet
+// dann, und die andere Seite zeigt es. Kommt beim Gastgeber nach „Erlauben“, aber vor „gespeichert“ ein Abbruch, nimmt er
+// den Gast wieder aus der Liste, damit keine einseitige Kopplung bleibt.
 
 import {
   CLOSE_CODES,
@@ -87,6 +92,10 @@ export interface HostPairingDeps {
   grant(): { accessKey: string; relayName: string | null } | null;
   /** Speichert den Gast in „Dürfen diesen Rechner steuern“; `false`, wenn es scheiterte. */
   saveGuest(peer: PairedPeer): boolean;
+  /** Nimmt den eben gespeicherten Gast wieder heraus: Er hat vor „gespeichert“ abgebrochen. */
+  removeGuest(id: string): void;
+  /** Das Ende des Raums (Zeit des Vermittlers) auf der eigenen Uhr. */
+  toLocalTime(relayTime: number): number;
 }
 
 type HostStage =
@@ -94,7 +103,9 @@ type HostStage =
   | { stage: 'code'; expiresAt: number }
   | { stage: 'exchanging'; nonce: Uint8Array; commit: Buffer; handshake: HandshakeKK | null; number: string | null; guest: { keys: PairingKeys } | null }
   | { stage: 'confirm'; number: string; guest: PairedPeer; send: CipherState; receive: CipherState }
-  | { stage: 'done'; guestName: string; receive: CipherState }
+  /** Erlaubt und gespeichert; wartet, bis der Gast bestätigt und gespeichert hat. */
+  | { stage: 'waiting'; guest: PairedPeer; receive: CipherState }
+  | { stage: 'done'; guestName: string }
   | { stage: 'failed'; reason: PairingFailure };
 
 export class HostPairing implements PairingBase {
@@ -127,11 +138,19 @@ export class HostPairing implements PairingBase {
       case 'opening':
         return { role: 'host', stage: 'opening' };
       case 'code':
-        return { role: 'host', stage: 'code', code: formatCode(this.code), address: this.deps.address, expiresAt: s.expiresAt };
+        return {
+          role: 'host',
+          stage: 'code',
+          code: formatCode(this.code),
+          address: this.deps.address,
+          expiresAt: this.deps.toLocalTime(s.expiresAt),
+        };
       case 'exchanging':
         return { role: 'host', stage: 'exchanging' };
       case 'confirm':
         return { role: 'host', stage: 'confirm', guestName: s.guest.name, number: s.number };
+      case 'waiting':
+        return { role: 'host', stage: 'waiting', guestName: s.guest.name };
       case 'done':
         return { role: 'host', stage: 'done', guestName: s.guestName };
       case 'failed':
@@ -157,8 +176,7 @@ export class HostPairing implements PairingBase {
         this.data(event.data);
         return;
       case 'left':
-        if (s.stage === 'done') this.closeRoom();
-        else if (!this.ended()) this.abort('cancelled');
+        if (!this.ended()) this.abort('cancelled');
         return;
       case 'closed':
         if (!this.ended()) this.fail(event.reason);
@@ -187,22 +205,24 @@ export class HostPairing implements PairingBase {
       this.abort('notConnected');
       return;
     }
-    // Erst jetzt verlassen Name und Zugangsschlüssel diesen Rechner, über den verschlüsselten Weg.
-    this.sendNoise(
-      s.send.encrypt(encodeJson({ type: 'allow', name: this.deps.myName(), accessKey: grant.accessKey, relayName: grant.relayName })),
-    );
     if (!this.deps.saveGuest(s.guest)) {
       this.abort('storage');
       return;
     }
-    this.deps.log(`Fernsteuerung: „${s.guest.name}“ darf diesen Rechner steuern.`);
-    this.set({ stage: 'done', guestName: s.guest.name, receive: s.receive });
+    // Erst jetzt verlassen Name und Zugangsschlüssel diesen Rechner, über den verschlüsselten Weg.
+    this.sendNoise(
+      s.send.encrypt(encodeJson({ type: 'allow', name: this.deps.myName(), accessKey: grant.accessKey, relayName: grant.relayName })),
+    );
+    this.set({ stage: 'waiting', guest: s.guest, receive: s.receive });
   }
 
   cancel(): void {
     if (!this.ended()) this.sendData({ t: 'cancel' });
     this.closeRoom();
-    if (!this.ended()) this.state = { stage: 'failed', reason: 'cancelled' };
+    if (!this.ended()) {
+      this.undoGuest();
+      this.state = { stage: 'failed', reason: 'cancelled' };
+    }
   }
 
   private joined(): void {
@@ -243,9 +263,13 @@ export class HostPairing implements PairingBase {
         this.set({ stage: 'confirm', number: s.number, guest, send: s.handshake.send, receive: s.handshake.receive });
         return;
       }
-      if (s.stage === 'done' && msg.t === 'noise') {
+      if (s.stage === 'waiting' && msg.t === 'noise') {
         const reply = decodeJson(s.receive.decrypt(bytes(msg.m)));
-        if (reply?.type === 'saved') this.closeRoom();
+        if (reply?.type !== 'saved') throw new Error('Nicht gespeichert.');
+        // Beide haben gespeichert: Die Kopplung gilt, der Raum ist fertig.
+        this.closeRoom();
+        this.deps.log(`Fernsteuerung: „${s.guest.name}“ darf diesen Rechner steuern.`);
+        this.set({ stage: 'done', guestName: s.guest.name });
         return;
       }
     } catch (err) {
@@ -284,9 +308,17 @@ export class HostPairing implements PairingBase {
   }
 
   private fail(reason: PairingFailure, notify = true): void {
+    this.undoGuest();
     this.state = { stage: 'failed', reason };
     if (notify) this.deps.log(`Fernsteuerung: Koppeln gescheitert (${reason}).`);
     this.deps.changed();
+  }
+
+  /** Scheitert es nach „Erlauben“, aber vor „gespeichert“, gilt die Kopplung nicht: Der Gast kommt wieder heraus. */
+  private undoGuest(): void {
+    if (this.state.stage !== 'waiting') return;
+    this.deps.removeGuest(this.state.guest.id);
+    this.deps.log(`Fernsteuerung: „${this.state.guest.name}“ hat nicht gespeichert; die Kopplung gilt nicht.`);
   }
 
   private set(state: HostStage): void {
@@ -306,16 +338,36 @@ export interface GuestPairingDeps {
   httpUrl: string;
   myName(): string;
   /**
-   * Speichert nach „Erlauben“ den Vermittler und den Gastgeber in „Diese Rechner kann ich steuern“; `false`, wenn es
-   * scheiterte.
+   * Speichert nach „Erlauben“ und der eigenen Bestätigung den Vermittler und den Gastgeber in „Diese Rechner kann ich
+   * steuern“; `false`, wenn es scheiterte. Liefert `active` vor dem Aufnehmen des Gastgebers `false` (abgebrochen),
+   * nimmt es ihn nicht auf.
    */
-  saveHost(peer: PairedPeer, relay: { accessKey: string; relayName: string | null }): Promise<boolean>;
+  saveHost(peer: PairedPeer, relay: { accessKey: string; relayName: string | null }, active: () => boolean): Promise<boolean>;
+}
+
+/** Was „Erlauben“ des Gastgebers mitbrachte. */
+interface Allowed {
+  host: PairedPeer;
+  accessKey: string;
+  relayName: string | null;
 }
 
 type GuestStage =
   | { stage: 'joining' }
   | { stage: 'exchanging'; commit: Buffer | null; nonce: Uint8Array | null; number: string | null; handshake: HandshakeKK | null; host: PairingKeys | null }
-  | { stage: 'compare'; number: string; host: PairingKeys; send: CipherState; receive: CipherState }
+  /**
+   * Beide zeigen die Zahl. Gespeichert wird erst, wenn der eigene Nutzer bestätigt hat (`confirmed`) und „Erlauben“ des
+   * Gastgebers da ist (`allowed`), in beliebiger Reihenfolge.
+   */
+  | {
+      stage: 'compare';
+      number: string;
+      host: PairingKeys;
+      send: CipherState;
+      receive: CipherState;
+      confirmed: boolean;
+      allowed: Allowed | null;
+    }
   | { stage: 'saving'; number: string }
   | { stage: 'done'; hostName: string }
   | { stage: 'failed'; reason: PairingFailure };
@@ -368,8 +420,9 @@ export class GuestPairing implements PairingBase {
       case 'exchanging':
         return { role: 'guest', stage: 'exchanging' };
       case 'compare':
+        return { role: 'guest', stage: 'compare', number: s.number, confirmed: s.confirmed };
       case 'saving':
-        return { role: 'guest', stage: 'compare', number: s.number };
+        return { role: 'guest', stage: 'compare', number: s.number, confirmed: true };
       case 'done':
         return { role: 'guest', stage: 'done', hostName: s.hostName };
       case 'failed':
@@ -390,6 +443,15 @@ export class GuestPairing implements PairingBase {
   /** Scheitert von aussen, etwa weil die Schlüssel nicht gespeichert werden konnten. */
   stop(reason: PairingFailure): void {
     if (!this.ended()) this.abort(reason);
+  }
+
+  /** „Zahl stimmt überein“: Ist „Erlauben“ schon da, wird gespeichert, sonst sobald es kommt. */
+  confirm(): void {
+    const s = this.state;
+    if (s.stage !== 'compare' || s.confirmed) return;
+    s.confirmed = true;
+    this.deps.changed();
+    if (s.allowed) void this.save(s, s.allowed);
   }
 
   private message(text: string): void {
@@ -440,10 +502,18 @@ export class GuestPairing implements PairingBase {
       if (s.stage === 'exchanging' && msg.t === 'noise' && s.handshake && s.host && s.number) {
         s.handshake.readMessage(bytes(msg.m));
         if (!s.handshake.send || !s.handshake.receive) throw new Error('Handshake nicht fertig.');
-        this.set({ stage: 'compare', number: s.number, host: s.host, send: s.handshake.send, receive: s.handshake.receive });
+        this.set({
+          stage: 'compare',
+          number: s.number,
+          host: s.host,
+          send: s.handshake.send,
+          receive: s.handshake.receive,
+          confirmed: false,
+          allowed: null,
+        });
         return;
       }
-      if (s.stage === 'compare' && msg.t === 'noise') {
+      if (s.stage === 'compare' && msg.t === 'noise' && !s.allowed) {
         const answer = decodeJson(s.receive.decrypt(bytes(msg.m)));
         if (answer?.type === 'reject') {
           this.dropLink();
@@ -455,7 +525,9 @@ export class GuestPairing implements PairingBase {
           throw new Error('Keine Erlaubnis.');
         }
         const relayName = typeof answer.relayName === 'string' && answer.relayName !== '' ? answer.relayName : null;
-        void this.save({ id: identityId(s.host.ed), publicKey: s.host.x, name }, answer.accessKey, relayName, s);
+        s.allowed = { host: { id: identityId(s.host.ed), publicKey: s.host.x, name }, accessKey: answer.accessKey, relayName };
+        // Gespeichert wird nur, wenn der eigene Nutzer die Zahl bestätigt hat; ein „Erlauben“ allein genügt nie.
+        if (s.confirmed) void this.save(s, s.allowed);
         return;
       }
     } catch (err) {
@@ -464,15 +536,13 @@ export class GuestPairing implements PairingBase {
     this.abort('protocol');
   }
 
-  private async save(
-    host: PairedPeer,
-    accessKey: string,
-    relayName: string | null,
-    s: Extract<GuestStage, { stage: 'compare' }>,
-  ): Promise<void> {
-    this.set({ stage: 'saving', number: s.number });
-    const saved = await this.deps.saveHost(host, { accessKey, relayName }).catch(() => false);
-    if (this.state.stage !== 'saving') return;
+  private async save(s: Extract<GuestStage, { stage: 'compare' }>, allowed: Allowed): Promise<void> {
+    const { host, accessKey, relayName } = allowed;
+    const saving: GuestStage = { stage: 'saving', number: s.number };
+    this.set(saving);
+    // Bricht der Nutzer währenddessen ab, nimmt das Speichern den Gastgeber nicht mehr auf.
+    const saved = await this.deps.saveHost(host, { accessKey, relayName }, () => this.state === saving).catch(() => false);
+    if (this.state !== saving) return;
     if (!saved) {
       this.abort('storage');
       return;

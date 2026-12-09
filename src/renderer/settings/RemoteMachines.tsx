@@ -465,6 +465,12 @@ function HostPairingDialog({
           <CheckNumber number={pairing.number} />
         </Dialog>
       );
+    case 'waiting':
+      return (
+        <Dialog title="Rechner koppeln" className="remote-pairing" onClose={onClose} actions={cancel}>
+          <p className="remote-progress">Warte, bis „{pairing.guestName}“ die Zahl dort ebenfalls bestätigt …</p>
+        </Dialog>
+      );
     case 'done':
       return (
         <Dialog
@@ -609,9 +615,32 @@ function JoinDialog({
   );
   switch (pairing.stage) {
     case 'compare':
+      // Beide Seiten bestätigen: Gespeichert wird erst mit „Zahl stimmt überein“ hier und „Erlauben“ dort.
       return (
-        <Dialog title="Mit Code koppeln" className="remote-pairing" onClose={onClose} actions={cancel}>
-          <p className="remote-question">Vergleiche die Zahl mit der auf dem anderen Rechner und bestätige dort:</p>
+        <Dialog
+          title="Mit Code koppeln"
+          className="remote-pairing"
+          onClose={onClose}
+          actions={
+            pairing.confirmed ? (
+              cancel
+            ) : (
+              <>
+                <button type="button" className="btn" data-autofocus onClick={onClose}>
+                  Abbrechen
+                </button>
+                <button type="button" className="btn primary" onClick={() => send({ type: 'answerPairing', allow: true })}>
+                  Zahl stimmt überein
+                </button>
+              </>
+            )
+          }
+        >
+          <p className="remote-question">
+            {pairing.confirmed
+              ? 'Bestätigt. Warte, bis der andere Rechner das Koppeln erlaubt:'
+              : 'Steht auf dem anderen Rechner dieselbe Zahl? Bestätige sie hier und erlaube das Koppeln dort:'}
+          </p>
           <CheckNumber number={pairing.number} />
         </Dialog>
       );

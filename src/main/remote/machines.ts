@@ -103,6 +103,8 @@ export interface MachinesHost {
   sendPacket(to: string, payload: Uint8Array): boolean;
   /** Text an den Vermittler (nur für den Raum); `false` ohne Verbindung. */
   sendText(text: string): boolean;
+  /** Wie weit die Uhr des Vermittlers der eigenen voraus ist (ms), aus dem letzten `hello` bzw. „Uhr“. */
+  relayTimeOffset(): number;
   /** Richtet den Vermittler ein, den das Koppeln mitbrachte (wie Ticket 63); bei anderer Adresse vorher {@link Machines.relayGone}. */
   adoptRelay(setup: RelaySetup): Promise<boolean>;
 }
@@ -284,6 +286,11 @@ export class Machines {
   /** Die Verbindung steht (`hello`) mit diesen Anwesenden. */
   linkUp(present: readonly string[]): void {
     this.present = new Set(present);
+    // Ein Raum aus einer früheren Verbindung gehört zu keinem laufenden Koppeln mehr: schliessen (der Vermittler beendet
+    // ihn beim Neuverbinden ohnehin; das hier gilt auch für einen älteren Vermittler).
+    if (!(this.pairing instanceof HostPairing && !this.pairing.ended())) {
+      this.host.sendText(JSON.stringify({ type: 'room', op: 'close' } satisfies RoomRequest));
+    }
     for (const entry of this.hosts()) {
       if (!this.present.has(entry.id)) continue;
       const link = this.hostLink(entry.id);
@@ -408,6 +415,8 @@ export class Machines {
       for (const entry of this.guests()) if (this.present.has(entry.id)) this.host.sendPacket(entry.id, sharedNotice());
     } else {
       for (const id of [...this.guestLinks.keys()]) this.dropGuest(id, 'notShared');
+      // Ein laufendes „Rechner koppeln“ endet mit: Ohne Freigabe gäbe „Erlauben“ sonst noch den Zugangsschlüssel heraus.
+      if (this.pairing instanceof HostPairing) this.pairing.stop('notShared');
     }
     this.host.changed();
     this.host.wantedChanged();
@@ -520,6 +529,9 @@ export class Machines {
           return current ? { accessKey: current.accessKey, relayName: current.name } : null;
         },
         saveGuest: (peer) => this.saveGuest(peer),
+        removeGuest: (id) => this.removeGuestQuietly(id),
+        // Das Ende des Raums nennt der Vermittler nach seiner Uhr; die Oberfläche rechnet mit der eigenen.
+        toLocalTime: (relayTime) => relayTime - this.host.relayTimeOffset(),
       },
       code,
       codeHash(code),
@@ -536,11 +548,13 @@ export class Machines {
     if (this.pairingRuns()) return;
     const target = parseRelayAddress(address, this.host.allowLocalRelay);
     const normalized = normalizeCode(code);
-    const current = this.host.relay();
+    // Verglichen wird mit dem gespeicherten Vermittler: Den im Arbeitsspeicher gibt es erst, wenn der Start die
+    // Geheimnisse gelesen hat, und ohne Rückfrage verschwänden sonst alle Kopplungen.
+    const stored = this.host.file().relay?.address ?? null;
     let failure: PairingFailure | null = null;
     if (!target) failure = 'invalidAddress';
     else if (!normalized) failure = 'invalidCode';
-    else if (current && current.target.address !== target.address && !switchRelay) failure = 'needsSwitch';
+    else if (stored !== null && stored !== target.address && !switchRelay) failure = 'needsSwitch';
     if (failure || !target || !normalized) {
       this.setPairing(new FailedPairing('guest', failure ?? 'protocol'));
       return;
@@ -553,7 +567,8 @@ export class Machines {
         wsUrl: target.wsUrl.replace(new RegExp(`${CONNECT_PATH}$`), JOIN_PATH),
         httpUrl: target.httpUrl.replace(new RegExp(`${CONNECT_PATH}$`), JOIN_PATH),
         myName: () => this.name(),
-        saveHost: (peer, relay) => this.saveHost(peer, { address: target.address, accessKey: relay.accessKey, name: relay.relayName }),
+        saveHost: (peer, relay, active) =>
+          this.saveHost(peer, { address: target.address, accessKey: relay.accessKey, name: relay.relayName }, active),
       },
       codeHash(normalized),
     );
@@ -564,11 +579,16 @@ export class Machines {
     else pairing.start(keys);
   }
 
+  /** Am Gastgeber „Erlauben“ bzw. „Ablehnen“, am Gast „Zahl stimmt überein“ bzw. „Abbrechen“. */
   private answerPairing(allow: boolean): void {
     const pairing = this.pairing;
-    if (!(pairing instanceof HostPairing)) return;
-    pairing.answer(allow);
-    if (!allow) this.setPairing(null);
+    if (pairing instanceof HostPairing) {
+      pairing.answer(allow);
+      if (!allow) this.setPairing(null);
+    } else if (pairing instanceof GuestPairing) {
+      if (allow) pairing.confirm();
+      else this.cancelPairing();
+    }
   }
 
   private cancelPairing(): void {
@@ -619,18 +639,37 @@ export class Machines {
     return true;
   }
 
+  /** Der Gastgeber kam heraus, weil der Gast vor „gespeichert“ abbrach (siehe pairing.ts). */
+  private removeGuestQuietly(id: string): void {
+    const file = this.host.file();
+    if (!(file.guests ?? []).some((e) => e.id === id)) return;
+    this.dropGuest(id, null);
+    this.guestLinks.delete(id);
+    file.guests = (file.guests ?? []).filter((e) => e.id !== id);
+    this.host.save();
+    this.host.changed();
+    this.host.wantedChanged();
+  }
+
   /**
-   * Beim Gast nach „Erlauben“: Vermittler einrichten (eine andere Adresse trennt vorher alle bisherigen Kopplungen) und
-   * den Gastgeber in „Diese Rechner kann ich steuern“ aufnehmen. Danach baut THub die Sitzung von selbst auf.
+   * Beim Gast nach „Erlauben“ und der eigenen Bestätigung: Vermittler einrichten (eine andere Adresse trennt vorher alle
+   * bisherigen Kopplungen) und den Gastgeber in „Diese Rechner kann ich steuern“ aufnehmen. Danach baut THub die Sitzung
+   * von selbst auf. Derselbe Vermittler mit demselben Zugangsschlüssel bleibt verbunden; ein anderer Name des Workers
+   * kommt nur in die Datei. Wurde inzwischen abgebrochen (`active`), kommt der Gastgeber nicht in die Liste.
    */
-  private async saveHost(peer: PairedPeer, relay: RelaySetup): Promise<boolean> {
+  private async saveHost(peer: PairedPeer, relay: RelaySetup, active: () => boolean): Promise<boolean> {
     const current = this.host.relay();
     const same =
       current !== null &&
       current.target.address === parseRelayAddress(relay.address, this.host.allowLocalRelay)?.address &&
-      current.accessKey === relay.accessKey &&
-      current.name === (relay.name ?? null);
+      current.accessKey === relay.accessKey;
     if (!same && !(await this.host.adoptRelay(relay))) return false;
+    if (!active()) return false;
+    const stored = this.host.file().relay;
+    if (same && stored && stored.name !== (relay.name ?? null)) {
+      stored.name = relay.name ?? null;
+      this.host.save();
+    }
     this.dropHost(peer.id, UNREACHABLE);
     this.upsert('hosts', peer);
     const link = this.hostLink(peer.id);
