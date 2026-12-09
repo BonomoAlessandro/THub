@@ -24,26 +24,28 @@ export function RemoteArea({ name, view, shown, onBack }: RemoteAreaProps) {
   return (
     <main className={className} data-state={shown.kind}>
       <div className="terminal-card">
-        <div className="remote-placeholder">
-          {view && view.tabs.length === 0 ? (
-            <p>Auf {name} ist kein Terminal offen.</p>
-          ) : (
-            <>
-              {active && <p className="remote-placeholder-tab">{active.name}</p>}
-              <p>Den Inhalt der Terminals von {name} zeigt THub hier noch nicht.</p>
-            </>
-          )}
-        </div>
-        {shown.kind !== 'live' && (
-          <div className="remote-notice" role="status">
-            <p>{shown.text}</p>
-            {shown.kind === 'ended' && (
-              <button type="button" className="btn primary" onClick={onBack}>
-                {BACK_LABEL}
-              </button>
+        <div className="remote-center">
+          <div className="remote-placeholder">
+            {view && view.tabs.length === 0 ? (
+              <p>Auf {name} ist kein Terminal offen.</p>
+            ) : (
+              <>
+                {active && <p className="remote-placeholder-tab">{active.name}</p>}
+                <p>Den Inhalt der Terminals von {name} zeigt THub hier noch nicht.</p>
+              </>
             )}
           </div>
-        )}
+          {shown.kind !== 'live' && (
+            <div className="remote-notice" role="status">
+              <p>{shown.text}</p>
+              {shown.kind === 'ended' && (
+                <button type="button" className="btn primary" onClick={onBack}>
+                  {BACK_LABEL}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </main>
   );
