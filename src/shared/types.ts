@@ -822,7 +822,6 @@ export type Unsubscribe = () => void;
 /** Wofür der Ordner-Dialog einen Ordner wählt; davon hängen Titel und Startordner des Dialogs ab. */
 export type DirectoryPurpose = 'newTab' | 'defaultCwd' | 'accountRule';
 
-/** Die API, die der Preload-Skript dem Renderer unter `window.thub` bereitstellt. */
 /** Version der laufenden App (Ticket 30), für die Versionszeile im Einstellungsdialog. */
 export interface AppInfo {
   /** Aus `package.json`, z.B. "0.2.0". */
@@ -831,7 +830,13 @@ export interface AppInfo {
   packaged: boolean;
 }
 
-export interface THubApi {
+/**
+ * Die Schnittstelle eines Rechners (Ticket 60): was eine Tab-Oberfläche von ihm braucht. Alles, was Tabs zeigt oder
+ * bedient (Tab-Leiste und ihre Menüs, Befehle und Tastenkürzel zu Tabs, Palette, Terminal, Verbrauchsbalken, Hinweise zu
+ * Tabs, Rückfrage vor dem Schliessen), bekommt seinen Rechner hineingereicht. Für den eigenen Rechner erfüllt sie
+ * `window.thub`.
+ */
+export interface ComputerApi {
   loadSnapshot(): Promise<WorkspaceSnapshot>;
   onEvent(listener: (event: WorkspaceEvent) => void): Unsubscribe;
   send(command: WorkspaceCommand): void;
@@ -839,7 +844,23 @@ export interface THubApi {
   loadRecentDirs(): Promise<RecentDir[]>;
   /** Die zuletzt geschlossenen Tabs, neueste zuerst, höchstens zehn („Zuletzt geschlossen“, Ticket 17). */
   loadClosedTabs(): Promise<ClosedTabInfo[]>;
+}
 
+/** Ein Rechner, dessen Tabs die Oberfläche zeigt und bedient (Ticket 60): seine Schnittstelle und Angaben über ihn. */
+export interface Computer extends ComputerApi {
+  /** Kennung des Rechners. Für den eigenen vorerst ein fester Wert der Oberfläche. */
+  readonly id: string;
+  /** Name des Rechners; der eigene heisst „Dieser Rechner“. */
+  readonly name: string;
+  /** Ein entfernter Rechner (Fernsteuerung); der eigene ist es nicht. */
+  readonly remote: boolean;
+}
+
+/**
+ * Die Schnittstelle des eigenen Rechners (Ticket 60), getrennt von der eines Rechners: Sie gehört immer zum Rechner, an
+ * dem man sitzt, auch wenn die Oberfläche die Tabs eines anderen zeigt.
+ */
+export interface OwnComputerApi {
   /** Öffnet den Ordner-Dialog von Windows; `null`, wenn er abgebrochen wurde. */
   pickDirectory(purpose: DirectoryPurpose): Promise<string | null>;
   /** „Ordner im Explorer öffnen“: öffnet den aktuellen Ordner des Tabs im Explorer. */
@@ -862,6 +883,12 @@ export interface THubApi {
   /** Meldet jeden Wechsel des Designs, zum Beispiel wenn Windows von dunkel auf hell wechselt. */
   onThemeChange(listener: (theme: ResolvedTheme) => void): Unsubscribe;
 }
+
+/**
+ * Die API, die das Preload-Skript dem Renderer unter `window.thub` bereitstellt: die Schnittstelle eines Rechners, hier
+ * des eigenen, und dazu die des eigenen Rechners (Ticket 60). Kennung und Name setzt die Oberfläche (`ownComputer.ts`).
+ */
+export interface THubApi extends ComputerApi, OwnComputerApi {}
 
 /** IPC-Kanalnamen an einem Ort, damit Main und Preload nicht auseinanderlaufen. */
 export const IPC = {
