@@ -200,7 +200,7 @@ Die Tickets 59 bis 72 setzen die [Spezifikation „Fernsteuerung zwischen Rechne
 
 | Nr. | Ticket | Typ | Blockiert durch | Stand |
 |---|---|---|---|---|
-| 59 | [Vorprüfung: Fernsteuerung ohne Cloudflare-Konto](59-vorpruefung-fernsteuerung.md) | AFK | – | offen |
+| 59 | [Vorprüfung: Fernsteuerung ohne Cloudflare-Konto](59-vorpruefung-fernsteuerung.md) | AFK | – | in Arbeit |
 | 60 | [Umbau: Die Oberfläche bekommt ihren Rechner hineingereicht](60-oberflaeche-mit-rechner.md) | AFK | – | offen |
 | 61 | [Umbau: Der Workspace-Kern kennt mehrere Seiten, und eine steuert](61-kern-mit-steuernder-seite.md) | AFK | – | offen |
 | 62 | [Vermittler und Verbindung](62-vermittler-und-verbindung.md) | AFK | 59 | offen |
