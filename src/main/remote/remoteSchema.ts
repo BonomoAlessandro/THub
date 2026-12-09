@@ -10,7 +10,7 @@ export const REMOTE_FILE_VERSION = 1;
 export interface RemoteRelayEntry {
   /** Adresse wie `https://thub-abc123.konto.workers.dev`, im Testmodus `http://127.0.0.1:…`. */
   address: string;
-  /** Name des Workers bei Cloudflare (`thub-` und sechs Zeichen; Ticket 63); im Testmodus `null`. */
+  /** Name des Workers bei Cloudflare (`thub-` und sechs Zeichen; Ticket 63); aus `THUB_TEST_RELAY` `null`. */
   name: string | null;
   /** Version, die der Vermittler zuletzt beim Verbinden nannte; `null`, solange er noch keine nannte. */
   version: number | null;

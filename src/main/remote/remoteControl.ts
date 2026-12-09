@@ -42,7 +42,7 @@ export const ONLINE_POLL_MS = 5 * 1000;
 export interface RelaySetup {
   address: string;
   accessKey: string;
-  /** Name des Workers bei Cloudflare; im Testmodus keiner. */
+  /** Name des Workers bei Cloudflare; aus `THUB_TEST_RELAY` keiner. */
   name?: string | null;
 }
 
