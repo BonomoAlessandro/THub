@@ -369,7 +369,7 @@ class RemoteControlImpl implements RemoteControl {
       this.setStatus({ kind: 'interrupted', reason: 'replaced', retryAt: null });
       return;
     }
-    this.interrupt('closed', `Verbindung zu (${end.code}${end.reason ? ` ${end.reason}` : ''})`);
+    this.interrupt('closed', `Verbindung geschlossen, Code ${end.code}${end.reason ? `, ${end.reason}` : ''}`);
   }
 
   private onFailure(failure: RelayFailure): void {
