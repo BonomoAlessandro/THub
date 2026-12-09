@@ -571,6 +571,12 @@ export interface RecentDir {
   name: string;
 }
 
+/**
+ * Wer die Tabs dieses Rechners steuert (Ticket 61): der eigene Rechner oder ein Gast mit seiner Kennung und dem Namen,
+ * unter dem er sich angemeldet hat. Es steuert immer genau eine Seite, auch ein Gast, der gerade nicht verbunden ist.
+ */
+export type Controller = { side: 'local' } | { side: 'guest'; guestId: string; name: string };
+
 /** Vollständiger Zustand für den Renderer, beim Laden abgeholt. */
 export interface WorkspaceSnapshot {
   /** Alle Tabs in der Reihenfolge der Leiste; die Tabs einer Gruppe stehen zusammen. */
@@ -584,6 +590,8 @@ export interface WorkspaceSnapshot {
    * Aufgaben-Tab. Zeigt der eigene Rechner nicht den Aufgaben-Tab, ist er `activeTabId`.
    */
   sharedActiveTabId: string | null;
+  /** Wer steuert (Ticket 61); nach einem Neustart der eigene Rechner. */
+  controller: Controller;
   settings: Settings;
   /** Die erkannten Shells, in der Reihenfolge des Pfeil-Menüs. */
   shells: ShellOption[];
@@ -622,9 +630,11 @@ export type WorkspaceEvent =
     }
   /**
    * Über „Neue Gruppe“ ist diese Gruppe entstanden (Ticket 36); kommt nach dem Ereignis `tabs` mit ihr. Der Gruppen-Tab
-   * geht sofort ins Umbenennen.
+   * geht sofort ins Umbenennen, nur auf der Seite, die die Gruppe angelegt hat (Ticket 61).
    */
   | { type: 'groupCreated'; groupId: string }
+  /** Eine andere Seite steuert jetzt (Ticket 61); an alle Seiten. */
+  | { type: 'control'; controller: Controller }
   /** Die Hinweise unten rechts haben sich geändert: alle, die jetzt stehen (siehe `WorkspaceSnapshot`). */
   | { type: 'toasts'; toasts: ToastSnapshot[] }
   /** Modell, Kosten oder Limits für den Verbrauchsbalken haben sich geändert (Ticket 38): der ganze neue Stand. */
@@ -649,7 +659,10 @@ export type WorkspaceEvent =
   | { type: 'settings'; settings: Settings; defaultShellId: string }
   /** Der Anmeldestand eines Claude-Kontos hat sich geändert (Ticket 53): der ganze neue Stand aller Konten. */
   | { type: 'accountLogins'; logins: Record<string, AccountLogin> }
-  /** Rohe Ausgabe der Shell eines Tabs. */
+  /**
+   * Rohe Ausgabe der Shell eines Tabs. Wie Ende, Hinweis im Terminal und Verlauf zum Wiederherstellen bekommt der
+   * eigene Rechner sie erst, wenn seine Ansicht des Tabs bereit ist; bis dahin hält der Kern sie zurück (Ticket 61).
+   */
   | { type: 'output'; tabId: string; data: string }
   /** Die Shell eines Tabs hat sich beendet. */
   | { type: 'exit'; tabId: string; exitCode: number }
@@ -666,12 +679,14 @@ export type WorkspaceEvent =
   | { type: 'restoreHistory'; tabId: string; content: string; savedAt: number }
   /**
    * Der Kern möchte den aktuellen Verlauf dieser Tabs; der Renderer antwortet je Tab mit `saveHistory`. Kommt auch
-   * für einen Tab, der gleich geschlossen wird, noch vor dem Ereignis `tabs` ohne ihn.
+   * für einen Tab, der gleich geschlossen wird, noch vor dem Ereignis `tabs` ohne ihn. Nur an den eigenen Rechner und
+   * nur für Tabs, für die er eine Ansicht hat (Ticket 61).
    */
   | { type: 'requestHistory'; tabIds: string[] }
   /**
    * Rückfrage vor dem Schliessen von `tabIds`: In den Tabs `busy` läuft noch etwas. Bestätigt der Nutzer, schickt der
-   * Renderer `closeTabs` mit `tabIds`; bricht er ab, bleiben alle offen.
+   * Renderer `closeTabs` mit `tabIds`; bricht er ab, bleiben alle offen. Sie geht nur an die Seite, die schliessen will
+   * (Ticket 61).
    */
   | { type: 'askClose'; tabIds: string[]; busy: BusyTab[] };
 

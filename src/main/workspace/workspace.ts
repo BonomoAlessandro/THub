@@ -27,6 +27,7 @@ import type {
   BusyTab,
   ClaudeError,
   ClosedTabInfo,
+  Controller,
   GroupSnapshot,
   RecentDir,
   ReminderAction,
@@ -219,15 +220,64 @@ export interface NewTabOptions {
   shellId?: string;
 }
 
+/** Ein Gast als Seite (Ticket 61): seine Kennung und der Name, unter dem ihn die anderen Seiten sehen. */
+export interface GuestInfo {
+  id: SideId;
+  name: string;
+}
+
 /**
  * Der Kern. Die Eingänge von Starter und Claude Code (`claudeLaunch`, `claudeStarted`, `claudeExit`,
  * `claudeHook`) beschreibt `ClaudeReceiver`.
+ *
+ * Seiten (Ticket 61): Die Tabs dieses Rechners zeigen der eigene Rechner und angemeldete Gäste; genau eine Seite
+ * steuert. Befehle zu Tabs, Gruppen und Terminals nennen mit `side` ihre Seite, ohne Angabe der eigene Rechner. Sie
+ * zählen nur von der steuernden Seite; andere übergeht der Kern ohne Rückmeldung. Den Aufgaben-Tab bedient immer der
+ * eigene Rechner, auch ohne zu steuern (anzeigen, Eingabe, Grösse, Start, Schliessen), und ein Gast nie; Befehle eines
+ * Gasts zählen ihn auch bei Positionen nicht mit. Befehle zu Aufgaben, Einstellungen, Konten und Wachhalten haben keine
+ * Seite: Sie gelten vom eigenen Rechner, unabhängig von der Steuerung.
  */
 export interface Workspace extends ClaudeReceiver {
-  /** Vollständiger Zustand für den Renderer. */
+  /** Vollständiger Zustand für den Renderer des eigenen Rechners. */
   snapshot(): WorkspaceSnapshot;
-  /** Änderungsereignisse abonnieren; liefert die Abmeldung. */
+  /**
+   * Änderungsereignisse für den eigenen Rechner abonnieren; liefert die Abmeldung. Er bekommt alle Ereignisse ausser
+   * denen, die nur einem Gast gelten; die zum Terminal eines Tabs erst, wenn seine Ansicht des Tabs bereit ist.
+   */
   subscribe(listener: (event: WorkspaceEvent) => void): () => void;
+
+  /**
+   * Ein Gast meldet sich an (Ticket 61, später über die Fernsteuerung): Er ist ab jetzt eine Seite und bekommt über
+   * `listener` alle Ereignisse ausser denen, die nur einer anderen Seite gelten, und zwar sofort, auch die zum Terminal
+   * eines Tabs; gespeicherte Verläufe nie. Meldet er sich mit derselben Kennung wieder an, gelten der neue Name und
+   * Empfänger. Anmelden übernimmt nie die Steuerung; steuerte der Gast vor dem Abmelden, steuert er weiter. Leere
+   * Kennungen, die des eigenen Rechners (`LOCAL_SIDE`) und unbrauchbare Werte ändern nichts.
+   */
+  connectGuest(guest: GuestInfo, listener: (event: WorkspaceEvent) => void): void;
+  /**
+   * Der Gast ist nicht mehr verbunden und bekommt nichts mehr. Steuerte er, steuert er weiter, bis eine andere Seite
+   * übernimmt; bis dahin gilt kein Tab als angeschaut. Was er an Ansichten und Grössen gemeldet hat, merkt sich der
+   * Kern.
+   */
+  disconnectGuest(guestId: SideId): void;
+  /**
+   * Das Fenster des Gasts (Ticket 61): ob es im Vordergrund ist und ob es diesen Rechner zeigt; bis zur ersten Meldung
+   * nach dem Anmelden beides nicht. Zeigt er diesen Rechner, zeigt er den gemeinsamen Tab; steuert er dabei, setzt ein
+   * pausierter Claude-Tab fort, und im Vordergrund gilt der Tab als angeschaut.
+   */
+  guestWindow(guestId: SideId, state: { foreground: boolean; showsHost: boolean }): void;
+  /**
+   * „Übernehmen“: Der angemeldete Gast steuert ab jetzt. Jeder Tab, für den er eine Ansicht gemeldet hat, bekommt
+   * sofort deren Grösse; ein Tab, der noch auf seinen Start wartet, startet damit. Zeigt er den gemeinsamen Tab, setzt
+   * ein pausierter Claude-Tab fort. Ein Wechsel kommt als Ereignis `control` an alle Seiten.
+   */
+  takeControl(guestId: SideId): void;
+  /** „Zurückholen“: Der eigene Rechner steuert wieder, mit seinen Grössen, wie bei `takeControl`. */
+  reclaimControl(): void;
+  /** „Entziehen“ (Freigabe aus, Kopplung entfernt): Steuert dieser Gast, steuert danach der eigene Rechner. */
+  revokeControl(guestId: SideId): void;
+  /** Wer steuert; nach einem Neustart der eigene Rechner. */
+  controller(): Controller;
 
   /**
    * Legt einen einzelnen Tab am Ende der Leiste an, nie in einer Gruppe, macht ihn aktiv und liefert seine Kennung
@@ -235,7 +285,7 @@ export interface Workspace extends ClaudeReceiver {
    * „ 3“ usw.; der Name ändert sich danach nicht mehr von selbst. Der Startordner kommt an die Spitze
    * der zuletzt benutzten Ordner. Der Tab behält seine Shell, auch über einen Neustart.
    */
-  createTab(options?: NewTabOptions): string;
+  createTab(options?: NewTabOptions, side?: SideId): string;
   /**
    * Dupliziert einen Tab (Rechtsklick-Menü): ein neuer Tab rechts neben ihm, auch wenn er nicht aktiv ist, im aktuellen
    * Ordner des Tabs (gibt es ihn nicht mehr, wie beim Start der Shell: Startordner → Standardordner → Benutzerordner),
@@ -243,16 +293,16 @@ export interface Workspace extends ClaudeReceiver {
    * Shell, ohne Verlauf; bei einem Claude-Tab nur das Terminal, ohne Claude-Session. Das Duplikat eines Tabs in einer
    * Gruppe bleibt in der Gruppe, direkt nach dem Original. Liefert seine Kennung, leer für unbekannte Tabs.
    */
-  duplicateTab(tabId: string): string;
+  duplicateTab(tabId: string, side?: SideId): string;
   /** Leere Namen werden ignoriert. Ein so vergebener Name wird nie automatisch überschrieben. */
-  renameTab(tabId: string, name: string): void;
+  renameTab(tabId: string, name: string, side?: SideId): void;
   /**
    * Verschiebt den einzelnen Tab an Position `index` der Leiste (ab 0); gezählt werden die Einträge der Leiste,
    * einzelne Tabs und Gruppen. Die anderen behalten ihre Reihenfolge, der aktive Tab bleibt aktiv. Eine Position
    * ausserhalb der Leiste gilt als das nächste Ende. Die Reihenfolge übersteht einen Neustart, und Ctrl+1 … Ctrl+9
    * (`activateTabAt`) folgen ihr. Ein Tab in einer Gruppe wandert nur mit ihr (`moveGroup`).
    */
-  moveTab(tabId: string, index: number): void;
+  moveTab(tabId: string, index: number, side?: SideId): void;
   /**
    * Der aktuelle Ordner des Tabs, wie ihn der Tooltip zeigt: der zuletzt gemeldete, sonst der Startordner. Ihn öffnet
    * „Ordner im Explorer öffnen“; `undefined` für unbekannte Tabs.
@@ -260,19 +310,21 @@ export interface Workspace extends ClaudeReceiver {
   tabFolder(tabId: string): string | undefined;
   /**
    * Zeigt den Tab an; ein pausierter Claude-Tab setzt dabei seine Session fort. Ein Tab in einer Gruppe wird dabei ihr
-   * gewählter Tab, wie auf jedem anderen Weg, auf dem er angezeigt wird.
+   * gewählter Tab, wie auf jedem anderen Weg, auf dem er angezeigt wird. Er wird der gemeinsame aktive Tab, ausser dem
+   * Aufgaben-Tab (Ticket 61): Den zeigt nur der eigene Rechner, auch ohne zu steuern, und der gemeinsame bleibt.
+   * Zuschauend verlässt der eigene Rechner mit einem anderen Tab nur den Aufgaben-Tab und zeigt wieder den gemeinsamen.
    */
-  activateTab(tabId: string): void;
+  activateTab(tabId: string, side?: SideId): void;
   /**
    * Aktiviert den Eintrag der Leiste `offset` Plätze weiter, über die Enden hinweg im Kreis. Eine Gruppe zählt als ihr
    * gewählter Tab; die anderen Tabs einer Gruppe erreicht man über ihre Liste und die Befehlspalette.
    */
-  activateRelativeTab(offset: number): void;
+  activateRelativeTab(offset: number, side?: SideId): void;
   /**
    * Aktiviert den Eintrag an Position `index` der Leiste (ab 0), eine Gruppe als ihren gewählten Tab; gibt es dort
    * keinen, bleibt alles, wie es ist.
    */
-  activateTabAt(index: number): void;
+  activateTabAt(index: number, side?: SideId): void;
 
   /**
    * „Aufgaben öffnen“ (Knopf, Ctrl+Shift+A, Befehlspalette; Ticket 44): zeigt den Aufgaben-Tab an, oder er entsteht als
@@ -365,7 +417,8 @@ export interface Workspace extends ClaudeReceiver {
   /**
    * „Anmelden“: öffnet einen neuen Tab „Anmeldung · <Name>“ im Standardordner, der `claude auth login` mit dem
    * Konfigurationsordner des Kontos ausführt, und liefert seine Kennung. Läuft schon eine Anmeldung für das Konto, zeigt
-   * er deren Tab. Endet sie, holt der Kern den Anmeldestand neu; der Tab bleibt ein normales Terminal.
+   * er deren Tab. Endet sie, holt der Kern den Anmeldestand neu; der Tab bleibt ein normales Terminal. Das holt die
+   * Steuerung zum eigenen Rechner zurück (Ticket 61).
    */
   accountLogin(accountId: string): string;
   /**
@@ -393,7 +446,7 @@ export interface Workspace extends ClaudeReceiver {
    * bisherige fortzusetzen. Das alte Gespräch setzt THub nicht mehr fort. Für das Konto, mit dem der Tab schon läuft,
    * für einen unbekannten Tab oder ein unbekanntes Konto und während eines Wechsels ändert sich nichts.
    */
-  accountSwitch(tabId: string, accountId: string): void;
+  accountSwitch(tabId: string, accountId: string, side?: SideId): void;
 
   /**
    * „Neue Gruppe“ (Ticket 36): Eine Gruppe mit diesem einzelnen Tab entsteht an seiner Stelle. Sie heisst wie der
@@ -401,44 +454,45 @@ export interface Workspace extends ClaudeReceiver {
    * Danach meldet der Kern `groupCreated`, damit der Gruppen-Tab ins Umbenennen geht. Liefert die Kennung der Gruppe,
    * leer für unbekannte Tabs und für Tabs, die schon in einer Gruppe stehen (Gruppen in Gruppen gibt es nicht).
    */
-  createGroup(tabId: string): string;
+  createGroup(tabId: string, side?: SideId): string;
   /**
    * Der Tab kommt ans Ende der Gruppe („In Gruppe „…““, Ziehen auf den Gruppen-Tab), auch aus einer anderen Gruppe.
    * Wird er gerade angezeigt, ist er danach der gewählte Tab seiner neuen Gruppe.
    */
-  moveTabToGroup(tabId: string, groupId: string): void;
+  moveTabToGroup(tabId: string, groupId: string, side?: SideId): void;
   /**
    * „Aus Gruppe nehmen“: Der Tab steht danach als einzelner Tab rechts neben der Gruppe. War er ihr letzter Tab,
    * verschwindet die Gruppe, und er bleibt an ihrer Stelle.
    */
-  removeTabFromGroup(tabId: string): void;
+  removeTabFromGroup(tabId: string, side?: SideId): void;
   /** Leere Namen werden ignoriert. */
-  renameGroup(groupId: string, name: string): void;
+  renameGroup(groupId: string, name: string, side?: SideId): void;
   /** Verschiebt die Gruppe als Ganzes an Position `index` der Leiste (ab 0), gezählt wie bei `moveTab`. */
-  moveGroup(groupId: string, index: number): void;
+  moveGroup(groupId: string, index: number, side?: SideId): void;
   /** „Gruppe auflösen“: Die Tabs bleiben offen und stehen in ihrer Reihenfolge einzeln an der Stelle der Gruppe. */
-  dissolveGroup(groupId: string): void;
+  dissolveGroup(groupId: string, side?: SideId): void;
   /** „Gruppe schliessen“: wie `requestClose` für alle Tabs der Gruppe, mit höchstens einer gemeinsamen Rückfrage. */
-  closeGroup(groupId: string): void;
+  closeGroup(groupId: string, side?: SideId): void;
   /**
    * „Neues Terminal“ in der Gruppe: ein Tab am Ende der Gruppe, im aktuellen Ordner ihres gewählten Tabs (wie beim
    * Duplizieren: gibt es ihn nicht mehr, Startordner → Standardordner → Benutzerordner), mit der Standard-Shell und einem
    * Namen nach dem Ordner. Er wird angezeigt und damit der gewählte Tab. Liefert seine Kennung, leer für unbekannte
    * Gruppen.
    */
-  newTabInGroup(groupId: string): string;
+  newTabInGroup(groupId: string, side?: SideId): string;
   /**
    * Der Nutzer will diese Tabs schliessen (×, Ctrl+Shift+W, „Andere Tabs schliessen“). Ruhen alle, schliessen sie
    * sofort (`closeTabs`), auch ruhende Claude-Tabs. Wartet Claude in einem davon, arbeitet Claude oder laufen darin
    * Prozesse, schliesst nichts: Der Kern meldet eine einzige Rückfrage (`askClose`) mit den betroffenen Tabs. Massgeblich
-   * sind diese Merkmale, nicht das angezeigte Symbol: Ein grüner Tab mit laufendem Dev-Server fragt nach.
+   * sind diese Merkmale, nicht das angezeigte Symbol: Ein grüner Tab mit laufendem Dev-Server fragt nach. Die
+   * Rückfrage geht nur an die Seite, die schliessen will (Ticket 61).
    */
-  requestClose(tabIds: string[]): void;
+  requestClose(tabIds: string[], side?: SideId): void;
   /**
    * „Andere Tabs schliessen“, wie `requestClose`: bei einem einzelnen Tab alle anderen Einträge der Leiste samt Gruppen,
-   * bei einem Tab in einer Gruppe die anderen Tabs dieser Gruppe.
+   * bei einem Tab in einer Gruppe die anderen Tabs dieser Gruppe. Bei einem Gast bleibt der Aufgaben-Tab offen.
    */
-  closeOtherTabs(tabId: string): void;
+  closeOtherTabs(tabId: string, side?: SideId): void;
   /**
    * Schliesst die Tabs ohne Rückfrage, in dieser Reihenfolge. Jeder wird eingefroren und kommt mit Name, Shell, Ordnern,
    * Claude-Zuordnung und seiner Gruppe (Kennung, Name, Stelle in der Gruppe) an die Spitze der zuletzt geschlossenen
@@ -450,11 +504,11 @@ export interface Workspace extends ClaudeReceiver {
    * Schliesst sich der gewählte Tab einer Gruppe, wird der nächste Tab der Gruppe gewählt (sonst der vorherige); war die
    * Gruppe aktiv, wird dieser Tab angezeigt. Schliesst sich der letzte Tab einer Gruppe, verschwindet die Gruppe. War
    * ein geschlossener Tab aktiv und bleibt in seiner Gruppe keiner, wird der Nachbar in der Leiste aktiv (eine Gruppe
-   * mit ihrem gewählten Tab).
+   * mit ihrem gewählten Tab). Der gemeinsame aktive Tab wird dabei nie der Aufgaben-Tab (Ticket 61).
    */
-  closeTabs(tabIds: string[]): void;
+  closeTabs(tabIds: string[], side?: SideId): void;
   /** Wie `closeTabs` für einen Tab. */
-  closeTab(tabId: string): void;
+  closeTab(tabId: string, side?: SideId): void;
   /**
    * Öffnet den zuletzt geschlossenen Tab wieder, mit `tabId` genau diesen. Er kommt an seiner alten Position zurück und
    * wird aktiv, wie nach einem Neustart: ein normaler Tab mit seinem Verlauf im zuletzt aktiven Ordner, ein
@@ -464,7 +518,7 @@ export interface Workspace extends ClaudeReceiver {
    * Gibt es die Gruppe nicht mehr, entsteht sie neu mit Namen und Stelle; weitere wieder geöffnete Tabs derselben
    * Gruppe kommen dazu. So holt Ctrl+Shift+Z nach „Gruppe schliessen“ die Gruppe Tab für Tab zurück.
    */
-  reopenClosedTab(tabId?: string): string;
+  reopenClosedTab(tabId?: string, side?: SideId): string;
   /** Die zuletzt geschlossenen Tabs, neueste zuerst, höchstens zehn. */
   closedTabs(): ClosedTabInfo[];
 
@@ -484,18 +538,24 @@ export interface Workspace extends ClaudeReceiver {
    * Startbefehl „Starter mit `--resume <Kennung>`“. Ist er pausiert (`TabSnapshot.paused`), startet er erst, wenn er
    * angezeigt wird; die Grösse merkt sich der Kern bis dahin. Meldet der Starter danach innerhalb von 30 Sekunden
    * keinen Start, läuft Claude ohne Erfassung: Die Claude-Zuordnung fällt weg, die Session läuft in der Shell weiter.
+   *
+   * Seiten (Ticket 61): „Bereit“ und Grösse merkt sich der Kern für jede Seite, auch die zuschauende; wirksam ist die
+   * Meldung der steuernden. Die Ansicht des eigenen Rechners bekommt mit „bereit“, was der Kern für sie zurückgehalten
+   * hat (Verlauf, Hinweise, Ausgabe, Ende der Shell; höchstens 2 MB, darüber fällt das Älteste weg).
    */
-  viewReady(tabId: string, cols: number, rows: number): void;
-  resizeTab(tabId: string, cols: number, rows: number): void;
-  writeToTab(tabId: string, data: string): void;
+  viewReady(tabId: string, cols: number, rows: number, side?: SideId): void;
+  /** Die Ansicht hat eine neue Grösse; vor ihrem „bereit“ zählt nur die dort gemeldete. */
+  resizeTab(tabId: string, cols: number, rows: number, side?: SideId): void;
+  writeToTab(tabId: string, data: string, side?: SideId): void;
   /** Startet eine beendete Shell neu. */
-  restartTab(tabId: string): void;
+  restartTab(tabId: string, side?: SideId): void;
 
   /**
    * Der Renderer liefert den Verlauf eines Tabs, meist als Antwort auf `requestHistory`. Der Kern
-   * sichert ihn sofort. Für geschlossene Tabs wird nichts mehr gesichert.
+   * sichert ihn sofort. Für geschlossene Tabs wird nichts mehr gesichert. Den Verlauf liefert immer der eigene Rechner,
+   * auch wenn ein Gast steuert; von einem Gast hat er keine Wirkung (Ticket 61).
    */
-  saveHistory(tabId: string, content: string): void;
+  saveHistory(tabId: string, content: string, side?: SideId): void;
 
   updateSettings(patch: Partial<Settings>): void;
   /**
@@ -516,10 +576,14 @@ export interface Workspace extends ClaudeReceiver {
    */
   windowChanged(state: WindowState): void;
   /**
-   * Das Fenster ist im Vordergrund bzw. nicht mehr (der Renderer meldet es beim Laden und bei jedem Wechsel).
-   * Bis zur ersten Meldung gilt es als im Hintergrund. Nur im Vordergrund gilt der aktive Tab als angeschaut:
-   * Kommt das Fenster mit einem fertigen Claude-Tab nach vorne, verschwinden dessen „fertig“ und sein Hinweis.
-   * Auf die Countdowns der Hinweise wirkt der Vordergrund nicht (Ticket 33, siehe `windowVisible`).
+   * Das Fenster des eigenen Rechners ist im Vordergrund bzw. nicht mehr (der Renderer meldet es beim Laden und bei
+   * jedem Wechsel). Bis zur ersten Meldung gilt es als im Hintergrund. Nur im Vordergrund gilt der aktive Tab als
+   * angeschaut: Kommt das Fenster mit einem fertigen Claude-Tab nach vorne, verschwinden dessen „fertig“ und sein
+   * Hinweis. Auf die Countdowns der Hinweise wirkt der Vordergrund nicht (Ticket 33, siehe `windowVisible`).
+   *
+   * Angeschaut (Ticket 61) ist ein Tab, wenn die steuernde Seite ihn als gemeinsamen Tab zeigt und ihr Fenster im
+   * Vordergrund ist; der eigene Rechner zeigt ihn nicht, solange er den Aufgaben-Tab zeigt, ein Gast nur, wenn er
+   * verbunden ist und diesen Rechner zeigt (`guestWindow`). Beim Aufgaben-Tab zählt immer das eigene Fenster.
    */
   windowForeground(foreground: boolean): void;
   /**
@@ -533,7 +597,8 @@ export interface Workspace extends ClaudeReceiver {
   /**
    * Klick auf einen Hinweis: zeigt seinen Tab an wie `activateTab`. Ein Hinweis mit offenen Punkten verschwindet dabei,
    * auch aus dem gespeicherten Zustand; „wartet“ und „fertig“ verschwinden wie bei jedem Anzeigen des Tabs. Bei einer
-   * Erinnerung wie „Öffnen“ (`reminderAction`). Ein Hinweis, der nicht mehr steht, ändert nichts.
+   * Erinnerung wie „Öffnen“ (`reminderAction`). Ein Hinweis, der nicht mehr steht, ändert nichts. Der Klick am eigenen
+   * Rechner holt die Steuerung zurück, ausser bei einem Hinweis zum Aufgaben-Tab (Ticket 61).
    */
   openToast(toastId: string): void;
   /**
@@ -718,6 +783,17 @@ interface AccountSwitch {
   retry?: CancelTimer;
 }
 
+/** Ein Gast als Seite (Ticket 61), auch nachdem er sich abgemeldet hat. */
+interface GuestSide {
+  name: string;
+  /** Empfänger seiner Ereignisse; fehlt, solange er nicht verbunden ist. */
+  listener?: (event: WorkspaceEvent) => void;
+  /** Sein Fenster ist im Vordergrund (`guestWindow`). */
+  foreground: boolean;
+  /** Sein Fenster zeigt diesen Rechner, also den gemeinsamen Tab (`guestWindow`). */
+  showsHost: boolean;
+}
+
 /** Die Shell eines geschlossenen Tabs, solange sie noch auf die Prozess-Sonde wartet (siehe `endShells`). */
 interface ClosingShell {
   tabId: string;
@@ -768,7 +844,9 @@ class WorkspaceCore implements Workspace {
   /** Das Fenster des eigenen Rechners ist im Vordergrund; bis zur ersten Meldung des Renderers nicht. */
   private foreground = false;
   /** Die Seite, die steuert (Ticket 61); nur im Arbeitsspeicher, nach einem Neustart der eigene Rechner. */
-  private controller: SideId = LOCAL_SIDE;
+  private controlling: SideId = LOCAL_SIDE;
+  /** Die Gäste, die sich seit dem Start angemeldet haben, nach Kennung (Ticket 61). */
+  private readonly guests = new Map<SideId, GuestSide>();
   /**
    * Der gemeinsame aktive Tab (Ticket 61): für alle Seiten derselbe, nie der Aufgaben-Tab; `null`, wenn es ausser dem
    * Aufgaben-Tab keinen gibt.
@@ -881,6 +959,7 @@ class WorkspaceCore implements Workspace {
       groups: this.groupSnapshots(),
       activeTabId: this.localTabId(),
       sharedActiveTabId: this.sharedTabId,
+      controller: this.controller(),
       settings: structuredClone(this.state.settings),
       shells: this.shells.map((s) => ({ id: s.id, name: s.name })),
       defaultShellId: this.defaultShell().id,
@@ -895,6 +974,88 @@ class WorkspaceCore implements Workspace {
   subscribe(listener: (event: WorkspaceEvent) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  // ---------- Gäste und Steuerung (Ticket 61) ----------
+
+  connectGuest(guest: GuestInfo, listener: (event: WorkspaceEvent) => void): void {
+    const id = guest?.id;
+    const name = guest?.name;
+    if (this.stopping || typeof id !== 'string' || !id.trim() || id === LOCAL_SIDE || typeof name !== 'string') return;
+    if (typeof listener !== 'function') return;
+    const renamed = this.guests.has(id) && this.guests.get(id)?.name !== name;
+    this.guests.set(id, { name, listener, foreground: false, showsHost: false });
+    // Anmelden übernimmt nie; steuerte der Gast schon, steuert er weiter, nur sein Name kann neu sein.
+    if (renamed && this.controlling === id) this.emit({ type: 'control', controller: this.controller() });
+  }
+
+  disconnectGuest(guestId: SideId): void {
+    const guest = this.guests.get(guestId);
+    if (!guest?.listener) return;
+    guest.listener = undefined;
+    guest.foreground = false;
+    guest.showsHost = false;
+  }
+
+  guestWindow(guestId: SideId, state: { foreground: boolean; showsHost: boolean }): void {
+    const guest = this.guests.get(guestId);
+    if (this.stopping || !guest?.listener || typeof state?.foreground !== 'boolean') return;
+    if (typeof state.showsHost !== 'boolean') return;
+    if (guest.foreground === state.foreground && guest.showsHost === state.showsHost) return;
+    guest.foreground = state.foreground;
+    guest.showsHost = state.showsHost;
+    // Zeigt der steuernde Gast jetzt den gemeinsamen Tab, setzt ein pausierter Claude-Tab fort.
+    const resumed = this.showCurrent();
+    if (this.markShownTabSeen() || resumed) this.emitTabs();
+  }
+
+  takeControl(guestId: SideId): void {
+    if (guestId === LOCAL_SIDE || !this.connected(guestId)) return;
+    this.setController(guestId);
+  }
+
+  reclaimControl(): void {
+    this.setController(LOCAL_SIDE);
+  }
+
+  revokeControl(guestId: SideId): void {
+    if (guestId !== LOCAL_SIDE && this.controlling === guestId) this.setController(LOCAL_SIDE);
+  }
+
+  controller(): Controller {
+    const id = this.controlling;
+    if (id === LOCAL_SIDE) return { side: 'local' };
+    return { side: 'guest', guestId: id, name: this.guests.get(id)?.name ?? '' };
+  }
+
+  /**
+   * Die Steuerung wechselt zu dieser Seite: das Ereignis an alle Seiten, dann sofort die gemerkten Grössen der neuen
+   * Seite. Ein Tab ohne ihre Ansicht behält seine Grösse; einer, der noch auf seinen Start wartet (etwa weil die vorige
+   * Seite ihn geöffnet und nie angezeigt hat), startet jetzt in ihrer. Zeigt sie den gemeinsamen Tab, setzt ein
+   * pausierter Claude-Tab fort; zeigt der eigene Rechner beim Zurückfallen den Aufgaben-Tab, nichts.
+   */
+  private setController(side: SideId): void {
+    if (this.stopping || side === this.controlling) return;
+    this.controlling = side;
+    this.emit({ type: 'control', controller: this.controller() });
+    for (const tab of this.state.tabs) {
+      const runtime = this.runtimes.get(tab.id);
+      // Der Aufgaben-Tab gehört immer dem eigenen Rechner; für ihn ändert sich nichts.
+      const view = tab.special ? undefined : runtime?.views.get(side);
+      if (!runtime || !view) continue;
+      if (runtime.process === 'pending') {
+        if (runtime.paused) continue;
+        runtime.size = view;
+        this.startPending(tab, runtime);
+        continue;
+      }
+      if (runtime.size?.cols === view.cols && runtime.size.rows === view.rows) continue;
+      runtime.size = view;
+      if (runtime.process === 'running') this.ports.terminal.resize(tab.id, view.cols, view.rows);
+    }
+    this.showCurrent();
+    this.markShownTabSeen();
+    this.tabsChanged();
   }
 
   // ---------- Tabs ----------
@@ -1342,6 +1503,8 @@ class WorkspaceCore implements Workspace {
   accountLogin(accountId: string): string {
     const accounts = this.accounts();
     if (this.stopping || !hasAccount(accounts, accountId)) return '';
+    // Eine ausdrückliche Handlung am eigenen Rechner, die einen Tab braucht: Sie holt die Steuerung zurück (Ticket 61).
+    this.reclaimControl();
     // Läuft die Anmeldung dieses Kontos schon in einem Tab, geht es dorthin statt in einen zweiten.
     const running = this.state.tabs.find((tab) => {
       const runtime = this.runtimes.get(tab.id);
@@ -1867,7 +2030,7 @@ class WorkspaceCore implements Workspace {
    * wurde (Klick, Liste, Hinweis, Befehlspalette, Tastenkürzel, Wiederöffnen, Schliessen des Nachbarn).
    */
   private selectShownTab(): void {
-    const id = this.shownBy(this.controller);
+    const id = this.shownBy(this.controlling);
     const active = id === null ? undefined : this.findTab(id);
     const group = active && this.groupOf(active);
     if (active && group) group.selectedTabId = active.id;
@@ -2462,7 +2625,7 @@ class WorkspaceCore implements Workspace {
    */
   private showCurrent(): boolean {
     let resumed = this.localTasks && this.showTab(this.tasksTab()?.id ?? null);
-    if (this.showsShared(this.controller)) resumed = this.showTab(this.sharedTabId) || resumed;
+    if (this.showsShared(this.controlling)) resumed = this.showTab(this.sharedTabId) || resumed;
     return resumed;
   }
 
@@ -2549,7 +2712,10 @@ class WorkspaceCore implements Workspace {
     }
   }
 
-  /** Gibt der Ansicht eines wiederhergestellten Tabs seinen Verlauf, einmal und vor dem ersten Start. */
+  /**
+   * Gibt der Ansicht eines wiederhergestellten Tabs seinen Verlauf, einmal und vor dem ersten Start. Gespeicherte
+   * Verläufe bekommt nur der eigene Rechner, nie ein Gast (Ticket 61).
+   */
   private restoreHistory(tabId: string, runtime: TabRuntime): void {
     if (!runtime.restorePending) return;
     runtime.restorePending = false;
@@ -2557,7 +2723,7 @@ class WorkspaceCore implements Workspace {
       this.ports.storage.loadHistory(tabId),
     );
     if (history?.content) {
-      this.emit({ type: 'restoreHistory', tabId, content: history.content, savedAt: history.savedAt });
+      this.emit({ type: 'restoreHistory', tabId, content: history.content, savedAt: history.savedAt }, LOCAL_SIDE);
     }
   }
 
@@ -2777,6 +2943,10 @@ class WorkspaceCore implements Workspace {
     }
     // Offene Punkte sind mit dem Klick angeschaut (Ticket 27); das blosse Anzeigen des Tabs lässt sie stehen.
     if (toast.kind === 'openPoints') this.dismissToast(toastId);
+    // Ein Klick am eigenen Rechner holt die Steuerung zurück, ausser zum Aufgaben-Tab; der gehört ihm ohnehin
+    // (Ticket 61).
+    const tab = this.findTab(toast.tabId);
+    if (tab && !tab.special) this.reclaimControl();
     this.activateTab(toast.tabId);
   }
 
@@ -3338,7 +3508,7 @@ class WorkspaceCore implements Workspace {
    */
   private isVisible(tabId: string): boolean {
     if (this.tasksTab()?.id === tabId) return this.foreground && this.localTasks;
-    return tabId === this.sharedTabId && this.showsShared(this.controller) && this.inForeground(this.controller);
+    return tabId === this.sharedTabId && this.showsShared(this.controlling) && this.inForeground(this.controlling);
   }
 
   /**
@@ -3600,12 +3770,12 @@ class WorkspaceCore implements Workspace {
 
   /** Die Seite ist da: der eigene Rechner immer, ein Gast, solange er verbunden ist. */
   private connected(side: SideId): boolean {
-    return side === LOCAL_SIDE;
+    return side === LOCAL_SIDE || this.guests.get(side)?.listener !== undefined;
   }
 
   /** Die Seite steuert, und ihre Befehle zu Tabs, Gruppen und Terminals zählen. */
   private controls(side: SideId): boolean {
-    return side === this.controller && this.connected(side);
+    return side === this.controlling && this.connected(side);
   }
 
   /**
@@ -3621,7 +3791,7 @@ class WorkspaceCore implements Workspace {
    * steuern, sonst die steuernde Seite.
    */
   private controllerOf(tab: PersistedTab): SideId {
-    return tab.special ? LOCAL_SIDE : this.controller;
+    return tab.special ? LOCAL_SIDE : this.controlling;
   }
 
   /** Die Seite bedient diesen Tab (`controllerOf`) und ist da. */
@@ -3639,12 +3809,16 @@ class WorkspaceCore implements Workspace {
    * er verbunden ist und sein Fenster diesen Rechner zeigt.
    */
   private showsShared(side: SideId): boolean {
-    return side === LOCAL_SIDE && !this.localTasks;
+    if (side === LOCAL_SIDE) return !this.localTasks;
+    const guest = this.guests.get(side);
+    return guest?.listener !== undefined && guest.showsHost;
   }
 
-  /** Das Fenster der Seite ist im Vordergrund. */
+  /** Das Fenster der Seite ist im Vordergrund; ein Gast, der nicht verbunden ist, hat keines. */
   private inForeground(side: SideId): boolean {
-    return side === LOCAL_SIDE && this.foreground;
+    if (side === LOCAL_SIDE) return this.foreground;
+    const guest = this.guests.get(side);
+    return guest?.listener !== undefined && guest.foreground;
   }
 
   /**
@@ -3774,6 +3948,9 @@ class WorkspaceCore implements Workspace {
       const runtime = isTerminalEvent(event) ? this.runtimes.get(event.tabId) : undefined;
       if (runtime && isTerminalEvent(event) && !runtime.views.has(LOCAL_SIDE)) this.holdForLocal(runtime, event);
       else this.deliverLocal(event);
+    }
+    for (const [id, guest] of this.guests) {
+      if (guest.listener && (to === undefined || to === id)) guest.listener(event);
     }
   }
 

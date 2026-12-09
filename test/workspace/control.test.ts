@@ -64,7 +64,7 @@ describe('Gemeinsamer aktiver Tab und Aufgaben-Tab (Ticket 61)', () => {
     expect(shown(h)).toEqual({ local: a, shared: a });
   });
 
-  it('schliesst der angezeigte Tab neben dem Aufgaben-Tab, zeigt der eigene Rechner ihn; gemeinsam wird der andere Nachbar', () => {
+  it('schliesst der Tab neben dem Aufgaben-Tab, zeigt der eigene Rechner ihn; gemeinsam wird der andere Nachbar', () => {
     const { h, a, b } = setup();
     const tasks = openTasks(h);
     h.workspace.moveTab(tasks, 1);
@@ -77,7 +77,7 @@ describe('Gemeinsamer aktiver Tab und Aufgaben-Tab (Ticket 61)', () => {
     expect(shown(h)).toEqual({ local: b, shared: b });
   });
 
-  it('schliesst der gemeinsame Tab, während der Aufgaben-Tab angezeigt wird, rückt der gemeinsame auf seinen Nachbarn', () => {
+  it('schliesst der gemeinsame Tab, während der Aufgaben-Tab angezeigt wird, rückt er auf seinen Nachbarn', () => {
     const { h, a, b } = setup();
     const tasks = openTasks(h);
 
@@ -180,7 +180,8 @@ describe('Gemeinsamer aktiver Tab und Aufgaben-Tab (Ticket 61)', () => {
       const tasks = openTasks(h);
 
       // Der Leser von THub 0.3.1, unverändert: Das unbekannte Feld übergeht er.
-      const old = readStateLikeThub031(JSON.parse(JSON.stringify(h.storedState())), { homeDir: HOME, defaultShellId: 'pwsh' });
+      const stored = JSON.parse(JSON.stringify(h.storedState()));
+      const old = readStateLikeThub031(stored, { homeDir: HOME, defaultShellId: 'pwsh' });
 
       expect(old.migrated).toBe(false);
       expect(old.state.activeTabId).toBe(tasks);
@@ -189,7 +190,7 @@ describe('Gemeinsamer aktiver Tab und Aufgaben-Tab (Ticket 61)', () => {
   });
 
   describe('angeschaut, ohne Gast', () => {
-    it('Aufgaben-Tab offen: Claude im gemeinsamen Tab wird fertig, der Hinweis kommt; zurück im Tab ist er angeschaut', async () => {
+    it('Aufgaben-Tab offen: Claude im gemeinsamen Tab wird fertig, der Hinweis kommt; zurück ist er angeschaut', async () => {
       const h = await startWorkspaceWithApi({ homeDir: HOME });
       const first = h.activeTab()!.id;
       h.showAllViews();
