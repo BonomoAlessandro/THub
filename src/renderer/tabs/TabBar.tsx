@@ -7,6 +7,7 @@ import { TasksButton } from '../tasks/TasksButton';
 import { tasksButtonTooltip, type TasksDue } from '../tasks/tasksOverview';
 import { ChevronIcon, GearIcon, PlusIcon } from '../icons';
 import { Menu, type MenuPoint } from '../popup/Menu';
+import { SharingButton, sharingTooltip, type SharingIndicator } from '../remote/SharingButton';
 import { focusTerminal } from '../terminal/terminalViews';
 import { groupTipRows } from './groupLabels';
 import { groupListEntries, groupMenuEntries } from './groupMenu';
@@ -60,6 +61,13 @@ interface TabBarProps {
   onOpenTasks(): void;
   /** Die Claude-Konten (Ticket 53): Ab zwei Konten nennt der Tooltip eines Claude-Tabs sein Konto. */
   accounts: ClaudeAccountSettings;
+  /**
+   * Symbol der Freigabe (Ticket 64) links neben dem Wachhalten, nur bei eingeschalteter Freigabe; ohne Angabe oder `null`
+   * gibt es keines. Gehört wie Wachhalten, Aufgaben und Zahnrad immer zum eigenen Rechner.
+   */
+  sharing?: SharingIndicator | null;
+  onTurnOffSharing?(): void;
+  onOpenRemoteSettings?(): void;
 }
 
 /** Das offene Pfeil-Menü: die beim Öffnen abgefragten Ordner, und ob es per Tastatur geöffnet wurde. */
@@ -97,7 +105,8 @@ type TooltipState = TooltipContent & { anchor: DOMRect };
 
 /**
  * Titelleiste mit der Tab-Leiste, gestaltet wie im Prototyp: Tabs, `+` mit Pfeil-Menü, freie Fläche zum
- * Verschieben des Fensters, Schalter „Rechner wach halten“ mit Pfeil-Menü, Zahnrad; rechts daneben liegen die nativen
+ * Verschieben des Fensters, bei eingeschalteter Freigabe ihr Symbol (Ticket 64), Schalter „Rechner wach halten“ mit
+ * Pfeil-Menü, Zahnrad; rechts daneben liegen die nativen
  * Fensterknöpfe. Bei vielen Tabs
  * werden die Tabs schmaler und die Leiste scrollbar. Rechtsklick auf einen Tab öffnet sein Menü, Ziehen
  * sortiert die Tabs um. Eine Gruppe ist ein einziger Gruppen-Tab mit einer Liste ihrer Tabs (Ticket 36). Die Leiste
@@ -120,6 +129,9 @@ export function TabBar({
   tasksDue,
   onOpenTasks,
   accounts,
+  sharing = null,
+  onTurnOffSharing,
+  onOpenRemoteSettings,
 }: TabBarProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   const chevronRef = useRef<HTMLButtonElement>(null);
@@ -418,6 +430,15 @@ export function TabBar({
       {/* Freie Fläche zum Verschieben des Fensters; Doppelklick maximiert. Sie bleibt mindestens
           56 px breit, auch wenn die Tab-Leiste überläuft. */}
       <div className="titlebar-space" />
+      {sharing && (
+        <SharingButton
+          sharing={sharing}
+          onTurnOff={() => onTurnOffSharing?.()}
+          onOpenSettings={() => onOpenRemoteSettings?.()}
+          onHover={(el) => (el ? tooltip.schedule(el, { kind: 'text', text: sharingTooltip(sharing) }) : hideTooltip())}
+          onMenuClosed={() => focusTerminal(computer, activeTabId)}
+        />
+      )}
       {/* Rechner wach halten (Ticket 28): Symbol und kleiner Schalter sind eine Schaltfläche; der Pfeil wählt die Stufe. */}
       <div className="keepawake">
         <button

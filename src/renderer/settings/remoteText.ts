@@ -71,6 +71,7 @@ export function forgetQuestion(): { title: string; text: string[] } {
     title: 'Vermittler vergessen?',
     text: [
       'Adresse, Name und Zugangsschlüssel des Vermittlers verschwinden von diesem Rechner, und die Verbindung endet.',
+      'Alle Kopplungen dieses Rechners verschwinden in beide Richtungen, bestehende Verbindungen zu anderen Rechnern enden, und die Freigabe geht aus.',
       'Der Vermittler selbst bleibt bei Cloudflare, bis du ihn dort löschst.',
     ],
   };

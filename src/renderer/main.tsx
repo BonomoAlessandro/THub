@@ -2,6 +2,8 @@
 import '@xterm/xterm/css/xterm.css';
 import './styles/tokens.css';
 import './styles/app.css';
+// Fernsteuerung: gekoppelte Rechner, Koppeln, Symbol der Freigabe (Ticket 64).
+import './styles/remote.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { followTheme } from './theme';

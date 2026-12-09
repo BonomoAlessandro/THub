@@ -5,6 +5,7 @@ import { openTasks, runShortcut, takesSharedKey, taskActions } from './commands'
 import { WheelSteps } from './fontSize';
 import { ownComputer } from './ownComputer';
 import { Palette } from './palette/Palette';
+import { sharingIndicator } from './remote/SharingButton';
 import { useRemote } from './remote/useRemote';
 import type { PaletteContext } from './palette/paletteEntries';
 import { isPopupOpen } from './popup/popups';
@@ -87,6 +88,9 @@ export function App() {
   }, [computer]);
 
   const manageAccounts = useCallback(() => setSettingsAt('accounts'), []);
+  // Symbol der Freigabe (Ticket 64): „Einstellungen …“ öffnet beim Bereich „Fernsteuerung“.
+  const openRemoteSettings = useCallback(() => setSettingsAt('remote'), []);
+  const turnOffSharing = useCallback(() => window.thub.sendRemote({ type: 'setSharing', on: false }), []);
 
   // Die Palette übergibt den Fokus ans Terminal, bevor ein gewählter Befehl läuft; der kann ihn weitergeben (etwa an
   // einen Dialog oder das Umbenennen).
@@ -230,6 +234,9 @@ export function App() {
         keepAwake={view.settings.keepAwake}
         keepAwakeMode={view.settings.keepAwakeMode}
         accounts={view.settings.claudeAccounts}
+        sharing={sharingIndicator(remote?.machines)}
+        onTurnOffSharing={turnOffSharing}
+        onOpenRemoteSettings={openRemoteSettings}
       />
       <TerminalArea
         key={`${computer.id}:terminals`}

@@ -1,0 +1,189 @@
+/*
+ * Gekoppelte Rechner (Ticket 64): im Bereich „Fernsteuerung“ der Einstellungen Name, Freigabe und die beiden Listen mit
+ * einem Punkt in der Farbe des Zustands (verbunden bzw. erreichbar grün, nicht freigegeben wie „wartet“, Update nötig und
+ * nicht mehr gekoppelt rot, sonst gedämpft); die Dialoge zum Koppeln mit Code und Prüfzahl; das Symbol der Freigabe in
+ * der Titelleiste. Eigene Datei neben app.css, damit die Fernsteuerung ihre Gestaltung beisammen hat.
+ */
+
+.remote-machines {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.dlg-body .remote-lost {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  color: var(--text);
+  border: 1px solid var(--danger);
+  border-radius: var(--r-sm);
+}
+.remote-name-row .set-ctl {
+  flex: 0 1 220px;
+}
+.remote-name {
+  width: 220px;
+}
+.remote-name-input {
+  max-width: none;
+  background: var(--input-bg);
+  border-color: var(--border);
+  font-weight: 400;
+}
+.remote-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+.remote-machine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'name state action'
+    'detail detail detail';
+  align-items: center;
+  column-gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+.remote-machine-name {
+  grid-area: name;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+.remote-machine-state {
+  grid-area: state;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.remote-machine-state::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.remote-machine-state[data-state='connected']::before,
+.remote-machine-state[data-state='reachable']::before {
+  background: var(--st-finished);
+}
+.remote-machine-state[data-state='notShared']::before {
+  background: var(--st-waiting);
+}
+.remote-machine-state[data-state='updateRequired']::before,
+.remote-machine-state[data-state='notPaired']::before {
+  background: var(--st-error);
+}
+.remote-machine .btn {
+  grid-area: action;
+}
+.dlg-body .remote-machine-detail {
+  grid-area: detail;
+  margin: 2px 0 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.dlg-body .remote-empty {
+  margin: 6px 0 0;
+}
+.remote-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.dlg-body .remote-hint {
+  margin: 0;
+  font-size: 12px;
+}
+
+/* Dialoge zum Koppeln */
+.remote-code {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px 16px;
+  margin: 12px 0 0;
+}
+.remote-code dt {
+  color: var(--text-muted);
+}
+.remote-code dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.remote-code-address {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text);
+}
+.remote-code-value {
+  font: 600 24px var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--text);
+}
+.remote-code-left {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.remote-number {
+  margin: 14px 0 4px;
+  font: 600 32px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--text);
+}
+.remote-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.remote-input {
+  height: 28px;
+  padding: 0 8px;
+  font: 13px var(--font-ui);
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.remote-input:focus {
+  border-color: var(--border-strong);
+  outline: none;
+}
+.remote-code-input {
+  font-family: var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dlg-body .remote-failed {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.remote-share .remote-autostart {
+  margin-top: 4px;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--border);
+}
+
+/* Symbol der Freigabe in der Titelleiste: gedämpft wie die anderen Symbole, hervorgehoben mit verbundenem Rechner. */
+.titlebar .share-btn.on {
+  color: var(--accent);
+}
+.titlebar .share-btn.open {
+  background: var(--hover);
+}

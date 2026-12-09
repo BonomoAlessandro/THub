@@ -118,6 +118,8 @@ export function SettingsDialog({
         send={(command) => api.sendRemote(command)}
         copy={(text) => api.writeClipboard(text)}
         onForgotten={() => document.getElementById(tabId('remote'))?.focus()}
+        openAtLogin={settings.openAtLogin}
+        setOpenAtLogin={(on) => update({ openAtLogin: on })}
       />
     ),
     shortcuts: <ShortcutsSection />,

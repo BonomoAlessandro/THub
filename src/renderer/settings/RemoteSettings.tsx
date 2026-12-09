@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RemoteCommand, RemoteView } from '../../shared/remote';
 import { Dialog } from '../popup/Dialog';
+import { RemoteMachines } from './RemoteMachines';
 import { forgetQuestion, remoteStateText } from './remoteText';
 
 export interface RemoteSettingsProps {
@@ -16,6 +17,9 @@ export interface RemoteSettingsProps {
   onForgotten?(): void;
   /** Nur für Tests des Markups: die Rückfrage ist schon offen. */
   initialQuestion?: boolean;
+  /** Ticket 64: „Mit Windows starten“ für den Dialog beim Einschalten der Freigabe. */
+  openAtLogin?: boolean;
+  setOpenAtLogin?(on: boolean): void;
 }
 
 /**
@@ -34,10 +38,19 @@ export async function copyAddress(copy: (text: string) => Promise<void>, address
 /**
  * Bereich „Fernsteuerung“ in den Einstellungen (Ticket 62): Adresse des Vermittlers mit „Kopieren“ und Zustand der
  * Verbindung (verbunden, wird verbunden, unterbrochen, Zugang abgelehnt, Vermittler zu alt), ohne Vermittler „noch nicht
- * eingerichtet“; dazu „Vermittler vergessen …“ mit Rückfrage. Einrichten bei Cloudflare kommt mit Ticket 63, Koppeln und
- * Freigabe mit Ticket 64. Den Bereich gibt es nur, wenn es die Fernsteuerung gibt.
+ * eingerichtet“; dazu „Vermittler vergessen …“ mit Rückfrage. Einrichten bei Cloudflare kommt mit Ticket 63. Darunter
+ * Name, Freigabe und die gekoppelten Rechner (Ticket 64, RemoteMachines.tsx). Den Bereich gibt es nur, wenn es die
+ * Fernsteuerung gibt.
  */
-export function RemoteSettings({ view, send, copy, onForgotten, initialQuestion = false }: RemoteSettingsProps) {
+export function RemoteSettings({
+  view,
+  send,
+  copy,
+  onForgotten,
+  initialQuestion = false,
+  openAtLogin = false,
+  setOpenAtLogin = () => {},
+}: RemoteSettingsProps) {
   const [asking, setAsking] = useState(initialQuestion);
   const [copied, setCopied] = useState(false);
   const forgetButton = useRef<HTMLButtonElement>(null);
@@ -93,6 +106,16 @@ export function RemoteSettings({ view, send, copy, onForgotten, initialQuestion 
         <button type="button" ref={forgetButton} className="btn sm remote-forget" onClick={() => setAsking(true)}>
           Vermittler vergessen …
         </button>
+      )}
+      {view.machines && (
+        <RemoteMachines
+          machines={view.machines}
+          address={address}
+          connected={view.status.kind === 'connected'}
+          send={send}
+          openAtLogin={openAtLogin}
+          setOpenAtLogin={setOpenAtLogin}
+        />
       )}
       {asking && (
         <ForgetQuestion
