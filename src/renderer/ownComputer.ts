@@ -34,4 +34,8 @@ export const ownApi: OwnComputerApi = {
   loadRemote: () => window.thub.loadRemote(),
   onRemoteChange: (listener) => window.thub.onRemoteChange(listener),
   sendRemote: (command) => window.thub.sendRemote(command),
+  // Einrichten bei Cloudflare (Ticket 63), ebenso.
+  loadRelaySetup: () => window.thub.loadRelaySetup(),
+  onRelaySetupChange: (listener) => window.thub.onRelaySetupChange(listener),
+  sendRelaySetup: (command) => window.thub.sendRelaySetup(command),
 };

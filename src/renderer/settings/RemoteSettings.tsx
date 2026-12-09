@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RemoteCommand, RemoteView } from '../../shared/remote';
 import { Dialog } from '../popup/Dialog';
+import { RelaySetupArea } from './RelaySetup';
 import { forgetQuestion, remoteStateText } from './remoteText';
 
 export interface RemoteSettingsProps {
@@ -34,8 +35,8 @@ export async function copyAddress(copy: (text: string) => Promise<void>, address
 /**
  * Bereich „Fernsteuerung“ in den Einstellungen (Ticket 62): Adresse des Vermittlers mit „Kopieren“ und Zustand der
  * Verbindung (verbunden, wird verbunden, unterbrochen, Zugang abgelehnt, Vermittler zu alt), ohne Vermittler „noch nicht
- * eingerichtet“; dazu „Vermittler vergessen …“ mit Rückfrage. Einrichten bei Cloudflare kommt mit Ticket 63, Koppeln und
- * Freigabe mit Ticket 64. Den Bereich gibt es nur, wenn es die Fernsteuerung gibt.
+ * eingerichtet“; dazu „Vermittler vergessen …“ mit Rückfrage. Einrichten bei Cloudflare steht in RelaySetup.tsx
+ * (Ticket 63), Koppeln und Freigabe kommen mit Ticket 64. Den Bereich gibt es nur, wenn es die Fernsteuerung gibt.
  */
 export function RemoteSettings({ view, send, copy, onForgotten, initialQuestion = false }: RemoteSettingsProps) {
   const [asking, setAsking] = useState(initialQuestion);
@@ -89,6 +90,8 @@ export function RemoteSettings({ view, send, copy, onForgotten, initialQuestion 
         </div>
       </div>
       {detail && <p className="set-desc remote-detail">{detail}</p>}
+      {/* Einrichten bei Cloudflare (Ticket 63): ohne Vermittler das Formular, mit ihm „Erneut hochladen …“. */}
+      <RelaySetupArea remote={view} />
       {address && (
         <button type="button" ref={forgetButton} className="btn sm remote-forget" onClick={() => setAsking(true)}>
           Vermittler vergessen …

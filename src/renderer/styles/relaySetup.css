@@ -1,0 +1,163 @@
+/*
+ * Einrichten des Vermittlers bei Cloudflare im Bereich „Fernsteuerung“ (Ticket 63): die zwei Schritte des Formulars, die
+ * Schritte des Ablaufs mit ✓ (gelungen), ◌ (läuft) und ✗ (gescheitert), Wahl des Kontos, Felder für Kontokennung und
+ * workers.dev-Adresse, fremder Vermittler, Fehler und „eingerichtet“. Eigene Datei neben app.css.
+ */
+.relay-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--border);
+}
+.relay-again {
+  margin: 4px 8px 0 0;
+}
+.relay-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dlg-body .relay-form p,
+.dlg-body .relay-done p,
+.dlg-body .relay-error p {
+  margin: 0;
+}
+.relay-key-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text);
+}
+.relay-key-steps li {
+  padding-left: 2px;
+}
+.relay-key-steps li > * + * {
+  margin-left: 8px;
+}
+.relay-key-steps label,
+.relay-field label {
+  color: var(--text);
+  font-weight: 500;
+}
+.relay-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.relay-input {
+  width: 230px;
+  height: 26px;
+  padding: 0 7px;
+  font: 12px var(--font-mono);
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.relay-input:focus {
+  border-color: var(--border-strong);
+  outline: none;
+}
+.relay-input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.relay-suffix {
+  font: 12px var(--font-mono);
+  color: var(--text-faint);
+}
+.relay-invalid {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--danger);
+}
+.relay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.relay-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.relay-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.relay-account input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.relay-message {
+  overflow-wrap: anywhere;
+}
+
+/* Die Schritte des Ablaufs. */
+.relay-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.relay-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.relay-step::before {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  font-weight: 600;
+}
+.relay-step[data-state='done']::before {
+  content: '✓';
+  color: var(--st-finished);
+}
+.relay-step[data-state='running']::before {
+  content: '◌';
+  color: var(--st-working);
+  animation: spin 1.6s linear infinite;
+}
+.relay-step[data-state='failed']::before {
+  content: '✗';
+  color: var(--danger);
+}
+.relay-step[data-state='running'] {
+  color: var(--text-muted);
+}
+
+/* Fehler und „eingerichtet“. */
+.relay-error,
+.relay-done {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+}
+.relay-error {
+  border-color: var(--danger);
+}
+.relay-error-title,
+.relay-done-title {
+  font-weight: 600;
+  color: var(--text);
+}
+.relay-done {
+  border-color: var(--st-finished);
+}
+.relay-done .relay-actions {
+  margin-top: 4px;
+}

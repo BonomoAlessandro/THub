@@ -1,0 +1,140 @@
+// Wortlaut des Einrichtens bei Cloudflare im Bereich „Fernsteuerung“ (Ticket 63): Schritte, Fehler, Auswahl, fremder
+// Vermittler und „eingerichtet“. Reine Funktionen ohne DOM, damit sie sich prüfen lassen.
+
+import type { RelaySetupFailure, RelaySetupStep } from '../../shared/relaySetup';
+
+/** Ein Schritt in Worten: während er läuft, wenn er gelungen ist, und als Name, wenn er scheiterte. */
+const STEPS: Record<RelaySetupStep, { running: string; done: string; name: string }> = {
+  verify: { running: 'Schlüssel wird geprüft …', done: 'Schlüssel geprüft', name: 'Schlüssel prüfen' },
+  subdomain: {
+    running: 'workers.dev-Adresse wird gelesen …',
+    done: 'workers.dev-Adresse gefunden',
+    name: 'workers.dev-Adresse lesen',
+  },
+  createSubdomain: {
+    running: 'workers.dev-Adresse wird angelegt …',
+    done: 'workers.dev-Adresse angelegt',
+    name: 'workers.dev-Adresse anlegen',
+  },
+  inspect: { running: 'Vorhandener Vermittler wird gesucht …', done: 'Konto durchsucht', name: 'Vermittler suchen' },
+  upload: { running: 'Vermittler wird hochgeladen …', done: 'Vermittler hochgeladen', name: 'Hochladen' },
+  enable: {
+    running: 'Vermittler wird auf workers.dev freigeschaltet …',
+    done: 'Auf workers.dev freigeschaltet',
+    name: 'Freischalten',
+  },
+  wait: {
+    running: 'Warten auf die erste Antwort des Vermittlers (bis zu zwei Minuten) …',
+    done: 'Vermittler antwortet',
+    name: 'Warten auf den Vermittler',
+  },
+  save: { running: 'Vermittler wird gespeichert …', done: 'Vermittler gespeichert', name: 'Speichern' },
+};
+
+export function stepText(step: RelaySetupStep, state: 'running' | 'done' | 'failed'): string {
+  const text = STEPS[step];
+  return state === 'running' ? text.running : state === 'done' ? text.done : text.name;
+}
+
+/** Ein Fehler: kurzer Titel, was zu tun ist und, wo es eine gibt, die Meldung (von Cloudflare oder THub). */
+export function failureText(failure: RelaySetupFailure): { title: string; text: string; message: string | null } {
+  switch (failure.kind) {
+    case 'invalidKey':
+      return {
+        title: 'Schlüssel ungültig',
+        text: 'Cloudflare nimmt den Schlüssel nicht an. Prüfe, ob er vollständig eingefügt ist und zum gewählten Konto gehört, oder erstelle einen neuen.',
+        message: null,
+      };
+    case 'permission':
+      return {
+        title: 'Berechtigung fehlt',
+        text: 'Dem Schlüssel fehlt eine Berechtigung. Erstelle einen neuen über „Schlüssel bei Cloudflare erstellen“; das Formular wählt die nötigen Berechtigungen aus.',
+        message: failure.message ? `Cloudflare meldet: ${failure.message}` : null,
+      };
+    case 'unreachable':
+      return {
+        title: 'Cloudflare nicht erreichbar',
+        text: 'THub erreicht Cloudflare nicht. Prüfe die Verbindung ins Internet und versuche es erneut.',
+        message: null,
+      };
+    case 'relayNotResponding':
+      return {
+        title: 'Vermittler antwortet nicht',
+        text: 'Der Vermittler ist hochgeladen, antwortet aber nach zwei Minuten noch nicht. Versuche es in ein paar Minuten erneut; THub benutzt dann denselben Vermittler weiter.',
+        message: null,
+      };
+    case 'unexpected':
+      return {
+        title: 'Unerwartete Antwort',
+        text: 'Das Einrichten scheiterte an einer unerwarteten Antwort. Versuche es erneut; hilft das nicht, nennt diese Meldung den Grund:',
+        message: failure.message,
+      };
+  }
+}
+
+/** Erklärung zu den beiden Schritten des Formulars, je nach Anlass. */
+export function keyFormIntro(kind: 'setup' | 'again' | 'tooOld'): string {
+  switch (kind) {
+    case 'setup':
+      return 'THub richtet den Vermittler mit einem Schlüssel von Cloudflare selbst ein und vergisst den Schlüssel danach.';
+    case 'again':
+      return 'THub lädt den Vermittler mit derselben Adresse und demselben Zugangsschlüssel neu hoch; alle Kopplungen bleiben gültig.';
+    case 'tooOld':
+      return 'Diese THub braucht eine neuere Version des Vermittlers. THub lädt sie mit derselben Adresse und demselben Zugangsschlüssel hoch; alle Kopplungen bleiben gültig.';
+  }
+}
+
+/** Warum der Nutzer die Kontokennung eingibt, und wo sie steht. */
+export function accountIdText(reason: 'refused' | 'none'): { intro: string; hint: string } {
+  return {
+    intro:
+      reason === 'refused'
+        ? 'Cloudflare lässt diesen Schlüssel die Konten nicht auflisten. Gib die Kennung des Kontos ein, in das der Vermittler kommt.'
+        : 'Cloudflare nennt zu diesem Schlüssel kein Konto. Gib die Kennung des Kontos ein, in das der Vermittler kommt.',
+    hint: 'Sie steht bei Cloudflare unter „Workers & Pages“ rechts bei „Account ID“, oder über die Suche im Dashboard mit „Copy account ID“.',
+  };
+}
+
+export const ACCOUNT_ID_INVALID = 'Das ist keine Kontokennung: Sie hat 32 Zeichen aus 0 bis 9 und a bis f.';
+
+export const CHOOSE_ACCOUNT_TEXT = 'Dieser Schlüssel gilt für mehrere Konten. In welches kommt der Vermittler?';
+
+export const SUBDOMAIN_TEXT =
+  'Dieses Konto hat noch keine workers.dev-Adresse. THub legt sie mit diesem Namen an; sie gilt für alle Worker des Kontos und lässt sich bei Cloudflare ändern.';
+
+export const SUBDOMAIN_INVALID =
+  'Nur Kleinbuchstaben, Ziffern und Bindestriche, höchstens 63 Zeichen, ohne Bindestrich am Anfang oder Ende.';
+
+/** Cloudflare lässt THub die `workers.dev`-Adresse nicht anlegen. */
+export function subdomainByHandText(stillMissing: boolean): string {
+  return stillMissing
+    ? 'Das Konto hat noch keine workers.dev-Adresse. Lege sie bei Cloudflare unter „Workers & Pages“ an und klicke dann „Weiter“.'
+    : 'Cloudflare lässt THub die workers.dev-Adresse nicht anlegen. Lege sie bei Cloudflare unter „Workers & Pages“ an und klicke dann „Weiter“.';
+}
+
+/** Im Konto ist schon ein Vermittler von THub, dessen Zugangsschlüssel dieser Rechner nicht kennt. */
+export function foreignRelayText(name: string): string[] {
+  return [
+    `Im Konto gibt es schon einen Vermittler von THub (${name}), dessen Zugangsschlüssel dieser Rechner nicht kennt.`,
+    'Hat ihn ein anderer deiner Rechner eingerichtet, koppelst du diesen Rechner besser mit jenem („Mit Code koppeln“), statt den Vermittler zu ersetzen. Ersetzen trennt alle Rechner, die mit ihm gekoppelt sind.',
+  ];
+}
+
+/** Die Rückfrage vor dem Ersetzen eines fremden Vermittlers. */
+export function replaceQuestion(name: string): { title: string; text: string[] } {
+  return {
+    title: 'Vermittler ersetzen?',
+    text: [
+      `THub lädt den Vermittler ${name} mit einem neuen Zugangsschlüssel hoch. Alle Rechner, die mit ihm gekoppelt sind, verlieren die Verbindung und müssen neu gekoppelt werden.`,
+      'Was dieser Rechner bisher eingerichtet hatte, vergisst er dabei wie mit „Vermittler vergessen“.',
+    ],
+  };
+}
+
+/** Nach dem Einrichten bzw. Aktualisieren. */
+export function doneText(mode: 'setup' | 'update'): { title: string; text: string } {
+  return {
+    title: mode === 'update' ? 'Vermittler aktualisiert' : 'Vermittler eingerichtet',
+    text: 'Den Schlüssel von Cloudflare braucht THub nicht mehr und hat ihn nicht gespeichert. Lösche ihn am besten bei Cloudflare.',
+  };
+}
