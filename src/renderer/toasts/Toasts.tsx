@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Computer, GroupSnapshot, TabSnapshot, ToastCountdown, ToastSnapshot } from '../../shared/types';
 import { AlertIcon, ArrowRightIcon, CloseIcon, ListIcon, TrashIcon } from '../icons';
-import { ownComputer } from '../ownComputer';
 import { TabIcon } from '../tabs/TabIcon';
 import { tabLabel } from '../tabs/tabLabel';
 import { focusTerminal } from '../terminal/terminalViews';
@@ -15,9 +14,8 @@ import { useStackPlacement } from './useStackPlacement';
 
 interface ToastsProps {
   /**
-   * Der Rechner, von dem Hinweise und Tabs kommen (Ticket 60): Klicks auf Hinweise zu Tabs gehen an ihn, und der Stapel
-   * weicht der Eingabe in seinem sichtbaren Tab aus. Die übrigen Hinweise (Wachhalten, Aufgaben, Claude-Konten) gehören
-   * immer dem eigenen Rechner.
+   * Der Rechner, von dem Hinweise und Tabs kommen (Ticket 60): Jeder Hinweis schickt seine Befehle an ihn, und der Stapel
+   * weicht der Eingabe in seinem sichtbaren Tab aus.
    */
   computer: Computer;
   /** Die Hinweise, wie der Kern sie meldet: in der Reihenfolge ihres Erscheinens, ältester zuerst. */
@@ -62,18 +60,29 @@ export function Toasts({ computer, toasts, tabs, groups, activeTabId, reminderTi
         .reverse()
         .map(({ toast, leaving }) => {
           if (toast.kind === 'keepAwakeError' || toast.kind === 'tasksLoadError' || toast.kind === 'accountNotice') {
-            return <ErrorToastCard key={toast.id} toast={toast} leaving={leaving} onLeft={forget} />;
+            return <ErrorToastCard key={toast.id} computer={computer} toast={toast} leaving={leaving} onLeft={forget} />;
           }
           if (toast.kind === 'taskDeleted') {
-            return <TaskDeletedToastCard key={toast.id} toast={toast} leaving={leaving} onLeft={forget} />;
+            return (
+              <TaskDeletedToastCard key={toast.id} computer={computer} toast={toast} leaving={leaving} onLeft={forget} />
+            );
           }
           if (toast.kind === 'reminder') {
             return (
-              <ReminderToastCard key={toast.id} toast={toast} leaving={leaving} onLeft={forget} reminderTime={reminderTime} />
+              <ReminderToastCard
+                key={toast.id}
+                computer={computer}
+                toast={toast}
+                leaving={leaving}
+                onLeft={forget}
+                reminderTime={reminderTime}
+              />
             );
           }
           if (toast.kind === 'reminderBatch') {
-            return <ReminderBatchToastCard key={toast.id} toast={toast} leaving={leaving} onLeft={forget} />;
+            return (
+              <ReminderBatchToastCard key={toast.id} computer={computer} toast={toast} leaving={leaving} onLeft={forget} />
+            );
           }
           const tab = tabs.find((t) => t.id === toast.tabId);
           if (!tab) return null;
@@ -175,16 +184,19 @@ function errorToastText(toast: ErrorToast): { title: string; lines: string[]; er
  * Abmelden eines Kontos steht ohne diese Markierung da. Er gehört zu keinem Tab; ein Klick oder das × schliesst ihn.
  */
 export function ErrorToastCard({
+  computer,
   toast,
   leaving,
   onLeft,
 }: {
+  /** Der Rechner, von dem der Hinweis stammt (Ticket 60). */
+  computer: Computer;
   toast: ErrorToast;
   leaving: boolean;
   onLeft(toastId: string): void;
 }) {
   const { title, lines, error } = errorToastText(toast);
-  const dismiss = () => ownComputer.send({ type: 'dismissToast', toastId: toast.id });
+  const dismiss = () => computer.send({ type: 'dismissToast', toastId: toast.id });
   const className = ['toast', error && 'error', leaving && 'out'].filter(Boolean).join(' ');
   return (
     <div
@@ -301,16 +313,19 @@ export function ClaudeErrorToastCard({ computer, toast, tabName, active, leaving
  * gelöscht.
  */
 export function TaskDeletedToastCard({
+  computer,
   toast,
   leaving,
   onLeft,
 }: {
+  /** Der Rechner, von dem der Hinweis stammt (Ticket 60). */
+  computer: Computer;
   toast: TaskDeletedToast;
   leaving: boolean;
   onLeft(toastId: string): void;
 }) {
   const text = taskDeletedText(toast.title);
-  const hold = (on: boolean) => ownComputer.send({ type: 'holdToast', toastId: toast.id, hold: on });
+  const hold = (on: boolean) => computer.send({ type: 'holdToast', toastId: toast.id, hold: on });
   return (
     <div
       className={leaving ? 'toast deleted out' : 'toast deleted'}
@@ -335,7 +350,7 @@ export function TaskDeletedToastCard({
           type="button"
           className="t-action"
           tabIndex={-1}
-          onClick={() => ownComputer.send({ type: 'taskRestore', taskId: toast.taskId })}
+          onClick={() => computer.send({ type: 'taskRestore', taskId: toast.taskId })}
         >
           {text.action}
         </button>
@@ -345,7 +360,7 @@ export function TaskDeletedToastCard({
         className="t-close"
         aria-label="Hinweis schliessen"
         tabIndex={-1}
-        onClick={() => ownComputer.send({ type: 'dismissToast', toastId: toast.id })}
+        onClick={() => computer.send({ type: 'dismissToast', toastId: toast.id })}
       >
         <CloseIcon />
       </button>

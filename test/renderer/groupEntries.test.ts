@@ -12,7 +12,7 @@ import type {
   THubApi,
   WorkspaceCommand,
 } from '../../src/shared/types';
-import { fakeComputer } from '../support/fakeComputer';
+import { clearTerminalViews, fakeComputer } from '../support/fakeComputer';
 import { startWorkspace, type TestWorkspace } from '../support/harness';
 
 // Tab-Gruppen in der Oberfläche (Ticket 36): Einträge der Befehlspalette mit Gruppennamen und den Befehlen zu Gruppen,
@@ -30,7 +30,7 @@ vi.stubGlobal('window', { thub: fakeApi });
 /** Der Rechner, dessen Tabs die Oberfläche zeigt (Ticket 60); seine Befehle stehen mit denen von `window.thub` in `sent`. */
 const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
 
-// Erst jetzt laden: Die Module lesen `window.thub` beim Laden.
+// Erst jetzt laden; `window.thub` ist ab hier nachgemacht.
 const { closedGroups, rootGroups } = await import('../../src/renderer/palette/paletteEntries');
 const { searchGroups } = await import('../../src/renderer/palette/search');
 const { tabMenuEntries } = await import('../../src/renderer/tabs/tabMenu');
@@ -38,7 +38,7 @@ const { groupListEntries, groupMenuEntries } = await import('../../src/renderer/
 const { groupListLabel, groupTipRows } = await import('../../src/renderer/tabs/groupLabels');
 const { GroupTab } = await import('../../src/renderer/tabs/GroupTab');
 const { tabLabel } = await import('../../src/renderer/tabs/tabLabel');
-const { terminalViews } = await import('../../src/renderer/terminal/terminalViews');
+const { addTerminalView } = await import('../../src/renderer/terminal/terminalViews');
 
 function tab(id: string, name: string, overrides: Partial<TabSnapshot> = {}): TabSnapshot {
   return {
@@ -111,7 +111,7 @@ function commandsOf(run: () => unknown): WorkspaceCommand[] {
 
 beforeEach(() => {
   sent.length = 0;
-  terminalViews(computer).clear();
+  clearTerminalViews(computer);
 });
 
 describe('Befehlspalette mit Gruppen', () => {
@@ -315,7 +315,7 @@ describe('Gruppen-Tab: Menü und Liste', () => {
       { type: 'activateTab', tabId: 'd' },
     ]);
     const focus = vi.fn();
-    terminalViews(computer).set('a', { focus } as unknown as TerminalView);
+    addTerminalView(computer, 'a', { focus } as unknown as TerminalView);
     expect(commandsOf(() => menuItem(groupListEntries(computer, KUNDE, TABS, 'a', vi.fn()), 'api').run())).toEqual([]);
     expect(focus).toHaveBeenCalled();
   });

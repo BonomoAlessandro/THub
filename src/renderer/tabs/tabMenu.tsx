@@ -25,7 +25,8 @@ import { shortcutHint } from '../shortcuts';
  * auf einen Tab in der Liste einer Gruppe.
  * Der Aufgaben-Tab (Ticket 44) heisst fest „Aufgaben“, kommt in keine Gruppe und gibt es nur einmal: Bei ihm fehlen
  * Umbenennen, Duplizieren und die Einträge zu Gruppen.
- * Befehle zum Tab gehen an seinen Rechner (Ticket 60); „Ordner im Explorer öffnen“ und „Pfad kopieren“ an den eigenen.
+ * Befehle zum Tab gehen an seinen Rechner (Ticket 60); „Pfad kopieren“ legt den Pfad in die eigene Zwischenablage.
+ * „Ordner im Explorer öffnen“ gibt es nur beim eigenen Rechner; der Hauptprozess kennt nur dessen Tabs.
  * @param computer der Rechner, zu dem der Tab gehört
  * @param groups alle Gruppen, in der Reihenfolge der Leiste
  * @param onRename startet das Umbenennen des Tabs, wie Doppelklick oder F2
@@ -50,14 +51,19 @@ export function tabMenuEntries(
         ...groupEntries(computer, tab, groups),
         { kind: 'separator' },
       ];
+  const explorer: MenuEntry[] = computer.remote
+    ? []
+    : [
+        {
+          kind: 'item',
+          label: 'Ordner im Explorer öffnen',
+          icon: <FolderOpenIcon />,
+          run: () => void ownApi.openTabFolder(tab.id),
+        },
+      ];
   return [
     ...own,
-    {
-      kind: 'item',
-      label: 'Ordner im Explorer öffnen',
-      icon: <FolderOpenIcon />,
-      run: () => void ownApi.openTabFolder(tab.id),
-    },
+    ...explorer,
     { kind: 'item', label: 'Pfad kopieren', icon: <CopyIcon />, run: () => void ownApi.writeClipboard(tab.cwd) },
     { kind: 'separator' },
     {

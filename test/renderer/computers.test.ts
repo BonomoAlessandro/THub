@@ -1,23 +1,35 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { closedGroups, folderGroups, rootGroups, type PaletteGroup } from '../../src/renderer/palette/paletteEntries';
-import { runShortcut } from '../../src/renderer/commands';
+import { runShortcut, takesSharedKey } from '../../src/renderer/commands';
 import type { MenuEntry } from '../../src/renderer/popup/Menu';
 import { resolveShortcut } from '../../src/renderer/shortcuts';
 import { groupListEntries, groupMenuEntries } from '../../src/renderer/tabs/groupMenu';
 import { newTabMenuEntries } from '../../src/renderer/tabs/newTabMenu';
 import { tabMenuEntries } from '../../src/renderer/tabs/tabMenu';
+import { ReminderBatchToastCard } from '../../src/renderer/toasts/ReminderCards';
+import { ClaudeErrorToastCard, ErrorToastCard, TaskDeletedToastCard } from '../../src/renderer/toasts/Toasts';
 import type { TerminalView } from '../../src/renderer/terminal/TerminalView';
-import { deliverToTerminals, focusTerminal, terminalViews } from '../../src/renderer/terminal/terminalViews';
+import {
+  addTerminalView,
+  computersWithViews,
+  deliverToTerminals,
+  focusTerminal,
+  removeTerminalView,
+  terminalViews,
+} from '../../src/renderer/terminal/terminalViews';
 import type { GroupSnapshot, TabSnapshot, THubApi, WorkspaceCommand } from '../../src/shared/types';
-import { fakeComputer, type FakeComputer } from '../support/fakeComputer';
+import { clearTerminalViews, fakeComputer, type FakeComputer } from '../support/fakeComputer';
 
 // Die Oberfläche bekommt ihren Rechner hineingereicht (Ticket 60): Was Tabs zeigt oder bedient, benutzt nicht mehr die
 // eine globale Schnittstelle `window.thub`. Geprüft an den Quelldateien und mit zwei nachgemachten Rechnern
 // nebeneinander, deren Tabs dieselben Kennungen haben: Befehle aus Menüs, Palette und Tastenkürzeln gehen an den
-// Rechner, dessen Tabs gezeigt werden, Ausgabe nur an die Ansichten ihres Rechners. Was immer zum eigenen Rechner
-// gehört (Schriftgrösse, Aufgaben), geht weiter über `window.thub`; es ist hier nachgemacht und zeichnet auf.
+// Rechner, dessen Tabs gezeigt werden, Ausgabe nur an die Ansichten ihres Rechners, und jeder Hinweis schickt seine
+// Befehle an den Rechner, von dem er stammt. Ein entfernter Rechner hat weder „Ordner im Explorer öffnen“ noch „Ordner
+// wählen …“; das Verzeichnis der Ansichten legt beim Lesen nichts an. Was immer zum eigenen Rechner gehört
+// (Schriftgrösse, Aufgaben), geht weiter über `window.thub`; es ist hier nachgemacht und zeichnet auf.
 
 const viaWindow: WorkspaceCommand[] = [];
 vi.stubGlobal('window', { thub: { send: (command) => void viaWindow.push(command) } satisfies Partial<THubApi> });
@@ -40,8 +52,9 @@ const TAB_MODULES = [
   'terminal',
   // Verbrauchsbalken
   'usage',
-  // Hinweise zu Tabs
+  // Hinweise zu Tabs und die übrigen Karten im selben Stapel
   'toasts/Toasts.tsx',
+  'toasts/ReminderCards.tsx',
   'toasts/useStackPlacement.ts',
   // Gleichstand mit dem Kern eines Rechners
   'useWorkspace.ts',
@@ -135,7 +148,7 @@ function fakeView(content: string) {
 beforeEach(() => {
   for (const computer of [HOME, NOTEBOOK]) {
     computer.sent.length = 0;
-    terminalViews(computer).clear();
+    clearTerminalViews(computer);
   }
   viaWindow.length = 0;
 });
@@ -264,8 +277,8 @@ describe('zwei Rechner nebeneinander: Befehle gehen an den, dessen Tabs gezeigt 
       it('Kopieren und Einfügen über Kürzel gehen an die Ansicht des gezeigten Rechners', () => {
         const mine = fakeView('');
         const theirs = fakeView('');
-        terminalViews(shown).set('t1', mine as unknown as TerminalView);
-        terminalViews(other).set('t1', theirs as unknown as TerminalView);
+        addTerminalView(shown, 't1', mine as unknown as TerminalView);
+        addTerminalView(other, 't1', theirs as unknown as TerminalView);
         shortcut(shown, 'KeyC');
         shortcut(shown, 'KeyV');
         expect(mine.got).toEqual(['copy', 'paste']);
@@ -279,8 +292,8 @@ describe('zwei Ansichten mit derselben Tab-Kennung auf verschiedenen Rechnern', 
   function views() {
     const home = fakeView('Inhalt zuhause');
     const notebook = fakeView('Inhalt notebook');
-    terminalViews(HOME).set('t1', home as unknown as TerminalView);
-    terminalViews(NOTEBOOK).set('t1', notebook as unknown as TerminalView);
+    addTerminalView(HOME, 't1', home as unknown as TerminalView);
+    addTerminalView(NOTEBOOK, 't1', notebook as unknown as TerminalView);
     return { home, notebook };
   }
 
@@ -314,5 +327,123 @@ describe('zwei Ansichten mit derselben Tab-Kennung auf verschiedenen Rechnern', 
   it('andere Ereignisse gehören nicht den Terminals', () => {
     views();
     expect(deliverToTerminals(HOME, { type: 'groupCreated', groupId: 'g1' })).toBe(false);
+  });
+});
+
+describe('ein entfernter Rechner', () => {
+  const REMOTE = fakeComputer('zuhause', { remote: true });
+  const labels = (entries: MenuEntry[]) => entries.flatMap((e) => (e.kind === 'item' ? [e.label] : []));
+
+  it('das Tab-Menü hat kein „Ordner im Explorer öffnen“, „Pfad kopieren“ bleibt', () => {
+    const remote = labels(tabMenuEntries(REMOTE, tab('t1', 'api'), [], vi.fn()));
+    const own = labels(tabMenuEntries(HOME, tab('t1', 'api'), [], vi.fn()));
+    expect(remote).not.toContain('Ordner im Explorer öffnen');
+    expect(remote).toContain('Pfad kopieren');
+    expect(own).toEqual(expect.arrayContaining(['Ordner im Explorer öffnen', 'Pfad kopieren']));
+  });
+
+  it('kein „Ordner wählen …“ im Pfeil-Menü und in der Palette, die zuletzt benutzten Ordner bleiben', () => {
+    const dirs = [{ path: 'C:\\dev', name: 'dev' }];
+    const shells = [{ id: 'cmd', name: 'Eingabeaufforderung' }];
+    expect(labels(newTabMenuEntries(REMOTE, shells, 'cmd', dirs))).toEqual(['Eingabeaufforderung', 'dev']);
+    expect(folderGroups(REMOTE, dirs)[0].items.map((i) => i.label)).toEqual(['dev']);
+    expect(labels(newTabMenuEntries(HOME, shells, 'cmd', dirs))).toEqual(['Eingabeaufforderung', 'dev', 'Ordner wählen …']);
+    expect(folderGroups(HOME, dirs)[0].items.map((i) => i.label)).toEqual(['dev', 'Ordner wählen …']);
+  });
+});
+
+describe('jeder Hinweis schickt seine Befehle an den Rechner, von dem er stammt', () => {
+  /** Die Elemente eines Markups (ohne zu zeichnen), deren Klasse `className` enthält. */
+  function withClass(node: ReactNode, className: string): ReactElement<Record<string, (...args: unknown[]) => void>>[] {
+    if (Array.isArray(node)) return node.flatMap((child) => withClass(child, className));
+    if (!isValidElement<{ className?: string; children?: ReactNode }>(node)) return [];
+    const own = node.props.className?.split(' ').includes(className) ? [node as ReactElement<never>] : [];
+    return [...own, ...withClass(node.props.children, className)];
+  }
+
+  /** Die Karte als Element, ohne zu zeichnen; die Karten haben keine Hooks. */
+  function card<P>(component: (props: P) => ReactNode, props: P) {
+    return component(props);
+  }
+
+  const click = { stopPropagation: () => undefined };
+
+  it('Fehler beim Wachhalten, „gelöscht“, Sammelhinweis und API-Fehler', () => {
+    const error = card(ErrorToastCard, {
+      computer: NOTEBOOK,
+      toast: { id: 'e1', kind: 'keepAwakeError', failure: { action: 'on', reason: 'other' } },
+      leaving: false,
+      onLeft: vi.fn(),
+    });
+    withClass(error, 'toast')[0].props.onClick();
+
+    const deleted = card(TaskDeletedToastCard, {
+      computer: NOTEBOOK,
+      toast: { id: 'd1', kind: 'taskDeleted', taskId: 'a1', title: 'x', countdown: { totalMs: 8000, remainingMs: 8000, running: true } },
+      leaving: false,
+      onLeft: vi.fn(),
+    });
+    withClass(deleted, 'toast')[0].props.onMouseEnter();
+    withClass(deleted, 't-action')[0].props.onClick();
+    withClass(deleted, 't-close')[0].props.onClick();
+
+    const batch = card(ReminderBatchToastCard, {
+      computer: NOTEBOOK,
+      toast: { id: 'r1', kind: 'reminderBatch', count: 2, titles: ['a', 'b'], missed: false },
+      leaving: false,
+      onLeft: vi.fn(),
+    });
+    withClass(batch, 't-action')[0].props.onClick();
+
+    const claudeError = card(ClaudeErrorToastCard, {
+      computer: NOTEBOOK,
+      toast: { id: 'c1', tabId: 't1', kind: 'claudeError', error: { kind: 'overloaded', message: 'x' } },
+      tabName: 'api',
+      active: false,
+      leaving: false,
+      onLeft: vi.fn(),
+    });
+    withClass(claudeError, 'toast')[0].props.onClick();
+    withClass(claudeError, 't-close')[0].props.onClick(click);
+
+    expect(NOTEBOOK.sent).toEqual([
+      { type: 'dismissToast', toastId: 'e1' },
+      { type: 'holdToast', toastId: 'd1', hold: true },
+      { type: 'taskRestore', taskId: 'a1' },
+      { type: 'dismissToast', toastId: 'd1' },
+      { type: 'reminderAction', toastId: 'r1', action: 'open' },
+      { type: 'openToast', toastId: 'c1' },
+      { type: 'dismissToast', toastId: 'c1' },
+    ]);
+    expect(HOME.sent).toEqual([]);
+    expect(viaWindow).toEqual([]);
+  });
+});
+
+describe('Verzeichnis der Ansichten', () => {
+  const FREMD = fakeComputer('fremd');
+
+  it('Lesen legt für einen Rechner ohne Ansichten nichts an', async () => {
+    expect(computersWithViews()).toEqual([]);
+    expect(terminalViews(FREMD).size).toBe(0);
+    focusTerminal(FREMD, 't1');
+    const workspace = { tabs: [tab('t1', 'api')], activeTabId: 't1', shells: [], defaultShellId: 'cmd' };
+    expect(takesSharedKey(FREMD, { type: 'copy' }, workspace)).toBe(false);
+    deliverToTerminals(FREMD, { type: 'output', tabId: 't1', data: 'x' });
+    deliverToTerminals(FREMD, { type: 'requestHistory', tabIds: ['t1'] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(FREMD.sent).toEqual([]);
+    expect(computersWithViews()).toEqual([]);
+  });
+
+  it('mit der letzten Ansicht verschwindet das Verzeichnis des Rechners', () => {
+    addTerminalView(FREMD, 't1', fakeView('') as unknown as TerminalView);
+    addTerminalView(FREMD, 't2', fakeView('') as unknown as TerminalView);
+    expect(computersWithViews()).toEqual(['fremd']);
+    removeTerminalView(FREMD, 't1');
+    expect(computersWithViews()).toEqual(['fremd']);
+    removeTerminalView(FREMD, 't2');
+    expect(computersWithViews()).toEqual([]);
+    expect(terminalViews(FREMD).size).toBe(0);
   });
 });

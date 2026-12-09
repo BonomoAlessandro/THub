@@ -5,6 +5,7 @@ import type { MenuEntry } from '../../src/renderer/popup/Menu';
 import type { Task, TaskList } from '../../src/shared/tasks';
 import { timeline, type TimelineEntry } from '../../src/shared/timeline';
 import type { THubApi, ToastSnapshot, WorkspaceCommand } from '../../src/shared/types';
+import { fakeComputer } from '../support/fakeComputer';
 
 // Bearbeiten von Hand und Listen verwalten (Ticket 46): Gruppen nach Liste, Filter und Erledigte als reine Funktionen,
 // die Texte der Rückfrage und des Hinweises „gelöscht“, dazu als Markup die aufgeklappte Aufgabe, die erledigte Zeile
@@ -13,8 +14,10 @@ import type { THubApi, ToastSnapshot, WorkspaceCommand } from '../../src/shared/
 
 const sent: WorkspaceCommand[] = [];
 vi.stubGlobal('window', { thub: { send: (command) => void sent.push(command) } satisfies Partial<THubApi> });
+/** Der Rechner, von dem der Hinweis „gelöscht“ stammt (Ticket 60). */
+const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
 
-// Erst jetzt laden: Die Hinweise lesen `window.thub` beim Laden.
+// Erst jetzt laden; `window.thub` ist ab hier nachgemacht.
 const { activeFilter, listView, sortedLists, timeView } = await import('../../src/renderer/tasks/overviewGroups');
 const { doneDayText, filterLabel, LIST_COLOR_NAMES, listDeleteQuestion, listRenameMessage } = await import(
   '../../src/renderer/tasks/tasksOverview'
@@ -221,7 +224,7 @@ describe('Hinweis „gelöscht“', () => {
   });
 
   it('Karte mit „Rückgängig“, × und dem Countdown als Linie', () => {
-    const html = renderToStaticMarkup(createElement(TaskDeletedToastCard, { toast, leaving: false, onLeft: vi.fn() }));
+    const html = renderToStaticMarkup(createElement(TaskDeletedToastCard, { computer, toast, leaving: false, onLeft: vi.fn() }));
 
     expect(html).toMatch(/^<div class="toast deleted" role="status" data-toast-kind="taskDeleted"/);
     expect(text(html)).toBe('„Installer testen“ gelöscht Rückgängig');
@@ -233,7 +236,7 @@ describe('Hinweis „gelöscht“', () => {
 
   it('angehalten steht die Linie still', () => {
     const held = { ...toast, countdown: { totalMs: 8000, remainingMs: 8000, running: false } };
-    const html = renderToStaticMarkup(createElement(TaskDeletedToastCard, { toast: held, leaving: false, onLeft: vi.fn() }));
+    const html = renderToStaticMarkup(createElement(TaskDeletedToastCard, { computer, toast: held, leaving: false, onLeft: vi.fn() }));
 
     expect(html).toContain('style="--p:1;--d:8000ms;animation-play-state:paused"');
   });

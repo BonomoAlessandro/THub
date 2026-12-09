@@ -213,9 +213,12 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
 
 /**
  * „Neues Terminal in …“: die zuletzt benutzten Ordner und „Ordner wählen …“, wie im Pfeil-Menü. Der neue Tab entsteht
- * bei diesem Rechner (Ticket 60).
+ * bei diesem Rechner (Ticket 60); „Ordner wählen …“ gibt es nur beim eigenen, wie im Pfeil-Menü.
  */
 export function folderGroups(computer: Computer, recentDirs: RecentDir[]): PaletteGroup[] {
+  const pickFolder: PaletteItem[] = computer.remote
+    ? []
+    : [{ id: 'pickFolder', icon: 'folderPlus', label: 'Ordner wählen …', run: () => void pickFolderForNewTab(computer) }];
   return [
     {
       title: 'Neues Terminal in …',
@@ -229,7 +232,7 @@ export function folderGroups(computer: Computer, recentDirs: RecentDir[]): Palet
             run: () => computer.send({ type: 'createTab', cwd: dir.path }),
           }),
         ),
-        { id: 'pickFolder', icon: 'folderPlus', label: 'Ordner wählen …', run: () => void pickFolderForNewTab(computer) },
+        ...pickFolder,
       ],
     },
   ];

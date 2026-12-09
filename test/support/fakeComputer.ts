@@ -1,3 +1,4 @@
+import { removeTerminalView, terminalViews } from '../../src/renderer/terminal/terminalViews';
 import type { ClosedTabInfo, Computer, RecentDir, WorkspaceCommand } from '../../src/shared/types';
 
 /** Ein nachgemachter Rechner, mit dem, was die Oberfläche ihm geschickt hat. */
@@ -14,13 +15,19 @@ export interface FakeComputer extends Computer {
  */
 export function fakeComputer(
   id: string,
-  options: { onSend?(command: WorkspaceCommand): void; recentDirs?: RecentDir[]; closedTabs?: ClosedTabInfo[] } = {},
+  options: {
+    /** Ein entfernter Rechner. */
+    remote?: boolean;
+    onSend?(command: WorkspaceCommand): void;
+    recentDirs?: RecentDir[];
+    closedTabs?: ClosedTabInfo[];
+  } = {},
 ): FakeComputer {
   const sent: WorkspaceCommand[] = [];
   return {
     id,
     name: id,
-    remote: false,
+    remote: options.remote ?? false,
     sent,
     loadSnapshot: () => Promise.reject(new Error('Der nachgemachte Rechner hat keinen Schnappschuss.')),
     onEvent: () => () => undefined,
@@ -31,4 +38,9 @@ export function fakeComputer(
     loadRecentDirs: async () => options.recentDirs ?? [],
     loadClosedTabs: async () => options.closedTabs ?? [],
   };
+}
+
+/** Trägt alle Terminal-Ansichten dieses Rechners aus, etwa vor jedem Test. */
+export function clearTerminalViews(computer: Pick<Computer, 'id'>): void {
+  for (const tabId of [...terminalViews(computer).keys()]) removeTerminalView(computer, tabId);
 }

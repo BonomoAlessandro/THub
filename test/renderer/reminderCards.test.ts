@@ -3,14 +3,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { MenuEntry } from '../../src/renderer/popup/Menu';
 import type { THubApi, ToastSnapshot, WorkspaceCommand } from '../../src/shared/types';
+import { fakeComputer } from '../support/fakeComputer';
 
 // Hinweise zu Erinnerungen (Ticket 47) als Markup, ohne Fenster: die Erinnerung zum Termin und, orange, zur Frist, der
 // Sammelhinweis normal und verpasst und das Menü „Später“. `window.thub` ist nachgemacht und zeichnet die Befehle auf.
 
 const sent: WorkspaceCommand[] = [];
 vi.stubGlobal('window', { thub: { send: (command) => void sent.push(command) } satisfies Partial<THubApi> });
+/** Der Rechner, von dem die Erinnerungen stammen (Ticket 60). */
+const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
 
-// Erst jetzt laden: Die Hinweise lesen `window.thub` beim Laden.
+// Erst jetzt laden; `window.thub` ist ab hier nachgemacht.
 const { laterMenuEntries, ReminderBatchToastCard, ReminderToastCard } = await import('../../src/renderer/toasts/ReminderCards');
 const { reminderBatchText, reminderText } = await import('../../src/renderer/toasts/reminderText');
 
@@ -36,7 +39,9 @@ const reminder: Extract<ToastSnapshot, { kind: 'reminder' }> = {
 };
 
 function reminderHtml(toast = reminder): string {
-  return renderToStaticMarkup(createElement(ReminderToastCard, { toast, leaving: false, onLeft: vi.fn(), reminderTime: '09:00' }));
+  return renderToStaticMarkup(
+    createElement(ReminderToastCard, { computer, toast, leaving: false, onLeft: vi.fn(), reminderTime: '09:00' }),
+  );
 }
 
 describe('Erinnerung', () => {
@@ -65,7 +70,7 @@ describe('Erinnerung', () => {
 
   it('beim Verschwinden gleitet sie hinaus', () => {
     const html = renderToStaticMarkup(
-      createElement(ReminderToastCard, { toast: reminder, leaving: true, onLeft: vi.fn(), reminderTime: '09:00' }),
+      createElement(ReminderToastCard, { computer, toast: reminder, leaving: true, onLeft: vi.fn(), reminderTime: '09:00' }),
     );
 
     expect(html).toMatch(/^<div class="toast reminder termin out"/);
@@ -82,7 +87,9 @@ describe('Sammelhinweis', () => {
   };
 
   it('„5 Aufgaben fällig“ mit den ersten drei Titeln, „+ 2 weitere“ und „Übersicht öffnen“', () => {
-    const html = renderToStaticMarkup(createElement(ReminderBatchToastCard, { toast: batch, leaving: false, onLeft: vi.fn() }));
+    const html = renderToStaticMarkup(
+      createElement(ReminderBatchToastCard, { computer, toast: batch, leaving: false, onLeft: vi.fn() }),
+    );
 
     expect(html).toMatch(/^<div class="toast reminder batch" role="status" data-toast-kind="reminderBatch">/);
     expect(text(html)).toBe(
@@ -93,7 +100,9 @@ describe('Sammelhinweis', () => {
 
   it('verpasst: „3 verpasste Erinnerungen“', () => {
     const missed = { ...batch, count: 3, titles: batch.titles.slice(0, 3), missed: true };
-    const html = renderToStaticMarkup(createElement(ReminderBatchToastCard, { toast: missed, leaving: false, onLeft: vi.fn() }));
+    const html = renderToStaticMarkup(
+      createElement(ReminderBatchToastCard, { computer, toast: missed, leaving: false, onLeft: vi.fn() }),
+    );
 
     expect(html).toMatch(/data-toast-kind="reminderBatch" data-missed="true"/);
     expect(text(html)).toBe('3 verpasste Erinnerungen Installer testen Formular ausfüllen Zertifikat erneuern Übersicht öffnen');

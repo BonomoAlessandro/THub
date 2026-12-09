@@ -13,7 +13,7 @@ vi.stubGlobal('window', { thub: { send: (command) => void sent.push(command) } s
 /** Der Rechner des Tabs (Ticket 60). */
 const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
 
-// Erst jetzt laden: Die Module lesen `window.thub` beim Laden.
+// Erst jetzt laden; `window.thub` ist ab hier nachgemacht.
 const { ClaudeErrorToastCard } = await import('../../src/renderer/toasts/Toasts');
 const { claudeErrorText, claudeErrorTooltip } = await import('../../src/renderer/toasts/claudeErrorText');
 const { TabIcon, tabStatusText } = await import('../../src/renderer/tabs/TabIcon');

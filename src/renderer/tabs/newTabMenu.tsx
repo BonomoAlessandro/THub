@@ -7,7 +7,8 @@ import type { MenuEntry } from '../popup/Menu';
  * Einträge des Pfeil-Menüs neben `+`, wie im Prototyp: zuerst „Shell“ mit den erkannten Shells (die
  * Standard-Shell mit dem Etikett „Standard“), ein Klick öffnet einen Tab mit dieser Shell im Standardordner;
  * nach einer Trennlinie „Neues Terminal in …“ mit den zuletzt benutzten Ordnern (Name, darunter klein der
- * Pfad) und „Ordner wählen …“. Der neue Tab entsteht beim Rechner, dessen Tabs gezeigt werden (Ticket 60).
+ * Pfad) und „Ordner wählen …“. Der neue Tab entsteht beim Rechner, dessen Tabs gezeigt werden (Ticket 60). Der
+ * Ordner-Dialog von Windows zeigt die eigenen Ordner; „Ordner wählen …“ gibt es deshalb nur beim eigenen Rechner.
  */
 export function newTabMenuEntries(
   computer: Computer,
@@ -15,6 +16,9 @@ export function newTabMenuEntries(
   defaultShellId: string,
   recentDirs: RecentDir[],
 ): MenuEntry[] {
+  const pickFolder: MenuEntry[] = computer.remote
+    ? []
+    : [{ kind: 'item', label: 'Ordner wählen …', icon: <FolderPlusIcon />, run: () => void pickFolderForNewTab(computer) }];
   return [
     { kind: 'header', label: 'Shell' },
     ...shells.map(
@@ -37,6 +41,6 @@ export function newTabMenuEntries(
         run: () => computer.send({ type: 'createTab', cwd: dir.path }),
       }),
     ),
-    { kind: 'item', label: 'Ordner wählen …', icon: <FolderPlusIcon />, run: () => void pickFolderForNewTab(computer) },
+    ...pickFolder,
   ];
 }

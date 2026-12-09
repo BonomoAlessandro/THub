@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { STANDARD_ACCOUNT_ID, type ClaudeAccountSettings } from '../../src/shared/accounts';
 import type { AccountLogin, TabSnapshot, THubApi, ToastSnapshot, WorkspaceCommand } from '../../src/shared/types';
+import { fakeComputer } from '../support/fakeComputer';
 
 // Claude-Konten in der Oberfläche (Ticket 53), als Markup ohne Fenster: der Abschnitt „Claude-Konten“ in den Einstellungen
 // mit einem und mit drei Konten, angemeldet und nicht, das Formular zum Anlegen mit dem Häkchen (aus), die Regeln, kein
@@ -11,8 +12,10 @@ import type { AccountLogin, TabSnapshot, THubApi, ToastSnapshot, WorkspaceComman
 
 const sent: WorkspaceCommand[] = [];
 vi.stubGlobal('window', { thub: { send: (command) => void sent.push(command) } satisfies Partial<THubApi> });
+/** Der Rechner, von dem die Hinweise stammen (Ticket 60). */
+const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
 
-// Erst jetzt laden: Toasts liest `window.thub` beim Laden.
+// Erst jetzt laden; `window.thub` ist ab hier nachgemacht.
 const { AccountAddForm, AccountSettings } = await import('../../src/renderer/settings/AccountSettings');
 const { accountNameMessage, accountNoticeText, accountUsers, inUseText, loginText, logoutQuestion, removeQuestion } =
   await import('../../src/renderer/settings/accountsText');
@@ -256,6 +259,7 @@ describe('Texte zu den Konten', () => {
   it('als Hinweis unten rechts: Fehler mit Fehlermarkierung, die Warnung ohne', () => {
     const error = renderToStaticMarkup(
       createElement(ErrorToastCard, {
+        computer,
         toast: { id: 't1', kind: 'accountNotice', notice: { kind: 'folderFailed', account: 'Privat', message: 'EPERM' } },
         leaving: false,
         onLeft: vi.fn(),
@@ -265,6 +269,7 @@ describe('Texte zu den Konten', () => {
     expect(text(error)).toBe('Konto „Privat“ nicht angelegt EPERM');
     const warning = renderToStaticMarkup(
       createElement(ErrorToastCard, {
+        computer,
         toast: { id: 't2', kind: 'accountNotice', notice: { kind: 'logoutUnconfirmed', account: 'Privat', message: 'Logged out …' } },
         leaving: false,
         onLeft: vi.fn(),

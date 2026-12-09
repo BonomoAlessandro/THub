@@ -1,24 +1,24 @@
 import { useRef, useState } from 'react';
 import type { LaterChoice } from '../../shared/reminders';
-import type { ReminderAction, ToastSnapshot } from '../../shared/types';
+import type { Computer, ReminderAction, ToastSnapshot } from '../../shared/types';
 import { BellIcon, ChevronIcon, CloseIcon } from '../icons';
 import { Menu, type MenuEntry } from '../popup/Menu';
 import { listColorVar } from '../tasks/tasksOverview';
 import { laterMenuItems, REMINDER_BATCH_OPEN, REMINDER_BUTTONS, reminderBatchText, reminderText } from './reminderText';
 
-const api = window.thub;
-
 type ReminderToast = Extract<ToastSnapshot, { kind: 'reminder' }>;
 type ReminderBatchToast = Extract<ToastSnapshot, { kind: 'reminderBatch' }>;
 
 interface CardProps<T> {
+  /** Der Rechner, von dem die Erinnerung stammt (Ticket 60); Erinnerungen kommen nur vom eigenen. */
+  computer: Computer;
   toast: T;
   leaving: boolean;
   onLeft(toastId: string): void;
 }
 
-function send(toastId: string, action: ReminderAction, later?: LaterChoice): void {
-  api.send({ type: 'reminderAction', toastId, action, ...(later ? { later } : {}) });
+function send(computer: Computer, toastId: string, action: ReminderAction, later?: LaterChoice): void {
+  computer.send({ type: 'reminderAction', toastId, action, ...(later ? { later } : {}) });
 }
 
 /**
@@ -27,7 +27,13 @@ function send(toastId: string, action: ReminderAction, later?: LaterChoice): voi
  * Karte selbst ist nicht anklickbar, damit nichts aus Versehen quittiert wird. Sie hat keinen Countdown und nimmt dem
  * Terminal den Fokus nicht; das Menü „Später“ gibt ihn nach dem Schliessen dorthin zurück, wo er war.
  */
-export function ReminderToastCard({ toast, leaving, onLeft, reminderTime }: CardProps<ReminderToast> & { reminderTime: string }) {
+export function ReminderToastCard({
+  computer,
+  toast,
+  leaving,
+  onLeft,
+  reminderTime,
+}: CardProps<ReminderToast> & { reminderTime: string }) {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   /** Wo der Fokus vor dem Menü war; dorthin kehrt er zurück. */
   const focusBefore = useRef<HTMLElement | null>(null);
@@ -62,7 +68,7 @@ export function ReminderToastCard({ toast, leaving, onLeft, reminderTime }: Card
           {text.title}
         </div>
         <div className="t-actions">
-          <button type="button" className="t-action" tabIndex={-1} onClick={() => send(toast.id, 'done')}>
+          <button type="button" className="t-action" tabIndex={-1} onClick={() => send(computer, toast.id, 'done')}>
             {REMINDER_BUTTONS.done}
           </button>
           <button
@@ -83,7 +89,7 @@ export function ReminderToastCard({ toast, leaving, onLeft, reminderTime }: Card
             {REMINDER_BUTTONS.later}
             <ChevronIcon />
           </button>
-          <button type="button" className="t-action" tabIndex={-1} onClick={() => send(toast.id, 'open')}>
+          <button type="button" className="t-action" tabIndex={-1} onClick={() => send(computer, toast.id, 'open')}>
             {REMINDER_BUTTONS.open}
           </button>
         </div>
@@ -93,7 +99,7 @@ export function ReminderToastCard({ toast, leaving, onLeft, reminderTime }: Card
         className="t-close"
         aria-label="Erinnerung schliessen"
         tabIndex={-1}
-        onClick={() => send(toast.id, 'dismiss')}
+        onClick={() => send(computer, toast.id, 'dismiss')}
       >
         <CloseIcon />
       </button>
@@ -101,7 +107,7 @@ export function ReminderToastCard({ toast, leaving, onLeft, reminderTime }: Card
         <Menu
           label="Später erinnern"
           anchor={menuAnchor}
-          entries={laterMenuEntries(Date.now(), reminderTime, (later) => send(toast.id, 'later', later))}
+          entries={laterMenuEntries(Date.now(), reminderTime, (later) => send(computer, toast.id, 'later', later))}
           onClose={() => {
             setMenuAnchor(null);
             focusBefore.current?.focus({ preventScroll: true });
@@ -123,7 +129,7 @@ export function laterMenuEntries(now: number, reminderTime: string, choose: (lat
  * Sammelhinweis (Ticket 47): „5 Aufgaben fällig“ bzw. „3 verpasste Erinnerungen“, die ersten Titel und „Übersicht
  * öffnen“; das × schliesst. Beides quittiert alle Erinnerungen darin.
  */
-export function ReminderBatchToastCard({ toast, leaving, onLeft }: CardProps<ReminderBatchToast>) {
+export function ReminderBatchToastCard({ computer, toast, leaving, onLeft }: CardProps<ReminderBatchToast>) {
   const text = reminderBatchText(toast);
   return (
     <div
@@ -150,7 +156,7 @@ export function ReminderBatchToastCard({ toast, leaving, onLeft }: CardProps<Rem
         </ul>
         {text.more && <div className="t-more">{text.more}</div>}
         <div className="t-actions">
-          <button type="button" className="t-action" tabIndex={-1} onClick={() => send(toast.id, 'open')}>
+          <button type="button" className="t-action" tabIndex={-1} onClick={() => send(computer, toast.id, 'open')}>
             {REMINDER_BATCH_OPEN}
           </button>
         </div>
@@ -160,7 +166,7 @@ export function ReminderBatchToastCard({ toast, leaving, onLeft }: CardProps<Rem
         className="t-close"
         aria-label="Erinnerungen schliessen"
         tabIndex={-1}
-        onClick={() => send(toast.id, 'dismiss')}
+        onClick={() => send(computer, toast.id, 'dismiss')}
       >
         <CloseIcon />
       </button>

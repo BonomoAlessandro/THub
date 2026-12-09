@@ -12,7 +12,7 @@ import type {
   WorkspaceCommand,
 } from '../../src/shared/types';
 import type { ProcessInfo } from '../../src/main/workspace/ports';
-import { fakeComputer } from '../support/fakeComputer';
+import { clearTerminalViews, fakeComputer } from '../support/fakeComputer';
 import { startWorkspace, type TestWorkspace } from '../support/harness';
 
 // Befehle der Befehlspalette: Jeder hat dieselbe Wirkung wie über Maus oder Tastenkürzel, inklusive der Rückfrage des
@@ -43,7 +43,7 @@ vi.stubGlobal('window', { thub: fakeApi });
 /** Der Rechner, dessen Tabs die Oberfläche zeigt (Ticket 60); seine Befehle stehen mit denen von `window.thub` in `sent`. */
 const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
 
-// Erst jetzt laden: Die Module lesen `window.thub` beim Laden.
+// Erst jetzt laden; `window.thub` ist ab hier nachgemacht.
 const { closedGroups, folderGroups, rootGroups } = await import('../../src/renderer/palette/paletteEntries');
 const { runShortcut } = await import('../../src/renderer/commands');
 const { resolveShortcut } = await import('../../src/renderer/shortcuts');
@@ -51,7 +51,7 @@ const { newTabMenuEntries } = await import('../../src/renderer/tabs/newTabMenu')
 const { keepAwakeMenuEntries } = await import('../../src/renderer/tabs/keepAwakeMenu');
 const { copyVersion, setKeepAwake } = await import('../../src/renderer/commands');
 const { versionLabel } = await import('../../src/renderer/version');
-const { terminalViews } = await import('../../src/renderer/terminal/terminalViews');
+const { addTerminalView } = await import('../../src/renderer/terminal/terminalViews');
 
 function tab(id: string, name: string, overrides: Partial<TabSnapshot> = {}): TabSnapshot {
   return {
@@ -126,7 +126,7 @@ function shortcut(combo: string, ui: Partial<UiActions> = {}, produced?: string)
 /** Ein Terminal ohne Fenster, das nur den Fokus aufzeichnet. */
 function fakeView(tabId: string) {
   const view = { focus: vi.fn() };
-  terminalViews(computer).set(tabId, view as unknown as TerminalView);
+  addTerminalView(computer, tabId, view as unknown as TerminalView);
   return view;
 }
 
@@ -134,7 +134,7 @@ beforeEach(() => {
   sent.length = 0;
   pickedDir = null;
   pickDirectory.mockClear();
-  terminalViews(computer).clear();
+  clearTerminalViews(computer);
 });
 
 describe('Befehlspalette', () => {

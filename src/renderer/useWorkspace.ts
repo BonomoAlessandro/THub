@@ -14,6 +14,7 @@ import type {
   ToastSnapshot,
   UsageSnapshot,
 } from '../shared/types';
+import { ownComputer } from './ownComputer';
 import { deliverToTerminals } from './terminal/terminalViews';
 
 /** Was die Oberfläche vom Zustand des Kerns anzeigt. */
@@ -79,6 +80,15 @@ export function useWorkspace(
 } {
   const [view, setView] = useState<WorkspaceView | null>(null);
   const [closeQuestion, setCloseQuestion] = useState<CloseQuestion | null>(null);
+  // Wechselt der Rechner, gehört der bisherige Stand nicht zu ihm: noch während des Zeichnens verwerfen, damit kein Bild
+  // die Tabs des alten Rechners unter dem neuen zeigt. Ihre Ansichten entstünden sonst dort neu und meldeten ihm
+  // „Ansicht bereit“. Bis der Schnappschuss des neuen da ist, liefert der Hook `null`.
+  const [viewOf, setViewOf] = useState(computer.id);
+  if (viewOf !== computer.id) {
+    setViewOf(computer.id);
+    setView(null);
+    setCloseQuestion(null);
+  }
   const groupCreated = useRef(onGroupCreated);
   groupCreated.current = onGroupCreated;
   const showTask = useRef(onShowTask);
@@ -191,10 +201,11 @@ export function useWorkspace(
     if (trimmed) computer.send({ type: 'renameGroup', groupId, name: trimmed });
   }, [computer]);
 
+  // Die Aufgaben gehören immer zum eigenen Rechner.
   const changeTasksView = useCallback((patch: Partial<TasksView>) => {
     setView((current) => current && { ...current, tasks: { ...current.tasks, view: { ...current.tasks.view, ...patch } } });
-    computer.send({ type: 'tasksViewChange', patch });
-  }, [computer]);
+    ownComputer.send({ type: 'tasksViewChange', patch });
+  }, []);
 
   const answerCloseQuestion = useCallback((question: CloseQuestion, confirmed: boolean) => {
     setCloseQuestion((current) => (current === question ? null : current));

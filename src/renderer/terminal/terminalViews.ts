@@ -1,23 +1,41 @@
 import type { Computer, WorkspaceEvent } from '../../shared/types';
 import type { TerminalView } from './TerminalView';
 
-/** Die offenen Terminal-Ansichten eines Rechners, nach Tab-Kennung. */
-export type TerminalViews = Map<string, TerminalView>;
+/** Die offenen Terminal-Ansichten je Rechner, nach Tab-Kennung; ein Rechner ohne Ansicht steht nicht darin. */
+const viewsByComputer = new Map<string, Map<string, TerminalView>>();
 
-const viewsByComputer = new Map<string, TerminalViews>();
+const NO_VIEWS: ReadonlyMap<string, TerminalView> = new Map();
 
 /**
  * Alle offenen Terminal-Ansichten eines Rechners, nach Tab-Kennung. Ausgabe, Ende und Hinweise des Kerns gehen
  * direkt an die Ansicht, ohne Umweg über den React-Zustand. Jeder Rechner hat sein eigenes Verzeichnis (Ticket 60), damit
- * gleiche Tab-Kennungen zweier Rechner sich nie treffen.
+ * gleiche Tab-Kennungen zweier Rechner sich nie treffen. Lesen legt keines an.
  */
-export function terminalViews(computer: Pick<Computer, 'id'>): TerminalViews {
+export function terminalViews(computer: Pick<Computer, 'id'>): ReadonlyMap<string, TerminalView> {
+  return viewsByComputer.get(computer.id) ?? NO_VIEWS;
+}
+
+/** Trägt die Ansicht eines Tabs bei seinem Rechner ein. */
+export function addTerminalView(computer: Pick<Computer, 'id'>, tabId: string, view: TerminalView): void {
   let views = viewsByComputer.get(computer.id);
   if (!views) {
     views = new Map();
     viewsByComputer.set(computer.id, views);
   }
-  return views;
+  views.set(tabId, view);
+}
+
+/** Trägt die Ansicht eines Tabs wieder aus; mit der letzten Ansicht verschwindet das Verzeichnis des Rechners. */
+export function removeTerminalView(computer: Pick<Computer, 'id'>, tabId: string): void {
+  const views = viewsByComputer.get(computer.id);
+  if (!views) return;
+  views.delete(tabId);
+  if (views.size === 0) viewsByComputer.delete(computer.id);
+}
+
+/** Die Kennungen der Rechner, die gerade Terminal-Ansichten haben (für Tests und zur Fehlersuche). */
+export function computersWithViews(): string[] {
+  return [...viewsByComputer.keys()];
 }
 
 /** Die offenen Terminal-Ansichten aller Rechner, etwa für ein neues Design. */

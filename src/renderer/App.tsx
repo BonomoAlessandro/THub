@@ -204,9 +204,13 @@ export function App() {
   // Im Aufgaben-Tab (Ticket 44) steht links die Übersicht, rechts das Terminal mit Claude.
   const tasksActive = activeTab?.special === 'tasks';
 
+  // Die Tab-Oberfläche gehört zu ihrem Rechner (Schlüssel mit `computer.id`, je Teil ein eigener, denn Geschwister brauchen
+  // verschiedene): Wechselt er, verschwinden Leiste, Ansichten, Balken und Hinweise des alten samt ihren offenen Menüs,
+  // bevor die des neuen entstehen.
   return (
     <>
       <TabBar
+        key={`${computer.id}:tabs`}
         computer={computer}
         tabs={view.tabs}
         groups={view.groups}
@@ -225,6 +229,7 @@ export function App() {
         accounts={view.settings.claudeAccounts}
       />
       <TerminalArea
+        key={`${computer.id}:terminals`}
         computer={computer}
         tabs={view.tabs}
         activeTabId={view.activeTabId}
@@ -248,6 +253,7 @@ export function App() {
       />
       {barTab && (
         <UsageBar
+          key={`${computer.id}:usage`}
           computer={computer}
           usage={view.usage}
           tab={barTab}
@@ -258,6 +264,7 @@ export function App() {
         />
       )}
       <Toasts
+        key={`${computer.id}:toasts`}
         computer={computer}
         toasts={view.toasts}
         tabs={view.tabs}

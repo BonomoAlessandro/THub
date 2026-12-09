@@ -8,7 +8,7 @@ import { TasksPanel } from '../tasks/TasksPanel';
 import { TasksSplitter } from '../tasks/TasksSplitter';
 import type { TasksOverview } from '../tasks/useTasksOverview';
 import { TerminalView } from './TerminalView';
-import { notifyTerminalChange, terminalViews } from './terminalViews';
+import { addTerminalView, notifyTerminalChange, removeTerminalView, terminalViews } from './terminalViews';
 
 /**
  * Der Aufbau des Aufgaben-Tabs (Ticket 44): seine Ansicht und wie die Oberfläche sie ändert, dazu was die Übersicht zeigt
@@ -92,7 +92,7 @@ export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks }: T
     if (!id) return;
     if (!collapsed) terminalViews(computer).get(id)?.show();
     notifyTerminalChange(computer, id);
-  }, [collapsed]);
+  }, [computer, collapsed]);
 
   const areaClass = ['terminal-area', tasks && 'tasks', collapsed && 'collapsed'].filter(Boolean).join(' ');
   const areaStyle = tasks ? ({ '--claude-width': `${claudeWidth * 100}%` } as CSSProperties) : undefined;
@@ -175,12 +175,11 @@ function TerminalPane({ computer, tabId, active, exited, fontSize }: TerminalPan
   // gleich in der Grösse, die zur eingestellten Schrift passt.
   useLayoutEffect(() => {
     const view = new TerminalView(computer, tabId, hostRef.current!, fontSizeRef.current);
-    const views = terminalViews(computer);
     viewRef.current = view;
-    views.set(tabId, view);
+    addTerminalView(computer, tabId, view);
     view.reportReady();
     return () => {
-      views.delete(tabId);
+      removeTerminalView(computer, tabId);
       viewRef.current = null;
       view.dispose();
     };

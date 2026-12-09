@@ -22,7 +22,7 @@ vi.stubGlobal('window', { thub: fakeApi });
 /** Der Rechner, dessen Tabs die Oberfläche zeigt (Ticket 60); seine Befehle stehen mit denen von `window.thub` in `sent`. */
 const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
 
-// Erst jetzt laden: Die Module lesen `window.thub` beim Laden.
+// Erst jetzt laden; `window.thub` ist ab hier nachgemacht.
 const { rootGroups } = await import('../../src/renderer/palette/paletteEntries');
 const { runShortcut } = await import('../../src/renderer/commands');
 const { resolveShortcut, shortcutOverview, comboText } = await import('../../src/renderer/shortcuts');
