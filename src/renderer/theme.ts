@@ -3,7 +3,7 @@
 
 import type { ITheme } from '@xterm/xterm';
 import type { ResolvedTheme } from '../shared/types';
-import { terminalViews } from './terminal/terminalViews';
+import { allTerminalViews } from './terminal/terminalViews';
 
 const api = window.thub;
 
@@ -23,7 +23,7 @@ export function followTheme(): Promise<void> {
  */
 function applyTheme(theme: ResolvedTheme): void {
   document.documentElement.dataset.theme = theme;
-  for (const view of terminalViews.values()) view.updateTheme();
+  for (const view of allTerminalViews()) view.updateTheme();
 }
 
 /** Wert einer Design-Variablen im aktuellen Design. */

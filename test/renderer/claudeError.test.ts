@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ClaudeError, GroupSnapshot, TabSnapshot, TabStatus, THubApi, ToastSnapshot, WorkspaceCommand } from '../../src/shared/types';
+import { fakeComputer } from '../support/fakeComputer';
 
 // API-Fehler von Claude in der Oberfläche (Ticket 49), als Markup ohne Fenster: der Fehler-Hinweis für jede Art, der
 // rote Punkt am Tab mit Tooltip und der Gruppen-Tab mit dem Fehler am gewählten Tab und als Punkt am Pfeil. `window.thub`
@@ -9,6 +10,8 @@ import type { ClaudeError, GroupSnapshot, TabSnapshot, TabStatus, THubApi, Toast
 
 const sent: WorkspaceCommand[] = [];
 vi.stubGlobal('window', { thub: { send: (command) => void sent.push(command) } satisfies Partial<THubApi> });
+/** Der Rechner des Tabs (Ticket 60). */
+const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
 
 // Erst jetzt laden: Die Module lesen `window.thub` beim Laden.
 const { ClaudeErrorToastCard } = await import('../../src/renderer/toasts/Toasts');
@@ -39,7 +42,14 @@ function toast(error: ClaudeError): Extract<ToastSnapshot, { kind: 'claudeError'
 
 function cardHtml(error: ClaudeError, tabName = 'api'): string {
   return renderToStaticMarkup(
-    createElement(ClaudeErrorToastCard, { toast: toast(error), tabName, active: false, leaving: false, onLeft: vi.fn() }),
+    createElement(ClaudeErrorToastCard, {
+      computer,
+      toast: toast(error),
+      tabName,
+      active: false,
+      leaving: false,
+      onLeft: vi.fn(),
+    }),
   );
 }
 

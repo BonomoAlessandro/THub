@@ -3,6 +3,7 @@ import { DEFAULT_REMINDER_TIME } from '../shared/taskDates';
 import { timeline } from '../shared/timeline';
 import { openTasks, runShortcut, takesSharedKey, taskActions } from './commands';
 import { WheelSteps } from './fontSize';
+import { ownComputer } from './ownComputer';
 import { Palette } from './palette/Palette';
 import type { PaletteContext } from './palette/paletteEntries';
 import { isPopupOpen } from './popup/popups';
@@ -20,14 +21,17 @@ import { UsageBar } from './usage/UsageBar';
 import { usageBarTab } from './usage/accountBar';
 import { focusTerminal } from './terminal/terminalViews';
 import { useMinuteClock } from './useMinuteClock';
-import { useWorkspace } from './useWorkspace';
+import { useWindowReports, useWorkspace } from './useWorkspace';
 
 /**
  * Das Fenster: Tab-Leiste oben, darunter die Terminal-Fläche (im Aufgaben-Tab mit der Übersicht links), in Claude-Tabs
  * ganz unten der Verbrauchsbalken, unten rechts die Hinweise, oben rechts die Kurzmeldungen „Aufgabe erfasst“; darüber
  * bei Bedarf die Befehlspalette, die Einstellungen, die Übersicht der Tastenkürzel oder die Rückfrage vor dem Schliessen.
+ * Was Tabs zeigt oder bedient, bekommt den Rechner hineingereicht, dessen Tabs das Fenster zeigt (Ticket 60); bis zur
+ * Fernsteuerung ist das immer der eigene.
  */
 export function App() {
+  const computer = ownComputer;
   /** Was gerade umbenannt wird: ein Tab oder eine Gruppe (Ticket 36). */
   const [renaming, setRenaming] = useState<RenameTarget | null>(null);
   // Aufgeklappte Aufgabe und Scroll-Lage der Übersicht überstehen einen Tab-Wechsel (Ticket 46).
@@ -37,10 +41,13 @@ export function App() {
   // Eine über „Neue Gruppe“ entstandene Gruppe geht sofort ins Umbenennen. „Aufgabe zeigen“ aus einer Erinnerung (Ticket
   // 47) oder einer Kurzmeldung klappt die Aufgabe in der Übersicht auf, sobald der Aufgaben-Tab sie zeigt.
   const { view, renameTab, renameGroup, changeTasksView, closeQuestion, answerCloseQuestion } = useWorkspace(
+    computer,
     (groupId) => setRenaming({ kind: 'group', id: groupId }),
     tasksOverview.show,
     captured.add,
   );
+  // Vordergrund und Sichtbarkeit des Fensters meldet die Oberfläche dem eigenen Rechner.
+  useWindowReports(ownComputer);
   // Für die Handler ausserhalb von React (Tastenkürzel): immer der zuletzt angezeigte Zustand.
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -66,15 +73,15 @@ export function App() {
       if (name !== null && target.kind === 'tab') renameTab(target.id, name);
       if (name !== null && target.kind === 'group') renameGroup(target.id, name);
       // Danach geht der Fokus zurück ins Terminal.
-      focusTerminal(viewRef.current?.activeTabId ?? null);
+      focusTerminal(computer, viewRef.current?.activeTabId ?? null);
     },
-    [renameTab, renameGroup],
+    [computer, renameTab, renameGroup],
   );
 
   const closeSettings = useCallback(() => {
     setSettingsAt(null);
-    focusTerminal(viewRef.current?.activeTabId ?? null);
-  }, []);
+    focusTerminal(computer, viewRef.current?.activeTabId ?? null);
+  }, [computer]);
 
   const manageAccounts = useCallback(() => setSettingsAt('accounts'), []);
 
@@ -82,8 +89,8 @@ export function App() {
   // einen Dialog oder das Umbenennen).
   const closePalette = useCallback(() => {
     setPaletteOpen(false);
-    focusTerminal(viewRef.current?.activeTabId ?? null);
-  }, []);
+    focusTerminal(computer, viewRef.current?.activeTabId ?? null);
+  }, [computer]);
 
   // Nach der Rückfrage geht der Fokus ins Terminal: beim Abbrechen in das des aktiven Tabs, beim Schliessen in das des
   // Nachbarn, sobald der Kern ihn aktiv meldet.
@@ -91,20 +98,21 @@ export function App() {
     (confirmed: boolean) => {
       if (!closeQuestion) return;
       answerCloseQuestion(closeQuestion, confirmed);
-      focusTerminal(viewRef.current?.activeTabId ?? null);
+      focusTerminal(computer, viewRef.current?.activeTabId ?? null);
     },
-    [closeQuestion, answerCloseQuestion],
+    [computer, closeQuestion, answerCloseQuestion],
   );
 
   // Führt ein Tastenkürzel aus; was die Oberfläche selbst zeigt (Umbenennen, Palette), regelt sie hier.
   const runAppShortcut = useCallback((action: ShortcutAction) => {
     runShortcut(action, {
+      computer,
       activeTabId: viewRef.current?.activeTabId ?? null,
       // F2 benennt den aktiven Tab um, auch in einer Gruppe.
       startRename: startRenameTab,
       openPalette: () => setPaletteOpen(true),
     });
-  }, [startRenameTab]);
+  }, [computer, startRenameTab]);
 
   // Tastenkürzel in der Capture-Phase, also bevor xterm.js die Taste sieht. Solange ein Menü oder
   // Dialog offen ist, gehören die Tasten ihm, in Eingabefeldern dem Feld (auch Ctrl+C und Ctrl+V).
@@ -114,7 +122,7 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (isTextField(e.target) || isPopupOpen()) return;
       const view = viewRef.current;
-      const action = view ? resolveShortcut(e, (shared) => takesSharedKey(shared, view)) : null;
+      const action = view ? resolveShortcut(e, (shared) => takesSharedKey(computer, shared, view)) : null;
       if (!action) return;
       e.preventDefault();
       e.stopPropagation();
@@ -122,7 +130,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [runAppShortcut]);
+  }, [computer, runAppShortcut]);
 
   // Ctrl + Mausrad ändert die Schriftgrösse aller Terminals. Abgefangen wird es überall und vor xterm.js:
   // Sonst scrollte das Terminal mit, und Chromium zoomte die ganze Oberfläche. Solange ein Menü oder
@@ -149,6 +157,7 @@ export function App() {
   const keepAwakeMode = view?.settings.keepAwakeMode ?? 'system';
   const paletteContext = useMemo<PaletteContext>(
     () => ({
+      computer,
       tabs: tabs ?? [],
       groups: groups ?? [],
       activeTabId,
@@ -158,7 +167,7 @@ export function App() {
       openShortcuts: () => setSettingsAt('shortcuts'),
       keepAwake: { on: keepAwakeOn, mode: keepAwakeMode },
     }),
-    [tabs, groups, activeTabId, keepAwakeOn, keepAwakeMode, startRenameTab, startRenameGroup, openSettings],
+    [computer, tabs, groups, activeTabId, keepAwakeOn, keepAwakeMode, startRenameTab, startRenameGroup, openSettings],
   );
 
   // Zeitleiste und Zahl am Knopf „Aufgaben“ (Ticket 45): neu mit jedem Ereignis `tasks` und zu Beginn jeder Minute, ohne
@@ -198,6 +207,7 @@ export function App() {
   return (
     <>
       <TabBar
+        computer={computer}
         tabs={view.tabs}
         groups={view.groups}
         activeTabId={view.activeTabId}
@@ -215,6 +225,7 @@ export function App() {
         accounts={view.settings.claudeAccounts}
       />
       <TerminalArea
+        computer={computer}
         tabs={view.tabs}
         activeTabId={view.activeTabId}
         fontSize={view.settings.fontSize}
@@ -237,6 +248,7 @@ export function App() {
       />
       {barTab && (
         <UsageBar
+          computer={computer}
           usage={view.usage}
           tab={barTab}
           tabs={view.tabs}
@@ -246,6 +258,7 @@ export function App() {
         />
       )}
       <Toasts
+        computer={computer}
         toasts={view.toasts}
         tabs={view.tabs}
         groups={view.groups}

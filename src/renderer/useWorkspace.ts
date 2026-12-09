@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import type {
   AccountLogin,
   BusyTab,
+  Computer,
   GroupSnapshot,
   Settings,
   ShellOption,
@@ -13,9 +14,7 @@ import type {
   ToastSnapshot,
   UsageSnapshot,
 } from '../shared/types';
-import { terminalViews } from './terminal/terminalViews';
-
-const api = window.thub;
+import { deliverToTerminals } from './terminal/terminalViews';
 
 /** Was die Oberfläche vom Zustand des Kerns anzeigt. */
 export interface WorkspaceView {
@@ -48,15 +47,17 @@ export interface CloseQuestion {
 }
 
 /**
- * Hält die Anzeige mit dem Kern im Gleichstand: zuerst der Schnappschuss, danach die
- * Änderungsereignisse. Ausgabe, Ende, Hinweise und Verlauf gehen direkt an die Terminal-Ansichten;
- * fordert der Kern den Verlauf an, antworten sie mit ihrem serialisierten Inhalt.
+ * Hält die Anzeige mit dem Kern eines Rechners im Gleichstand (Ticket 60): zuerst der Schnappschuss, danach die
+ * Änderungsereignisse. Ausgabe, Ende, Hinweise und Verlauf gehen direkt an die Terminal-Ansichten dieses Rechners;
+ * fordert der Kern den Verlauf an, antworten sie mit ihrem serialisierten Inhalt. Befehle gehen an denselben Rechner.
  * Liefert `null`, solange der Schnappschuss noch nicht da ist.
+ * @param computer der Rechner, dessen Kern die Anzeige folgt
  * @param onGroupCreated über „Neue Gruppe“ ist diese Gruppe entstanden (Ticket 36); sie geht ins Umbenennen
  * @param onShowTask „Aufgabe zeigen“ (Ticket 47): Die Übersicht klappt diese Aufgabe auf und zeigt sie
  * @param onTaskCaptured Claude hat eine Aufgabe neu erfasst (Ticket 50): oben rechts kommt die Kurzmeldung
  */
 export function useWorkspace(
+  computer: Computer,
   onGroupCreated: (groupId: string) => void,
   onShowTask: (taskId: string) => void,
   onTaskCaptured: (capture: TaskCapture) => void,
@@ -93,8 +94,9 @@ export function useWorkspace(
     let shownTabIds = new Set<string>();
 
     // Zuerst abonnieren, dann den Schnappschuss holen: So geht kein Ereignis verloren.
-    const unsubscribe = api.onEvent((event) => {
+    const unsubscribe = computer.onEvent((event) => {
       if (!loaded) return;
+      if (deliverToTerminals(computer, event)) return;
       switch (event.type) {
         case 'tabs': {
           const update = () =>
@@ -139,34 +141,13 @@ export function useWorkspace(
             (current) => current && { ...current, settings: event.settings, defaultShellId: event.defaultShellId },
           );
           return;
-        case 'output':
-          terminalViews.get(event.tabId)?.write(event.data);
-          return;
-        case 'exit':
-          terminalViews.get(event.tabId)?.markExited(event.exitCode);
-          return;
-        case 'notice':
-          terminalViews.get(event.tabId)?.notice(event.level, event.text, event.beforeStart === true);
-          return;
-        case 'restoreHistory':
-          // Kommt nach „Ansicht bereit“ und vor der ersten Ausgabe der Shell.
-          terminalViews.get(event.tabId)?.restoreHistory(event.content, event.savedAt);
-          return;
-        case 'requestHistory':
-          for (const tabId of event.tabIds) {
-            void terminalViews
-              .get(tabId)
-              ?.serializeHistory()
-              .then((content) => api.send({ type: 'saveHistory', tabId, content }));
-          }
-          return;
         case 'askClose':
           setCloseQuestion({ tabIds: event.tabIds, busy: event.busy });
           return;
       }
     });
 
-    void api.loadSnapshot().then((snapshot) => {
+    void computer.loadSnapshot().then((snapshot) => {
       if (disposed) return;
       loaded = true;
       shownTabIds = new Set(snapshot.tabs.map((t) => t.id));
@@ -190,12 +171,48 @@ export function useWorkspace(
       disposed = true;
       unsubscribe();
     };
-  }, []);
+  }, [computer]);
 
+  const renameTab = useCallback((tabId: string, name: string) => {
+    const trimmed = name.trim();
+    setView((current) => {
+      if (!current || !trimmed) return current;
+      return { ...current, tabs: current.tabs.map((t) => (t.id === tabId ? { ...t, name: trimmed } : t)) };
+    });
+    if (trimmed) computer.send({ type: 'renameTab', tabId, name: trimmed });
+  }, [computer]);
+
+  const renameGroup = useCallback((groupId: string, name: string) => {
+    const trimmed = name.trim();
+    setView((current) => {
+      if (!current || !trimmed) return current;
+      return { ...current, groups: current.groups.map((g) => (g.id === groupId ? { ...g, name: trimmed } : g)) };
+    });
+    if (trimmed) computer.send({ type: 'renameGroup', groupId, name: trimmed });
+  }, [computer]);
+
+  const changeTasksView = useCallback((patch: Partial<TasksView>) => {
+    setView((current) => current && { ...current, tasks: { ...current.tasks, view: { ...current.tasks.view, ...patch } } });
+    computer.send({ type: 'tasksViewChange', patch });
+  }, [computer]);
+
+  const answerCloseQuestion = useCallback((question: CloseQuestion, confirmed: boolean) => {
+    setCloseQuestion((current) => (current === question ? null : current));
+    if (confirmed) computer.send({ type: 'closeTabs', tabIds: question.tabIds });
+  }, [computer]);
+
+  return { view, renameTab, renameGroup, changeTasksView, closeQuestion, answerCloseQuestion };
+}
+
+/**
+ * Meldet einem Rechner, ob das Fenster im Vordergrund und ob es sichtbar ist. Heute bekommt das der eigene Rechner; die
+ * Stelle nimmt den Rechner entgegen, damit später auch ein entfernter die Meldungen bekommen kann (Ticket 60).
+ */
+export function useWindowReports(computer: Computer): void {
   // Der Kern muss wissen, ob das Fenster im Vordergrund ist: Nur dann gilt der aktive Tab als angeschaut
   // („fertig“ verschwindet, Hinweise braucht es keine). Gemeldet beim Laden und bei jedem Wechsel.
   useEffect(() => {
-    const report = (foreground: boolean) => api.send({ type: 'windowForeground', foreground });
+    const report = (foreground: boolean) => computer.send({ type: 'windowForeground', foreground });
     const onFocus = () => report(true);
     const onBlur = () => report(false);
     window.addEventListener('focus', onFocus);
@@ -205,45 +222,15 @@ export function useWorkspace(
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('blur', onBlur);
     };
-  }, []);
+  }, [computer]);
 
   // Der Countdown der „fertig“-Hinweise läuft, solange das Fenster sichtbar ist, auch ohne Fokus (Ticket 33). Chromium
   // setzt die Seite auf „hidden“, wenn das Fenster minimiert, versteckt oder ganz verdeckt ist und wenn der Bildschirm
   // gesperrt oder aus ist. Gemeldet beim Laden und bei jedem Wechsel.
   useEffect(() => {
-    const report = () => api.send({ type: 'windowVisible', visible: document.visibilityState === 'visible' });
+    const report = () => computer.send({ type: 'windowVisible', visible: document.visibilityState === 'visible' });
     document.addEventListener('visibilitychange', report);
     report();
     return () => document.removeEventListener('visibilitychange', report);
-  }, []);
-
-  const renameTab = useCallback((tabId: string, name: string) => {
-    const trimmed = name.trim();
-    setView((current) => {
-      if (!current || !trimmed) return current;
-      return { ...current, tabs: current.tabs.map((t) => (t.id === tabId ? { ...t, name: trimmed } : t)) };
-    });
-    if (trimmed) api.send({ type: 'renameTab', tabId, name: trimmed });
-  }, []);
-
-  const renameGroup = useCallback((groupId: string, name: string) => {
-    const trimmed = name.trim();
-    setView((current) => {
-      if (!current || !trimmed) return current;
-      return { ...current, groups: current.groups.map((g) => (g.id === groupId ? { ...g, name: trimmed } : g)) };
-    });
-    if (trimmed) api.send({ type: 'renameGroup', groupId, name: trimmed });
-  }, []);
-
-  const changeTasksView = useCallback((patch: Partial<TasksView>) => {
-    setView((current) => current && { ...current, tasks: { ...current.tasks, view: { ...current.tasks.view, ...patch } } });
-    api.send({ type: 'tasksViewChange', patch });
-  }, []);
-
-  const answerCloseQuestion = useCallback((question: CloseQuestion, confirmed: boolean) => {
-    setCloseQuestion((current) => (current === question ? null : current));
-    if (confirmed) api.send({ type: 'closeTabs', tabIds: question.tabIds });
-  }, []);
-
-  return { view, renameTab, renameGroup, changeTasksView, closeQuestion, answerCloseQuestion };
+  }, [computer]);
 }

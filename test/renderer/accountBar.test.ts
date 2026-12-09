@@ -11,6 +11,7 @@ import type {
   UsageSnapshot,
   WorkspaceCommand,
 } from '../../src/shared/types';
+import { fakeComputer } from '../support/fakeComputer';
 
 // Konto in der Leiste (Ticket 54), als Markup ohne Fenster: der Verbrauchsbalken mit einem Konto (wie bisher) und mit
 // zwei Konten (Kontoname mit Pfeil, „· nicht angemeldet“), der Tooltip des Kontonamens, der Tooltip des Balkens mit den
@@ -33,7 +34,10 @@ vi.stubGlobal('window', {
   } satisfies Partial<THubApi>,
 });
 
-// Erst jetzt laden: UsageBar und die Einstellungen lesen `window.thub` beim Laden.
+/** Der Rechner des Claude-Tabs (Ticket 60). */
+const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
+
+// Erst jetzt laden: Die Einstellungen lesen `window.thub` beim Laden.
 const { AccountSwitcher, UsageBar, UsageTooltipContent } = await import('../../src/renderer/usage/UsageBar');
 const { AccountSwitchDialog } = await import('../../src/renderer/usage/AccountSwitchDialog');
 const {
@@ -125,7 +129,7 @@ const USAGE: UsageSnapshot = {
 
 function bar(accounts: ClaudeAccountSettings, shown: TabSnapshot, usage = USAGE, logins = LOGINS): string {
   return renderToStaticMarkup(
-    createElement(UsageBar, { usage, tab: shown, tabs: [shown], accounts, logins, onManageAccounts: vi.fn() }),
+    createElement(UsageBar, { computer, usage, tab: shown, tabs: [shown], accounts, logins, onManageAccounts: vi.fn() }),
   );
 }
 
@@ -262,6 +266,7 @@ describe('Auswahl des Kontos (Ticket 54)', () => {
   it('der Kontoname im Balken ist zu Beginn zu (die Auswahl öffnet ein Klick)', () => {
     const html = renderToStaticMarkup(
       createElement(AccountSwitcher, {
+        computer,
         tab: tab('a'),
         label: { text: 'Firma', loggedOut: false },
         accountId: STANDARD_ACCOUNT_ID,

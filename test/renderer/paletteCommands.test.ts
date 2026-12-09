@@ -12,11 +12,12 @@ import type {
   WorkspaceCommand,
 } from '../../src/shared/types';
 import type { ProcessInfo } from '../../src/main/workspace/ports';
+import { fakeComputer } from '../support/fakeComputer';
 import { startWorkspace, type TestWorkspace } from '../support/harness';
 
 // Befehle der Befehlspalette: Jeder hat dieselbe Wirkung wie über Maus oder Tastenkürzel, inklusive der Rückfrage des
-// Kerns beim Schliessen. Die Oberfläche läuft ohne Fenster: `window.thub` ist nachgemacht und zeichnet die Befehle an
-// den Kern auf.
+// Kerns beim Schliessen. Die Oberfläche läuft ohne Fenster: Der Rechner, dessen Tabs sie zeigt, und `window.thub` sind
+// nachgemacht und zeichnen die Befehle an den Kern auf.
 
 /** Was an den Kern ging. */
 const sent: WorkspaceCommand[] = [];
@@ -39,6 +40,8 @@ const fakeApi: Partial<THubApi> = {
   },
 };
 vi.stubGlobal('window', { thub: fakeApi });
+/** Der Rechner, dessen Tabs die Oberfläche zeigt (Ticket 60); seine Befehle stehen mit denen von `window.thub` in `sent`. */
+const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
 
 // Erst jetzt laden: Die Module lesen `window.thub` beim Laden.
 const { closedGroups, folderGroups, rootGroups } = await import('../../src/renderer/palette/paletteEntries');
@@ -78,7 +81,7 @@ function palette(
   keepAwake: { on: boolean; mode: KeepAwakeMode } = { on: false, mode: 'system' },
 ) {
   const ui = { startRename: vi.fn(), startRenameGroup: vi.fn(), openSettings: vi.fn(), openShortcuts: vi.fn() };
-  const ctx: PaletteContext = { tabs, groups: [], activeTabId, ...ui, keepAwake };
+  const ctx: PaletteContext = { computer, tabs, groups: [], activeTabId, ...ui, keepAwake };
   return { ctx, ui, groups: rootGroups(ctx) };
 }
 
@@ -117,13 +120,13 @@ function key(combo: string, produced = 'x') {
 function shortcut(combo: string, ui: Partial<UiActions> = {}, produced?: string): void {
   const action = resolveShortcut(key(combo, produced));
   if (!action) throw new Error(`${combo} ist kein Kürzel`);
-  runShortcut(action, { activeTabId: 'b', startRename: vi.fn(), openPalette: vi.fn(), ...ui });
+  runShortcut(action, { activeTabId: 'b', startRename: vi.fn(), openPalette: vi.fn(), ...ui, computer });
 }
 
 /** Ein Terminal ohne Fenster, das nur den Fokus aufzeichnet. */
 function fakeView(tabId: string) {
   const view = { focus: vi.fn() };
-  terminalViews.set(tabId, view as unknown as TerminalView);
+  terminalViews(computer).set(tabId, view as unknown as TerminalView);
   return view;
 }
 
@@ -131,7 +134,7 @@ beforeEach(() => {
   sent.length = 0;
   pickedDir = null;
   pickDirectory.mockClear();
-  terminalViews.clear();
+  terminalViews(computer).clear();
 });
 
 describe('Befehlspalette', () => {
@@ -226,8 +229,8 @@ describe('Befehlspalette', () => {
         { path: 'C:\\dev\\termhub', name: 'termhub' },
         { path: 'D:\\work\\api', name: 'api' },
       ];
-      const fromPalette = folderGroups(dirs)[0].items;
-      const menu = newTabMenuEntries([], 'pwsh', dirs).filter((e) => e.kind === 'item');
+      const fromPalette = folderGroups(computer, dirs)[0].items;
+      const menu = newTabMenuEntries(computer, [], 'pwsh', dirs).filter((e) => e.kind === 'item');
       expect(fromPalette.map(({ label, detail }) => ({ label, detail }))).toEqual([
         { label: 'termhub', detail: 'C:\\dev\\termhub' },
         { label: 'api', detail: 'D:\\work\\api' },
@@ -245,7 +248,7 @@ describe('Befehlspalette', () => {
     });
 
     it('„Ordner wählen …“ öffnet den Ordner-Dialog; der gewählte Ordner bekommt ein neues Terminal, abgebrochen keines', async () => {
-      const choose = folderGroups([])[0].items[0];
+      const choose = folderGroups(computer, [])[0].items[0];
       pickedDir = 'C:\\neu';
       expect(await commandsOf(() => choose.run!())).toEqual([{ type: 'createTab', cwd: 'C:\\neu' }]);
       expect(pickDirectory).toHaveBeenCalledWith('newTab');
@@ -283,7 +286,7 @@ describe('Befehlspalette', () => {
         { id: 'x', name: 'docs', kind: 'terminal', shellName: 'cmd', cwd: 'C:\\docs', closedAt: 2000 },
         { id: 'y', name: 'anna', kind: 'claude', shellName: 'PowerShell 7', cwd: 'C:\\proj', closedAt: 1000 },
       ];
-      const items = closedGroups(closed)[0].items;
+      const items = closedGroups(computer, closed)[0].items;
       expect(items.map(({ label, detail, tab: t }) => ({ label, detail, tab: t }))).toEqual([
         { label: 'docs', detail: 'C:\\docs', tab: { kind: 'terminal', status: 'idle' } },
         { label: 'anna', detail: 'C:\\proj', tab: { kind: 'claude', status: 'idle' } },

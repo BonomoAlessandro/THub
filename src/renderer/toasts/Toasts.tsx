@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import type { GroupSnapshot, TabSnapshot, ToastCountdown, ToastSnapshot } from '../../shared/types';
+import type { Computer, GroupSnapshot, TabSnapshot, ToastCountdown, ToastSnapshot } from '../../shared/types';
 import { AlertIcon, ArrowRightIcon, CloseIcon, ListIcon, TrashIcon } from '../icons';
+import { ownComputer } from '../ownComputer';
 import { TabIcon } from '../tabs/TabIcon';
 import { tabLabel } from '../tabs/tabLabel';
 import { focusTerminal } from '../terminal/terminalViews';
@@ -12,9 +13,13 @@ import { taskDeletedText } from './taskDeletedText';
 import { tasksLoadErrorText } from './tasksLoadErrorText';
 import { useStackPlacement } from './useStackPlacement';
 
-const api = window.thub;
-
 interface ToastsProps {
+  /**
+   * Der Rechner, von dem Hinweise und Tabs kommen (Ticket 60): Klicks auf Hinweise zu Tabs gehen an ihn, und der Stapel
+   * weicht der Eingabe in seinem sichtbaren Tab aus. Die übrigen Hinweise (Wachhalten, Aufgaben, Claude-Konten) gehören
+   * immer dem eigenen Rechner.
+   */
+  computer: Computer;
   /** Die Hinweise, wie der Kern sie meldet: in der Reihenfolge ihres Erscheinens, ältester zuerst. */
   toasts: ToastSnapshot[];
   tabs: TabSnapshot[];
@@ -32,9 +37,9 @@ interface ToastsProps {
  * Tab aus und steht dann über ihr (Ticket 32, `useStackPlacement`). Ein Klick zeigt den Tab an, auch einen Tab in einer
  * Gruppe, der dabei ihr gewählter Tab wird (Ticket 36).
  */
-export function Toasts({ toasts, tabs, groups, activeTabId, reminderTime }: ToastsProps) {
+export function Toasts({ computer, toasts, tabs, groups, activeTabId, reminderTime }: ToastsProps) {
   const [shown, forget] = useShownToasts(toasts);
-  const stack = useStackPlacement(activeTabId);
+  const stack = useStackPlacement(computer, activeTabId);
 
   // Ein geschlossener Tab nimmt seinen Hinweis ohne Animation mit: Ohne Tab gibt es nichts mehr zu zeigen. Der Fehler
   // beim Wachhalten gehört zu keinem Tab und gleitet immer hinaus.
@@ -76,6 +81,7 @@ export function Toasts({ toasts, tabs, groups, activeTabId, reminderTime }: Toas
             return (
               <ClaudeErrorToastCard
                 key={toast.id}
+                computer={computer}
                 toast={toast}
                 tabName={tabLabel(tab, groups)}
                 active={tab.id === activeTabId}
@@ -87,6 +93,7 @@ export function Toasts({ toasts, tabs, groups, activeTabId, reminderTime }: Toas
           return (
             <ToastCard
               key={toast.id}
+              computer={computer}
               toast={toast}
               tabName={tabLabel(tab, groups)}
               active={tab.id === activeTabId}
@@ -177,7 +184,7 @@ export function ErrorToastCard({
   onLeft(toastId: string): void;
 }) {
   const { title, lines, error } = errorToastText(toast);
-  const dismiss = () => api.send({ type: 'dismissToast', toastId: toast.id });
+  const dismiss = () => ownComputer.send({ type: 'dismissToast', toastId: toast.id });
   const className = ['toast', error && 'error', leaving && 'out'].filter(Boolean).join(' ');
   return (
     <div
@@ -220,6 +227,8 @@ export function ErrorToastCard({
 }
 
 interface ClaudeErrorToastCardProps {
+  /** Der Rechner des Tabs (Ticket 60). */
+  computer: Computer;
   toast: ClaudeErrorToast;
   /** Name des Tabs, in einer Gruppe „Gruppenname › Tabname“ (Ticket 36). */
   tabName: string;
@@ -235,12 +244,12 @@ interface ClaudeErrorToastCardProps {
  * dezente Zeile „Zum Tab wechseln →“. Ohne Countdown. Die ganze Karte zeigt den Tab an, wie bei „wartet“ und „fertig“;
  * das × nimmt nur den Hinweis weg, der rote Punkt bleibt.
  */
-export function ClaudeErrorToastCard({ toast, tabName, active, leaving, onLeft }: ClaudeErrorToastCardProps) {
+export function ClaudeErrorToastCard({ computer, toast, tabName, active, leaving, onLeft }: ClaudeErrorToastCardProps) {
   const { reason, consequence } = claudeErrorText(toast.error);
   // Der Kern zeigt den Tab an; ist er schon aktiv, bekommt nur sein Terminal den Fokus.
   const open = () => {
-    api.send({ type: 'openToast', toastId: toast.id });
-    if (active) focusTerminal(toast.tabId);
+    computer.send({ type: 'openToast', toastId: toast.id });
+    if (active) focusTerminal(computer, toast.tabId);
   };
   return (
     <div
@@ -276,7 +285,7 @@ export function ClaudeErrorToastCard({ toast, tabName, active, leaving, onLeft }
         tabIndex={-1}
         onClick={(e) => {
           e.stopPropagation();
-          api.send({ type: 'dismissToast', toastId: toast.id });
+          computer.send({ type: 'dismissToast', toastId: toast.id });
         }}
       >
         <CloseIcon />
@@ -301,7 +310,7 @@ export function TaskDeletedToastCard({
   onLeft(toastId: string): void;
 }) {
   const text = taskDeletedText(toast.title);
-  const hold = (on: boolean) => api.send({ type: 'holdToast', toastId: toast.id, hold: on });
+  const hold = (on: boolean) => ownComputer.send({ type: 'holdToast', toastId: toast.id, hold: on });
   return (
     <div
       className={leaving ? 'toast deleted out' : 'toast deleted'}
@@ -326,7 +335,7 @@ export function TaskDeletedToastCard({
           type="button"
           className="t-action"
           tabIndex={-1}
-          onClick={() => api.send({ type: 'taskRestore', taskId: toast.taskId })}
+          onClick={() => ownComputer.send({ type: 'taskRestore', taskId: toast.taskId })}
         >
           {text.action}
         </button>
@@ -336,7 +345,7 @@ export function TaskDeletedToastCard({
         className="t-close"
         aria-label="Hinweis schliessen"
         tabIndex={-1}
-        onClick={() => api.send({ type: 'dismissToast', toastId: toast.id })}
+        onClick={() => ownComputer.send({ type: 'dismissToast', toastId: toast.id })}
       >
         <CloseIcon />
       </button>
@@ -346,6 +355,8 @@ export function TaskDeletedToastCard({
 }
 
 interface ToastCardProps {
+  /** Der Rechner des Tabs (Ticket 60). */
+  computer: Computer;
   toast: TabToast;
   /** Name des Tabs, in einer Gruppe „Gruppenname › Tabname“ (Ticket 36). */
   tabName: string;
@@ -360,15 +371,15 @@ interface ToastCardProps {
  * Tab an (ein Hinweis mit offenen Punkten verschwindet dabei), das × (beim Überfahren) nimmt nur den Hinweis weg. Ein
  * Countdown erscheint als Linie am unteren Rand; solange die Maus auf der Karte steht, hält er an.
  */
-function ToastCard({ toast, tabName, active, leaving, onLeft }: ToastCardProps) {
+function ToastCard({ computer, toast, tabName, active, leaving, onLeft }: ToastCardProps) {
   const hold = (on: boolean) => {
-    if (toast.kind === 'finished') api.send({ type: 'holdToast', toastId: toast.id, hold: on });
+    if (toast.kind === 'finished') computer.send({ type: 'holdToast', toastId: toast.id, hold: on });
   };
   // Der Kern zeigt den Tab an und nimmt einen Hinweis mit offenen Punkten dabei weg; ist der Tab schon aktiv, bekommt
   // nur sein Terminal den Fokus.
   const open = () => {
-    api.send({ type: 'openToast', toastId: toast.id });
-    if (active) focusTerminal(toast.tabId);
+    computer.send({ type: 'openToast', toastId: toast.id });
+    if (active) focusTerminal(computer, toast.tabId);
   };
   const { icon, message } = toastContent(toast);
 
@@ -401,7 +412,7 @@ function ToastCard({ toast, tabName, active, leaving, onLeft }: ToastCardProps) 
         tabIndex={-1}
         onClick={(e) => {
           e.stopPropagation();
-          api.send({ type: 'dismissToast', toastId: toast.id });
+          computer.send({ type: 'dismissToast', toastId: toast.id });
         }}
       >
         <CloseIcon />

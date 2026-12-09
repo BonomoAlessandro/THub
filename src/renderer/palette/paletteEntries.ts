@@ -3,6 +3,7 @@
 
 import type {
   ClosedTabInfo,
+  Computer,
   GroupSnapshot,
   KeepAwakeMode,
   RecentDir,
@@ -30,8 +31,6 @@ import { shortcutHint } from '../shortcuts';
 import { groupedName, tabLabel } from '../tabs/tabLabel';
 import { focusTerminal } from '../terminal/terminalViews';
 import type { SearchGroup } from './search';
-
-const api = window.thub;
 
 /** Was die Palette zeigt: Tabs und Befehle oder eine der Unterlisten. */
 export type PaletteMode = 'root' | 'folders' | 'closed';
@@ -77,6 +76,11 @@ export type PaletteGroup = SearchGroup<PaletteItem>;
 
 /** Was die Befehle der Palette brauchen. */
 export interface PaletteContext {
+  /**
+   * Der Rechner, dessen Tabs die Palette zeigt (Ticket 60): Tabs und Befehle zu Tabs gehen an ihn, die übrigen Befehle
+   * an den eigenen Rechner.
+   */
+  computer: Computer;
   tabs: TabSnapshot[];
   /** Die Gruppen (Ticket 36): Tabs darin heissen „Gruppenname › Tabname“. */
   groups: GroupSnapshot[];
@@ -98,6 +102,7 @@ export interface PaletteContext {
  * in eine Gruppe nehmen; bei ihm fehlen diese Befehle.
  */
 export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
+  const { computer } = ctx;
   const active = ctx.activeTabId;
   const activeTab = ctx.tabs.find((t) => t.id === active);
   const activeGroup = activeTab?.groupId === undefined ? undefined : ctx.groups.find((g) => g.id === activeTab.groupId);
@@ -105,7 +110,7 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
   const others = activeGroup ? activeGroup.tabIds.length - 1 : ctx.tabs.length - 1;
   const fixed = activeTab?.special !== undefined;
   const commands: (PaletteItem | false)[] = [
-    { id: 'newTab', icon: 'plus', label: 'Neues Terminal', hint: shortcutHint('newTab'), run: newTab },
+    { id: 'newTab', icon: 'plus', label: 'Neues Terminal', hint: shortcutHint('newTab'), run: () => newTab(computer) },
     { id: 'newTabIn', icon: 'folder', label: 'Neues Terminal in …', opens: 'folders' },
     active !== null &&
       !fixed && {
@@ -120,14 +125,14 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
       icon: 'close',
       label: 'Tab schliessen',
       hint: shortcutHint('closeTab'),
-      run: () => closeTab(active),
+      run: () => closeTab(computer, active),
     },
     active !== null &&
       others > 0 && {
         id: 'closeOthers',
         icon: 'closeOthers',
         label: 'Andere Tabs schliessen',
-        run: () => closeOtherTabs(active),
+        run: () => closeOtherTabs(computer, active),
       },
     // Wie im Rechtsklick-Menü am Tab bzw. am Gruppen-Tab.
     activeTab !== undefined &&
@@ -136,14 +141,14 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
         id: 'createGroup',
         icon: 'folderPlus',
         label: 'Neue Gruppe',
-        run: () => createGroup(activeTab.id),
+        run: () => createGroup(computer, activeTab.id),
       },
     activeTab !== undefined &&
       activeGroup !== undefined && {
         id: 'removeFromGroup',
         icon: 'folderOutput',
         label: 'Aus Gruppe nehmen',
-        run: () => removeFromGroup(activeTab.id),
+        run: () => removeFromGroup(computer, activeTab.id),
       },
     activeGroup !== undefined && {
       id: 'renameGroup',
@@ -155,7 +160,7 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
       id: 'dissolveGroup',
       icon: 'ungroup',
       label: 'Gruppe auflösen',
-      run: () => dissolveGroup(activeGroup.id),
+      run: () => dissolveGroup(computer, activeGroup.id),
     },
     { id: 'openTasks', icon: 'tasks', label: 'Aufgaben öffnen', hint: shortcutHint('openTasks'), run: openTasks },
     {
@@ -171,7 +176,7 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
       icon: 'folderOpen',
       label: 'Standardordner ändern',
       // Wie „Ändern …“ in den Einstellungen; danach zurück ins Terminal.
-      run: () => void pickDefaultFolder().then(() => focusTerminal(active)),
+      run: () => void pickDefaultFolder().then(() => focusTerminal(computer, active)),
     },
     { id: 'shortcuts', icon: 'keyboard', label: 'Tastenkürzel anzeigen', run: ctx.openShortcuts },
     // Wie ein Klick auf die Versionszeile in den Einstellungen (Ticket 30).
@@ -199,15 +204,18 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
         label: tabLabel(tab, ctx.groups),
         detail: tab.cwd,
         tab: { kind: tab.kind, status: tab.status, special: tab.special },
-        run: () => showTab(tab.id, active),
+        run: () => showTab(computer, tab.id, active),
       })),
     },
     { title: 'Befehle', items: commands.filter((c): c is PaletteItem => c !== false) },
   ];
 }
 
-/** „Neues Terminal in …“: die zuletzt benutzten Ordner und „Ordner wählen …“, wie im Pfeil-Menü. */
-export function folderGroups(recentDirs: RecentDir[]): PaletteGroup[] {
+/**
+ * „Neues Terminal in …“: die zuletzt benutzten Ordner und „Ordner wählen …“, wie im Pfeil-Menü. Der neue Tab entsteht
+ * bei diesem Rechner (Ticket 60).
+ */
+export function folderGroups(computer: Computer, recentDirs: RecentDir[]): PaletteGroup[] {
   return [
     {
       title: 'Neues Terminal in …',
@@ -218,10 +226,10 @@ export function folderGroups(recentDirs: RecentDir[]): PaletteGroup[] {
             icon: 'folder',
             label: dir.name,
             detail: dir.path,
-            run: () => api.send({ type: 'createTab', cwd: dir.path }),
+            run: () => computer.send({ type: 'createTab', cwd: dir.path }),
           }),
         ),
-        { id: 'pickFolder', icon: 'folderPlus', label: 'Ordner wählen …', run: () => void pickFolderForNewTab() },
+        { id: 'pickFolder', icon: 'folderPlus', label: 'Ordner wählen …', run: () => void pickFolderForNewTab(computer) },
       ],
     },
   ];
@@ -229,9 +237,9 @@ export function folderGroups(recentDirs: RecentDir[]): PaletteGroup[] {
 
 /**
  * „Zuletzt geschlossen“: die geschlossenen Tabs, neueste zuerst; die Wahl öffnet genau diesen Tab wieder. Ein Tab, der
- * in eine Gruppe zurückkehrt, heisst „Gruppenname › Tabname“.
+ * in eine Gruppe zurückkehrt, heisst „Gruppenname › Tabname“. Wieder geöffnet wird bei diesem Rechner (Ticket 60).
  */
-export function closedGroups(closed: ClosedTabInfo[]): PaletteGroup[] {
+export function closedGroups(computer: Computer, closed: ClosedTabInfo[]): PaletteGroup[] {
   return [
     {
       title: 'Zuletzt geschlossen',
@@ -241,7 +249,7 @@ export function closedGroups(closed: ClosedTabInfo[]): PaletteGroup[] {
           label: groupedName(entry.groupName, entry.name),
           detail: entry.cwd,
           tab: { kind: entry.kind, status: 'idle' },
-          run: () => api.send({ type: 'reopenClosedTab', tabId: entry.id }),
+          run: () => computer.send({ type: 'reopenClosedTab', tabId: entry.id }),
         }),
       ),
     },

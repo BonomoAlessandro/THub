@@ -1,5 +1,6 @@
-// Maus im Terminal: Rechtsklick zum Kopieren und Einfügen, Ctrl+Klick auf Links. Ohne `window.thub` und ohne DOM,
-// damit es sich in Node mit einem echten xterm.js prüfen lässt; die Zwischenablage kommt über eine schmale Schnittstelle.
+// Maus im Terminal: Rechtsklick zum Kopieren und Einfügen, Ctrl+Klick auf Links. Ohne Schnittstelle zum Hauptprozess
+// und ohne DOM, damit es sich in Node mit einem echten xterm.js prüfen lässt; die Zwischenablage kommt über eine schmale
+// Schnittstelle.
 
 import type { Terminal } from '@xterm/xterm';
 import { webLink } from '../../shared/links';

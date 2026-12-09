@@ -2,6 +2,8 @@ import { FitAddon } from '@xterm/addon-fit';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
+import type { Computer } from '../../shared/types';
+import { ownApi } from '../ownComputer';
 import { cssVar, terminalTheme } from '../theme';
 import { clipboardKeyAction, type ClipboardKeyAction } from './clipboardKeys';
 import { noticeBeforeStart, restoredHistory, serializeHistory, startArea } from './history';
@@ -10,12 +12,13 @@ import { removeLinkUnderline } from './linkUnderline';
 import { copySelection, linkToOpen, pasteClipboard, rightClick, type TerminalClipboard } from './mouse';
 import { notifyTerminalChange } from './terminalViews';
 
-const api = window.thub;
-
-/** Die Zwischenablage über den Hauptprozess (im Testmodus eine eigene im Speicher). */
+/**
+ * Die Zwischenablage des eigenen Rechners über den Hauptprozess (im Testmodus eine eigene im Speicher), auch im Terminal
+ * eines anderen Rechners (Ticket 60).
+ */
 const clipboard: TerminalClipboard = {
-  read: () => api.readClipboard(),
-  write: (text) => api.writeClipboard(text),
+  read: () => ownApi.readClipboard(),
+  write: (text) => ownApi.writeClipboard(text),
 };
 
 /** Wo die Eingabe eines Terminals im Fenster steht, in CSS-Pixeln (Ticket 32). */
@@ -28,7 +31,8 @@ export interface TerminalInputGeometry {
 }
 
 /**
- * Ein xterm.js-Terminal, gekoppelt an die Shell eines Tabs. Die Shell startet der Kern.
+ * Ein xterm.js-Terminal, gekoppelt an die Shell eines Tabs. Die Shell startet der Kern des Rechners, zu dem der Tab
+ * gehört; Eingaben, Grösse und „Ansicht bereit“ gehen an ihn (Ticket 60).
  * Das Host-Element gehört der React-Komponente; die Ansicht wird darin geöffnet.
  */
 export class TerminalView {
@@ -42,6 +46,7 @@ export class TerminalView {
   private readonly pendingHistory = new Set<() => void>();
 
   constructor(
+    private readonly computer: Computer,
     readonly tabId: string,
     private readonly host: HTMLElement,
     fontSize: number,
@@ -70,13 +75,13 @@ export class TerminalView {
         // Tasten bis zum Start schicken nur noch die Anfrage.
         if (!this.restartRequested) this.term.write(startArea(this.term.rows));
         this.restartRequested = true;
-        api.send({ type: 'restartTab', tabId: this.tabId });
+        this.computer.send({ type: 'restartTab', tabId: this.tabId });
         return;
       }
-      api.send({ type: 'writeToTab', tabId: this.tabId, data });
+      this.computer.send({ type: 'writeToTab', tabId: this.tabId, data });
     });
     this.term.onResize(({ cols, rows }) => {
-      api.send({ type: 'resizeTab', tabId: this.tabId, cols, rows });
+      this.computer.send({ type: 'resizeTab', tabId: this.tabId, cols, rows });
       this.changed();
     });
     // Die Hinweise weichen der Eingabe aus (Ticket 32): Sie werten deren Lage nach verarbeiteter Ausgabe, nach
@@ -96,7 +101,7 @@ export class TerminalView {
    */
   reportReady(): void {
     this.fit();
-    api.send({ type: 'viewReady', tabId: this.tabId, cols: this.term.cols, rows: this.term.rows });
+    this.computer.send({ type: 'viewReady', tabId: this.tabId, cols: this.term.cols, rows: this.term.rows });
   }
 
   /** Beendete Shells startet die nächste Taste über den Kern neu. */
@@ -239,7 +244,7 @@ export class TerminalView {
     this.term.dispose();
   }
 
-  private readonly changed = (): void => notifyTerminalChange(this.tabId);
+  private readonly changed = (): void => notifyTerminalChange(this.computer, this.tabId);
 
   private readonly onContextMenu = (e: MouseEvent): void => {
     e.preventDefault();
@@ -252,6 +257,6 @@ export class TerminalView {
    */
   private readonly openLink = (event: MouseEvent, uri: string): void => {
     const url = linkToOpen(this.term, event, uri);
-    if (url) void api.openLink(url);
+    if (url) void ownApi.openLink(url);
   };
 }

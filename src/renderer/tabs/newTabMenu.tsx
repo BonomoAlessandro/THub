@@ -1,17 +1,20 @@
-import type { RecentDir, ShellOption } from '../../shared/types';
+import type { Computer, RecentDir, ShellOption } from '../../shared/types';
 import { pickFolderForNewTab } from '../commands';
 import { FolderIcon, FolderPlusIcon, TerminalIcon } from '../icons';
 import type { MenuEntry } from '../popup/Menu';
-
-const api = window.thub;
 
 /**
  * Einträge des Pfeil-Menüs neben `+`, wie im Prototyp: zuerst „Shell“ mit den erkannten Shells (die
  * Standard-Shell mit dem Etikett „Standard“), ein Klick öffnet einen Tab mit dieser Shell im Standardordner;
  * nach einer Trennlinie „Neues Terminal in …“ mit den zuletzt benutzten Ordnern (Name, darunter klein der
- * Pfad) und „Ordner wählen …“.
+ * Pfad) und „Ordner wählen …“. Der neue Tab entsteht beim Rechner, dessen Tabs gezeigt werden (Ticket 60).
  */
-export function newTabMenuEntries(shells: ShellOption[], defaultShellId: string, recentDirs: RecentDir[]): MenuEntry[] {
+export function newTabMenuEntries(
+  computer: Computer,
+  shells: ShellOption[],
+  defaultShellId: string,
+  recentDirs: RecentDir[],
+): MenuEntry[] {
   return [
     { kind: 'header', label: 'Shell' },
     ...shells.map(
@@ -20,7 +23,7 @@ export function newTabMenuEntries(shells: ShellOption[], defaultShellId: string,
         label: shell.name,
         icon: <TerminalIcon />,
         badge: shell.id === defaultShellId ? 'Standard' : undefined,
-        run: () => api.send({ type: 'createTab', shellId: shell.id }),
+        run: () => computer.send({ type: 'createTab', shellId: shell.id }),
       }),
     ),
     { kind: 'separator' },
@@ -31,9 +34,9 @@ export function newTabMenuEntries(shells: ShellOption[], defaultShellId: string,
         label: dir.name,
         sub: dir.path,
         icon: <FolderIcon />,
-        run: () => api.send({ type: 'createTab', cwd: dir.path }),
+        run: () => computer.send({ type: 'createTab', cwd: dir.path }),
       }),
     ),
-    { kind: 'item', label: 'Ordner wählen …', icon: <FolderPlusIcon />, run: () => void pickFolderForNewTab() },
+    { kind: 'item', label: 'Ordner wählen …', icon: <FolderPlusIcon />, run: () => void pickFolderForNewTab(computer) },
   ];
 }

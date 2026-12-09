@@ -12,12 +12,13 @@ import type {
   THubApi,
   WorkspaceCommand,
 } from '../../src/shared/types';
+import { fakeComputer } from '../support/fakeComputer';
 import { startWorkspace, type TestWorkspace } from '../support/harness';
 
 // Tab-Gruppen in der Oberfläche (Ticket 36): Einträge der Befehlspalette mit Gruppennamen und den Befehlen zu Gruppen,
 // das Rechtsklick-Menü am Tab und am Gruppen-Tab, die Liste der Gruppe und wie Hinweise einen Tab nennen; dazu Tooltip,
-// Pfeil und Punkt am Gruppen-Tab (Ticket 40). Alles ohne Fenster: `window.thub` ist nachgemacht und zeichnet die Befehle
-// an den Kern auf.
+// Pfeil und Punkt am Gruppen-Tab (Ticket 40). Alles ohne Fenster: Der Rechner, dessen Tabs die Oberfläche zeigt, und
+// `window.thub` sind nachgemacht und zeichnen die Befehle an den Kern auf.
 
 const sent: WorkspaceCommand[] = [];
 const fakeApi: Partial<THubApi> = {
@@ -26,6 +27,8 @@ const fakeApi: Partial<THubApi> = {
   loadClosedTabs: async () => [],
 };
 vi.stubGlobal('window', { thub: fakeApi });
+/** Der Rechner, dessen Tabs die Oberfläche zeigt (Ticket 60); seine Befehle stehen mit denen von `window.thub` in `sent`. */
+const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
 
 // Erst jetzt laden: Die Module lesen `window.thub` beim Laden.
 const { closedGroups, rootGroups } = await import('../../src/renderer/palette/paletteEntries');
@@ -73,7 +76,7 @@ const PRIVAT: GroupSnapshot = { id: 'p', name: 'privat', tabIds: ['x'], selected
 
 function palette(activeTabId: string | null, tabs = TABS, groups: GroupSnapshot[] = [KUNDE]) {
   const ui = { startRename: vi.fn(), startRenameGroup: vi.fn(), openSettings: vi.fn(), openShortcuts: vi.fn() };
-  const ctx: PaletteContext = { tabs, groups, activeTabId, ...ui, keepAwake: { on: false, mode: 'system' } };
+  const ctx: PaletteContext = { computer, tabs, groups, activeTabId, ...ui, keepAwake: { on: false, mode: 'system' } };
   return { ui, groups: rootGroups(ctx) };
 }
 
@@ -108,7 +111,7 @@ function commandsOf(run: () => unknown): WorkspaceCommand[] {
 
 beforeEach(() => {
   sent.length = 0;
-  terminalViews.clear();
+  terminalViews(computer).clear();
 });
 
 describe('Befehlspalette mit Gruppen', () => {
@@ -163,13 +166,13 @@ describe('Befehlspalette mit Gruppen', () => {
 
   it('die Befehle wirken wie im Rechtsklick-Menü am Tab bzw. am Gruppen-Tab', () => {
     const single = palette('n');
-    const viaMenu = tabMenuEntries(TABS[4], [KUNDE], vi.fn());
+    const viaMenu = tabMenuEntries(computer, TABS[4], [KUNDE], vi.fn());
     expect(commandsOf(() => item(single.groups, 'Neue Gruppe').run!())).toEqual([{ type: 'createGroup', tabId: 'n' }]);
     expect(commandsOf(() => menuItem(viaMenu, 'Neue Gruppe').run())).toEqual([{ type: 'createGroup', tabId: 'n' }]);
 
     const grouped = palette('w');
-    const tabMenu = tabMenuEntries(TABS[2], [KUNDE], vi.fn());
-    const groupMenu = groupMenuEntries(KUNDE, vi.fn());
+    const tabMenu = tabMenuEntries(computer, TABS[2], [KUNDE], vi.fn());
+    const groupMenu = groupMenuEntries(computer, KUNDE, vi.fn());
     expect(commandsOf(() => item(grouped.groups, 'Aus Gruppe nehmen').run!())).toEqual([
       { type: 'removeTabFromGroup', tabId: 'w' },
     ]);
@@ -187,7 +190,7 @@ describe('Befehlspalette mit Gruppen', () => {
     item(grouped.groups, 'Gruppe umbenennen').run!();
     expect(grouped.ui.startRenameGroup).toHaveBeenCalledWith('g');
     const onRename = vi.fn();
-    menuItem(groupMenuEntries(KUNDE, onRename), 'Gruppe umbenennen').run();
+    menuItem(groupMenuEntries(computer, KUNDE, onRename), 'Gruppe umbenennen').run();
     expect(onRename).toHaveBeenCalledOnce();
   });
 
@@ -196,7 +199,7 @@ describe('Befehlspalette mit Gruppen', () => {
       { id: 'x', name: 'web', kind: 'terminal', shellName: 'cmd', cwd: 'C:\\web', closedAt: 2, groupName: 'Kunde X' },
       { id: 'y', name: 'docs', kind: 'terminal', shellName: 'cmd', cwd: 'C:\\docs', closedAt: 1 },
     ];
-    expect(closedGroups(closed)[0].items.map((i) => i.label)).toEqual(['Kunde X › web', 'docs']);
+    expect(closedGroups(computer, closed)[0].items.map((i) => i.label)).toEqual(['Kunde X › web', 'docs']);
   });
 
   // Zusammen mit dem echten Kern: Was die Palette schickt, gibt main.ts so an den Kern weiter.
@@ -226,7 +229,7 @@ describe('Befehlspalette mit Gruppen', () => {
 
     // Den ersten Tab über sein Menü in die Gruppe, dann über die Palette wieder heraus.
     const anna = h.tabs().find((t) => t.id === first)!;
-    deliver(commandsOf(() => menuItem(tabMenuEntries(anna, groups, vi.fn()), 'In Gruppe „api“').run()));
+    deliver(commandsOf(() => menuItem(tabMenuEntries(computer, anna, groups, vi.fn()), 'In Gruppe „api“').run()));
     deliver(commandsOf(() => item(paletteFor(h), 'api › anna').run!()));
     expect(h.snapshot().groups[0].tabIds).toEqual([api, first]);
     deliver(commandsOf(() => item(paletteFor(h), 'Aus Gruppe nehmen').run!()));
@@ -243,7 +246,7 @@ describe('Befehlspalette mit Gruppen', () => {
 
 describe('Rechtsklick-Menü am Tab mit Gruppen', () => {
   it('ein einzelner Tab: „Neue Gruppe“ und „In Gruppe „…““ für jede Gruppe, flach im Menü', () => {
-    expect(menuLabels(tabMenuEntries(TABS[4], [KUNDE, PRIVAT], vi.fn()))).toEqual([
+    expect(menuLabels(tabMenuEntries(computer, TABS[4], [KUNDE, PRIVAT], vi.fn()))).toEqual([
       'Umbenennen',
       'Duplizieren',
       '—',
@@ -257,27 +260,27 @@ describe('Rechtsklick-Menü am Tab mit Gruppen', () => {
       'Schliessen',
       'Andere Tabs schliessen',
     ]);
-    expect(commandsOf(() => menuItem(tabMenuEntries(TABS[4], [KUNDE, PRIVAT], vi.fn()), 'In Gruppe „privat“').run())).toEqual(
+    expect(commandsOf(() => menuItem(tabMenuEntries(computer, TABS[4], [KUNDE, PRIVAT], vi.fn()), 'In Gruppe „privat“').run())).toEqual(
       [{ type: 'moveTabToGroup', tabId: 'n', groupId: 'p' }],
     );
   });
 
   it('ein Tab in einer Gruppe: die anderen Gruppen und „Aus Gruppe nehmen“, keine neue Gruppe', () => {
-    const labels = menuLabels(tabMenuEntries(TABS[1], [KUNDE, PRIVAT], vi.fn()));
+    const labels = menuLabels(tabMenuEntries(computer, TABS[1], [KUNDE, PRIVAT], vi.fn()));
     expect(labels.slice(2, 6)).toEqual(['—', 'In Gruppe „privat“', 'Aus Gruppe nehmen', '—']);
     expect(labels).not.toContain('Neue Gruppe');
     expect(labels).not.toContain('In Gruppe „Kunde X“');
   });
 
   it('ohne Gruppen bleibt nur „Neue Gruppe“ dazu', () => {
-    const labels = menuLabels(tabMenuEntries(TABS[0], [], vi.fn()));
+    const labels = menuLabels(tabMenuEntries(computer, TABS[0], [], vi.fn()));
     expect(labels.slice(2, 5)).toEqual(['—', 'Neue Gruppe', '—']);
   });
 });
 
 describe('Gruppen-Tab: Menü und Liste', () => {
   it('Menü am Gruppen-Tab: umbenennen, neues Terminal, auflösen, schliessen', () => {
-    const entries = groupMenuEntries(KUNDE, vi.fn());
+    const entries = groupMenuEntries(computer, KUNDE, vi.fn());
     expect(menuLabels(entries)).toEqual([
       'Gruppe umbenennen',
       'Neues Terminal in der Gruppe',
@@ -293,7 +296,7 @@ describe('Gruppen-Tab: Menü und Liste', () => {
   });
 
   it('die Liste: die Tabs in der Reihenfolge der Gruppe, Haken beim gewählten, darunter „Neues Terminal“', () => {
-    const entries = groupListEntries(KUNDE, TABS, 't', vi.fn());
+    const entries = groupListEntries(computer, KUNDE, TABS, 't', vi.fn());
     expect(entries.map((e) => (e.kind === 'item' ? [e.label, e.checked] : e.kind))).toEqual([
       ['api', true],
       ['web', false],
@@ -308,18 +311,18 @@ describe('Gruppen-Tab: Menü und Liste', () => {
   });
 
   it('ein Klick zeigt den Tab an; ist er schon angezeigt, bekommt nur sein Terminal den Fokus', () => {
-    expect(commandsOf(() => menuItem(groupListEntries(KUNDE, TABS, 't', vi.fn()), 'db').run())).toEqual([
+    expect(commandsOf(() => menuItem(groupListEntries(computer, KUNDE, TABS, 't', vi.fn()), 'db').run())).toEqual([
       { type: 'activateTab', tabId: 'd' },
     ]);
     const focus = vi.fn();
-    terminalViews.set('a', { focus } as unknown as TerminalView);
-    expect(commandsOf(() => menuItem(groupListEntries(KUNDE, TABS, 'a', vi.fn()), 'api').run())).toEqual([]);
+    terminalViews(computer).set('a', { focus } as unknown as TerminalView);
+    expect(commandsOf(() => menuItem(groupListEntries(computer, KUNDE, TABS, 'a', vi.fn()), 'api').run())).toEqual([]);
     expect(focus).toHaveBeenCalled();
   });
 
   it('ein Rechtsklick auf einen Eintrag öffnet das Menü dieses Tabs an der Stelle des Klicks', () => {
     const onTabMenu = vi.fn();
-    const entries = groupListEntries(KUNDE, TABS, 't', onTabMenu);
+    const entries = groupListEntries(computer, KUNDE, TABS, 't', onTabMenu);
     menuItem(entries, 'web').context!({ x: 40, y: 80 });
     expect(onTabMenu).toHaveBeenCalledWith('w', { x: 40, y: 80 });
     expect(menuItem(entries, 'Neues Terminal').context).toBeUndefined();

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Task, TaskList } from '../../shared/tasks';
 import type { Timeline } from '../../shared/timeline';
-import { TASKS_CLAUDE_WIDTH, type TabSnapshot, type TasksView } from '../../shared/types';
+import { TASKS_CLAUDE_WIDTH, type Computer, type TabSnapshot, type TasksView } from '../../shared/types';
 import type { TaskActions } from '../commands';
 import { PanelOpenIcon } from '../icons';
 import { TasksPanel } from '../tasks/TasksPanel';
@@ -9,8 +9,6 @@ import { TasksSplitter } from '../tasks/TasksSplitter';
 import type { TasksOverview } from '../tasks/useTasksOverview';
 import { TerminalView } from './TerminalView';
 import { notifyTerminalChange, terminalViews } from './terminalViews';
-
-const api = window.thub;
 
 /**
  * Der Aufbau des Aufgaben-Tabs (Ticket 44): seine Ansicht und wie die Oberfläche sie ändert, dazu was die Übersicht zeigt
@@ -39,6 +37,8 @@ export interface TasksLayout {
 }
 
 interface TerminalAreaProps {
+  /** Der Rechner, zu dem die Tabs gehören (Ticket 60): Die Ansichten zeigen seine Shells und schicken ihm Eingaben. */
+  computer: Computer;
   tabs: TabSnapshot[];
   activeTabId: string | null;
   /** Schriftgrösse aller Terminals. */
@@ -60,7 +60,7 @@ interface TerminalAreaProps {
  * einem eigenen Teilbaum baute React die Ansicht neu auf, und ihr Inhalt ginge verloren. Ändert sich so die Breite der
  * Karte, passt sich die Ansicht über den Grössenbeobachter des Stapels an.
  */
-export function TerminalArea({ tabs, activeTabId, fontSize, tasks }: TerminalAreaProps) {
+export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks }: TerminalAreaProps) {
   const areaRef = useRef<HTMLElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(activeTabId);
@@ -73,11 +73,11 @@ export function TerminalArea({ tabs, activeTabId, fontSize, tasks }: TerminalAre
     const stack = stackRef.current;
     if (!stack) return;
     const observer = new ResizeObserver(() => {
-      if (activeRef.current) terminalViews.get(activeRef.current)?.fit();
+      if (activeRef.current) terminalViews(computer).get(activeRef.current)?.fit();
     });
     observer.observe(stack);
     return () => observer.disconnect();
-  }, []);
+  }, [computer]);
 
   const collapsed = tasks !== null && tasks.view.claudeCollapsed;
   const claudeWidth = dragWidth ?? tasks?.view.claudeWidth ?? TASKS_CLAUDE_WIDTH.default;
@@ -90,8 +90,8 @@ export function TerminalArea({ tabs, activeTabId, fontSize, tasks }: TerminalAre
     wasCollapsed.current = collapsed;
     const id = activeRef.current;
     if (!id) return;
-    if (!collapsed) terminalViews.get(id)?.show();
-    notifyTerminalChange(id);
+    if (!collapsed) terminalViews(computer).get(id)?.show();
+    notifyTerminalChange(computer, id);
   }, [collapsed]);
 
   const areaClass = ['terminal-area', tasks && 'tasks', collapsed && 'collapsed'].filter(Boolean).join(' ');
@@ -125,6 +125,7 @@ export function TerminalArea({ tabs, activeTabId, fontSize, tasks }: TerminalAre
             .map((tab) => (
               <TerminalPane
                 key={tab.id}
+                computer={computer}
                 tabId={tab.id}
                 active={tab.id === activeTabId}
                 exited={tab.process === 'exited'}
@@ -135,7 +136,7 @@ export function TerminalArea({ tabs, activeTabId, fontSize, tasks }: TerminalAre
         {tabs.length === 0 && (
           <div className="empty-state">
             <p>Kein Terminal offen.</p>
-            <button className="btn primary" onClick={() => api.send({ type: 'createTab' })}>
+            <button className="btn primary" onClick={() => computer.send({ type: 'createTab' })}>
               Neues Terminal
             </button>
           </div>
@@ -157,13 +158,14 @@ export function TerminalArea({ tabs, activeTabId, fontSize, tasks }: TerminalAre
 }
 
 interface TerminalPaneProps {
+  computer: Computer;
   tabId: string;
   active: boolean;
   exited: boolean;
   fontSize: number;
 }
 
-function TerminalPane({ tabId, active, exited, fontSize }: TerminalPaneProps) {
+function TerminalPane({ computer, tabId, active, exited, fontSize }: TerminalPaneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<TerminalView | null>(null);
   const fontSizeRef = useRef(fontSize);
@@ -172,16 +174,17 @@ function TerminalPane({ tabId, active, exited, fontSize }: TerminalPaneProps) {
   // Die Ansicht entsteht mit dem Tab und meldet sofort „bereit“; erst dann startet der Kern die Shell,
   // gleich in der Grösse, die zur eingestellten Schrift passt.
   useLayoutEffect(() => {
-    const view = new TerminalView(tabId, hostRef.current!, fontSizeRef.current);
+    const view = new TerminalView(computer, tabId, hostRef.current!, fontSizeRef.current);
+    const views = terminalViews(computer);
     viewRef.current = view;
-    terminalViews.set(tabId, view);
+    views.set(tabId, view);
     view.reportReady();
     return () => {
-      terminalViews.delete(tabId);
+      views.delete(tabId);
       viewRef.current = null;
       view.dispose();
     };
-  }, [tabId]);
+  }, [computer, tabId]);
 
   useLayoutEffect(() => {
     viewRef.current?.setExited(exited);

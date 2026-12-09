@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
+import type { Computer } from '../../shared/types';
 import { onTerminalChange, terminalViews } from '../terminal/terminalViews';
 import { SteadyPlacement, freePlacement, placeStack, type StackBand, type StackPlacement } from './stackPlacement';
 
@@ -12,11 +13,12 @@ export interface StackProps {
 /**
  * Hält den Stapel der Hinweise aus der Eingabe des sichtbaren Tabs und den Zeilen darunter heraus (Tickets 32 und 35).
  * Liefert die Props für `.toasts`. Gemessen und gesetzt wird nur, solange eine Karte steht.
+ * @param computer der Rechner des sichtbaren Tabs (Ticket 60)
  */
-export function useStackPlacement(activeTabId: string | null): StackProps {
+export function useStackPlacement(computer: Computer, activeTabId: string | null): StackProps {
   const [placer] = useState(() => new StackPlacer());
   useEffect(() => placer.start(), [placer]);
-  useLayoutEffect(() => placer.showTab(activeTabId), [placer, activeTabId]);
+  useLayoutEffect(() => placer.showTab(computer, activeTabId), [placer, computer, activeTabId]);
   // Nach jedem Zeichnen: Ein Hinweis kam dazu oder ging, oder eine Karte hat ihre Höhe geändert.
   useLayoutEffect(() => placer.stackDrawn());
   return placer.props;
@@ -36,6 +38,8 @@ export function useStackPlacement(activeTabId: string | null): StackProps {
  */
 class StackPlacer {
   private element: HTMLDivElement | null = null;
+  /** Der Rechner des sichtbaren Tabs; `null`, bis er angezeigt wird. */
+  private computer: Computer | null = null;
   private tabId: string | null = null;
   /** Die Lage am Anfang ist die aus app.css: unten rechts wie bisher. */
   private readonly steady = new SteadyPlacement(freePlacement(window.innerHeight, titlebarHeight(), toastEdge()));
@@ -59,8 +63,8 @@ class StackPlacer {
 
   /** Hört auf Terminal, Fenster und Sichtbarkeit; liefert, wie man wieder aufhört. */
   start(): () => void {
-    const stopTerminal = onTerminalChange((tabId) => {
-      if (tabId === this.tabId) this.schedule();
+    const stopTerminal = onTerminalChange((computerId, tabId) => {
+      if (computerId === this.computer?.id && tabId === this.tabId) this.schedule();
     });
     window.addEventListener('resize', this.schedule);
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -73,7 +77,8 @@ class StackPlacer {
     };
   }
 
-  showTab(tabId: string | null): void {
+  showTab(computer: Computer, tabId: string | null): void {
+    this.computer = computer;
     this.tabId = tabId;
     this.schedule();
   }
@@ -151,7 +156,8 @@ class StackPlacer {
 
   /** @param standing Band, in dem der Stapel gerade steht; null, solange keine Karte stand */
   private measure(element: HTMLElement, standing: StackBand | null): StackPlacement {
-    const geometry = this.tabId ? terminalViews.get(this.tabId)?.inputGeometry() : null;
+    const geometry =
+      this.computer && this.tabId ? terminalViews(this.computer).get(this.tabId)?.inputGeometry() : null;
     return placeStack(
       {
         windowHeight: window.innerHeight,
