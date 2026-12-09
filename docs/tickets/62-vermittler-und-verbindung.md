@@ -1,6 +1,6 @@
 # 62 – Vermittler und Verbindung
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: 59
 Herkunft: Spezifikation „Fernsteuerung zwischen Rechnern“ vom 2026-12-07.
 Spezifikation: [fernsteuerung.md](../specs/fernsteuerung.md), User Stories 1, 11, 77, 89 und 91; Abschnitte „Überblick“, „Vermittler“, „Verbindung“ (über Chromium, Grund einer Ablehnung, neu verbinden), „Datenmodell“, „Entwicklung und Testmodus“
