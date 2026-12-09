@@ -2126,9 +2126,10 @@ class WorkspaceCore implements Workspace {
     }
     // Steuert der eigene Rechner, zeigt er danach den Nachbarn, auch den Aufgaben-Tab, wie ohne Gäste; zuschauend
     // schliesst er nur den Aufgaben-Tab und zeigt wieder den gemeinsamen.
-    const shownTab = shown === null ? undefined : this.findTab(shown);
-    if (side === LOCAL_SIDE && this.controls(LOCAL_SIDE) && shownTab?.special) this.localTasks = true;
-    else if (side === LOCAL_SIDE && this.controls(LOCAL_SIDE)) shared = shown;
+    if (side === LOCAL_SIDE && this.controls(LOCAL_SIDE)) {
+      if (shown !== null && this.findTab(shown)?.special) this.localTasks = true;
+      else shared = shown;
+    }
     this.sharedTabId = shared;
     this.trimClosedTabs();
     // Noch vor dem Ereignis ohne die Tabs: Bis dahin zeigt der Renderer ihren Inhalt.
