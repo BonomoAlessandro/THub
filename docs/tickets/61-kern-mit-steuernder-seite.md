@@ -1,6 +1,6 @@
 # 61 – Umbau: Der Workspace-Kern kennt mehrere Seiten, und eine steuert
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: –
 Herkunft: Spezifikation „Fernsteuerung zwischen Rechnern“ vom 2026-12-07, Vorarbeit für das Steuern. Aus dem Review vom 2026-12-08: Der Umbau des Kerns ist gross genug für ein eigenes Ticket.
 Spezifikation: [fernsteuerung.md](../specs/fernsteuerung.md), „Steuerung im Workspace-Kern“, „Hinweise“ → „Angeschaut“
