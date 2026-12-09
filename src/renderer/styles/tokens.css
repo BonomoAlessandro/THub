@@ -39,6 +39,9 @@
 
   /* Deckender Fensterhintergrund. */
   --win-solid: #1d1d22;
+  /* Titelleiste, solange das Fenster einen entfernten Rechner zeigt (Ticket 65), auch hinter den Fensterknöpfen
+     (theme.ts im Hauptprozess): Petrol, keine Statusfarbe. Schrift darauf mindestens 4,5 : 1, auch auf einem Tab. */
+  --titlebar-remote: #0d3436;
 
   --text: #ececf1;
   --text-muted: #a1a1ad;
@@ -125,6 +128,7 @@
   --on-accent: #ffffff;
 
   --win-solid: #f3f3f6;
+  --titlebar-remote: #cfeee9;
 
   --text: #1b1b1f;
   --text-muted: #5b5b66;

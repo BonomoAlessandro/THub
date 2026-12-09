@@ -4,6 +4,7 @@ import type {
   AccountLogin,
   BusyTab,
   Computer,
+  ComputerSnapshot,
   GroupSnapshot,
   Settings,
   ShellOption,
@@ -14,7 +15,7 @@ import type {
   ToastSnapshot,
   UsageSnapshot,
 } from '../shared/types';
-import { ownComputer } from './ownComputer';
+import { ownComputer, type OwnComputer } from './ownComputer';
 import { deliverToTerminals } from './terminal/terminalViews';
 
 /** Was die Oberfläche vom Zustand des Kerns anzeigt. */
@@ -51,14 +52,15 @@ export interface CloseQuestion {
  * Hält die Anzeige mit dem Kern eines Rechners im Gleichstand (Ticket 60): zuerst der Schnappschuss, danach die
  * Änderungsereignisse. Ausgabe, Ende, Hinweise und Verlauf gehen direkt an die Terminal-Ansichten dieses Rechners;
  * fordert der Kern den Verlauf an, antworten sie mit ihrem serialisierten Inhalt. Befehle gehen an denselben Rechner.
- * Liefert `null`, solange der Schnappschuss noch nicht da ist.
+ * Liefert `null`, solange der Schnappschuss noch nicht da ist. Seit Ticket 65 für den eigenen Rechner, der auch
+ * Einstellungen, Aufgaben und Hinweise liefert; einem entfernten folgt `useComputerView`.
  * @param computer der Rechner, dessen Kern die Anzeige folgt
  * @param onGroupCreated über „Neue Gruppe“ ist diese Gruppe entstanden (Ticket 36); sie geht ins Umbenennen
  * @param onShowTask „Aufgabe zeigen“ (Ticket 47): Die Übersicht klappt diese Aufgabe auf und zeigt sie
  * @param onTaskCaptured Claude hat eine Aufgabe neu erfasst (Ticket 50): oben rechts kommt die Kurzmeldung
  */
 export function useWorkspace(
-  computer: Computer,
+  computer: OwnComputer,
   onGroupCreated: (groupId: string) => void,
   onShowTask: (taskId: string) => void,
   onTaskCaptured: (capture: TaskCapture) => void,
@@ -216,14 +218,55 @@ export function useWorkspace(
 }
 
 /**
+ * Hält die Anzeige mit einem entfernten Rechner im Gleichstand (Ticket 65): zuerst der Schnappschuss, danach jeder neue
+ * Stand, der den bisherigen ganz ersetzt. Ereignisse zum Terminal eines Tabs gehen wie beim eigenen Rechner an die
+ * Ansichten dieses Rechners. Ohne Rechner und solange der Schnappschuss nicht da ist `null`; wechselt der Rechner,
+ * verwirft der Hook den alten Stand noch während des Zeichnens.
+ */
+export function useComputerView(computer: Computer | null): ComputerSnapshot | null {
+  const [view, setView] = useState<ComputerSnapshot | null>(null);
+  const id = computer?.id ?? null;
+  const [viewOf, setViewOf] = useState(id);
+  if (viewOf !== id) {
+    setViewOf(id);
+    setView(null);
+  }
+
+  useEffect(() => {
+    if (!computer) return;
+    let loaded = false;
+    let disposed = false;
+    // Zuerst abonnieren, dann den Schnappschuss holen: So geht kein Stand verloren.
+    const unsubscribe = computer.onEvent((event) => {
+      if (!loaded) return;
+      if (deliverToTerminals(computer, event)) return;
+      if (event.type === 'snapshot') setView(event.snapshot);
+    });
+    void computer.loadSnapshot().then((snapshot) => {
+      if (disposed) return;
+      loaded = true;
+      setView(snapshot);
+    });
+    return () => {
+      disposed = true;
+      unsubscribe();
+    };
+  }, [computer]);
+
+  return view;
+}
+
+/**
  * Meldet einem Rechner, ob das Fenster im Vordergrund und ob es sichtbar ist. Heute bekommt das der eigene Rechner; die
  * Stelle nimmt den Rechner entgegen, damit später auch ein entfernter die Meldungen bekommen kann (Ticket 60).
+ * @param shown ob das Fenster gerade diesen Rechner zeigt (Ticket 65); sonst gilt es für ihn nie als im Vordergrund, und
+ *   keiner seiner Tabs gilt als angeschaut
  */
-export function useWindowReports(computer: Computer): void {
+export function useWindowReports(computer: Computer, shown = true): void {
   // Der Kern muss wissen, ob das Fenster im Vordergrund ist: Nur dann gilt der aktive Tab als angeschaut
   // („fertig“ verschwindet, Hinweise braucht es keine). Gemeldet beim Laden und bei jedem Wechsel.
   useEffect(() => {
-    const report = (foreground: boolean) => computer.send({ type: 'windowForeground', foreground });
+    const report = (foreground: boolean) => computer.send({ type: 'windowForeground', foreground: foreground && shown });
     const onFocus = () => report(true);
     const onBlur = () => report(false);
     window.addEventListener('focus', onFocus);
@@ -233,7 +276,7 @@ export function useWindowReports(computer: Computer): void {
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('blur', onBlur);
     };
-  }, [computer]);
+  }, [computer, shown]);
 
   // Der Countdown der „fertig“-Hinweise läuft, solange das Fenster sichtbar ist, auch ohne Fokus (Ticket 33). Chromium
   // setzt die Seite auf „hidden“, wenn das Fenster minimiert, versteckt oder ganz verdeckt ist und wenn der Bildschirm

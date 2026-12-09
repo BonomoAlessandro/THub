@@ -27,6 +27,7 @@ import { shortcutHint } from '../shortcuts';
  * Umbenennen, Duplizieren und die Einträge zu Gruppen.
  * Befehle zum Tab gehen an seinen Rechner (Ticket 60); „Pfad kopieren“ legt den Pfad in die eigene Zwischenablage.
  * „Ordner im Explorer öffnen“ gibt es nur beim eigenen Rechner; der Hauptprozess kennt nur dessen Tabs.
+ * Lassen sich die Tabs nur ansehen (Ticket 65: die eines entfernten Rechners), bleibt allein „Pfad kopieren“.
  * @param computer der Rechner, zu dem der Tab gehört
  * @param groups alle Gruppen, in der Reihenfolge der Leiste
  * @param onRename startet das Umbenennen des Tabs, wie Doppelklick oder F2
@@ -36,7 +37,15 @@ export function tabMenuEntries(
   tab: TabSnapshot,
   groups: readonly GroupSnapshot[],
   onRename: () => void,
+  options: { viewOnly?: boolean } = {},
 ): MenuEntry[] {
+  const copyPath: MenuEntry = {
+    kind: 'item',
+    label: 'Pfad kopieren',
+    icon: <CopyIcon />,
+    run: () => void ownApi.writeClipboard(tab.cwd),
+  };
+  if (options.viewOnly) return [copyPath];
   const own: MenuEntry[] = tab.special
     ? []
     : [
@@ -64,7 +73,7 @@ export function tabMenuEntries(
   return [
     ...own,
     ...explorer,
-    { kind: 'item', label: 'Pfad kopieren', icon: <CopyIcon />, run: () => void ownApi.writeClipboard(tab.cwd) },
+    copyPath,
     { kind: 'separator' },
     {
       kind: 'item',

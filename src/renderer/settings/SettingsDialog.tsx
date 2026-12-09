@@ -122,7 +122,8 @@ export function SettingsDialog({
         setOpenAtLogin={(on) => update({ openAtLogin: on })}
       />
     ),
-    shortcuts: <ShortcutsSection />,
+    // Mit Fernsteuerung auch ihre Kürzel (Ticket 65).
+    shortcuts: <ShortcutsSection remote={remote !== null} />,
   };
 
   return (

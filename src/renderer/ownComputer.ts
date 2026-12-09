@@ -1,15 +1,21 @@
 // Der eigene Rechner (Ticket 60). Was Tabs zeigt oder bedient, bekommt seinen Rechner hineingereicht; für den eigenen
 // ist das die Schnittstelle des Hauptprozesses, `window.thub`, mit fester Kennung und festem Namen. Zwischenablage,
 // Links, Ordner-Dialog, Explorer, Version, Design und die Einrichtung der Fernsteuerung gehören immer zum Rechner, an dem
-// man sitzt (`ownApi`).
+// man sitzt (`ownApi`), seit Ticket 65 auch die Liste der Rechner, die er steuern kann, und deren Stand.
 //
 // Beide lesen `window.thub` erst beim Aufruf. So lassen sich Module, die ihren Rechner hineingereicht bekommen, ohne
 // Fenster laden.
 
-import type { Computer, OwnComputerApi } from '../shared/types';
+import type { Computer, OwnComputerApi, Unsubscribe, WorkspaceEvent, WorkspaceSnapshot } from '../shared/types';
+
+/** Der eigene Rechner: Er liefert den vollständigen Zustand (mit Einstellungen, Aufgaben, Hinweisen) und nur Ereignisse des Kerns. */
+export interface OwnComputer extends Computer {
+  loadSnapshot(): Promise<WorkspaceSnapshot>;
+  onEvent(listener: (event: WorkspaceEvent) => void): Unsubscribe;
+}
 
 /** Der eigene Rechner als Quelle der Tabs. */
-export const ownComputer: Computer = {
+export const ownComputer: OwnComputer = {
   id: 'own',
   name: 'Dieser Rechner',
   remote: false,
@@ -38,4 +44,11 @@ export const ownApi: OwnComputerApi = {
   loadRelaySetup: () => window.thub.loadRelaySetup(),
   onRelaySetupChange: (listener) => window.thub.onRelaySetupChange(listener),
   sendRelaySetup: (command) => window.thub.sendRelaySetup(command),
+  // Die Rechner, die dieser steuern kann, und ihr Stand (Ticket 65): Die Gast-Seite läuft im eigenen Hauptprozess.
+  loadComputers: () => window.thub.loadComputers(),
+  onComputersChange: (listener) => window.thub.onComputersChange(listener),
+  loadComputerSnapshot: (computerId) => window.thub.loadComputerSnapshot(computerId),
+  onComputerEvent: (listener) => window.thub.onComputerEvent(listener),
+  showsRemote: (remote) => window.thub.showsRemote(remote),
+  onShowOwn: (listener) => window.thub.onShowOwn(listener),
 };

@@ -33,7 +33,9 @@ import { createRelayConnector, type ElectronWebSocketClass } from './relayConnec
 import { startRelaySetup } from './relaySetupMain';
 import { localRelayAllowed, remoteEnabled, testRelayFromEnv } from './remote/enabled';
 import type { RelaySetupController } from './remote/relaySetup';
+import { emptyComputerSnapshot } from './remote/guestState';
 import { createRemoteControl, type RemoteControl } from './remote/remoteControl';
+import { startRemoteSides, type RemoteSides } from './remote/remoteSides';
 import { REMOTE_FILE_NAME, RemoteFileStore } from './remoteStore';
 import { createSecrets } from './secrets';
 import { shellEnv } from './shellEnv';
@@ -45,10 +47,11 @@ import { createProcessProbe } from './processProbe';
 import { createKeepAwake } from './keepAwake';
 import { createNotifications, setAppId } from './notifications';
 import { hostSystem, systemClock } from './system';
-import { DEV_MENU } from './devMenu';
+import { devMenu } from './devMenu';
 import type { LocalApiInfo } from './workspace/claude';
 import type { ShellInfo } from './workspace/ports';
-import { createThemeSource, followTheme, followThemeSetting, windowChrome, type ThemeSource } from './theme';
+import { frontForOwn } from './ownWindow';
+import { createThemeSource, followTheme, followThemeSetting, showRemoteChrome, windowChrome, type ThemeSource } from './theme';
 import { createWorkspace, type Workspace } from './workspace/workspace';
 
 // Datenordner %APPDATA%\THub, unpaketiert (npm start) %APPDATA%\THub-dev, damit die Entwicklung die
@@ -79,6 +82,10 @@ const TEST_HIDDEN = process.env.THUB_TEST_HIDDEN === '1';
 const REMOTE = remoteEnabled({ testMode: TEST_HIDDEN, packaged: app.isPackaged, env: process.env });
 let workspace: Workspace | null = null;
 let remote: RemoteControl | null = null;
+/** Gastgeber- und Gast-Seite (Ticket 65); nur mit Fernsteuerung. */
+let sides: RemoteSides | null = null;
+/** Das Fenster zeigt gerade einen entfernten Rechner (Ticket 65): Die Fensterknöpfe tragen dann seine Farbe. */
+let showsRemote = false;
 /** Einrichten des Vermittlers bei Cloudflare (Ticket 63); nur mit Fernsteuerung. */
 let relaySetup: RelaySetupController | null = null;
 let localApi: LocalApiServer | null = null;
@@ -107,8 +114,9 @@ if (app.requestSingleInstanceLock()) {
  * @param executionPolicy die laufende Prüfung, ob die Shells den claude-Ersatz bekommen
  */
 async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: ExecutionPolicyCheck): Promise<void> {
-  // Im Dev-Modus ein Menü mit DevTools und Neu laden, aber ohne Zoom; die installierte App hat keines.
-  Menu.setApplicationMenu(app.isPackaged ? null : Menu.buildFromTemplate(DEV_MENU));
+  // Im Dev-Modus ein Menü mit DevTools und Neu laden, aber ohne Zoom; die installierte App hat keines. Mit
+  // Fernsteuerung gehört Ctrl+Shift+R dem Umschalter (Ticket 65), „Neu laden erzwingen“ bekommt ein anderes Kürzel.
+  Menu.setApplicationMenu(app.isPackaged ? null : Menu.buildFromTemplate(devMenu(REMOTE)));
 
   // Erst nach der Einzelinstanz-Sperre, damit nie zwei Starts zugleich übernehmen, und vor dem Laden.
   takeOverOldData(folders);
@@ -141,8 +149,9 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
       }),
       // Windows-Benachrichtigungen der Erinnerungen (Ticket 47); im Testmodus nur eine Zeile in der Ausgabe.
       notifications: createNotifications({ testMode: TEST_HIDDEN, Notification }),
-      // Ein Klick auf eine Windows-Benachrichtigung holt das Fenster nach vorne (Ticket 47).
-      window: { bringToFront: bringWindowToFront },
+      // Ein Klick auf eine Windows-Benachrichtigung holt das Fenster nach vorne (Ticket 47), mit dem eigenen Rechner
+      // (Ticket 65): Zeigte es einen entfernten, schaltet die Oberfläche zuerst zurück.
+      window: frontForOwn(bringWindowToFront, () => sendToRenderer(IPC.windowShowOwn)),
       // „Mit Windows starten“ (Ticket 48); im Testmodus und im Entwicklungsstart nur eine Zeile in der Ausgabe.
       autostart: createAutostart({ testMode: TEST_HIDDEN, app }),
       // Claude-Konten (Ticket 53): Ordner im Datenordner, Anmeldestand und Abmelden über `claude auth`, mit `claude` aus
@@ -171,10 +180,17 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
   const theme = createThemeSource(nativeTheme);
   followThemeSetting(theme, workspace);
   ipcMain.handle(IPC.themeCurrent, () => theme.current());
+  // Zeigt das Fenster einen entfernten Rechner, tragen die Fensterknöpfe die Farbe seiner Titelleiste (Ticket 65).
+  ipcMain.on(IPC.windowShowsRemote, (_e, next: unknown) => {
+    showsRemote = next === true;
+    if (mainWindow) showRemoteChrome(mainWindow, theme.current(), showsRemote);
+  });
 
   registerIpc(workspace);
   // Fernsteuerung (Ticket 62): erst nach `ready`, weil `net.WebSocket` und die Session vorher werfen.
   remote = REMOTE ? startRemote() : null;
+  // Gastgeber- und Gast-Seite (Ticket 65): Tabs dieses Rechners für Gäste, Tabs der Rechner, die dieser steuern kann.
+  sides = remote ? startSides(workspace, remote) : null;
   relaySetup = remote
     ? startRelaySetup({
         remote,
@@ -221,6 +237,19 @@ function startRemote(): RemoteControl {
   return control;
 }
 
+/**
+ * Gastgeber- und Gast-Seite (Ticket 65): Die Gast-Seite meldet der Oberfläche die Liste der Rechner, die dieser steuern
+ * kann, und jeden neuen Stand eines davon.
+ */
+function startSides(ws: Workspace, control: RemoteControl): RemoteSides {
+  const started = startRemoteSides(ws, control, systemClock);
+  started.guest.subscribe({
+    computers: (view) => sendToRenderer(IPC.computersEvent, view),
+    event: (computerId, event) => sendToRenderer(IPC.computerEvent, computerId, event),
+  });
+  return started;
+}
+
 /** Kanäle des Bereichs „Fernsteuerung“; ohne Fernsteuerung liefert er `null`, und die Oberfläche zeigt keinen Bereich. */
 function registerRemoteIpc(): void {
   ipcMain.handle(IPC.remoteView, () => remote?.fullView() ?? null);
@@ -228,6 +257,11 @@ function registerRemoteIpc(): void {
   // Einrichten bei Cloudflare (Ticket 63): Der Schlüssel kommt nur mit `start` herein und bleibt im Hauptprozess.
   ipcMain.handle(IPC.relaySetupView, () => relaySetup?.view() ?? null);
   ipcMain.on(IPC.relaySetupCommand, (_e, command: RelaySetupCommand) => relaySetup?.command(command));
+  // Die Rechner, die dieser steuern kann, und ihr Stand (Ticket 65); ohne Fernsteuerung keine bzw. ein leerer.
+  ipcMain.handle(IPC.computersView, () => sides?.guest.computers() ?? null);
+  ipcMain.handle(IPC.computerSnapshot, (_e, computerId: unknown) =>
+    sides && typeof computerId === 'string' ? sides.guest.snapshot(computerId) : emptyComputerSnapshot(),
+  );
 }
 
 /**
@@ -299,6 +333,7 @@ function onBeforeQuit(event: Electron.Event): void {
   shutdown = 'stopping';
   // Die Verbindung zum Vermittler endet sofort, ohne auf ihr `close` zu warten (Ticket 62); ein Einrichten ebenso.
   relaySetup?.shutdown();
+  sides?.stop();
   remote?.shutdown();
   workspace
     .shutdown()
@@ -612,7 +647,7 @@ function createWindow(ws: Workspace, theme: ThemeSource): void {
   win.on('closed', () => {
     mainWindow = null;
   });
-  win.once('closed', followTheme(win, theme));
+  win.once('closed', followTheme(win, theme, () => showsRemote));
   handleWindowEnd(win, ws);
 
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));

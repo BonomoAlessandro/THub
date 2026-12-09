@@ -60,6 +60,11 @@ interface UsageBarProps {
   logins: Record<string, AccountLogin>;
   /** „Konten verwalten …“: öffnet die Einstellungen beim Abschnitt „Claude-Konten“. */
   onManageAccounts(): void;
+  /**
+   * Der Tab lässt sich nur ansehen (Ticket 65: ein entfernter Rechner): Der Kontoname steht da, mit Tooltip, aber ohne
+   * Auswahl; das Konto eines Tabs zu wechseln ändert ihn.
+   */
+  viewOnly?: boolean;
 }
 
 /** Die offene Rückfrage vor dem Wechsel: für welchen Tab und auf welches Konto. */
@@ -80,7 +85,7 @@ interface PendingSwitch {
  * Ein Klick auf den Kontonamen öffnet die Auswahl (Anmeldestand neu geholt); ein anderes Konto zu wählen fragt nach und
  * startet Claude im Tab dann mit diesem Konto neu.
  */
-export function UsageBar({ computer, usage, tab, tabs, accounts, logins, onManageAccounts }: UsageBarProps) {
+export function UsageBar({ computer, usage, tab, tabs, accounts, logins, onManageAccounts, viewOnly = false }: UsageBarProps) {
   const now = useMinuteClock();
   const accountId = shownAccount(tab);
   const limits = usage.limits[accountId] ?? null;
@@ -136,6 +141,7 @@ export function UsageBar({ computer, usage, tab, tabs, accounts, logins, onManag
           accounts={accounts}
           logins={logins}
           onManageAccounts={onManageAccounts}
+          viewOnly={viewOnly}
         />
       )}
       <div
@@ -168,11 +174,14 @@ interface AccountSwitcherProps {
   accounts: ClaudeAccountSettings;
   logins: Record<string, AccountLogin>;
   onManageAccounts(): void;
+  /** Nur ansehen (Ticket 65): ohne Pfeil und ohne Auswahl. */
+  viewOnly?: boolean;
 }
 
 /**
  * Der Kontoname links im Balken (Ticket 54): ein Knopf mit Pfeil, Tooltip mit E-Mail-Adresse und Organisation; ein Klick
- * öffnet die Auswahl, ein anderes Konto die Rückfrage. Während eines Wechsels ruht er.
+ * öffnet die Auswahl, ein anderes Konto die Rückfrage. Während eines Wechsels ruht er; nur zum Ansehen (Ticket 65) zeigt
+ * er nur Namen und Tooltip.
  */
 export function AccountSwitcher({
   computer,
@@ -182,6 +191,7 @@ export function AccountSwitcher({
   accounts,
   logins,
   onManageAccounts,
+  viewOnly = false,
 }: AccountSwitcherProps) {
   /** Die offene Auswahl: woran sie hängt und ob sie per Tastatur aufging (dann ist der erste Eintrag hervorgehoben). */
   const [menu, setMenu] = useState<{ anchor: HTMLElement; byKeyboard: boolean } | null>(null);
@@ -233,17 +243,22 @@ export function AccountSwitcher({
         type="button"
         className="usage-account"
         data-logged-out={label.loggedOut || undefined}
-        aria-haspopup="menu"
-        aria-expanded={menu !== null}
+        aria-haspopup={viewOnly ? undefined : 'menu'}
+        aria-expanded={viewOnly ? undefined : menu !== null}
         aria-label={`Claude-Konto: ${label.text}`}
         disabled={switching}
+        data-view-only={viewOnly || undefined}
         // Ein Klick ohne Maus (Enter, Leertaste) hat `detail` 0.
-        onClick={(e) => (menu ? closeMenu() : openMenu(e.currentTarget, e.detail === 0))}
+        onClick={(e) => {
+          if (viewOnly) return;
+          if (menu) closeMenu();
+          else openMenu(e.currentTarget, e.detail === 0);
+        }}
         onMouseEnter={(e) => tooltip.schedule(e.currentTarget)}
         onMouseLeave={tooltip.hide}
       >
         <span className="usage-account-name">{label.text}</span>
-        <ChevronIcon />
+        {!viewOnly && <ChevronIcon />}
       </button>
       <span className="usage-sep" />
       {tooltip.anchor && (

@@ -1,5 +1,6 @@
 // Einträge der Befehlspalette: Tabs und Befehle, dazu die Unterlisten „Neues Terminal in …“ und „Zuletzt geschlossen“.
-// Ohne DOM, damit sich prüfen lässt, dass jeder Befehl dasselbe bewirkt wie über Maus oder Tastenkürzel.
+// Ohne DOM, damit sich prüfen lässt, dass jeder Befehl dasselbe bewirkt wie über Maus oder Tastenkürzel. Seit Ticket 65
+// auch „Zu Zuhause wechseln“; die Tabs eines entfernten Rechners lassen sich nur ansehen (`viewOnly`).
 
 import type {
   ClosedTabInfo,
@@ -52,7 +53,8 @@ export type PaletteIcon =
   | 'copy'
   | 'folderOutput'
   | 'ungroup'
-  | 'tasks';
+  | 'tasks'
+  | 'computer';
 
 export interface PaletteItem {
   /** Eindeutig in der Palette. */
@@ -93,7 +95,31 @@ export interface PaletteContext {
   openShortcuts(): void;
   /** Rechner wach halten an/aus und die gewählte Stufe (Ticket 28). */
   keepAwake: { on: boolean; mode: KeepAwakeMode };
+  /**
+   * Die Tabs lassen sich nur ansehen (Ticket 65: die eines entfernten Rechners): Die Palette zeigt weder sie noch einen
+   * Befehl, der Tabs ändert; was den eigenen Rechner betrifft, bleibt.
+   */
+  viewOnly?: boolean;
+  /** Zum eigenen Rechner zurückschalten, vor „Aufgaben öffnen“ (Ticket 65). */
+  showOwn?(): void;
+  /** Die anderen wählbaren Rechner (Ticket 65): je ein Eintrag „Zu Zuhause wechseln“. */
+  switchTargets?: { id: string; label: string }[];
+  switchTo?(id: string): void;
 }
+
+/** Befehle der Palette, die Tabs ändern; beim nur Ansehen fehlen sie (Ticket 65). */
+const CHANGES_TABS = new Set([
+  'newTab',
+  'newTabIn',
+  'rename',
+  'close',
+  'closeOthers',
+  'createGroup',
+  'removeFromGroup',
+  'renameGroup',
+  'dissolveGroup',
+  'closed',
+]);
 
 /**
  * Tabs und Befehle, wie im Prototyp. Was einen aktiven Tab bzw. einen zweiten Tab braucht, fehlt ohne ihn. Tabs in einer
@@ -162,7 +188,25 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
       label: 'Gruppe auflösen',
       run: () => dissolveGroup(computer, activeGroup.id),
     },
-    { id: 'openTasks', icon: 'tasks', label: 'Aufgaben öffnen', hint: shortcutHint('openTasks'), run: openTasks },
+    {
+      id: 'openTasks',
+      icon: 'tasks',
+      label: 'Aufgaben öffnen',
+      hint: shortcutHint('openTasks'),
+      // Die Aufgaben gehören dem eigenen Rechner: Zeigt das Fenster einen anderen, schaltet es zuerst zurück.
+      run: () => {
+        ctx.showOwn?.();
+        openTasks();
+      },
+    },
+    ...(ctx.switchTargets ?? []).map(
+      (target): PaletteItem => ({
+        id: `switch:${target.id}`,
+        icon: 'computer',
+        label: target.label,
+        run: () => ctx.switchTo?.(target.id),
+      }),
+    ),
     {
       id: 'closed',
       icon: 'history',
@@ -196,10 +240,12 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
       run: () => setKeepAwake(false),
     },
   ];
+  const shown = commands.filter((c): c is PaletteItem => c !== false && !(ctx.viewOnly && CHANGES_TABS.has(c.id)));
   return [
     {
       title: 'Tabs',
-      items: ctx.tabs.map((tab) => ({
+      // Einen Tab wählen ändert den aktiven Tab; beim nur Ansehen stehen die Tabs nicht in der Palette.
+      items: (ctx.viewOnly ? [] : ctx.tabs).map((tab) => ({
         id: `tab:${tab.id}`,
         label: tabLabel(tab, ctx.groups),
         detail: tab.cwd,
@@ -207,7 +253,7 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
         run: () => showTab(computer, tab.id, active),
       })),
     },
-    { title: 'Befehle', items: commands.filter((c): c is PaletteItem => c !== false) },
+    { title: 'Befehle', items: shown },
   ];
 }
 

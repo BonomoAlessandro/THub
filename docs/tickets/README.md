@@ -206,7 +206,7 @@ Die Tickets 59 bis 72 setzen die [Spezifikation „Fernsteuerung zwischen Rechne
 | 62 | [Vermittler und Verbindung](62-vermittler-und-verbindung.md) | AFK | 59 | erledigt |
 | 63 | [Vermittler bei Cloudflare einrichten](63-einrichten-bei-cloudflare.md) | AFK | 62 | erledigt |
 | 64 | [Rechner koppeln und freigeben](64-koppeln-und-freigabe.md) | AFK | 62 | erledigt |
-| 65 | [Umschalter und Tabs eines entfernten Rechners](65-umschalter-und-entfernte-tabs.md) | AFK | 60, 64 | offen |
+| 65 | [Umschalter und Tabs eines entfernten Rechners](65-umschalter-und-entfernte-tabs.md) | AFK | 60, 64 | erledigt |
 | 66 | [Terminals eines entfernten Rechners live mitsehen](66-terminals-live-mitsehen.md) | AFK | 65 | offen |
 | 67 | [Entfernten Rechner steuern und die Steuerung übernehmen](67-steuern-und-uebernehmen.md) | AFK | 61, 66 | offen |
 | 68 | [Zwischenablage, Ordner und Links beim entfernten Rechner](68-zwischenablage-ordner-links.md) | AFK | 67 | offen |

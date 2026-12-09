@@ -6,6 +6,7 @@ import type { ClaudeAccountSettings } from './accounts';
 import type { LaterChoice, ReminderKind } from './reminders';
 import type { RelaySetupCommand, RelaySetupView } from './relaySetup';
 import type { RemoteCommand, RemoteView } from './remote';
+import type { RemoteComputersView } from './remoteComputers';
 import type { ListColor, Task, TaskList } from './tasks';
 
 export type Theme = 'system' | 'light' | 'dark';
@@ -579,8 +580,12 @@ export interface RecentDir {
  */
 export type Controller = { side: 'local' } | { side: 'guest'; guestId: string; name: string };
 
-/** Vollständiger Zustand für den Renderer, beim Laden abgeholt. */
-export interface WorkspaceSnapshot {
+/**
+ * Was eine Tab-Oberfläche vom Zustand eines Rechners braucht (Ticket 65): Tabs, Gruppen, aktiver Tab, wer steuert, Shells,
+ * Verbrauch und die Konten für Tooltip und Verbrauchsbalken. Ein entfernter Rechner liefert nur diesen Teil, mit den
+ * Konten nur nach Namen (ohne Regeln); der eigene dazu alles Übrige (`WorkspaceSnapshot`).
+ */
+export interface ComputerSnapshot {
   /** Alle Tabs in der Reihenfolge der Leiste; die Tabs einer Gruppe stehen zusammen. */
   tabs: TabSnapshot[];
   /** Die Gruppen (Ticket 36), in der Reihenfolge der Leiste. */
@@ -594,7 +599,8 @@ export interface WorkspaceSnapshot {
   sharedActiveTabId: string | null;
   /** Wer steuert (Ticket 61); nach einem Neustart der eigene Rechner. */
   controller: Controller;
-  settings: Settings;
+  /** Aus den Einstellungen nur die Claude-Konten: Ab zwei Konten nennen Tooltip und Verbrauchsbalken das Konto. */
+  settings: Pick<Settings, 'claudeAccounts'>;
   /** Die erkannten Shells, in der Reihenfolge des Pfeil-Menüs. */
   shells: ShellOption[];
   /**
@@ -602,19 +608,24 @@ export interface WorkspaceSnapshot {
    * PowerShell 7, sonst Windows PowerShell. Immer eine der erkannten Shells.
    */
   defaultShellId: string;
-  /** Benutzerordner, zur Anzeige eines leeren Standardordners. */
-  homeDir: string;
-  /** Die Hinweise unten rechts, in der Reihenfolge ihres Erscheinens (ältester zuerst). */
-  toasts: ToastSnapshot[];
   /** Modell, Kosten und Limits für den Verbrauchsbalken (Ticket 38). */
   usage: UsageSnapshot;
-  /** Listen, Aufgaben und die Ansicht des Aufgaben-Tabs (Ticket 44). */
-  tasks: TasksSnapshot;
   /**
    * Der Anmeldestand jedes Claude-Kontos (Ticket 53), nach Kennung. Die Konten selbst stehen in
    * `settings.claudeAccounts`, das Konto eines Claude-Tabs in `TabSnapshot.accountId`.
    */
   accountLogins: Record<string, AccountLogin>;
+}
+
+/** Vollständiger Zustand für den Renderer des eigenen Rechners, beim Laden abgeholt. */
+export interface WorkspaceSnapshot extends ComputerSnapshot {
+  settings: Settings;
+  /** Benutzerordner, zur Anzeige eines leeren Standardordners. */
+  homeDir: string;
+  /** Die Hinweise unten rechts, in der Reihenfolge ihres Erscheinens (ältester zuerst). */
+  toasts: ToastSnapshot[];
+  /** Listen, Aufgaben und die Ansicht des Aufgaben-Tabs (Ticket 44). */
+  tasks: TasksSnapshot;
 }
 
 /** Änderungsereignisse vom Kern an den Renderer. */
@@ -691,6 +702,12 @@ export type WorkspaceEvent =
    * (Ticket 61).
    */
   | { type: 'askClose'; tabIds: string[]; busy: BusyTab[] };
+
+/**
+ * Ein Ereignis eines Rechners an die Oberfläche (Ticket 65): eines des Kerns oder, beim entfernten Rechner, sein ganzer
+ * neuer Stand. Der ersetzt den bisherigen vollständig, auch nach einem Abbruch.
+ */
+export type ComputerEvent = WorkspaceEvent | { type: 'snapshot'; snapshot: ComputerSnapshot };
 
 /** Befehle vom Renderer an den Kern. */
 export type WorkspaceCommand =
@@ -866,8 +883,9 @@ export interface AppInfo {
  * `window.thub`.
  */
 export interface ComputerApi {
-  loadSnapshot(): Promise<WorkspaceSnapshot>;
-  onEvent(listener: (event: WorkspaceEvent) => void): Unsubscribe;
+  /** Der Zustand für die Tab-Oberfläche; der eigene Rechner liefert dazu alles Übrige (`WorkspaceSnapshot`, Ticket 65). */
+  loadSnapshot(): Promise<ComputerSnapshot>;
+  onEvent(listener: (event: ComputerEvent) => void): Unsubscribe;
   send(command: WorkspaceCommand): void;
   /** Zuletzt benutzte Ordner, die es noch gibt, neueste zuerst; abgefragt beim Öffnen des Pfeil-Menüs. */
   loadRecentDirs(): Promise<RecentDir[]>;
@@ -926,13 +944,36 @@ export interface OwnComputerApi {
   /** Meldet jeden Schritt des Einrichtens. */
   onRelaySetupChange(listener: (view: RelaySetupView) => void): Unsubscribe;
   sendRelaySetup(command: RelaySetupCommand): void;
+
+  /**
+   * Die Rechner, die dieser steuern kann, mit Zustand und Zählung für den Umschalter (Ticket 65); `null`, wenn es die
+   * Fernsteuerung nicht gibt.
+   */
+  loadComputers(): Promise<RemoteComputersView | null>;
+  /** Meldet jede Änderung der Liste. */
+  onComputersChange(listener: (view: RemoteComputersView) => void): Unsubscribe;
+  /** Der letzte Stand eines entfernten Rechners; ohne Stand ein leerer (keine Tabs). */
+  loadComputerSnapshot(computerId: string): Promise<ComputerSnapshot>;
+  /** Ereignisse aller entfernten Rechner, mit der Kennung des Rechners. */
+  onComputerEvent(listener: (computerId: string, event: ComputerEvent) => void): Unsubscribe;
+  /** Das Fenster zeigt einen entfernten Rechner bzw. wieder den eigenen: Farbe der nativen Fensterknöpfe (Ticket 65). */
+  showsRemote(remote: boolean): void;
+  /**
+   * Der Hauptprozess holt das Fenster für etwas des eigenen Rechners nach vorne, etwa nach einem Klick auf eine
+   * Windows-Benachrichtigung: Die Oberfläche zeigt wieder den eigenen Rechner (Ticket 65).
+   */
+  onShowOwn(listener: () => void): Unsubscribe;
 }
 
 /**
  * Die API, die das Preload-Skript dem Renderer unter `window.thub` bereitstellt: die Schnittstelle eines Rechners, hier
  * des eigenen, und dazu die des eigenen Rechners (Ticket 60). Kennung und Name setzt die Oberfläche (`ownComputer.ts`).
+ * Der eigene Rechner liefert den vollständigen Zustand und nur Ereignisse des Kerns.
  */
-export interface THubApi extends ComputerApi, OwnComputerApi {}
+export interface THubApi extends ComputerApi, OwnComputerApi {
+  loadSnapshot(): Promise<WorkspaceSnapshot>;
+  onEvent(listener: (event: WorkspaceEvent) => void): Unsubscribe;
+}
 
 /** IPC-Kanalnamen an einem Ort, damit Main und Preload nicht auseinanderlaufen. */
 export const IPC = {
@@ -955,4 +996,10 @@ export const IPC = {
   relaySetupView: 'relay-setup:view',
   relaySetupEvent: 'relay-setup:event',
   relaySetupCommand: 'relay-setup:command',
+  computersView: 'computers:view',
+  computersEvent: 'computers:event',
+  computerSnapshot: 'computer:snapshot',
+  computerEvent: 'computer:event',
+  windowShowsRemote: 'window:shows-remote',
+  windowShowOwn: 'window:show-own',
 } as const;

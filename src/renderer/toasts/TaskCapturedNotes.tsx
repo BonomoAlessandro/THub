@@ -120,6 +120,8 @@ interface TaskCapturedNotesProps {
   now: number;
   /** Uhrzeit für Termine ohne Uhrzeit: Sie bestimmt mit, welcher Termin massgeblich ist (Ticket 51). */
   reminderTime?: string;
+  /** Vor „Aufgabe zeigen“: Zeigt das Fenster einen anderen Rechner, schaltet es zum eigenen zurück (Ticket 65). */
+  onShowOwn?(): void;
 }
 
 /**
@@ -127,7 +129,7 @@ interface TaskCapturedNotesProps {
  * darunter „+2 weitere Aufgaben erfasst“. Sie nehmen dem Terminal nie den Fokus, auch nicht mit ihren Knöpfen. Eine
  * Aufgabe, die es nicht mehr gibt (gelöscht, mit ihrer Liste weg), nimmt ihre Kurzmeldung mit.
  */
-export function TaskCapturedNotes({ captured, tasks, lists, now, reminderTime }: TaskCapturedNotesProps) {
+export function TaskCapturedNotes({ captured, tasks, lists, now, reminderTime, onShowOwn }: TaskCapturedNotesProps) {
   const { removeWhere } = captured;
   const gone = useMemo(() => {
     const ids = new Set(tasks.map((t) => t.id));
@@ -157,6 +159,7 @@ export function TaskCapturedNotes({ captured, tasks, lists, now, reminderTime }:
             now={now}
             reminderTime={reminderTime}
             onShow={() => {
+              onShowOwn?.();
               api.send({ type: 'showTask', taskId });
               captured.remove(taskId);
             }}
