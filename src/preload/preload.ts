@@ -1,7 +1,8 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { RelaySetupView } from '../shared/relaySetup';
 import type { RemoteView } from '../shared/remote';
-import { IPC, type ResolvedTheme, type THubApi, type WorkspaceEvent } from '../shared/types';
+import type { RemoteComputersView } from '../shared/remoteComputers';
+import { IPC, type ComputerEvent, type ResolvedTheme, type THubApi, type WorkspaceEvent } from '../shared/types';
 
 const api: THubApi = {
   loadSnapshot: () => ipcRenderer.invoke(IPC.workspaceSnapshot),
@@ -46,6 +47,20 @@ const api: THubApi = {
     return () => ipcRenderer.off(IPC.relaySetupEvent, handler);
   },
   sendRelaySetup: (command) => ipcRenderer.send(IPC.relaySetupCommand, command),
+
+  loadComputers: () => ipcRenderer.invoke(IPC.computersView),
+  onComputersChange: (listener) => {
+    const handler = (_e: IpcRendererEvent, view: RemoteComputersView) => listener(view);
+    ipcRenderer.on(IPC.computersEvent, handler);
+    return () => ipcRenderer.off(IPC.computersEvent, handler);
+  },
+  loadComputerSnapshot: (computerId) => ipcRenderer.invoke(IPC.computerSnapshot, computerId),
+  onComputerEvent: (listener) => {
+    const handler = (_e: IpcRendererEvent, computerId: string, event: ComputerEvent) => listener(computerId, event);
+    ipcRenderer.on(IPC.computerEvent, handler);
+    return () => ipcRenderer.off(IPC.computerEvent, handler);
+  },
+  showsRemote: (remote) => ipcRenderer.send(IPC.windowShowsRemote, remote),
 };
 
 contextBridge.exposeInMainWorld('thub', api);

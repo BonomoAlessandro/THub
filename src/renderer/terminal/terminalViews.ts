@@ -1,4 +1,4 @@
-import type { Computer, WorkspaceEvent } from '../../shared/types';
+import type { Computer, ComputerEvent } from '../../shared/types';
 import type { TerminalView } from './TerminalView';
 
 /** Die offenen Terminal-Ansichten je Rechner, nach Tab-Kennung; ein Rechner ohne Ansicht steht nicht darin. */
@@ -53,7 +53,7 @@ export function focusTerminal(computer: Pick<Computer, 'id'>, tabId: string | nu
  * Verlauf zum Wiederherstellen. Fordert der Kern den Verlauf an, antworten die Ansichten ihm mit ihrem serialisierten
  * Inhalt. Nur Ansichten dieses Rechners bekommen es. Liefert, ob das Ereignis den Terminals galt.
  */
-export function deliverToTerminals(computer: Computer, event: WorkspaceEvent): boolean {
+export function deliverToTerminals(computer: Computer, event: ComputerEvent): boolean {
   const views = terminalViews(computer);
   switch (event.type) {
     case 'output':

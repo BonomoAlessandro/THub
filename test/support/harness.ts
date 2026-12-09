@@ -373,5 +373,10 @@ export function startWorkspace(options?: TestWorkspaceOptions): TestWorkspace {
 
 /** Wie `startWorkspace`, dazu die echte lokale Schnittstelle auf 127.0.0.1 mit Hook-Datei. */
 export async function startWorkspaceWithApi(options?: TestWorkspaceOptions): Promise<TestWorkspace> {
-  return new TestWorkspace(options, await startApi(makeTempDir()));
+  return new TestWorkspace(options, await startTestApi());
+}
+
+/** Eine laufende lokale Schnittstelle mit Hook-Datei in einem Temp-Datenordner, für einen eigenen `TestWorkspace`. */
+export function startTestApi(): Promise<RunningApi> {
+  return startApi(makeTempDir());
 }

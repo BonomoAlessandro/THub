@@ -11,9 +11,11 @@
 // - Ein Neustart ist eine neue Fernsteuerung (und ein neuer Kern) auf demselben Speicher und denselben Geheimnissen.
 //
 // Die Tickets 65 bis 71 bauen darauf: `machine.control.machines()` bietet die Sitzungen für Gastgeber- und Gast-Seite.
+// Seit Ticket 65 laufen beide Seiten an jedem Rechner mit, angeschlossen wie in main.ts (`machine.sides`).
 
 import * as crypto from 'node:crypto';
 import { createRemoteControl, type RemoteControl } from '../../src/main/remote/remoteControl';
+import { startRemoteSides, type RemoteSides } from '../../src/main/remote/remoteSides';
 import type { ProtocolInfo } from '../../src/main/remote/machines';
 import type { RelayConnector, RelayEnd, RelayFailure, RelayLink, RelayLinkEvents, RelayTarget } from '../../src/main/remote/ports';
 import { checkLogin, type RelayCrypto } from '../../src/relay/login';
@@ -33,7 +35,7 @@ import type { RemoteView } from '../../src/shared/remote';
 import type { HostEntryView, GuestEntryView, MachinesCommand, MachinesView, PairingView } from '../../src/shared/remoteMachines';
 import { FakeEnergy, FakeSecrets, MemoryRemoteStorage } from '../remote/remoteFakes';
 import { FakeClock } from './fakes';
-import { TestWorkspace } from './harness';
+import { startTestApi, TestWorkspace, type RunningApi } from './harness';
 
 /** Zeitgrenze für den Aufbau einer Verbindung im echten Port (relayConnection.ts). */
 export const SETUP_TIMEOUT_MS = 20 * 1000;
@@ -506,6 +508,11 @@ export interface TestMachineOptions {
   relay?: boolean;
   appVersion?: string;
   protocol?: Partial<ProtocolInfo>;
+  /**
+   * Ticket 65: Der Kern bekommt die echte lokale Schnittstelle auf 127.0.0.1 (Starter, Hooks, MCP), etwa für Claude-Tabs
+   * und Aufgaben.
+   */
+  api?: boolean;
 }
 
 /** Ein Rechner: Workspace-Kern mit nachgemachten Ports und echte Fernsteuerung, über seine Strecke am Vermittler. */
@@ -517,6 +524,8 @@ export class TestMachine {
   readonly workspace: TestWorkspace;
   readonly logs: string[] = [];
   control!: RemoteControl;
+  /** Ticket 65: Gastgeber- und Gast-Seite, nach einem Neustart neu. */
+  sides!: RemoteSides;
   /** Was die Oberfläche bekommen hat, ältestes zuerst; nach einem Neustart weiter. */
   readonly views: RemoteView[] = [];
 
@@ -524,9 +533,10 @@ export class TestMachine {
     private readonly net: TestNetwork,
     readonly name: string,
     private options: TestMachineOptions = {},
+    api: RunningApi | null = null,
   ) {
     this.strand = new Strand(net, name);
-    this.workspace = new TestWorkspace({ clock: net.clock });
+    this.workspace = new TestWorkspace({ clock: net.clock }, api);
   }
 
   private connector(): RelayConnector {
@@ -552,6 +562,7 @@ export class TestMachine {
     });
     const control = this.control;
     control.subscribe(() => this.views.push(control.fullView()));
+    this.sides = startRemoteSides(this.workspace.workspace, control, this.net.clock);
     await control.start(this.options.relay ? { address: this.net.address, accessKey: this.net.accessKey } : null);
     await this.net.settle();
   }
@@ -567,6 +578,7 @@ export class TestMachine {
 
   /** THub endet (ohne Neustart). */
   stop(): void {
+    this.sides.stop();
     this.control.shutdown();
   }
 
@@ -632,7 +644,7 @@ export class TestNetwork {
 
   /** Ein neuer, gestarteter Rechner. */
   async machine(name: string, options: TestMachineOptions = {}): Promise<TestMachine> {
-    const machine = new TestMachine(this, name, options);
+    const machine = new TestMachine(this, name, options, options.api ? await startTestApi() : null);
     this.machines.push(machine);
     await machine.start();
     return machine;
