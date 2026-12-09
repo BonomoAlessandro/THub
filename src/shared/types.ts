@@ -577,7 +577,13 @@ export interface WorkspaceSnapshot {
   tabs: TabSnapshot[];
   /** Die Gruppen (Ticket 36), in der Reihenfolge der Leiste. */
   groups: GroupSnapshot[];
+  /** Der Tab, den der eigene Rechner zeigt: der Aufgaben-Tab oder der gemeinsame aktive Tab (Ticket 61). */
   activeTabId: string | null;
+  /**
+   * Der gemeinsame aktive Tab (Ticket 61): Er gilt für alle Seiten, die die Tabs dieses Rechners zeigen, und ist nie der
+   * Aufgaben-Tab. Zeigt der eigene Rechner nicht den Aufgaben-Tab, ist er `activeTabId`.
+   */
+  sharedActiveTabId: string | null;
   settings: Settings;
   /** Die erkannten Shells, in der Reihenfolge des Pfeil-Menüs. */
   shells: ShellOption[];
@@ -607,7 +613,13 @@ export type WorkspaceEvent =
    * Tabs, Reihenfolge, aktiver Tab, Prozess-Zustand, Art oder Status eines Tabs oder die Gruppen haben sich geändert
    * (siehe `WorkspaceSnapshot`).
    */
-  | { type: 'tabs'; tabs: TabSnapshot[]; groups: GroupSnapshot[]; activeTabId: string | null }
+  | {
+      type: 'tabs';
+      tabs: TabSnapshot[];
+      groups: GroupSnapshot[];
+      activeTabId: string | null;
+      sharedActiveTabId: string | null;
+    }
   /**
    * Über „Neue Gruppe“ ist diese Gruppe entstanden (Ticket 36); kommt nach dem Ereignis `tabs` mit ihr. Der Gruppen-Tab
    * geht sofort ins Umbenennen.
