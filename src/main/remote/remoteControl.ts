@@ -1,0 +1,532 @@
+// Fernsteuerung (Ticket 62, Spezifikation „Verbindung“ und „Vermittler“): hält die eine Verbindung zum Vermittler.
+// Modul ohne Electron; alles nach aussen geht über die Ports (ports.ts), die Zeit über die Uhr des Workspace-Kerns.
+//
+// - Verbunden wird vorerst, sobald ein Vermittler eingerichtet ist; die genaue Bedingung (Freigabe, Kopplungen) kommt mit
+//   Ticket 64. Eingerichtet wird er hier nur im Testmodus (`THUB_TEST_RELAY`), bei Cloudflare mit Ticket 63.
+// - Lebenszeichen alle 60 Sekunden; bleiben zwei ohne Antwort, gilt die Verbindung als unterbrochen. Chromium schickt
+//   selbst keine, und eine stumme Verbindung meldet nichts (Ticket 59).
+// - Neu verbinden nach 1 Sekunde, dann wachsend bis 30 Sekunden; nach dem Aufwachen und bei wiederkehrendem Netz sofort.
+//   Ob es ein Netz gibt, fragt THub nur während eines Unterbruchs ab, alle 5 Sekunden.
+// - „Zugang abgelehnt“ und „Vermittler zu alt“ bleiben stehen, bis sich die Einrichtung ändert: kein Dauerversuch.
+//   Ebenso „ersetzt“: Eine andere THub mit derselben Kennung hat sich verbunden; die beiden verdrängten sich sonst
+//   gegenseitig. Nach dem Aufwachen versucht es THub wieder.
+// - Beim Grund „Uhr“ rechnet THub die Abweichung zur Zeit des Vermittlers ein, unterschreibt neu und versucht es einmal
+//   sofort, danach mit den üblichen Abständen. Die Uhr von Windows ändert es nie. Die Abweichung kommt auch mit jedem
+//   `hello`; stellt sich die Uhr später richtig, scheitert der nächste Aufbau einmal mit „Uhr“ und rechnet neu.
+// - Eine aufgegebene Verbindung gilt sofort als beendet; auf ihr `close` wartet die Fernsteuerung nie.
+
+import {
+  CLOSE_CODES,
+  HEARTBEAT_REQUEST,
+  HEARTBEAT_RESPONSE,
+  MIN_RELAY_VERSION,
+  parseRelayMessage,
+} from '../../relay/protocol';
+import type { RemoteCommand, RemoteInterruption, RemoteStatus, RemoteView } from '../../shared/remote';
+import type { CancelTimer, Clock } from '../workspace/ports';
+import { exportPrivateKey, importIdentity, loginHeaders, newIdentity, type Identity } from './identity';
+import type { Energy, RelayConnector, RelayEnd, RelayFailure, RelayLink, RemoteStorage, Secrets } from './ports';
+import { parseRelayAddress, type RelayAddress } from './relayAddress';
+import { emptyRemoteFile, readRemoteFile, type RemoteFile } from './remoteSchema';
+
+/** Abstand der Lebenszeichen. */
+export const HEARTBEAT_INTERVAL_MS = 60 * 1000;
+/** So viele Lebenszeichen ohne Antwort, und die Verbindung gilt als unterbrochen. */
+export const MISSED_HEARTBEATS = 2;
+/** Abstände beim Wiederholen, der letzte gilt danach immer. */
+export const RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000, 8000, 16000, 30000];
+/** Wie oft THub während eines Unterbruchs fragt, ob es ein Netz gibt. */
+export const ONLINE_POLL_MS = 5 * 1000;
+
+/** Ein Vermittler zum Einrichten (Ticket 63) bzw. aus `THUB_TEST_RELAY` und `THUB_TEST_RELAY_KEY`. */
+export interface RelaySetup {
+  address: string;
+  accessKey: string;
+  /** Name des Workers bei Cloudflare; im Testmodus keiner. */
+  name?: string | null;
+}
+
+export interface RemoteControlDeps {
+  connector: RelayConnector;
+  clock: Clock;
+  storage: RemoteStorage;
+  secrets: Secrets;
+  energy?: Energy;
+  /** Ob ein Vermittler auf `127.0.0.1` ohne TLS gilt (Testmodus und Entwicklungsstart). */
+  allowLocalRelay: boolean;
+  /** Zeilen für die Ausgabe; nie mit einem Schlüssel. */
+  log?: (line: string) => void;
+}
+
+export interface RemoteControl {
+  /**
+   * Lädt `fernsteuerung.json`, liest die Geheimnisse und verbindet sich, wenn ein Vermittler eingerichtet ist. Ein
+   * Vermittler aus dem Testmodus gilt wie neu eingerichtet.
+   */
+  start(testRelay?: RelaySetup | null): Promise<void>;
+  view(): RemoteView;
+  /** Meldet jede Änderung von {@link view}. */
+  subscribe(listener: (view: RemoteView) => void): () => void;
+  command(command: RemoteCommand): void;
+  /** Richtet einen Vermittler ein und verbindet sich; `false`, wenn die Adresse nicht taugt oder das Speichern scheitert. */
+  configure(setup: RelaySetup): Promise<boolean>;
+  /** „Vermittler vergessen“: Adresse, Name und Zugangsschlüssel verschwinden, die Verbindung endet. */
+  forget(): void;
+  /** Kennung dieses Rechners, sobald es sie gibt. */
+  identityId(): string | null;
+  /** Beim Beenden: Verbindung aufgeben, Zeitgeber anhalten, Datei schreiben. */
+  shutdown(): void;
+}
+
+export function createRemoteControl(deps: RemoteControlDeps): RemoteControl {
+  return new RemoteControlImpl(deps);
+}
+
+/** Der eingerichtete und lesbare Vermittler. */
+interface ActiveRelay {
+  target: RelayAddress;
+  accessKey: string;
+}
+
+const NOT_CONFIGURED: RemoteStatus = { kind: 'notConfigured', unreadable: false };
+
+class RemoteControlImpl implements RemoteControl {
+  private file: RemoteFile = emptyRemoteFile();
+  private relay: ActiveRelay | null = null;
+  private identity: Identity | null = null;
+  private status: RemoteStatus = NOT_CONFIGURED;
+  /** Adresse, solange die Geheimnisse beim Start noch gelesen werden. */
+  private loadingAddress: string | null = null;
+  private link: RelayLink | null = null;
+  /** Zählt jede Verbindung; Ereignisse einer aufgegebenen kommen mit einer alten Nummer und zählen nicht. */
+  private linkSeq = 0;
+  private linkOpen = false;
+  /** Fehlversuche seit der letzten guten Verbindung; bestimmt den Abstand. */
+  private attempt = 0;
+  /** Abweichung der Uhr des Vermittlers zur eigenen (ms), eingerechnet beim Unterschreiben. */
+  private clockOffset = 0;
+  /** Der sofortige zweite Versuch nach „Uhr“ ist verbraucht. */
+  private clockRetried = false;
+  private awaitingPong = false;
+  private missedPongs = 0;
+  private retryTimer: CancelTimer | null = null;
+  private heartbeatTimer: CancelTimer | null = null;
+  private onlineTimer: CancelTimer | null = null;
+  private lastOnline = true;
+  /** Die anderen Rechner, die gerade beim Vermittler verbunden sind (für Ticket 64). */
+  private readonly present = new Set<string>();
+  private readonly listeners = new Set<(view: RemoteView) => void>();
+  private lastEmitted = '';
+  private stopEnergy: (() => void) | null = null;
+  /** Zählt Einrichten und Vergessen; ein älteres, noch laufendes Einrichten gibt danach auf. */
+  private generation = 0;
+  private stopped = false;
+  private readonly log: (line: string) => void;
+
+  constructor(private readonly deps: RemoteControlDeps) {
+    this.log = deps.log ?? ((line) => console.log(line));
+  }
+
+  async start(testRelay?: RelaySetup | null): Promise<void> {
+    const loaded = this.deps.storage.load();
+    if (loaded.kind === 'loaded') this.file = readRemoteFile(loaded.content);
+    if (loaded.kind === 'corrupt') this.log(`Fernsteuerung: Datei unlesbar, beiseitegelegt als ${loaded.backup}.`);
+    const stored = this.file.relay;
+    if (stored) {
+      this.loadingAddress = stored.address;
+      this.setStatus({ kind: 'connecting' });
+    }
+    this.stopEnergy =
+      this.deps.energy?.subscribe({ suspend: () => this.suspend(), resume: () => this.resume() }) ?? null;
+
+    const generation = this.generation;
+    const unreadable = !(await this.readSecrets());
+    this.loadingAddress = null;
+    if (this.stopped || generation !== this.generation) return;
+    if (testRelay) {
+      if (!(await this.configure(testRelay))) this.log('Fernsteuerung: THUB_TEST_RELAY taugt nicht als Vermittler.');
+      return;
+    }
+    if (unreadable) {
+      this.log('Fernsteuerung: Die gespeicherten Schlüssel lassen sich nicht lesen; der Vermittler gilt als nicht eingerichtet.');
+      this.setStatus({ kind: 'notConfigured', unreadable: true });
+      return;
+    }
+    if (!this.relay) {
+      this.setStatus(NOT_CONFIGURED);
+      return;
+    }
+    try {
+      await this.ensureIdentity();
+    } catch (err) {
+      this.log(`Fernsteuerung: Schlüssel dieses Rechners nicht gespeichert: ${errorText(err)}`);
+      this.relay = null;
+      this.setStatus(NOT_CONFIGURED);
+      return;
+    }
+    if (this.stopped || generation !== this.generation) return;
+    this.connectNow();
+  }
+
+  view(): RemoteView {
+    return { address: this.relay?.target.address ?? this.loadingAddress, status: this.status };
+  }
+
+  subscribe(listener: (view: RemoteView) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  command(command: RemoteCommand): void {
+    if (command?.type === 'forgetRelay') this.forget();
+  }
+
+  async configure(setup: RelaySetup): Promise<boolean> {
+    const target = parseRelayAddress(setup.address, this.deps.allowLocalRelay);
+    if (!target || setup.accessKey === '') return false;
+    const generation = ++this.generation;
+    let sealedKey: string;
+    try {
+      sealedKey = await this.deps.secrets.seal(setup.accessKey);
+      await this.ensureIdentity();
+    } catch (err) {
+      this.log(`Fernsteuerung: Vermittler nicht eingerichtet: ${errorText(err)}`);
+      return false;
+    }
+    if (this.stopped || generation !== this.generation) return false;
+    const previous = this.file.relay;
+    this.file.relay = {
+      address: target.address,
+      name: setup.name ?? null,
+      version: previous?.address === target.address ? previous.version : null,
+      accessKey: sealedKey,
+    };
+    this.deps.storage.save(this.file);
+    this.relay = { target, accessKey: setup.accessKey };
+    this.attempt = 0;
+    this.clockRetried = false;
+    this.log(`Fernsteuerung: Vermittler ${target.address} eingerichtet.`);
+    this.connectNow();
+    return true;
+  }
+
+  forget(): void {
+    this.generation++;
+    this.cancelRetry();
+    this.stopOnlinePoll();
+    this.dropLink('Vermittler vergessen');
+    this.relay = null;
+    if (this.file.relay) {
+      delete this.file.relay;
+      this.deps.storage.save(this.file);
+    }
+    this.log('Fernsteuerung: Vermittler vergessen.');
+    this.setStatus(NOT_CONFIGURED);
+  }
+
+  identityId(): string | null {
+    return this.identity?.id ?? null;
+  }
+
+  shutdown(): void {
+    if (this.stopped) return;
+    this.stopped = true;
+    this.cancelRetry();
+    this.stopOnlinePoll();
+    this.dropLink('THub endet');
+    this.stopEnergy?.();
+    this.stopEnergy = null;
+    try {
+      this.deps.storage.flush();
+    } catch (err) {
+      this.log(`Fernsteuerung: Datei konnte nicht gespeichert werden: ${errorText(err)}`);
+    }
+  }
+
+  // ---------- Geheimnisse und Schlüssel ----------
+
+  /** Liest Zugangsschlüssel und privaten Schlüssel; `false`, wenn sich eines nicht lesen lässt. */
+  private async readSecrets(): Promise<boolean> {
+    let readable = true;
+    let relay: ActiveRelay | null = null;
+    let identity: Identity | null = null;
+    const stored = this.file.relay;
+    if (stored) {
+      const target = parseRelayAddress(stored.address, this.deps.allowLocalRelay);
+      try {
+        const accessKey = await this.deps.secrets.open(stored.accessKey);
+        if (target) relay = { target, accessKey };
+        else this.log(`Fernsteuerung: Die gespeicherte Adresse ${stored.address} gilt hier nicht.`);
+      } catch {
+        readable = false;
+      }
+    }
+    if (this.file.identity) {
+      try {
+        identity = importIdentity(await this.deps.secrets.open(this.file.identity.privateKey), this.file.identity.publicKey);
+      } catch {
+        identity = null;
+      }
+      if (!identity) readable = false;
+    }
+    // Lässt sich eines nicht lesen, gilt der Vermittler als nicht eingerichtet; ein neues Einrichten ersetzt beides.
+    this.relay = readable ? relay : null;
+    this.identity = readable ? identity : null;
+    return readable;
+  }
+
+  /** Erzeugt das Schlüsselpaar beim ersten Gebrauch und speichert den privaten Schlüssel verschlüsselt. */
+  private async ensureIdentity(): Promise<void> {
+    if (this.identity) return;
+    const identity = newIdentity();
+    const privateKey = await this.deps.secrets.seal(exportPrivateKey(identity));
+    if (this.identity) return;
+    this.identity = identity;
+    this.file.identity = { publicKey: Buffer.from(identity.publicKey).toString('base64url'), privateKey };
+    this.deps.storage.save(this.file);
+  }
+
+  // ---------- Verbindung ----------
+
+  private connectNow(): void {
+    const { relay, identity } = this;
+    if (!relay || !identity || this.stopped) return;
+    this.cancelRetry();
+    this.stopOnlinePoll();
+    this.dropLink('neu verbinden');
+    const headers = loginHeaders(identity, relay.accessKey, relay.target.wsUrl, this.deps.clock.now() + this.clockOffset);
+    const seq = ++this.linkSeq;
+    this.linkOpen = false;
+    this.setStatus({ kind: 'connecting' });
+    const link = this.deps.connector.open(
+      { wsUrl: relay.target.wsUrl, httpUrl: relay.target.httpUrl, headers },
+      {
+        open: () => seq === this.linkSeq && this.onOpen(),
+        message: (data) => seq === this.linkSeq && this.onMessage(data),
+        closed: (end) => seq === this.linkSeq && this.onClosed(end),
+      },
+    );
+    // Hat der Port schon während `open` das Ende gemeldet, zählt die Verbindung nicht mehr.
+    if (seq === this.linkSeq) this.link = link;
+  }
+
+  private onOpen(): void {
+    this.linkOpen = true;
+    this.awaitingPong = false;
+    this.missedPongs = 0;
+    this.scheduleHeartbeat();
+  }
+
+  private onMessage(data: string | Uint8Array): void {
+    if (typeof data !== 'string') return; // Pakete anderer Rechner kommen mit Ticket 64.
+    if (data === HEARTBEAT_RESPONSE) {
+      this.awaitingPong = false;
+      this.missedPongs = 0;
+      return;
+    }
+    const message = parseRelayMessage(data);
+    if (!message) return;
+    switch (message.type) {
+      case 'hello':
+        this.onHello(message.version, message.time, message.present);
+        return;
+      case 'joined':
+        this.present.add(message.id);
+        return;
+      case 'left':
+        this.present.delete(message.id);
+        return;
+      default:
+        return;
+    }
+  }
+
+  private onHello(version: number, relayTime: number, present: string[]): void {
+    this.rememberVersion(version);
+    if (version < MIN_RELAY_VERSION) {
+      this.dropLink('Vermittler zu alt');
+      this.log(`Fernsteuerung: Vermittler zu alt (Version ${version}, gebraucht ${MIN_RELAY_VERSION}).`);
+      this.setStatus({ kind: 'relayTooOld', version, required: MIN_RELAY_VERSION });
+      return;
+    }
+    this.clockOffset = relayTime - this.deps.clock.now();
+    this.attempt = 0;
+    this.clockRetried = false;
+    this.present.clear();
+    for (const id of present) this.present.add(id);
+    if (this.status.kind !== 'connected') this.log(`Fernsteuerung: verbunden mit ${this.relay?.target.address}.`);
+    this.setStatus({ kind: 'connected' });
+  }
+
+  private onClosed(end: RelayEnd): void {
+    this.endLink();
+    if (end.failure) {
+      this.onFailure(end.failure);
+      return;
+    }
+    if (end.code === CLOSE_CODES.replaced) {
+      this.log('Fernsteuerung: ersetzt durch eine andere Verbindung mit derselben Kennung; kein neuer Versuch.');
+      this.setStatus({ kind: 'interrupted', reason: 'replaced', retryAt: null });
+      return;
+    }
+    this.interrupt('closed', `Verbindung zu (${end.code}${end.reason ? ` ${end.reason}` : ''})`);
+  }
+
+  private onFailure(failure: RelayFailure): void {
+    switch (failure.kind) {
+      case 'access':
+        this.log('Fernsteuerung: Zugang abgelehnt; kein weiterer Versuch, bis der Vermittler neu eingerichtet ist.');
+        this.setStatus({ kind: 'accessDenied' });
+        return;
+      case 'clock':
+        this.clockOffset = failure.relayTime - this.deps.clock.now();
+        if (!this.clockRetried) {
+          this.clockRetried = true;
+          this.log(`Fernsteuerung: Uhr weicht um ${Math.round(this.clockOffset / 1000)} s ab; neu unterschrieben.`);
+          this.connectNow();
+          return;
+        }
+        this.interrupt('clock', 'Uhr weicht ab');
+        return;
+      case 'timeout':
+        this.interrupt('timeout', 'keine Antwort');
+        return;
+      case 'dailyLimit':
+        this.interrupt('dailyLimit', 'Tageslimit');
+        return;
+      default:
+        this.interrupt(failure.kind, failure.detail);
+    }
+  }
+
+  /** Unterbrochen: nächster Versuch nach dem Abstand, und bis dahin fragen, ob das Netz wiederkommt. */
+  private interrupt(reason: RemoteInterruption, detail: string): void {
+    this.cancelRetry();
+    const delay = RETRY_DELAYS_MS[Math.min(this.attempt, RETRY_DELAYS_MS.length - 1)];
+    this.attempt++;
+    this.retryTimer = this.deps.clock.schedule(delay, () => {
+      this.retryTimer = null;
+      this.connectNow();
+    });
+    this.log(`Fernsteuerung: unterbrochen (${detail}); neuer Versuch in ${Math.round(delay / 1000)} s.`);
+    this.setStatus({ kind: 'interrupted', reason, retryAt: this.deps.clock.now() + delay });
+    this.startOnlinePoll();
+  }
+
+  private scheduleHeartbeat(): void {
+    this.heartbeatTimer = this.deps.clock.schedule(HEARTBEAT_INTERVAL_MS, () => {
+      this.heartbeatTimer = null;
+      this.heartbeat();
+    });
+  }
+
+  private heartbeat(): void {
+    if (!this.link || !this.linkOpen) return;
+    if (this.awaitingPong) {
+      this.missedPongs++;
+      if (this.missedPongs >= MISSED_HEARTBEATS) {
+        this.dropLink('Lebenszeichen fehlt');
+        this.interrupt('heartbeat', `${MISSED_HEARTBEATS} Lebenszeichen ohne Antwort`);
+        return;
+      }
+    }
+    this.link.send(HEARTBEAT_REQUEST);
+    this.awaitingPong = true;
+    this.scheduleHeartbeat();
+  }
+
+  private startOnlinePoll(): void {
+    if (this.onlineTimer) return;
+    this.lastOnline = this.deps.connector.online();
+    const poll = (): void => {
+      this.onlineTimer = null;
+      if (this.status.kind !== 'interrupted' || !this.retryTimer) return;
+      const online = this.deps.connector.online();
+      const back = online && !this.lastOnline;
+      this.lastOnline = online;
+      if (back) {
+        this.log('Fernsteuerung: Netz wieder da; verbinde sofort.');
+        this.attempt = 0;
+        this.connectNow();
+        return;
+      }
+      this.onlineTimer = this.deps.clock.schedule(ONLINE_POLL_MS, poll);
+    };
+    this.onlineTimer = this.deps.clock.schedule(ONLINE_POLL_MS, poll);
+  }
+
+  // ---------- Energie ----------
+
+  /** Vor dem Einschlafen trennt sich THub. */
+  private suspend(): void {
+    if (!this.relay || !this.reconnects()) return;
+    this.cancelRetry();
+    this.stopOnlinePoll();
+    this.dropLink('Einschlafen');
+    this.setStatus({ kind: 'interrupted', reason: 'sleep', retryAt: null });
+  }
+
+  /** Nach dem Aufwachen sofort neu, auch wenn die Verbindung noch offen scheint: Sie starb womöglich im Schlaf. */
+  private resume(): void {
+    if (!this.relay || !this.reconnects()) return;
+    this.attempt = 0;
+    this.clockRetried = false;
+    this.connectNow();
+  }
+
+  /** Ob der Zustand noch Versuche zulässt; „Zugang abgelehnt“ und „zu alt“ warten auf eine neue Einrichtung. */
+  private reconnects(): boolean {
+    return this.status.kind === 'connecting' || this.status.kind === 'connected' || this.status.kind === 'interrupted';
+  }
+
+  // ---------- Hilfen ----------
+
+  /** Gibt die Verbindung auf, ohne auf ihr Ende zu warten. */
+  private dropLink(reason: string): void {
+    const link = this.link;
+    this.endLink();
+    link?.close(CLOSE_CODES.normal, reason);
+  }
+
+  /** Die Verbindung zählt nicht mehr: spätere Ereignisse kommen mit einer alten Nummer. */
+  private endLink(): void {
+    this.link = null;
+    this.linkSeq++;
+    this.linkOpen = false;
+    this.awaitingPong = false;
+    this.missedPongs = 0;
+    this.present.clear();
+    this.heartbeatTimer?.();
+    this.heartbeatTimer = null;
+  }
+
+  private cancelRetry(): void {
+    this.retryTimer?.();
+    this.retryTimer = null;
+  }
+
+  private stopOnlinePoll(): void {
+    this.onlineTimer?.();
+    this.onlineTimer = null;
+  }
+
+  private rememberVersion(version: number): void {
+    const stored = this.file.relay;
+    if (!stored || stored.version === version) return;
+    stored.version = version;
+    this.deps.storage.save(this.file);
+  }
+
+  private setStatus(status: RemoteStatus): void {
+    this.status = status;
+    const view = this.view();
+    const key = JSON.stringify(view);
+    if (key === this.lastEmitted) return;
+    this.lastEmitted = key;
+    for (const listener of this.listeners) listener(view);
+  }
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}

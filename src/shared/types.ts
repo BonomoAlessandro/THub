@@ -4,6 +4,7 @@
 
 import type { ClaudeAccountSettings } from './accounts';
 import type { LaterChoice, ReminderKind } from './reminders';
+import type { RemoteCommand, RemoteView } from './remote';
 import type { ListColor, Task, TaskList } from './tasks';
 
 export type Theme = 'system' | 'light' | 'dark';
@@ -861,6 +862,15 @@ export interface THubApi {
   loadTheme(): Promise<ResolvedTheme>;
   /** Meldet jeden Wechsel des Designs, zum Beispiel wenn Windows von dunkel auf hell wechselt. */
   onThemeChange(listener: (theme: ResolvedTheme) => void): Unsubscribe;
+
+  /**
+   * Fernsteuerung (Ticket 62): Adresse und Zustand der Verbindung zum Vermittler; `null`, wenn es die Fernsteuerung
+   * nicht gibt (installierte THub bis Ticket 72, `THUB_TEST_REMOTE=0`). Eigene Kanäle neben dem Workspace-Kern.
+   */
+  loadRemote(): Promise<RemoteView | null>;
+  /** Meldet jede Änderung von Adresse und Zustand. */
+  onRemoteChange(listener: (view: RemoteView) => void): Unsubscribe;
+  sendRemote(command: RemoteCommand): void;
 }
 
 /** IPC-Kanalnamen an einem Ort, damit Main und Preload nicht auseinanderlaufen. */
@@ -878,4 +888,7 @@ export const IPC = {
   appInfo: 'app:info',
   themeCurrent: 'theme:current',
   themeChanged: 'theme:changed',
+  remoteView: 'remote:view',
+  remoteEvent: 'remote:event',
+  remoteCommand: 'remote:command',
 } as const;

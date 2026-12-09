@@ -1,17 +1,38 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, Notification, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeTheme,
+  net,
+  Notification,
+  powerMonitor,
+  safeStorage,
+  session,
+  shell,
+} from 'electron';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import type { RemoteCommand } from '../shared/remote';
 import { IPC, type DirectoryPurpose, type WorkspaceCommand } from '../shared/types';
 import { createAutostart } from './autostart';
 import { createClaudeAccounts } from './claudeAccounts';
 import { dataFolders, takeOverLegacyData, type DataFolders } from './dataFolder';
+import { createEnergy } from './energy';
 import { checkExecutionPolicy, type ExecutionPolicyCheck } from './executionPolicy';
 import { writeHookFiles } from './hookFile';
 import { LocalApiServer } from './localApi';
 import { openTabFolder } from './openFolder';
 import { openWebLink } from './openLink';
 import { PtyManager } from './ptyManager';
+import { createRelayConnector, type ElectronWebSocketClass } from './relayConnection';
+import { localRelayAllowed, remoteEnabled, testRelayFromEnv } from './remote/enabled';
+import { createRemoteControl, type RemoteControl } from './remote/remoteControl';
+import { REMOTE_FILE_NAME, RemoteFileStore } from './remoteStore';
+import { createSecrets } from './secrets';
 import { shellEnv } from './shellEnv';
 import { shellIntegrationDir } from './shellLaunch';
 import { detectShells } from './shells';
@@ -47,7 +68,14 @@ let mainWindow: BrowserWindow | null = null;
  * werden nicht gespeichert, und ein zweiter Start holt es nicht nach vorne. Gilt auch für die gebaute App.
  */
 const TEST_HIDDEN = process.env.THUB_TEST_HIDDEN === '1';
+/**
+ * Ob es die Fernsteuerung gibt (Ticket 62): die eine Stelle, die das entscheidet (remote/enabled.ts). Bis Ticket 72 nur
+ * im Testmodus und im Entwicklungsstart; `THUB_TEST_REMOTE=0` schaltet sie für Prüfungen aus. Ist sie aus, entsteht
+ * keine Verbindung, keine Datei und kein Bereich in den Einstellungen.
+ */
+const REMOTE = remoteEnabled({ testMode: TEST_HIDDEN, packaged: app.isPackaged, env: process.env });
 let workspace: Workspace | null = null;
+let remote: RemoteControl | null = null;
 let localApi: LocalApiServer | null = null;
 let shutdown: 'running' | 'stopping' | 'done' = 'running';
 
@@ -140,7 +168,43 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
   ipcMain.handle(IPC.themeCurrent, () => theme.current());
 
   registerIpc(workspace);
+  // Fernsteuerung (Ticket 62): erst nach `ready`, weil `net.WebSocket` und die Session vorher werfen.
+  remote = REMOTE ? startRemote() : null;
+  registerRemoteIpc();
   createWindow(workspace, theme);
+}
+
+/**
+ * Startet die Fernsteuerung mit ihren echten Ports: Verbindung über Chromium (`net.WebSocket` und `fetch` der
+ * Standard-Session, damit Proxy und Zertifikate von Windows gelten), Geheimnisse über `safeStorage`, Einschlafen und
+ * Aufwachen über `powerMonitor`, `fernsteuerung.json` im Datenordner. Im Testmodus und im Entwicklungsstart gilt ein
+ * Vermittler aus `THUB_TEST_RELAY` und `THUB_TEST_RELAY_KEY` als eingerichtet. Ohne Vermittler entsteht keine Datei.
+ */
+function startRemote(): RemoteControl {
+  const localAllowed = localRelayAllowed({ testMode: TEST_HIDDEN, packaged: app.isPackaged });
+  const control = createRemoteControl({
+    connector: createRelayConnector({
+      WebSocket: net.WebSocket as unknown as ElectronWebSocketClass,
+      session: session.defaultSession,
+      online: () => net.isOnline(),
+    }),
+    clock: systemClock,
+    storage: new RemoteFileStore(path.join(app.getPath('userData'), REMOTE_FILE_NAME)),
+    secrets: createSecrets(safeStorage),
+    energy: createEnergy(powerMonitor),
+    allowLocalRelay: localAllowed,
+  });
+  control.subscribe((view) => sendToRenderer(IPC.remoteEvent, view));
+  control
+    .start(localAllowed ? testRelayFromEnv(process.env) : null)
+    .catch((err: unknown) => console.error('Fernsteuerung konnte nicht starten:', err));
+  return control;
+}
+
+/** Kanäle des Bereichs „Fernsteuerung“; ohne Fernsteuerung liefert er `null`, und die Oberfläche zeigt keinen Bereich. */
+function registerRemoteIpc(): void {
+  ipcMain.handle(IPC.remoteView, () => remote?.view() ?? null);
+  ipcMain.on(IPC.remoteCommand, (_e, command: RemoteCommand) => remote?.command(command));
 }
 
 /**
@@ -210,6 +274,8 @@ function onBeforeQuit(event: Electron.Event): void {
   event.preventDefault();
   if (shutdown === 'stopping') return;
   shutdown = 'stopping';
+  // Die Verbindung zum Vermittler endet sofort, ohne auf ihr `close` zu warten (Ticket 62).
+  remote?.shutdown();
   workspace
     .shutdown()
     .catch((err: unknown) => console.error('Zustand konnte beim Beenden nicht gesichert werden:', err))
