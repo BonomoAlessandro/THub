@@ -7,7 +7,8 @@ import * as crypto from 'node:crypto';
 import * as http from 'node:http';
 import { startRelay } from '../../scripts/relayRuntime.mjs';
 import { loginHeaders, newIdentity, type Identity } from '../../src/main/remote/identity';
-import { CONNECT_PATH, type RelayMessage } from '../../src/relay/protocol';
+import { CONNECT_PATH, JOIN_PATH, ROOM_HEADER, type RelayMessage } from '../../src/relay/protocol';
+import type { JoinerInfo, Room } from '../../src/relay/rooms';
 import type { ConnectionInfo } from '../../src/relay/rules';
 
 /** Zustand des Durable Object, wie `/test/state` ihn nennt. */
@@ -17,7 +18,15 @@ export interface RelayState {
   messages: number;
   alarm: number | null;
   now: number;
-  sockets: { info: ConnectionInfo | null; tags: string[]; lastHeartbeat: number | null; readyState: number }[];
+  /** Der offene Raum zum Koppeln (Ticket 64), wie er in SQLite steht. */
+  room: Room | null;
+  sockets: {
+    info: ConnectionInfo | null;
+    joiner: JoinerInfo | null;
+    tags: string[];
+    lastHeartbeat: number | null;
+    readyState: number;
+  }[];
 }
 
 export type LocalRelay = Awaited<ReturnType<typeof startLocalRelay>>;
@@ -27,6 +36,7 @@ export async function startLocalRelay(bindings: Record<string, string> = { TEST_
   const relay = await startRelay({ bindings });
   const wsUrl = `${relay.address.replace(/^http/, 'ws')}${CONNECT_PATH}`;
   const httpUrl = `${relay.address}${CONNECT_PATH}`;
+  const joinUrl = `${relay.address.replace(/^http/, 'ws')}${JOIN_PATH}`;
   return {
     ...relay,
     wsUrl,
@@ -43,6 +53,18 @@ export async function startLocalRelay(bindings: Record<string, string> = { TEST_
       client.hello = (await client.next((m) => m.json?.type === 'hello')).json as Extract<RelayMessage, { type: 'hello' }>;
       return client;
     },
+    /**
+     * Ticket 64: tritt einem Raum bei, ohne Zugangsschlüssel, nur mit dem Hash des Codes; wartet auf das Ergebnis und legt
+     * es zurück in den Puffer. Grosszügig gewartet: Nach dem Ruhen weckt erst dieser Aufbau das Durable Object.
+     */
+    async join(codeHash: string, headers: Record<string, string> = {}): Promise<RelayClient> {
+      const client = new RelayClient(joinUrl, { [ROOM_HEADER]: codeHash, ...headers }, newIdentity());
+      await client.opened;
+      const result = await client.next((m) => (m.json as { type?: string } | undefined)?.type === 'join', 15000);
+      client.received.unshift(result);
+      return client;
+    },
+    joinUrl,
   };
 }
 

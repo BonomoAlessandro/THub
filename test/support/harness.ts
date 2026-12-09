@@ -92,6 +92,11 @@ export interface TestWorkspaceOptions extends FakeSystemOptions {
   keepAwakeFail?: KeepAwakeFailRule;
   /** Der Eintrag „Mit Windows starten“ vor dem ersten Start (Ticket 48); ohne Angabe gibt es keinen. */
   autostart?: LoginItem | null;
+  /**
+   * Eine Uhr, die sich der Kern mit anderen teilt (Ticket 64: zwei Rechner und ein Vermittler im Arbeitsspeicher, siehe
+   * remoteNetwork.ts); ersetzt `now`.
+   */
+  clock?: FakeClock;
 }
 
 /**
@@ -165,7 +170,7 @@ export class TestWorkspace {
   constructor(options: TestWorkspaceOptions = {}, api: RunningApi | null = null) {
     this.storage = options.storage ?? new MemoryStorage(options.state ?? null);
     this.taskStorage = options.taskStorage ?? new MemoryTaskStorage(options.tasks ?? null);
-    this.clock = new FakeClock(options.now);
+    this.clock = options.clock ?? new FakeClock(options.now);
     this.system = new FakeSystem(options);
     this.autostart = new FakeAutostart(options.autostart ?? null);
     this.accounts = new FakeClaudeAccounts(`${this.system.homeDir()}\\AppData\\Roaming\\THub`);

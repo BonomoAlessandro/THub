@@ -15,7 +15,7 @@ import type { RemoteView } from '../../src/shared/remote';
 import { LOGIN_HEADERS, MAX_CLOCK_SKEW_MS, signedText } from '../../src/relay/protocol';
 import { FakeClock } from '../support/fakes';
 import { json, parseMultipart, RecordingFetch, settle, type RecordedRequest } from './cloudflareSupport';
-import { FakeConnector, FakeSecrets, MemoryRemoteStorage } from './remoteFakes';
+import { FakeConnector, FakeSecrets, MemoryRemoteStorage, sharedStorage } from './remoteFakes';
 
 export const KEY = 'cfat_Schluessel0123456789abcdefABCDEF';
 export const ACCOUNT = '0123456789abcdef0123456789abcdef';
@@ -103,7 +103,8 @@ export async function harness(options: HarnessOptions = {}) {
   const realPort = createCloudflarePort({ fetch: recorder.fetch });
   const cloudflare = options.cloudflare ? options.cloudflare(realPort) : realPort;
   const connector = new FakeConnector();
-  const storage = options.storage ?? new MemoryRemoteStorage();
+  // Seit Ticket 64 verbindet sich die Fernsteuerung nur mit einem Grund (Freigabe, Kopplung, Koppeln): Die Freigabe ist an.
+  const storage = options.storage ?? sharedStorage();
   const secrets = options.secrets ?? new FakeSecrets();
   const remote = createRemoteControl({ connector, clock, storage, secrets, allowLocalRelay: true, log });
   let release: () => void = () => {};

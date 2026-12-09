@@ -34,6 +34,12 @@ export function remoteStateText(status: RemoteStatus): RemoteStateText {
           ? 'Die gespeicherten Schlüssel der Fernsteuerung lassen sich mit diesem Windows-Konto nicht lesen, etwa nach einem Wechsel des Kontos. Der Vermittler gilt deshalb als nicht eingerichtet; richte ihn neu ein.'
           : null,
       };
+    case 'idle':
+      // Ticket 64: Ohne Freigabe und Kopplung bleibt THub getrennt.
+      return {
+        label: 'bereit, noch kein Rechner gekoppelt',
+        detail: 'THub verbindet sich, sobald die Freigabe an ist oder ein Rechner gekoppelt ist.',
+      };
     case 'connecting':
       return { label: 'wird verbunden …', detail: null };
     case 'connected':
@@ -65,6 +71,7 @@ export function forgetQuestion(): { title: string; text: string[] } {
     title: 'Vermittler vergessen?',
     text: [
       'Adresse, Name und Zugangsschlüssel des Vermittlers verschwinden von diesem Rechner, und die Verbindung endet.',
+      'Alle Kopplungen dieses Rechners verschwinden in beide Richtungen, bestehende Verbindungen zu anderen Rechnern enden, und die Freigabe geht aus.',
       'Der Vermittler selbst bleibt bei Cloudflare, bis du ihn dort löschst.',
     ],
   };

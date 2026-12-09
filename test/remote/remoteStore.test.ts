@@ -10,11 +10,14 @@ import { FakeConnector, FakeSecrets } from './remoteFakes';
 
 // Fernsteuerungs-Speicher (Ticket 62): `fernsteuerung.json` im Datenordner mit eigener Schema-Version, über die echte Datei
 // in einem Temp-Ordner. Neustart, beschädigte Datei beiseitegelegt, unlesbares Geheimnis, kein Geheimnis im Klartext,
-// nichts in state.json, und ohne Vermittler gar keine Datei.
+// nichts in state.json, und ohne Vermittler gar keine Datei. Seit Ticket 64 verbindet sich die Fernsteuerung nur mit
+// einem Grund; `start` legt deshalb eine Datei mit eingeschalteter Freigabe an, ausser wo es um keine Datei geht.
 
 const RELAY = { address: 'http://127.0.0.1:5555', accessKey: 'zugang-0123456789abcdef-geheim' };
 
-function start(dir: string, secrets = new FakeSecrets()) {
+function start(dir: string, secrets = new FakeSecrets(), shared = true) {
+  const file = path.join(dir, REMOTE_FILE_NAME);
+  if (shared && !fs.existsSync(file)) fs.writeFileSync(file, '{"version":1,"sharing":true}\n');
   const storage = new RemoteFileStore(path.join(dir, REMOTE_FILE_NAME), () => {});
   const connector = new FakeConnector();
   const logs: string[] = [];
@@ -32,7 +35,7 @@ function start(dir: string, secrets = new FakeSecrets()) {
 describe('fernsteuerung.json', () => {
   it('entsteht ohne eingerichteten Vermittler nicht', async () => {
     const dir = makeTempDir();
-    const t = start(dir);
+    const t = start(dir, undefined, false);
     await t.control.start();
     t.control.shutdown();
     expect(fs.readdirSync(dir)).toEqual([]);

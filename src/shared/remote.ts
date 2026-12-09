@@ -2,6 +2,8 @@
 // Bereich „Fernsteuerung“ der Einstellungen, dazu die Befehle daraus. Eigene Kanäle neben dem Workspace-Kern (siehe
 // `IPC.remote*` in types.ts); ist die Fernsteuerung aus, liefert der Hauptprozess `null`, und es gibt keinen Bereich.
 
+import type { MachinesCommand, MachinesView } from './remoteMachines';
+
 /** Warum die Verbindung gerade unterbrochen ist. */
 export type RemoteInterruption =
   /** Ohne Antwort: kein Netz, Name nicht auflösbar, Verbindung abgewiesen. */
@@ -29,6 +31,11 @@ export type RemoteInterruption =
 export type RemoteStatus =
   /** Kein Vermittler eingerichtet; `unreadable`: Seine gespeicherten Schlüssel liessen sich nicht lesen. */
   | { kind: 'notConfigured'; unreadable: boolean }
+  /**
+   * Ticket 64: eingerichtet, aber ohne Grund für eine Verbindung (Freigabe aus, keine Kopplung, kein Koppeln): „bereit,
+   * noch kein Rechner gekoppelt“.
+   */
+  | { kind: 'idle' }
   | { kind: 'connecting' }
   | { kind: 'connected' }
   /** Unterbrochen; `retryAt` ist der nächste Versuch (ms seit 1970), `null` ohne geplanten. */
@@ -43,9 +50,15 @@ export interface RemoteView {
   /** Adresse des Vermittlers, `null` ohne eingerichteten. */
   address: string | null;
   status: RemoteStatus;
+  /** Ticket 64: Name, Freigabe, gekoppelte Rechner und das laufende Koppeln. */
+  machines?: MachinesView;
 }
 
 /** Befehle aus dem Bereich „Fernsteuerung“. */
 export type RemoteCommand =
-  /** „Vermittler vergessen“: Adresse, Name und Zugangsschlüssel verschwinden, die Verbindung endet. */
-  { type: 'forgetRelay' };
+  /**
+   * „Vermittler vergessen“: Adresse, Name und Zugangsschlüssel verschwinden, die Verbindung endet; seit Ticket 64 auch
+   * alle Sitzungen und Kopplungen, und die Freigabe geht aus.
+   */
+  | { type: 'forgetRelay' }
+  | MachinesCommand;

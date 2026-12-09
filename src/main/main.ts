@@ -210,8 +210,11 @@ function startRemote(): RemoteControl {
     secrets: createSecrets(safeStorage),
     energy: createEnergy(powerMonitor),
     allowLocalRelay: localAllowed,
+    // Ticket 64: Vorgabe für den Namen dieses Rechners und die Version im ersten Austausch einer Sitzung.
+    hostName: os.hostname(),
+    appVersion: app.getVersion(),
   });
-  control.subscribe((view) => sendToRenderer(IPC.remoteEvent, view));
+  control.subscribe(() => sendToRenderer(IPC.remoteEvent, control.fullView()));
   control
     .start(localAllowed ? testRelayFromEnv(process.env) : null)
     .catch((err: unknown) => console.error('Fernsteuerung konnte nicht starten:', err));
@@ -220,7 +223,7 @@ function startRemote(): RemoteControl {
 
 /** Kanäle des Bereichs „Fernsteuerung“; ohne Fernsteuerung liefert er `null`, und die Oberfläche zeigt keinen Bereich. */
 function registerRemoteIpc(): void {
-  ipcMain.handle(IPC.remoteView, () => remote?.view() ?? null);
+  ipcMain.handle(IPC.remoteView, () => remote?.fullView() ?? null);
   ipcMain.on(IPC.remoteCommand, (_e, command: RemoteCommand) => remote?.command(command));
   // Einrichten bei Cloudflare (Ticket 63): Der Schlüssel kommt nur mit `start` herein und bleibt im Hauptprozess.
   ipcMain.handle(IPC.relaySetupView, () => relaySetup?.view() ?? null);

@@ -109,7 +109,20 @@ export class FakeSecrets implements Secrets {
     };
   }
 
+  private sealGate: Promise<void> | null = null;
+
+  /** Hält das Verschlüsseln an, bis die gelieferte Funktion es freigibt (Ticket 64: Abbrechen beim Speichern). */
+  holdSeal(): () => void {
+    let release: () => void = () => {};
+    this.sealGate = new Promise((resolve) => (release = resolve));
+    return () => {
+      this.sealGate = null;
+      release();
+    };
+  }
+
   async seal(text: string): Promise<string> {
+    if (this.sealGate) await this.sealGate;
     if (this.sealFails) throw new Error('Die Verschlüsselung von Windows ist nicht verfügbar.');
     return Buffer.from(Buffer.from(text, 'utf8').map((b) => b ^ 0x5a)).toString('base64');
   }
@@ -146,10 +159,11 @@ export class FakeEnergy implements Energy {
 
 /** Speicher im Arbeitsspeicher; `file` ist der Stand der Datei, `null` ohne Datei. */
 export class MemoryRemoteStorage implements RemoteStorage {
-  file: RemoteFile | null = null;
   corrupt = false;
   saves = 0;
   flushes = 0;
+
+  constructor(public file: RemoteFile | null = null) {}
 
   load(): RemoteFileLoad {
     if (this.corrupt) return { kind: 'corrupt', backup: 'fernsteuerung.json.corrupt-1' };
@@ -164,4 +178,12 @@ export class MemoryRemoteStorage implements RemoteStorage {
   flush(): void {
     this.flushes++;
   }
+}
+
+/**
+ * Ein Speicher mit eingeschalteter Freigabe (Ticket 64): Ohne Freigabe, Kopplung und Koppeln verbindet sich die
+ * Fernsteuerung nicht mit dem Vermittler. Die Tests der Verbindung aus Ticket 62 brauchen einen Grund dafür.
+ */
+export function sharedStorage(): MemoryRemoteStorage {
+  return new MemoryRemoteStorage({ version: 1, sharing: true });
 }
