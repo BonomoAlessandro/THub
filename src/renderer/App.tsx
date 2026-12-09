@@ -4,6 +4,7 @@ import { timeline } from '../shared/timeline';
 import { openTasks, runShortcut, takesSharedKey, taskActions } from './commands';
 import { WheelSteps } from './fontSize';
 import { Palette } from './palette/Palette';
+import { useRemote } from './remote/useRemote';
 import type { PaletteContext } from './palette/paletteEntries';
 import { isPopupOpen } from './popup/popups';
 import { SettingsDialog } from './settings/SettingsDialog';
@@ -58,6 +59,8 @@ export function App() {
    * „Tastenkürzel anzeigen“ bei „Tastenkürzel“.
    */
   const [settingsAt, setSettingsAt] = useState<SettingsSectionId | null>(null);
+  // Fernsteuerung (Ticket 62): `null`, wenn es sie nicht gibt; dann fehlt ihr Bereich in den Einstellungen.
+  const remote = useRemote();
   const openSettings = useCallback(() => setSettingsAt(FIRST_SETTINGS_SECTION), []);
 
   const finishRename = useCallback(
@@ -269,6 +272,7 @@ export function App() {
           tabs={view.tabs}
           toasts={view.toasts}
           initialSection={settingsAt}
+          remote={remote}
           onClose={closeSettings}
         />
       )}

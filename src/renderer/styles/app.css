@@ -1990,6 +1990,55 @@ kbd {
   overflow-wrap: anywhere;
 }
 
+/*
+ * Bereich „Fernsteuerung“ (Ticket 62): Adresse des Vermittlers mit „Kopieren“, darunter der Zustand mit einem Punkt in
+ * der Farbe des Status (verbunden grün, wird verbunden wie „arbeitet“, unterbrochen wie „wartet“, abgelehnt rot), eine
+ * Erklärung, wo nötig, und „Vermittler vergessen …“.
+ */
+.dlg-body .remote-intro {
+  margin: 0 0 6px;
+}
+.remote-relay .set-ctl {
+  flex: 1 1 auto;
+}
+.remote-relay .path-box {
+  max-width: 260px;
+}
+.remote-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.remote-state::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.remote-state[data-state='connected']::before {
+  background: var(--st-finished);
+}
+.remote-state[data-state='connecting']::before {
+  background: var(--st-working);
+}
+.remote-state[data-state='interrupted']::before {
+  background: var(--st-waiting);
+}
+.remote-state[data-state='accessDenied']::before,
+.remote-state[data-state='relayTooOld']::before {
+  background: var(--st-error);
+}
+.dlg-body .remote-detail {
+  margin: 0;
+  padding: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.remote-forget {
+  margin-top: 4px;
+}
+
 /* Wahl aus wenigen Möglichkeiten (Design: System, Hell, Dunkel); die gewählte hebt sich neutral ab. */
 .seg {
   display: inline-flex;
