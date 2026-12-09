@@ -5,6 +5,8 @@
 //   ersetzt nach einem Abbruch der neue Stand den alten vollständig, auch wenn inzwischen Tabs geschlossen wurden.
 // - Änderungen gehen gebündelt, höchstens alle 250 ms, und nur, wenn sich für den Gast etwas ändert: Ein Ereignis des
 //   Kerns, das den Stand betreffen kann, plant einen Versand; was bis dahin dazukommt, geht mit.
+// - Als gesendet gilt ein Stand erst, wenn die Sitzung ihn angenommen hat; sonst versucht es die Gastgeber-Seite nach
+//   250 ms wieder, auch wenn sich beim Gastgeber nichts mehr ändert.
 // - Nur ansehen: Ein Gast kann in diesem Ticket nichts bedienen. Seine Nachrichten bleiben ohne Wirkung; Ticket 67 meldet
 //   ihn am Kern an und gibt eine Aufzählung der erlaubten Befehle weiter.
 
@@ -31,8 +33,8 @@ export interface HostSideDeps {
 }
 
 export class HostSide {
-  /** Die verbundenen Gäste und was jeder zuletzt bekommen hat (die Nachricht als Text). */
-  private readonly guests = new Map<string, string>();
+  /** Die verbundenen Gäste und was jeder zuletzt bekommen hat (die Nachricht als Text; `null` noch nichts). */
+  private readonly guests = new Map<string, string | null>();
   private timer: CancelTimer | null = null;
   private lastSent = Number.NEGATIVE_INFINITY;
   private readonly stops: (() => void)[] = [];
@@ -68,8 +70,11 @@ export class HostSide {
   /** Eine Sitzung steht: Der Gast bekommt sofort den ganzen Stand. */
   private opened(peer: string): void {
     const message = this.message();
-    this.guests.set(peer, message);
-    this.send(peer, message);
+    if (this.send(peer, message)) this.guests.set(peer, message);
+    else {
+      this.guests.set(peer, null);
+      this.retry();
+    }
   }
 
   /** Der Stand kann sich geändert haben: Versand planen, frühestens 250 ms nach dem letzten. */
@@ -84,13 +89,22 @@ export class HostSide {
     if (this.guests.size === 0) return;
     const message = this.message();
     let sent = false;
+    let failed = false;
     for (const [peer, last] of this.guests) {
       if (last === message) continue;
-      this.guests.set(peer, message);
-      this.send(peer, message);
-      sent = true;
+      if (this.send(peer, message)) {
+        this.guests.set(peer, message);
+        sent = true;
+      } else failed = true;
     }
     if (sent) this.lastSent = this.deps.clock.now();
+    if (failed) this.retry();
+  }
+
+  /** Ein Stand liess sich nicht senden: in 250 ms noch einmal, bis die Sitzung ihn annimmt oder endet. */
+  private retry(): void {
+    if (this.timer) return;
+    this.timer = this.deps.clock.schedule(STATE_INTERVAL_MS, () => this.flush());
   }
 
   /** Der Stand als Nachricht, wie ein Gast ihn bekommt. */
@@ -98,8 +112,9 @@ export class HostSide {
     return JSON.stringify({ type: 'state', state: guestState(this.deps.workspace.snapshot()) });
   }
 
-  private send(peer: string, message: string): void {
-    this.deps.sessions.sendSession(peer, 'host', new TextEncoder().encode(message));
+  /** Ob die Sitzung die Nachricht angenommen hat. */
+  private send(peer: string, message: string): boolean {
+    return this.deps.sessions.sendSession(peer, 'host', new TextEncoder().encode(message));
   }
 }
 

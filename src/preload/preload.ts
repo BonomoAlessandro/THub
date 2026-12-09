@@ -61,6 +61,11 @@ const api: THubApi = {
     return () => ipcRenderer.off(IPC.computerEvent, handler);
   },
   showsRemote: (remote) => ipcRenderer.send(IPC.windowShowsRemote, remote),
+  onShowOwn: (listener) => {
+    const handler = () => listener();
+    ipcRenderer.on(IPC.windowShowOwn, handler);
+    return () => ipcRenderer.off(IPC.windowShowOwn, handler);
+  },
 };
 
 contextBridge.exposeInMainWorld('thub', api);

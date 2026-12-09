@@ -50,6 +50,7 @@ import { hostSystem, systemClock } from './system';
 import { devMenu } from './devMenu';
 import type { LocalApiInfo } from './workspace/claude';
 import type { ShellInfo } from './workspace/ports';
+import { frontForOwn } from './ownWindow';
 import { createThemeSource, followTheme, followThemeSetting, showRemoteChrome, windowChrome, type ThemeSource } from './theme';
 import { createWorkspace, type Workspace } from './workspace/workspace';
 
@@ -148,8 +149,9 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
       }),
       // Windows-Benachrichtigungen der Erinnerungen (Ticket 47); im Testmodus nur eine Zeile in der Ausgabe.
       notifications: createNotifications({ testMode: TEST_HIDDEN, Notification }),
-      // Ein Klick auf eine Windows-Benachrichtigung holt das Fenster nach vorne (Ticket 47).
-      window: { bringToFront: bringWindowToFront },
+      // Ein Klick auf eine Windows-Benachrichtigung holt das Fenster nach vorne (Ticket 47), mit dem eigenen Rechner
+      // (Ticket 65): Zeigte es einen entfernten, schaltet die Oberfläche zuerst zurück.
+      window: frontForOwn(bringWindowToFront, () => sendToRenderer(IPC.windowShowOwn)),
       // „Mit Windows starten“ (Ticket 48); im Testmodus und im Entwicklungsstart nur eine Zeile in der Ausgabe.
       autostart: createAutostart({ testMode: TEST_HIDDEN, app }),
       // Claude-Konten (Ticket 53): Ordner im Datenordner, Anmeldestand und Abmelden über `claude auth`, mit `claude` aus

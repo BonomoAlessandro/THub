@@ -80,12 +80,18 @@ export function App() {
   const tasksOverview = useTasksOverview();
   // Die Kurzmeldungen „Aufgabe erfasst“ oben rechts (Ticket 50).
   const captured = useTaskCaptured();
+  /** Zum eigenen Rechner zurückschalten; gesetzt, sobald es `showOwn` gibt (unten). */
+  const showOwnRef = useRef<() => void>(() => undefined);
   // Eine über „Neue Gruppe“ entstandene Gruppe geht sofort ins Umbenennen. „Aufgabe zeigen“ aus einer Erinnerung (Ticket
-  // 47) oder einer Kurzmeldung klappt die Aufgabe in der Übersicht auf, sobald der Aufgaben-Tab sie zeigt.
+  // 47), ihrer Windows-Benachrichtigung oder einer Kurzmeldung klappt die Aufgabe in der Übersicht auf, sobald der
+  // Aufgaben-Tab sie zeigt; zeigt das Fenster einen entfernten Rechner, schaltet es dafür zum eigenen zurück (Ticket 65).
   const { view: ownView, renameTab, renameGroup, changeTasksView, closeQuestion, answerCloseQuestion } = useWorkspace(
     ownComputer,
     (groupId) => setRenaming({ kind: 'group', id: groupId }),
-    tasksOverview.show,
+    (taskId) => {
+      showOwnRef.current();
+      tasksOverview.show(taskId);
+    },
     captured.add,
   );
   // Fernsteuerung (Ticket 62): `null`, wenn es sie nicht gibt; dann fehlt ihr Bereich in den Einstellungen.
@@ -130,6 +136,7 @@ export function App() {
     setShownId(id);
   }, []);
   const showOwn = useCallback(() => switchTo(ownComputer.id), [switchTo]);
+  showOwnRef.current = showOwn;
 
   /** `Ctrl+Shift+R`: bei genau einem erreichbaren Rechner hin und her, sonst das Menü. */
   const switchComputer = useCallback(() => {
@@ -140,6 +147,9 @@ export function App() {
 
   // Die Fensterknöpfe von Windows tragen bei einem entfernten Rechner die Farbe seiner Titelleiste.
   useEffect(() => ownApi.showsRemote(shownRemote !== null), [shownRemote]);
+  // Holt der Hauptprozess das Fenster für etwas des eigenen Rechners nach vorne (Klick auf eine Windows-Benachrichtigung),
+  // zeigt es wieder den eigenen.
+  useEffect(() => ownApi.onShowOwn(showOwn), [showOwn]);
   // Vordergrund und Sichtbarkeit meldet die Oberfläche dem eigenen Rechner; zeigt sie einen anderen, gilt für den eigenen
   // Kern kein Tab als angeschaut.
   useWindowReports(ownComputer, shownRemote === null);

@@ -188,7 +188,9 @@ type Raw = Record<string, unknown>;
 
 /**
  * Liest den Stand eines Gastgebers; `null`, wenn er nicht taugt. Was nicht passt, fällt weg (ein Tab ohne Kennung, eine
- * Gruppe mit einem unbekannten Tab); Gruppen und der aktive Tab nennen nur Tabs, die es im Stand gibt.
+ * Gruppe mit einem unbekannten Tab); Gruppen und der aktive Tab nennen nur Tabs, die es im Stand gibt. Eine Gruppe gibt
+ * es nur einmal, und ein Tab gehört nur zu der Gruppe, die er selbst nennt, und dort nur einmal. Karten nach Kennung
+ * (Anmeldestand, Verbrauch) übergehen den Schlüssel `__proto__`, der sonst den Prototyp setzte.
  */
 export function readGuestState(raw: unknown): GuestState | null {
   if (!isObject(raw)) return null;
@@ -208,16 +210,20 @@ export function readGuestState(raw: unknown): GuestState | null {
     seen.add(tab.id);
     tabs.push(tab);
   }
-  const groups = (list(raw.groups) ?? []).flatMap((g) => readGroup(g, seen) ?? []);
-  const grouped = new Set(groups.map((g) => g.id));
-  for (const tab of tabs) if (tab.groupId !== undefined && !grouped.has(tab.groupId)) delete tab.groupId;
+  // Wozu jeder Tab gehören will; eine Gruppe nimmt nur ihre eigenen, jeden einmal.
+  const wanted = new Map(tabs.flatMap((t) => (t.groupId === undefined ? [] : [[t.id, t.groupId] as const])));
+  const groups: GroupSnapshot[] = [];
+  for (const entry of list(raw.groups) ?? []) {
+    const group = readGroup(entry, wanted);
+    if (group && !groups.some((g) => g.id === group.id)) groups.push(group);
+  }
+  const member = new Map(groups.flatMap((g) => g.tabIds.map((id) => [id, g.id] as const)));
+  for (const tab of tabs) if (tab.groupId !== undefined && member.get(tab.id) !== tab.groupId) delete tab.groupId;
   const active = text(raw.activeTabId);
   const accountLogins: Record<string, AccountLogin> = {};
-  if (isObject(raw.accountLogins)) {
-    for (const [id, value] of Object.entries(raw.accountLogins).slice(0, MAX_ITEMS)) {
-      const login = readLogin(value);
-      if (login) accountLogins[id] = login;
-    }
+  for (const [id, value] of entries(raw.accountLogins)) {
+    const login = readLogin(value);
+    if (login) accountLogins[id] = login;
   }
   return {
     tabs,
@@ -263,17 +269,26 @@ function readError(raw: unknown): ClaudeError | null {
   return kind && message !== undefined ? { kind, message } : null;
 }
 
-function readGroup(raw: unknown, tabs: ReadonlySet<string>): GroupSnapshot | null {
+/**
+ * Eine Gruppe mit den Tabs, die sie nennt und die auch sie nennen (`wanted`: Tab → Gruppe des Tabs), jeden einmal.
+ */
+function readGroup(raw: unknown, wanted: ReadonlyMap<string, string>): GroupSnapshot | null {
   if (!isObject(raw)) return null;
   const id = text(raw.id);
   const name = text(raw.name);
   const status = oneOf(raw.status, TAB_STATUSES);
   const dot = oneOf(raw.dot, GROUP_DOTS);
-  const tabIds = list(raw.tabIds)?.flatMap((t) => {
-    const tabId = text(t);
-    return tabId && tabs.has(tabId) ? [tabId] : [];
-  });
-  if (!id || name === undefined || !status || !dot || !tabIds || tabIds.length === 0) return null;
+  const listed = list(raw.tabIds);
+  if (!id || name === undefined || !status || !dot || !listed) return null;
+  const tabIds = [
+    ...new Set(
+      listed.flatMap((t) => {
+        const tabId = text(t);
+        return tabId && wanted.get(tabId) === id ? [tabId] : [];
+      }),
+    ),
+  ];
+  if (tabIds.length === 0) return null;
   const selected = text(raw.selectedTabId);
   return { id, name, tabIds, selectedTabId: selected && tabIds.includes(selected) ? selected : tabIds[0], status, dot };
 }
@@ -315,7 +330,7 @@ function readLogin(raw: unknown): AccountLogin | null {
 function readUsage(raw: unknown): UsageSnapshot | null {
   if (!isObject(raw) || !isObject(raw.tabs) || !isObject(raw.limits)) return null;
   const tabs: Record<string, TabUsage> = {};
-  for (const [id, value] of Object.entries(raw.tabs).slice(0, MAX_ITEMS)) {
+  for (const [id, value] of entries(raw.tabs)) {
     if (!isObject(value)) continue;
     const usage: TabUsage = {};
     for (const key of ['modelId', 'modelName', 'effort'] as const) {
@@ -327,7 +342,7 @@ function readUsage(raw: unknown): UsageSnapshot | null {
     tabs[id] = usage;
   }
   const limits: Record<string, AccountLimits> = {};
-  for (const [account, value] of Object.entries(raw.limits).slice(0, MAX_ITEMS)) {
+  for (const [account, value] of entries(raw.limits)) {
     if (!isObject(value)) continue;
     const reportedAt = finite(value.reportedAt);
     const tabId = text(value.tabId);
@@ -368,6 +383,17 @@ function readExtraLimit(raw: unknown): UsageExtraLimit | null {
   if (usedUsd !== undefined) extra.usedUsd = usedUsd;
   if (limitUsd !== undefined) extra.limitUsd = limitUsd;
   return extra;
+}
+
+/**
+ * Die Einträge einer Karte nach Kennung, höchstens {@link MAX_ITEMS}, ohne `__proto__`: Zugewiesen setzte er den Prototyp
+ * des neuen Objekts, statt einen Eintrag anzulegen (`JSON.parse` liefert ihn als gewöhnlichen Schlüssel).
+ */
+function entries(value: unknown): [string, unknown][] {
+  if (!isObject(value)) return [];
+  return Object.entries(value)
+    .filter(([key]) => key !== '__proto__')
+    .slice(0, MAX_ITEMS);
 }
 
 function isObject(value: unknown): value is Raw {

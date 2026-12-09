@@ -144,6 +144,62 @@ describe('Stand lesen beim Gast', () => {
     expect(read?.activeTabId).toBeNull();
   });
 
+  it('eine Gruppe nur einmal; ein Tab nur in der Gruppe, die er nennt, und dort nur einmal', () => {
+    const state = JSON.parse(JSON.stringify(guestState(snapshot()))) as Record<string, unknown>;
+    const group = (id: string, tabIds: string[], name = id) => ({ id, name, tabIds, selectedTabId: tabIds[0], status: 'idle', dot: 'none' });
+    const read = readGuestState({
+      ...state,
+      tabs: [tab('a', { groupId: 'g1' }), tab('b', { groupId: 'g1' }), tab('c', { groupId: 'g2' }), tab('d', { groupId: 'g3' }), tab('e')],
+      groups: [
+        // `b` doppelt, `c` gehört zu g2, `e` zu keiner Gruppe.
+        group('g1', ['a', 'b', 'b', 'c', 'e']),
+        // Dieselbe Kennung noch einmal: fällt weg, auch mit anderen Tabs.
+        group('g1', ['c'], 'doppelt'),
+        group('g2', ['a', 'c']),
+        // Nennt `d` nicht: `d` steht danach einzeln.
+        group('g3', ['a']),
+      ],
+    });
+    expect(read?.groups.map((g) => [g.id, g.name, g.tabIds])).toEqual([
+      ['g1', 'g1', ['a', 'b']],
+      ['g2', 'g2', ['c']],
+    ]);
+    expect(read?.tabs.map((t) => [t.id, t.groupId])).toEqual([
+      ['a', 'g1'],
+      ['b', 'g1'],
+      ['c', 'g2'],
+      ['d', undefined],
+      ['e', undefined],
+    ]);
+  });
+
+  it('`__proto__` als Kennung in Anmeldestand und Verbrauch setzt keinen Prototyp', () => {
+    const state = JSON.parse(JSON.stringify(guestState(snapshot()))) as Record<string, unknown>;
+    const evil = '{"__proto__": {"gefaehrlich": true}}';
+    const login = { state: 'loggedIn', checking: false };
+    const limit = { extra: [], reportedAt: 1, tabId: '', tabName: '' };
+    const read = readGuestState({
+      ...state,
+      accountLogins: { ...JSON.parse(evil.replace('{"gefaehrlich": true}', JSON.stringify(login))), standard: login },
+      usage: {
+        tabs: { ...JSON.parse(evil.replace('{"gefaehrlich": true}', '{"modelName":"x"}')), a: { modelName: 'Opus' } },
+        limits: { ...JSON.parse(evil.replace('{"gefaehrlich": true}', JSON.stringify(limit))), standard: limit },
+      },
+    });
+    for (const map of [read?.accountLogins, read?.usage.tabs, read?.usage.limits]) {
+      expect(map).toBeDefined();
+      expect(Object.getPrototypeOf(map)).toBe(Object.prototype);
+      expect(Object.keys(map!)).not.toContain('__proto__');
+    }
+    expect(Object.keys(read!.accountLogins)).toEqual(['standard']);
+    expect(Object.keys(read!.usage.tabs)).toEqual(['a']);
+    expect(Object.keys(read!.usage.limits)).toEqual(['standard']);
+    // Auch nicht mit dem Schlüssel direkt aus `JSON.parse`, ohne Kopie.
+    const direct = readGuestState({ ...state, accountLogins: JSON.parse(evil) });
+    expect(Object.getPrototypeOf(direct?.accountLogins)).toBe(Object.prototype);
+    expect((direct?.accountLogins as Record<string, unknown>).gefaehrlich).toBeUndefined();
+  });
+
   it('für die Oberfläche: Konten ohne Regeln, der gemeinsame Tab ist der aktive; ohne Stand keine Tabs', () => {
     const ui = computerSnapshot(guestState(snapshot()));
     expect(ui.settings.claudeAccounts).toEqual({

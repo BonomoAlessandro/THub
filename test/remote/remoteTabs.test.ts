@@ -389,6 +389,24 @@ describe('Abbruch, Aufwachen, Neustart', () => {
     expectInSync(notebook, home);
   });
 
+  for (const [name, who, lane] of [
+    ['des Gastgebers', 'home', 'up'],
+    ['des Gasts', 'notebook', 'down'],
+  ] as const) {
+    it(`gestaute Strecke ${name}: Der Stand kommt, sobald sie wieder geht, ohne weitere Änderung beim Gastgeber`, async () => {
+      const machines = await paired();
+      const { net, home, notebook } = machines;
+      const strand = machines[who].strand;
+      strand.jam(lane);
+      home.workspace.workspace.createTab({ cwd: WEB });
+      await net.advance(2 * STATE_INTERVAL_MS);
+      expect(shown(notebook, home).tabs.length).toBeLessThan(hostTabs(home).length);
+      strand.release(lane);
+      await net.settle();
+      expectInSync(notebook, home);
+    });
+  }
+
   it('nach dem Aufwachen ist der Stand wieder aktuell', async () => {
     const { net, home, notebook } = await paired();
     const ws = home.workspace.workspace;

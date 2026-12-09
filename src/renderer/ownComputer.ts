@@ -50,4 +50,5 @@ export const ownApi: OwnComputerApi = {
   loadComputerSnapshot: (computerId) => window.thub.loadComputerSnapshot(computerId),
   onComputerEvent: (listener) => window.thub.onComputerEvent(listener),
   showsRemote: (remote) => window.thub.showsRemote(remote),
+  onShowOwn: (listener) => window.thub.onShowOwn(listener),
 };

@@ -958,6 +958,11 @@ export interface OwnComputerApi {
   onComputerEvent(listener: (computerId: string, event: ComputerEvent) => void): Unsubscribe;
   /** Das Fenster zeigt einen entfernten Rechner bzw. wieder den eigenen: Farbe der nativen Fensterknöpfe (Ticket 65). */
   showsRemote(remote: boolean): void;
+  /**
+   * Der Hauptprozess holt das Fenster für etwas des eigenen Rechners nach vorne, etwa nach einem Klick auf eine
+   * Windows-Benachrichtigung: Die Oberfläche zeigt wieder den eigenen Rechner (Ticket 65).
+   */
+  onShowOwn(listener: () => void): Unsubscribe;
 }
 
 /**
@@ -996,4 +1001,5 @@ export const IPC = {
   computerSnapshot: 'computer:snapshot',
   computerEvent: 'computer:event',
   windowShowsRemote: 'window:shows-remote',
+  windowShowOwn: 'window:show-own',
 } as const;
