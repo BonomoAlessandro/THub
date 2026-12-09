@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import type { RelaySetupView } from '../shared/relaySetup';
 import type { RemoteView } from '../shared/remote';
 import { IPC, type ResolvedTheme, type THubApi, type WorkspaceEvent } from '../shared/types';
 
@@ -37,6 +38,14 @@ const api: THubApi = {
     return () => ipcRenderer.off(IPC.remoteEvent, handler);
   },
   sendRemote: (command) => ipcRenderer.send(IPC.remoteCommand, command),
+
+  loadRelaySetup: () => ipcRenderer.invoke(IPC.relaySetupView),
+  onRelaySetupChange: (listener) => {
+    const handler = (_e: IpcRendererEvent, view: RelaySetupView) => listener(view);
+    ipcRenderer.on(IPC.relaySetupEvent, handler);
+    return () => ipcRenderer.off(IPC.relaySetupEvent, handler);
+  },
+  sendRelaySetup: (command) => ipcRenderer.send(IPC.relaySetupCommand, command),
 };
 
 contextBridge.exposeInMainWorld('thub', api);

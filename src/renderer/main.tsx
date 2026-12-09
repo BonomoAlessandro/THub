@@ -2,6 +2,7 @@
 import '@xterm/xterm/css/xterm.css';
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/relaySetup.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { followTheme } from './theme';

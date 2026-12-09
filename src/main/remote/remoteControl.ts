@@ -42,8 +42,17 @@ export const ONLINE_POLL_MS = 5 * 1000;
 export interface RelaySetup {
   address: string;
   accessKey: string;
-  /** Name des Workers bei Cloudflare; im Testmodus keiner. */
+  /** Name des Workers bei Cloudflare; aus `THUB_TEST_RELAY` keiner. */
   name?: string | null;
+}
+
+/** Der gespeicherte Vermittler, wie das Einrichten bei Cloudflare ihn braucht (Ticket 63). */
+export interface ConfiguredRelay {
+  address: string;
+  /** Name des Workers bei Cloudflare; aus `THUB_TEST_RELAY` keiner. */
+  name: string | null;
+  /** Zugangsschlüssel; `null`, wenn er sich nicht lesen lässt (etwa unter einem anderen Windows-Konto). */
+  accessKey: string | null;
 }
 
 export interface RemoteControlDeps {
@@ -74,6 +83,12 @@ export interface RemoteControl {
   forget(): void;
   /** Kennung dieses Rechners, sobald es sie gibt. */
   identityId(): string | null;
+  /**
+   * Der gespeicherte Vermittler mit Namen bei Cloudflare und, wenn er sich lesen lässt, Zugangsschlüssel, für das
+   * Aktualisieren und das Erkennen des eigenen Vermittlers (Ticket 63). Wartet, bis der Start die Geheimnisse gelesen
+   * hat; `null` ohne gespeicherten.
+   */
+  configuredRelay(): Promise<ConfiguredRelay | null>;
   /** Beim Beenden: Verbindung aufgeben, Zeitgeber anhalten, Datei schreiben. */
   shutdown(): void;
 }
@@ -132,6 +147,8 @@ class RemoteControlImpl implements RemoteControl {
   private forgets = 0;
   /** Solange der Start die Geheimnisse liest; ein Einrichten wartet darauf, damit es kein zweites Schlüsselpaar anlegt. */
   private secretsLoaded: Promise<unknown> = Promise.resolve();
+  /** Bis der Start fertig ist (Geheimnisse gelesen, gespeicherter Vermittler übernommen oder verworfen). */
+  private started: Promise<void> = Promise.resolve();
   private stopped = false;
   private readonly log: (line: string) => void;
 
@@ -139,7 +156,13 @@ class RemoteControlImpl implements RemoteControl {
     this.log = deps.log ?? ((line) => console.log(line));
   }
 
-  async start(testRelay?: RelaySetup | null): Promise<void> {
+  start(testRelay?: RelaySetup | null): Promise<void> {
+    const run = this.startUp(testRelay);
+    this.started = run.catch(() => {});
+    return run;
+  }
+
+  private async startUp(testRelay?: RelaySetup | null): Promise<void> {
     const loaded = this.deps.storage.load();
     if (loaded.kind === 'loaded') this.file = readRemoteFile(loaded.content);
     if (loaded.kind === 'corrupt') {
@@ -268,6 +291,14 @@ class RemoteControlImpl implements RemoteControl {
 
   identityId(): string | null {
     return this.identity?.id ?? null;
+  }
+
+  async configuredRelay(): Promise<ConfiguredRelay | null> {
+    await this.started;
+    const stored = this.file.relay;
+    if (!stored) return null;
+    const readable = this.relay !== null && this.relay.target.address === stored.address;
+    return { address: stored.address, name: stored.name, accessKey: readable ? this.relay!.accessKey : null };
   }
 
   shutdown(): void {
