@@ -12,6 +12,7 @@ import {
   FolderPlusIcon,
   HistoryIcon,
   KeyboardIcon,
+  LaptopIcon,
   MonitorIcon,
   PencilIcon,
   PlusIcon,
@@ -51,6 +52,7 @@ const ICONS: Record<PaletteIcon, ReactNode> = {
   folderOutput: <FolderOutputIcon />,
   ungroup: <UngroupIcon />,
   tasks: <TasksIcon />,
+  computer: <LaptopIcon />,
 };
 
 /** Überschrift über dem Suchfeld in einer Unterliste. */

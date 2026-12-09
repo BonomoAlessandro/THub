@@ -48,6 +48,12 @@ interface TerminalAreaProps {
    * ziehbare Linie. `null` bei jedem anderen Tab.
    */
   tasks: TasksLayout | null;
+  /**
+   * Das Fenster zeigt gerade einen anderen Rechner (Ticket 65): Die Fläche bleibt mit allen Ansichten bestehen und wird
+   * nur verdeckt. Ohne Fläche behalten die Ansichten Inhalt und Grösse und bekommen weiter Ausgabe; wieder sichtbar,
+   * passen sie sich an.
+   */
+  hidden?: boolean;
 }
 
 /**
@@ -60,7 +66,7 @@ interface TerminalAreaProps {
  * einem eigenen Teilbaum baute React die Ansicht neu auf, und ihr Inhalt ginge verloren. Ändert sich so die Breite der
  * Karte, passt sich die Ansicht über den Grössenbeobachter des Stapels an.
  */
-export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks }: TerminalAreaProps) {
+export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks, hidden = false }: TerminalAreaProps) {
   const areaRef = useRef<HTMLElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(activeTabId);
@@ -94,7 +100,21 @@ export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks }: T
     notifyTerminalChange(computer, id);
   }, [computer, collapsed]);
 
-  const areaClass = ['terminal-area', tasks && 'tasks', collapsed && 'collapsed'].filter(Boolean).join(' ');
+  // Wieder sichtbar: Jede Ansicht passt sich der Fläche an (die Schrift kann sich inzwischen geändert haben), die aktive
+  // bekommt den Fokus.
+  const wasHidden = useRef(hidden);
+  useLayoutEffect(() => {
+    if (wasHidden.current === hidden) return;
+    wasHidden.current = hidden;
+    if (hidden) return;
+    for (const view of terminalViews(computer).values()) view.fit();
+    const id = activeRef.current;
+    if (id) terminalViews(computer).get(id)?.show();
+  }, [computer, hidden]);
+
+  const areaClass = ['terminal-area', tasks && 'tasks', collapsed && 'collapsed', hidden && 'hidden']
+    .filter(Boolean)
+    .join(' ');
   const areaStyle = tasks ? ({ '--claude-width': `${claudeWidth * 100}%` } as CSSProperties) : undefined;
 
   return (

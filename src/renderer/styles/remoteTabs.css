@@ -1,0 +1,137 @@
+/*
+ * Umschalter und Tabs eines entfernten Rechners (Ticket 65): der Knopf ganz links in der Titelleiste mit dem Namen des
+ * angezeigten Rechners und dem Punkt, wenn ein anderer etwas Fertiges oder Wartendes hat; die eigene Farbe der
+ * Titelleiste bei einem entfernten Rechner (--titlebar-remote, hinter den Fensterknöpfen setzt sie theme.ts); die Fläche
+ * eines entfernten Rechners mit Platzhalter und den Meldungen bei Unterbruch und Ende. Die Fläche des eigenen Rechners
+ * bleibt dabei bestehen und ist nur verdeckt (`display: none`: Ohne Fläche behalten ihre Ansichten die Grösse).
+ */
+
+.titlebar.remote {
+  background: var(--titlebar-remote);
+}
+
+/* ---------- Umschalter ---------- */
+.switcher {
+  -webkit-app-region: no-drag;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  max-width: 180px;
+  height: var(--tab-h);
+  margin-right: 6px;
+  padding: 0 6px 0 11px;
+  border: 1px solid var(--tab-border);
+  border-radius: var(--r-md);
+  background: var(--tab-bg);
+  color: var(--text);
+  font-weight: 600;
+  transition: background var(--dur-fast);
+}
+.switcher:hover,
+.switcher.open {
+  background: var(--tab-hover);
+}
+.switcher-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.switcher svg.i {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+/* Ein anderer Rechner hat etwas Wartendes (orange) bzw. Fertiges (grün), wie der Punkt am Pfeil einer Gruppe. */
+.switcher-dot {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.switcher[data-dot='waiting'] .switcher-dot {
+  background: var(--st-waiting);
+}
+.switcher[data-dot='finished'] .switcher-dot {
+  background: var(--st-finished);
+}
+
+/* Zustand im Menü: gefüllt erreichbar, sonst ein Ring. */
+.switch-state {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--text-faint);
+  border-radius: 50%;
+}
+.switch-state.on {
+  border-color: var(--st-finished);
+  background: var(--st-finished);
+}
+/* Ein Eintrag, der sich gerade nicht wählen lässt (Menu.tsx, `muted`). */
+.mi.muted {
+  color: var(--text-faint);
+}
+
+/* ---------- Tabs nur zum Ansehen ---------- */
+.newtab .icon-btn:disabled {
+  opacity: 0.4;
+}
+/* Verbindung unterbrochen: der letzte Stand blass. */
+.tabstrip.faded {
+  opacity: 0.5;
+}
+.usage-account[data-view-only] {
+  cursor: default;
+}
+
+/* ---------- Arbeitsflächen ---------- */
+.terminal-area.hidden {
+  display: none;
+}
+.remote-area .terminal-card {
+  align-items: center;
+  justify-content: center;
+}
+.remote-placeholder {
+  max-width: 440px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.remote-placeholder p {
+  margin: 0;
+}
+.remote-placeholder .remote-placeholder-tab {
+  margin-bottom: 6px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.remote-area.stale .remote-placeholder {
+  opacity: 0.4;
+}
+.remote-area.stale + .usage-bar {
+  opacity: 0.5;
+}
+.remote-notice {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+.remote-notice p {
+  margin: 0;
+  padding: 9px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--menu-bg);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+}

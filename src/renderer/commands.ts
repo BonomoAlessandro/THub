@@ -2,6 +2,7 @@
 // Kern, Kopieren und Einfügen ans Terminal; was die Oberfläche selbst zeigt (Umbenennen, Palette), meldet sie über
 // `UiActions`. Befehle zu Tabs gehen an den Rechner, dessen Tabs gezeigt werden, und bekommen ihn hineingereicht
 // (Ticket 60); Schriftgrösse, Aufgaben, Wachhalten, Standardordner und Version gehören immer zum eigenen Rechner.
+// Die Tabs eines entfernten Rechners lassen sich in Ticket 65 nur ansehen (`UiActions.viewOnly`).
 
 import type { ListColor } from '../shared/tasks';
 import { FONT_SIZE, type Computer, type KeepAwakeMode, type TaskEdit, type WorkspaceSnapshot } from '../shared/types';
@@ -20,12 +21,39 @@ export interface UiActions {
   /** Den Namen dieses Tabs bearbeiten (wie Doppelklick). */
   startRename(tabId: string): void;
   openPalette(): void;
+  /**
+   * Die Tabs lassen sich nur ansehen (Ticket 65: die eines entfernten Rechners): Kürzel, die Tabs ändern, tun nichts;
+   * was den eigenen Rechner betrifft, geht.
+   */
+  viewOnly?: boolean;
+  /** Zum eigenen Rechner zurückschalten, etwa vor „Aufgaben öffnen“ (Ticket 65). */
+  showOwn?(): void;
+  /** `Ctrl+Shift+R`: Rechner wechseln (Ticket 65). */
+  switchComputer?(): void;
+}
+
+/** Was ein Kürzel tut, das Tabs ändert, auch das Einfügen ins Programm; nur ansehen geht ohne sie. */
+const CHANGES_TABS: ReadonlySet<ShortcutAction['type']> = new Set([
+  'newTab',
+  'closeTab',
+  'reopenTab',
+  'paste',
+  'nextTab',
+  'previousTab',
+  'tabAt',
+  'renameTab',
+]);
+
+/** Ob ein Kürzel nur Tabs ansieht oder den eigenen Rechner betrifft und deshalb auch beim nur Ansehen geht. */
+export function worksViewOnly(action: ShortcutAction): boolean {
+  return !CHANGES_TABS.has(action.type);
 }
 
 /** Führt ein Tastenkürzel aus. */
 export function runShortcut(action: ShortcutAction, ui: UiActions): void {
   const { computer } = ui;
   const activeId = ui.activeTabId;
+  if (ui.viewOnly && !worksViewOnly(action)) return;
   switch (action.type) {
     case 'newTab':
       newTab(computer);
@@ -66,8 +94,13 @@ export function runShortcut(action: ShortcutAction, ui: UiActions): void {
     case 'palette':
       ui.openPalette();
       return;
+    // Die Aufgaben gehören dem eigenen Rechner: Zeigt das Fenster einen anderen, schaltet es zuerst zurück.
     case 'openTasks':
+      ui.showOwn?.();
       openTasks();
+      return;
+    case 'switchComputer':
+      ui.switchComputer?.();
       return;
   }
 }
