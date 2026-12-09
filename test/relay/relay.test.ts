@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { newIdentity, type Identity } from '../../src/main/remote/identity';
-import { CLOSE_CODES, MAX_PAYLOAD_BYTES, RELAY_VERSION, type RelayReply } from '../../src/relay/protocol';
+import { CLOSE_CODES, MAX_PAYLOAD_BYTES, RELAY_VERSION, ROOM_MAX_WRONG, type RelayReply } from '../../src/relay/protocol';
 import {
   isPacket,
   isText,
@@ -11,6 +12,7 @@ import {
   sleep,
   startLocalRelay,
   type LocalRelay,
+  type Received,
   type RelayClient,
 } from './relayHarness';
 
@@ -18,7 +20,9 @@ import {
 // WebSocket-Verbindungen. Dasselbe wie die reinen Tests der Regeln (test/remote/relayRules.test.ts), dazu das
 // Lebenszeichen, die Antwort auf die gewöhnliche Anfrage je Grund samt Kennzeichnung, ein Rechner als eigener Prozess,
 // hart beendet, und alles noch einmal nach dem Ruhen: ausgelöst mit `unsafeEvictDurableObject`, beobachtet über den
-// Zähler der Konstruktor-Aufrufe. Nur 127.0.0.1, immer `cf: false`, kein Cloudflare.
+// Zähler der Konstruktor-Aufrufe. Seit Ticket 64 auch die Räume zum Koppeln (test/remote/relayRooms.test.ts): öffnen,
+// beitreten, falsche Codes, Ablauf über den Alarm, und was eine Verbindung ohne Zugangsschlüssel erreicht. Nur
+// 127.0.0.1, immer `cf: false`, kein Cloudflare.
 
 const HERE = import.meta.dirname;
 
@@ -406,6 +410,147 @@ describe.each([
       a.close();
     } finally {
       await relay.dispose();
+    }
+  });
+});
+
+// ---------- Räume zum Koppeln (Ticket 64) ----------
+
+const CODE_HASH = createHash('sha256').update('THub Koppeln Code 1\nK7PM4XWD').digest('hex');
+const WRONG_HASH = createHash('sha256').update('THub Koppeln Code 1\nAAAAAAAA').digest('hex');
+
+const isRoom = (event: string) => (m: Received) => (m.json as { event?: string } | undefined)?.event === event;
+const isJoin = (m: Received) => (m.json as { type?: string } | undefined)?.type === 'join';
+const roomText = (request: object) => JSON.stringify({ type: 'room', ...request });
+
+describe.each([
+  ['frisch', false],
+  ['nach dem Ruhen', true],
+])('Räume im gebündelten Programm, %s', (_name, hibernate) => {
+  let relay: LocalRelay;
+  const clients: RelayClient[] = [];
+  const connect = async () => {
+    const client = await relay.connect();
+    clients.push(client);
+    return client;
+  };
+  const resting = rest(() => relay, hibernate);
+  beforeAll(async () => {
+    relay = await startLocalRelay();
+  });
+  afterAll(async () => {
+    for (const c of clients) c.close();
+    await relay?.dispose();
+  });
+
+  it('öffnen, beitreten, Nachrichten hin und her; der Raum steht im Speicher', async () => {
+    const a = await connect();
+    const b = await connect();
+    await a.next(isType('joined', b.id));
+    a.ws.send(roomText({ op: 'open', codeHash: CODE_HASH }));
+    const opened = await a.next(isRoom('opened'));
+    expect((opened.json as unknown as { expiresAt: number }).expiresAt - Date.now()).toBeGreaterThan(9 * 60 * 1000);
+    await resting.before();
+    const j = await relay.join(CODE_HASH);
+    clients.push(j);
+    expect((await j.next(isJoin)).json).toMatchObject({ type: 'join', ok: true });
+    await a.next(isRoom('joined'));
+    await resting.after();
+    expect((await relay.state()).room).toMatchObject({ owner: a.id, codeHash: CODE_HASH, used: true, wrong: 0 });
+    j.ws.send('{"t":"keys"}');
+    expect((await a.next(isRoom('data'))).json).toEqual({ type: 'room', event: 'data', data: '{"t":"keys"}' });
+    a.ws.send(roomText({ op: 'send', data: '{"t":"reveal"}' }));
+    await j.next(isText('{"t":"reveal"}'));
+    // Ein zweiter Teilnehmer mit demselben Code: abgelehnt.
+    const second = await relay.join(CODE_HASH);
+    expect((await second.next(isJoin)).json).toEqual({ type: 'join', ok: false, reason: 'used' });
+    await vi.waitFor(() => expect(second.closing()).toBe(true));
+    // Schliessen: Der Beigetretene endet mit dem Raum.
+    a.ws.send(roomText({ op: 'close' }));
+    await vi.waitFor(() => expect(j.closing()).toBe(true));
+    expect((await relay.state()).room).toBeNull();
+    a.close();
+    b.close();
+  });
+
+  it('ohne Zugangsschlüssel ist nur das Beitreten möglich; eine solche Verbindung erreicht keinen Rechner ausserhalb des Raums', async () => {
+    const a = await connect();
+    const b = await connect();
+    await a.next(isType('joined', b.id));
+    a.ws.send(roomText({ op: 'open', codeHash: CODE_HASH }));
+    await a.next(isRoom('opened'));
+    // Ohne Hash kein Beitritt; die gewöhnliche Anfrage zählt nie als Versuch.
+    const noHash = await rawUpgrade(relay.joinUrl, {});
+    expect([noHash.status, relayReply(noHash.body).reason]).toEqual([401, 'access']);
+    const plainJoin = await fetch(relay.joinUrl.replace(/^ws/, 'http'), { headers: { 'x-thub-room': WRONG_HASH } });
+    expect(relayReply(await plainJoin.text()).reason).toBe('ready');
+    expect((await relay.state()).room?.wrong).toBe(0);
+    await resting.before();
+    const j = await relay.join(CODE_HASH);
+    clients.push(j);
+    await j.next(isJoin);
+    // Für die anderen gibt es ihn nicht.
+    expect(await b.maybe(isType('joined'), 300)).toBeNull();
+    // Er sieht keine Anwesenheit, auch nicht, wenn jemand kommt oder geht.
+    const c = await connect();
+    c.close();
+    await b.next(isType('left', c.id));
+    expect(await j.maybe((m) => ['hello', 'joined', 'left'].includes(String(m.json?.type)), 300)).toBeNull();
+    // Einen Raum öffnen kann er nicht: Das geht als Nachricht an den Rechner des Raums.
+    j.ws.send(roomText({ op: 'open', codeHash: WRONG_HASH }));
+    await a.next(isRoom('data'));
+    expect((await relay.state()).room?.owner).toBe(a.id);
+    // Ein Paket an einen Rechner beendet seine Verbindung; nichts kommt an.
+    j.ws.send(Buffer.concat([Buffer.from(b.id, 'hex'), Buffer.from('an b')]));
+    await vi.waitFor(() => expect(j.closing()).toBe(true));
+    await a.next(isRoom('left'));
+    expect(await b.maybe(isPacket, 300)).toBeNull();
+    await resting.after();
+    a.close();
+    b.close();
+  });
+
+  it('falsche Codes zählen gegen den Raum; nach zwanzig ist er zu, auch für den richtigen', async () => {
+    const a = await connect();
+    a.ws.send(roomText({ op: 'open', codeHash: CODE_HASH }));
+    await a.next(isRoom('opened'));
+    for (let i = 1; i <= ROOM_MAX_WRONG; i++) {
+      if (i === 10) await resting.before();
+      const j = await relay.join(WRONG_HASH);
+      expect((await j.next(isJoin)).json).toEqual({ type: 'join', ok: false, reason: 'wrongCode' });
+      j.close();
+      if (i === 10) await resting.after();
+    }
+    expect((await a.next(isRoom('closed'))).json).toEqual({ type: 'room', event: 'closed', reason: 'wrongCodes' });
+    const late = await relay.join(CODE_HASH);
+    expect((await late.next(isJoin)).json).toEqual({ type: 'join', ok: false, reason: 'noRoom' });
+    a.close();
+  });
+
+  it('läuft über den Alarm ab, ohne das Ruhen zu verhindern; danach gilt der Code nicht mehr', async () => {
+    const own = await startLocalRelay({ TEST_HOOKS: '1', TEST_ROOM_MS: '1500' });
+    try {
+      const a = await own.connect();
+      a.ws.send(roomText({ op: 'open', codeHash: CODE_HASH }));
+      await a.next(isRoom('opened'));
+      const j = await own.join(CODE_HASH);
+      await j.next(isJoin);
+      await a.next(isRoom('joined'));
+      const state = await own.state();
+      expect(state.alarm).toBe(state.room?.expiresAt);
+      const constructions = state.constructions;
+      if (hibernate) await own.hibernate();
+      expect((await a.next(isRoom('closed'), 10000)).json).toEqual({ type: 'room', event: 'closed', reason: 'expired' });
+      await vi.waitFor(() => expect(j.closing()).toBe(true));
+      const after = await own.state();
+      expect(after.room).toBeNull();
+      expect(after.alarm).toBeNull();
+      if (hibernate) expect(after.constructions).toBeGreaterThan(constructions);
+      const late = await own.join(CODE_HASH);
+      expect((await late.next(isJoin)).json).toEqual({ type: 'join', ok: false, reason: 'noRoom' });
+      a.close();
+    } finally {
+      await own.dispose();
     }
   });
 });

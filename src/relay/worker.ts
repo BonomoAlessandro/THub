@@ -14,15 +14,20 @@
 // - `permessage-deflate` handelt der Worker nicht aus: Die Antwort mit der Verbindung legt fest, dass es keine
 //   Erweiterung gibt. Die Pakete sind ohnehin verschlüsselt und lassen sich nicht verkleinern.
 //
+// - Räume zum Koppeln (Ticket 64, rooms.ts): Ein angemeldeter Rechner öffnet und schliesst den Raum mit Text über seine
+//   Verbindung; wer beitritt, kommt über `/join` ohne Zugangsschlüssel herein, nur mit dem Hash des Codes, und erreicht
+//   nur den Raum. Der Raum steht in SQLite und läuft über den Alarm ab.
+//
 // Bindungen im Betrieb: nur `RELAY` (das Durable Object) und das Geheimnis `ACCESS_KEY`.
 //
-// Nur für Teststelle 3 (test/relay/) gibt es drei weitere Bindungen; sie stecken im ausgelieferten Programm, wirken aber
+// Nur für Teststelle 3 (test/relay/) gibt es vier weitere Bindungen; sie stecken im ausgelieferten Programm, wirken aber
 // nur, wenn sie gesetzt sind. Das Einrichten bei Cloudflare (Ticket 63) und `relay:dev` setzen sie nie:
 // - `TEST_HOOKS=1`: der Pfad `/test/state` ohne Anmeldung (Verbindungen, Alarm und Zähler der Konstruktor-Aufrufe und
 //   der Nachrichten, die das Durable Object erreichen, in SQLite, also mit Schreibvorgängen im Weg eines Pakets) und die
 //   Kopfzeile `x-thub-test-fail` für nachgestellte Fehler;
 // - `TEST_SILENT_MS` und `TEST_CHECK_MS`: kürzere Fristen für verschwundene Rechner und den Alarm, nur zusammen mit
-//   `TEST_HOOKS=1`.
+//   `TEST_HOOKS=1`;
+// - `TEST_ROOM_MS`: kürzere Lebensdauer eines Raums (Ticket 64), nur zusammen mit `TEST_HOOKS=1`.
 
 import { DurableObject } from 'cloudflare:workers';
 import { checkLogin, type RelayCrypto } from './login';
@@ -30,14 +35,19 @@ import {
   CONNECT_PATH,
   HEARTBEAT_REQUEST,
   HEARTBEAT_RESPONSE,
+  isCodeHash,
+  JOIN_PATH,
   RELAY_OBJECT_NAME,
   RELAY_VERSION,
+  ROOM_HEADER,
+  ROOM_LIFETIME_MS,
   SILENT_AFTER_MS,
   SILENT_CHECK_MS,
   type RelayReason,
   type RelayReply,
 } from './protocol';
-import { RelayRules, type ConnectionInfo, type RelayHost } from './rules';
+import { RoomRules, type JoinerInfo, type Room, type RoomHost, type RoomStore } from './rooms';
+import { isLive, RelayRules, type ConnectionInfo, type RelayHost } from './rules';
 
 /** Bindungen des Workers. */
 export interface RelayEnv {
@@ -47,6 +57,7 @@ export interface RelayEnv {
   TEST_HOOKS?: string;
   TEST_SILENT_MS?: string;
   TEST_CHECK_MS?: string;
+  TEST_ROOM_MS?: string;
 }
 
 /** Die Kennung nach geprüfter Anmeldung, vom Worker an das Durable Object; ein Client kann sie nicht setzen. */
@@ -59,7 +70,10 @@ const TEST_FAIL_HEADER = 'x-thub-test-fail';
 /** Wortlaut des nachgestellten Tageslimits (nur mit `TEST_HOOKS=1`). */
 const TEST_LIMIT_MESSAGE = 'Exceeded allowed volume of requests in Durable Objects free tier.';
 
-/** Antwort auf das Angebot von Erweiterungen: keine (siehe `Relay.fetch`). */
+/** Tag der Verbindungen von Beitretenden (Ticket 64); Kennungen von Rechnern sind 64 Zeichen hex und kollidieren nie. */
+const JOIN_TAG = 'join';
+
+/** Antwort auf das Angebot von Erweiterungen: keine (siehe `upgraded`). */
 const NO_EXTENSIONS = 'none';
 
 /** Die Status je Grund. */
@@ -83,6 +97,7 @@ async function handle(request: Request, env: RelayEnv): Promise<Response> {
   if (testHooks && url.pathname === '/test/state') {
     return relayObject(env).fetch(new Request('https://relay/test/state'));
   }
+  if (url.pathname === JOIN_PATH) return join(request, env);
   if (url.pathname !== CONNECT_PATH) return reply('error', { status: 404 });
   const fail = testHooks ? request.headers.get(TEST_FAIL_HEADER) : null;
   if (fail === 'worker') throw new Error('nachgestellter Fehler im Worker');
@@ -100,6 +115,30 @@ async function handle(request: Request, env: RelayEnv): Promise<Response> {
   headers.set(VERIFIED_HEADER, login.id);
   if (fail) headers.set(TEST_FAIL_HEADER, fail);
   else headers.delete(TEST_FAIL_HEADER);
+  let response: Response;
+  try {
+    response = await relayObject(env).fetch(
+      upgrade ? new Request(request, { headers }) : new Request('https://relay/ready', { headers }),
+    );
+  } catch (err) {
+    return reply(isDailyLimit(err) ? 'dailyLimit' : 'error');
+  }
+  if (upgrade) return response;
+  return response.ok ? reply('ready', { time: Date.now() }) : reply('error');
+}
+
+/**
+ * Beitreten zu einem Raum (Ticket 64), ohne Zugangsschlüssel: Die Verbindung geht mit dem Hash des Codes an das Durable
+ * Object, das sie nur mit dem Raum verbindet. Eine gewöhnliche Anfrage nennt nur, ob der Vermittler bereit ist; sie zählt
+ * nie als Versuch und verrät nichts über einen Raum.
+ */
+async function join(request: Request, env: RelayEnv): Promise<Response> {
+  const upgrade = (request.headers.get('upgrade') ?? '').toLowerCase() === 'websocket';
+  if (upgrade && !isCodeHash(request.headers.get(ROOM_HEADER))) return reply('access');
+  // Eine Kennung aus einer Anmeldung gibt es hier nicht; eine mitgeschickte gilt nie.
+  const headers = new Headers(upgrade ? request.headers : undefined);
+  headers.delete(VERIFIED_HEADER);
+  headers.delete(TEST_FAIL_HEADER);
   let response: Response;
   try {
     response = await relayObject(env).fetch(
@@ -183,6 +222,7 @@ export class Relay extends DurableObject<RelayEnv> {
     const url = new URL(request.url);
     if (testHooks && url.pathname === '/test/state') return testState(this.ctx);
     if (url.pathname === '/ready') return new Response(null, { status: 204 });
+    if (url.pathname === JOIN_PATH) return this.join(request);
 
     const id = request.headers.get(VERIFIED_HEADER);
     if (!id || (request.headers.get('upgrade') ?? '').toLowerCase() !== 'websocket') {
@@ -195,7 +235,7 @@ export class Relay extends DurableObject<RelayEnv> {
     // das betrifft nur das Verbinden, nie den Weg eines Pakets, und nur, wenn noch kein Alarm gesetzt ist.
     if (rules.alarmWantedFor(id, now)) {
       if (fail === 'alarm') throw new Error(TEST_LIMIT_MESSAGE);
-      if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + this.checkMs());
+      await this.alarmBy(now + this.checkMs());
     }
     const pair = new (cfGlobals().WebSocketPair)();
     const client = pair[0];
@@ -213,23 +253,45 @@ export class Relay extends DurableObject<RelayEnv> {
       }
       throw err;
     }
-    // Ohne die Kopfzeile handelte die Laufzeit `permessage-deflate` selbst aus, sobald der Client es anbietet (Chromium
-    // tut das immer). Mit ihr gilt, was die Antwort nennt; eine Erweiterung, die niemand kennt, ergibt keine, und die
-    // Laufzeit lässt die Kopfzeile in der Antwort an den Client weg (gemessen in miniflare; Ticket 72 prüft Cloudflare).
-    return new Response(null, {
-      status: 101,
-      webSocket: client,
-      headers: { 'sec-websocket-extensions': NO_EXTENSIONS },
-    } as ResponseInit);
+    return upgraded(client);
   }
 
-  webSocketMessage(ws: CfWebSocket, message: string | ArrayBuffer): void {
+  /**
+   * Beitreten zu einem Raum (Ticket 64): Die Verbindung wird immer angenommen und bekommt als erste Nachricht das
+   * Ergebnis; scheitert der Beitritt, endet sie danach. So erfährt THub den Grund, ohne zu fragen; eine Frage zählte
+   * sonst noch einmal als Versuch. Sie trägt den Tag {@link JOIN_TAG} und keine Kennung; für die Regeln der Rechner ist
+   * sie unsichtbar.
+   */
+  private join(request: Request): Response {
+    if ((request.headers.get('upgrade') ?? '').toLowerCase() !== 'websocket') return new Response(null, { status: 400 });
+    const pair = new (cfGlobals().WebSocketPair)();
+    const client = pair[0];
+    const server = pair[1];
+    this.ctx.acceptWebSocket(server, [JOIN_TAG]);
+    this.parts().rooms.join(server, request.headers.get(ROOM_HEADER) ?? '', Date.now());
+    return upgraded(client);
+  }
+
+  async webSocketMessage(ws: CfWebSocket, message: string | ArrayBuffer): Promise<void> {
     if (this.env.TEST_HOOKS === '1') testCount(this.ctx, 'messages');
-    this.rules().message(ws, message, Date.now());
+    const now = Date.now();
+    const { rules, rooms } = this.parts();
+    const attachment = ws.deserializeAttachment();
+    if (readJoiner(attachment)) {
+      rooms.joinerMessage(ws, message, now);
+      return;
+    }
+    if (typeof message === 'string') {
+      // Text eines angemeldeten Rechners betrifft nur den Raum; Pakete sind immer binär.
+      const info = readInfo(attachment);
+      if (isLive(info) && rooms.ownerMessage(info.id, message, now)) await this.alarmBy(rooms.nextAlarm());
+      return;
+    }
+    rules.message(ws, message, now);
   }
 
   webSocketClose(ws: CfWebSocket, code: number): void {
-    this.rules().disconnected(ws, Date.now());
+    this.socketGone(ws);
     try {
       ws.close(code === 1000 || (code >= 3000 && code <= 4999) ? code : 1000, '');
     } catch {
@@ -239,12 +301,41 @@ export class Relay extends DurableObject<RelayEnv> {
 
   // Lokal (workerd unter Windows) endet eine hart abgebrochene Verbindung hier, nicht in webSocketClose (Ticket 59).
   webSocketError(ws: CfWebSocket): void {
-    this.rules().disconnected(ws, Date.now());
+    this.socketGone(ws);
   }
 
+  /**
+   * Der Alarm sucht verschwundene Rechner, solange mindestens zwei verbunden sind, und lässt einen abgelaufenen Raum
+   * ablaufen (Ticket 64). Danach gilt der frühere der beiden nächsten Termine.
+   */
   async alarm(): Promise<void> {
     const now = Date.now();
-    if (this.rules().alarm(now).again) await this.ctx.storage.setAlarm(now + this.checkMs());
+    const { rules, rooms } = this.parts();
+    const again = rules.alarm(now).again;
+    rooms.alarm(now);
+    const next = earliest(again ? now + this.checkMs() : null, rooms.nextAlarm());
+    if (next !== null) await this.ctx.storage.setAlarm(next);
+  }
+
+  /** Eine Verbindung ist zu: Ein Beigetretener verlässt den Raum, ein Rechner gilt als getrennt (und sein Raum endet). */
+  private socketGone(ws: CfWebSocket): void {
+    const now = Date.now();
+    const { rules, rooms } = this.parts();
+    const attachment = ws.deserializeAttachment();
+    if (readJoiner(attachment)) {
+      rooms.joinerGone(ws, now);
+      return;
+    }
+    const info = readInfo(attachment);
+    rules.disconnected(ws, now);
+    if (info && rules.liveSockets(info.id).length === 0) rooms.ownerGone(info.id, now);
+  }
+
+  /** Setzt den Alarm auf spätestens `due`; ein früherer bleibt. */
+  private async alarmBy(due: number | null): Promise<void> {
+    if (due === null) return;
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || current > due) await this.ctx.storage.setAlarm(due);
   }
 
   private rules(): RelayRules<CfWebSocket> {
@@ -252,9 +343,114 @@ export class Relay extends DurableObject<RelayEnv> {
     return new RelayRules(socketHost(this.ctx), { silentAfterMs: silent ?? SILENT_AFTER_MS });
   }
 
+  /** Die Regeln der Rechner und der Räume über denselben Verbindungen. */
+  private parts(): { rules: RelayRules<CfWebSocket>; rooms: RoomRules<CfWebSocket> } {
+    const rules = this.rules();
+    const lifetime = this.env.TEST_HOOKS === '1' ? positive(this.env.TEST_ROOM_MS) : null;
+    const rooms = new RoomRules(roomHost(this.ctx, rules), roomStore(this.ctx), { lifetimeMs: lifetime ?? ROOM_LIFETIME_MS });
+    return { rules, rooms };
+  }
+
   private checkMs(): number {
     return (this.env.TEST_HOOKS === '1' ? positive(this.env.TEST_CHECK_MS) : null) ?? SILENT_CHECK_MS;
   }
+}
+
+/**
+ * Die Antwort mit der Verbindung. Ohne die Kopfzeile handelte die Laufzeit `permessage-deflate` selbst aus, sobald der
+ * Client es anbietet (Chromium tut das immer). Mit ihr gilt, was die Antwort nennt; eine Erweiterung, die niemand kennt,
+ * ergibt keine, und die Laufzeit lässt die Kopfzeile in der Antwort an den Client weg (gemessen in miniflare; Ticket 72
+ * prüft Cloudflare).
+ */
+function upgraded(client: CfWebSocket): Response {
+  return new Response(null, {
+    status: 101,
+    webSocket: client,
+    headers: { 'sec-websocket-extensions': NO_EXTENSIONS },
+  } as ResponseInit);
+}
+
+function earliest(a: number | null, b: number | null): number | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return Math.min(a, b);
+}
+
+/** Die Verbindungen von Beitretenden und die Rechner für die Regeln der Räume (Ticket 64). */
+function roomHost(ctx: CfDurableObjectState, rules: RelayRules<CfWebSocket>): RoomHost<CfWebSocket> {
+  const sockets = socketHost(ctx);
+  return {
+    joiners: () => ctx.getWebSockets(JOIN_TAG),
+    joinerInfo: (ws) => readJoiner(ws.deserializeAttachment()),
+    setJoinerInfo(ws, info) {
+      try {
+        ws.serializeAttachment({ joiner: info });
+      } catch {
+        // Eine beendete Verbindung nimmt keinen Anhang mehr; sie zählt ohnehin nicht mehr.
+      }
+    },
+    owners: (id) => rules.liveSockets(id),
+    send: (ws, data) => sockets.send(ws, data),
+    close: (ws, code, reason) => sockets.close(ws, code, reason),
+  };
+}
+
+/**
+ * Der Raum in SQLite, eine Zeile als JSON. Lesen legt nichts an; eine fehlende Tabelle heisst „kein Raum“. Geschrieben
+ * wird nur beim Öffnen, Beitreten, bei einem falschen Code und beim Schliessen.
+ */
+function roomStore(ctx: CfDurableObjectState): RoomStore {
+  return {
+    load() {
+      try {
+        const row = ctx.storage.sql.exec('SELECT data FROM room WHERE id = 1').toArray()[0];
+        return typeof row?.data === 'string' ? readRoom(JSON.parse(row.data)) : null;
+      } catch {
+        return null;
+      }
+    },
+    save(room) {
+      const sql = ctx.storage.sql;
+      if (room === null) {
+        try {
+          sql.exec('DELETE FROM room WHERE id = 1');
+        } catch {
+          // Keine Tabelle, also auch kein Raum.
+        }
+        return;
+      }
+      sql.exec('CREATE TABLE IF NOT EXISTS room (id INTEGER PRIMARY KEY, data TEXT NOT NULL)');
+      sql.exec(
+        'INSERT INTO room (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data',
+        JSON.stringify(room),
+      );
+    },
+  };
+}
+
+function readRoom(raw: unknown): Room | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.owner !== 'string' || typeof r.codeHash !== 'string' || typeof r.expiresAt !== 'number') return null;
+  return {
+    owner: r.owner,
+    codeHash: r.codeHash,
+    expiresAt: r.expiresAt,
+    wrong: typeof r.wrong === 'number' ? r.wrong : 0,
+    used: r.used === true,
+  };
+}
+
+/** Der Anhang eines Beitretenden; `null` für alles andere, etwa die Verbindung eines Rechners. */
+function readJoiner(raw: unknown): JoinerInfo | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const joiner = (raw as Record<string, unknown>).joiner;
+  if (typeof joiner !== 'object' || joiner === null) return null;
+  const j = joiner as Record<string, unknown>;
+  if (typeof j.connectedAt !== 'number') return null;
+  const info: JoinerInfo = { connectedAt: j.connectedAt };
+  if (typeof j.endedAt === 'number') info.endedAt = j.endedAt;
+  return info;
 }
 
 /** Die Verbindungen des Durable Object für die Regeln. */
@@ -317,7 +513,7 @@ function testCount(ctx: CfDurableObjectState, name: 'constructions' | 'messages'
   sql.exec('INSERT INTO test_counter (name, value) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET value = value + 1', name);
 }
 
-/** Zustand für Teststelle 3: Zähler, Alarm und die Verbindungen samt Anhang und Lebenszeichen. */
+/** Zustand für Teststelle 3: Zähler, Alarm, Raum und die Verbindungen samt Anhang und Lebenszeichen. */
 async function testState(ctx: CfDurableObjectState): Promise<Response> {
   ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS test_counter (name TEXT PRIMARY KEY, value INTEGER NOT NULL)');
   const counters = Object.fromEntries(
@@ -328,8 +524,10 @@ async function testState(ctx: CfDurableObjectState): Promise<Response> {
     messages: typeof counters.messages === 'number' ? counters.messages : 0,
     alarm: await ctx.storage.getAlarm(),
     now: Date.now(),
+    room: roomStore(ctx).load(),
     sockets: ctx.getWebSockets().map((ws) => ({
       info: readInfo(ws.deserializeAttachment()),
+      joiner: readJoiner(ws.deserializeAttachment()),
       tags: ctx.getTags(ws),
       lastHeartbeat: ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? null,
       readyState: ws.readyState,

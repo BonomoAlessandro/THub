@@ -3,13 +3,14 @@ import { createRemoteControl, HEARTBEAT_INTERVAL_MS, RETRY_DELAYS_MS } from '../
 import type { RemoteView } from '../../src/shared/remote';
 import { FakeClock } from '../support/fakes';
 import { checkHeaders } from './relaySupport';
-import { FakeConnector, FakeEnergy, FakeSecrets, MemoryRemoteStorage, type FakeLink } from './remoteFakes';
+import { FakeConnector, FakeEnergy, FakeSecrets, MemoryRemoteStorage, sharedStorage, type FakeLink } from './remoteFakes';
 
 // Die Fernsteuerung (Ticket 62) mit nachgemachter Verbindung und steuerbarer Uhr: Aufbau mit gültiger Anmeldung,
 // Abstände beim Wiederholen, ausbleibendes Lebenszeichen, Einschlafen und Aufwachen, wiederkehrendes Netz, abgelehnter
 // Zugang ohne Dauerversuch, eine um zwei Stunden verstellte Uhr, die sich später richtigstellt, Vermittler zu alt,
 // „ersetzt“ und „Vermittler vergessen“. Der echte Port steht in relayConnection.test.ts, der Speicher in
-// remoteStore.test.ts.
+// remoteStore.test.ts. Seit Ticket 64 verbindet sie sich nur mit einem Grund (Freigabe, Kopplung, Koppeln); die Tests
+// beginnen deshalb mit eingeschalteter Freigabe (`sharedStorage`), ausser wo es um den leeren Speicher geht.
 
 const NOW = Date.UTC(2026, 11, 9, 10, 0, 0);
 const HOUR = 60 * 60 * 1000;
@@ -18,7 +19,7 @@ const RELAY = { address: 'http://127.0.0.1:5555', accessKey: 'zugang-0123456789a
 function setup(options: { clockStart?: number; storage?: MemoryRemoteStorage; secrets?: FakeSecrets; allowLocal?: boolean } = {}) {
   const clock = new FakeClock(options.clockStart ?? NOW);
   const connector = new FakeConnector();
-  const storage = options.storage ?? new MemoryRemoteStorage();
+  const storage = options.storage ?? sharedStorage();
   const secrets = options.secrets ?? new FakeSecrets();
   const energy = new FakeEnergy();
   const logs: string[] = [];
@@ -53,7 +54,7 @@ function retryDelay(t: ReturnType<typeof setup>): number {
 
 describe('Fernsteuerung: Aufbau', () => {
   it('ohne eingerichteten Vermittler: keine Verbindung, keine Datei', async () => {
-    const t = setup();
+    const t = setup({ storage: new MemoryRemoteStorage() });
     await t.control.start();
     expect(t.control.view()).toEqual({ address: null, status: { kind: 'notConfigured', unreadable: false } });
     expect(t.connector.links).toEqual([]);
@@ -90,7 +91,7 @@ describe('Fernsteuerung: Aufbau', () => {
   });
 
   it('fällt bei einem unbrauchbaren Vermittler aus dem Testmodus auf den gespeicherten zurück', async () => {
-    const storage = new MemoryRemoteStorage();
+    const storage = sharedStorage();
     const secrets = new FakeSecrets();
     const stored = { address: 'https://thub-abc123.beispiel.workers.dev', accessKey: 'gespeicherter-zugang-0123456789' };
     const first = setup({ storage, secrets, allowLocal: false });
@@ -120,7 +121,7 @@ describe('Fernsteuerung: Aufbau', () => {
   });
 
   it('ein „Vergessen“ während des Starts bleibt; der gelesene Vermittler kommt nicht zurück', async () => {
-    const storage = new MemoryRemoteStorage();
+    const storage = sharedStorage();
     const secrets = new FakeSecrets();
     const first = await connected({ storage, secrets });
     const id = first.control.identityId();
@@ -141,7 +142,7 @@ describe('Fernsteuerung: Aufbau', () => {
   });
 
   it('ein Einrichten während des Starts wartet auf die Geheimnisse und legt kein zweites Schlüsselpaar an', async () => {
-    const storage = new MemoryRemoteStorage();
+    const storage = sharedStorage();
     const secrets = new FakeSecrets();
     const first = await connected({ storage, secrets });
     const id = first.control.identityId();
@@ -446,7 +447,7 @@ describe('Fernsteuerung: vergessen, Neustart und Ende', () => {
   });
 
   it('verbindet sich nach einem Neustart mit derselben Kennung', async () => {
-    const storage = new MemoryRemoteStorage();
+    const storage = sharedStorage();
     const secrets = new FakeSecrets();
     const first = await connected({ storage, secrets });
     const id = first.control.identityId();
@@ -459,7 +460,7 @@ describe('Fernsteuerung: vergessen, Neustart und Ende', () => {
   });
 
   it('gilt mit unlesbaren Geheimnissen als nicht eingerichtet und lässt die Datei, wie sie ist', async () => {
-    const storage = new MemoryRemoteStorage();
+    const storage = sharedStorage();
     const secrets = new FakeSecrets();
     (await connected({ storage, secrets })).control.shutdown();
     const saved = structuredClone(storage.file);

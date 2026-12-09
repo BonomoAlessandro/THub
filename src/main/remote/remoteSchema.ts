@@ -1,7 +1,11 @@
 // Die Datei der Fernsteuerung `fernsteuerung.json` (Ticket 62, Spezifikation „Datenmodell“), getrennt von state.json,
 // mit eigener Schema-Version ab 1. Gelesen wird tolerant: Unbrauchbare Teile fallen weg, unbekannte Felder werden
 // übergangen. Geheimnisse (Zugangsschlüssel, privater Schlüssel) stehen darin nur über den Port Geheimnisse
-// verschlüsselt. Ticket 64 ergänzt Name dieses Rechners, Freigabe und Kopplungen. Lädt nie Electron.
+// verschlüsselt. Ticket 64 ergänzt, ohne neue Schema-Version (eine ältere THub übergeht die Felder): Name dieses
+// Rechners, Freigabe, das Schlüsselpaar der Sitzungen und die beiden Listen der Kopplungen. Lädt nie Electron.
+
+import { isId } from '../../relay/protocol';
+import { cleanMachineName } from '../../shared/remoteMachines';
 
 /** Die Schema-Version, die THub schreibt. */
 export const REMOTE_FILE_VERSION = 1;
@@ -26,11 +30,41 @@ export interface RemoteIdentityEntry {
   privateKey: string;
 }
 
+/** Das X25519-Paar für die Sitzungen (Ticket 64). */
+export interface RemoteSessionKeyEntry {
+  /** Öffentlicher Schlüssel, roh (32 Bytes) in base64url. */
+  publicKey: string;
+  /** Privater Schlüssel (PKCS #8), verschlüsselt. */
+  privateKey: string;
+}
+
+/** Ein gekoppelter Rechner (Ticket 64), in einer der beiden Listen. */
+export interface RemotePeerEntry {
+  /** Kennung: hex SHA-256 seines Ed25519-Schlüssels, wie der Vermittler sie einsetzt. */
+  id: string;
+  /** Sein X25519-Schlüssel für die Sitzungen, roh (32 Bytes) in base64url. */
+  publicKey: string;
+  /** Zuletzt gemeldeter Name. */
+  name: string;
+  pairedAt: number;
+  lastConnectedAt: number | null;
+}
+
 /** Inhalt von `fernsteuerung.json`. */
 export interface RemoteFile {
   version: typeof REMOTE_FILE_VERSION;
   relay?: RemoteRelayEntry;
   identity?: RemoteIdentityEntry;
+  /** Ticket 64: Name dieses Rechners, wenn er geändert wurde; sonst gilt der Windows-Name. */
+  name?: string;
+  /** Ticket 64: „Dieser Rechner darf gesteuert werden“; fehlt, solange sie nie an war. */
+  sharing?: boolean;
+  /** Ticket 64: Schlüssel für die Sitzungen, erzeugt beim ersten Gebrauch. */
+  sessionKey?: RemoteSessionKeyEntry;
+  /** Ticket 64: „Dürfen diesen Rechner steuern“. */
+  guests?: RemotePeerEntry[];
+  /** Ticket 64: „Diese Rechner kann ich steuern“. */
+  hosts?: RemotePeerEntry[];
 }
 
 export function emptyRemoteFile(): RemoteFile {
@@ -54,7 +88,44 @@ export function readRemoteFile(raw: unknown): RemoteFile {
   if (isRecord(identity) && nonEmpty(identity.publicKey) && nonEmpty(identity.privateKey)) {
     file.identity = { publicKey: identity.publicKey, privateKey: identity.privateKey };
   }
+  // Ticket 64: Name, Freigabe, Schlüssel der Sitzungen und die beiden Listen.
+  const name = cleanMachineName(raw.name);
+  if (name) file.name = name;
+  if (typeof raw.sharing === 'boolean') file.sharing = raw.sharing;
+  const sessionKey = raw.sessionKey;
+  if (isRecord(sessionKey) && isRawKey(sessionKey.publicKey) && nonEmpty(sessionKey.privateKey)) {
+    file.sessionKey = { publicKey: sessionKey.publicKey, privateKey: sessionKey.privateKey };
+  }
+  const guests = readPeers(raw.guests);
+  if (guests) file.guests = guests;
+  const hosts = readPeers(raw.hosts);
+  if (hosts) file.hosts = hosts;
   return file;
+}
+
+/** Eine Liste gekoppelter Rechner; Unbrauchbares fällt weg, bei doppelter Kennung gilt der letzte Eintrag. */
+function readPeers(raw: unknown): RemotePeerEntry[] | null {
+  if (!Array.isArray(raw)) return null;
+  const byId = new Map<string, RemotePeerEntry>();
+  for (const item of raw) {
+    if (!isRecord(item) || !isId(item.id) || !isRawKey(item.publicKey)) continue;
+    if (typeof item.pairedAt !== 'number' || !Number.isFinite(item.pairedAt)) continue;
+    byId.delete(item.id);
+    byId.set(item.id, {
+      id: item.id,
+      publicKey: item.publicKey,
+      name: cleanMachineName(item.name) ?? 'Unbenannter Rechner',
+      pairedAt: item.pairedAt,
+      lastConnectedAt:
+        typeof item.lastConnectedAt === 'number' && Number.isFinite(item.lastConnectedAt) ? item.lastConnectedAt : null,
+    });
+  }
+  return [...byId.values()];
+}
+
+/** Ein öffentlicher Schlüssel roh in base64url: genau 32 Bytes. */
+function isRawKey(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value) && Buffer.from(value, 'base64url').length === 32;
 }
 
 function nonEmpty(value: unknown): value is string {

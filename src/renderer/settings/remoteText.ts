@@ -34,6 +34,12 @@ export function remoteStateText(status: RemoteStatus): RemoteStateText {
           ? 'Die gespeicherten Schlüssel der Fernsteuerung lassen sich mit diesem Windows-Konto nicht lesen, etwa nach einem Wechsel des Kontos. Der Vermittler gilt deshalb als nicht eingerichtet; richte ihn neu ein.'
           : null,
       };
+    case 'idle':
+      // Ticket 64: Ohne Freigabe und Kopplung bleibt THub getrennt.
+      return {
+        label: 'bereit, noch kein Rechner gekoppelt',
+        detail: 'THub verbindet sich, sobald die Freigabe an ist oder ein Rechner gekoppelt ist.',
+      };
     case 'connecting':
       return { label: 'wird verbunden …', detail: null };
     case 'connected':

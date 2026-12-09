@@ -1,0 +1,678 @@
+// Test-Gerüst für Teststelle 1 mit mehreren Rechnern (Ticket 64, Spezifikation „Testentscheidungen“ → „Teststelle 1: zwei
+// Kerne mit einem Vermittler dazwischen“): Jeder Rechner ist ein Workspace-Kern mit nachgemachten Ports (harness.ts) und
+// der echten Fernsteuerung (remoteControl.ts samt machines.ts, Sitzungen und Koppeln). Dazwischen laufen die echten
+// Regeln des Vermittlers (rules.ts, rooms.ts, login.ts) im Arbeitsspeicher, so verdrahtet wie im Durable Object
+// (worker.ts): Lebenszeichen beantwortet die „Laufzeit“, der Alarm läuft über die Uhr.
+//
+// - Eine Uhr für alle (`FakeClock`): Zeit läuft nur mit `advance`; dabei kommen auch die Versprechen dazwischen zur Ruhe.
+// - Jeder Rechner hat seine Strecke zum Vermittler (`Strand`), die sich in jeder Richtung trennen (`cut`), verzögern
+//   (`delay`), stauen (`jam`/`release`) und ohne Schliessen verstummen lassen (`mute`/`unmute`) lässt. Auf einer
+//   verstummten Strecke kommt auch kein neuer Aufbau zustande; der Port gibt nach 20 Sekunden auf wie der echte.
+// - Ein Neustart ist eine neue Fernsteuerung (und ein neuer Kern) auf demselben Speicher und denselben Geheimnissen.
+//
+// Die Tickets 65 bis 71 bauen darauf: `machine.control.machines()` bietet die Sitzungen für Gastgeber- und Gast-Seite.
+
+import * as crypto from 'node:crypto';
+import { createRemoteControl, type RemoteControl } from '../../src/main/remote/remoteControl';
+import type { ProtocolInfo } from '../../src/main/remote/machines';
+import type { RelayConnector, RelayEnd, RelayFailure, RelayLink, RelayLinkEvents, RelayTarget } from '../../src/main/remote/ports';
+import { checkLogin, type RelayCrypto } from '../../src/relay/login';
+import {
+  CONNECT_PATH,
+  HEARTBEAT_REQUEST,
+  HEARTBEAT_RESPONSE,
+  JOIN_PATH,
+  ROOM_HEADER,
+  ROOM_LIFETIME_MS,
+  SILENT_AFTER_MS,
+  SILENT_CHECK_MS,
+} from '../../src/relay/protocol';
+import { RoomRules, type JoinerInfo, type Room, type RoomHost } from '../../src/relay/rooms';
+import { isLive, RelayRules, type ConnectionInfo, type RelayHost } from '../../src/relay/rules';
+import type { RemoteView } from '../../src/shared/remote';
+import type { HostEntryView, GuestEntryView, MachinesCommand, MachinesView, PairingView } from '../../src/shared/remoteMachines';
+import { FakeEnergy, FakeSecrets, MemoryRemoteStorage } from '../remote/remoteFakes';
+import { FakeClock } from './fakes';
+import { TestWorkspace } from './harness';
+
+/** Zeitgrenze für den Aufbau einer Verbindung im echten Port (relayConnection.ts). */
+export const SETUP_TIMEOUT_MS = 20 * 1000;
+
+/** Die Kryptografie der Anmeldung mit `node:crypto`, ohne Umweg über einen Thread: Die Versprechen sind sofort erfüllt. */
+const syncCrypto: RelayCrypto = {
+  sha256: (data) => Promise.resolve(new Uint8Array(crypto.createHash('sha256').update(data).digest())),
+  verifyEd25519(publicKey, signature, data) {
+    try {
+      const key = crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from(publicKey).toString('base64url') }, format: 'jwk' });
+      return Promise.resolve(crypto.verify(null, data, key, signature));
+    } catch {
+      return Promise.resolve(false);
+    }
+  },
+  timingSafeEqual: (a, b) => crypto.timingSafeEqual(a, b),
+};
+
+// ---------- Strecke ----------
+
+type Direction = 'up' | 'down';
+type Which = Direction | 'both';
+
+/** Eine Richtung einer Strecke: Verzögerung, gestaut oder verstummt. */
+class Lane {
+  delayMs = 0;
+  mode: 'ok' | 'jammed' | 'muted' = 'ok';
+  private queue: (() => void)[] = [];
+
+  constructor(private readonly clock: FakeClock) {}
+
+  /** Liefert etwas über diese Richtung; verstummt geht es verloren, gestaut wartet es auf `release`. */
+  deliver(fn: () => void): void {
+    if (this.mode === 'muted') return;
+    if (this.mode === 'jammed') {
+      this.queue.push(fn);
+      return;
+    }
+    this.clock.schedule(this.delayMs, fn);
+  }
+
+  release(): void {
+    if (this.mode === 'jammed') this.mode = 'ok';
+    const queued = this.queue;
+    this.queue = [];
+    for (const fn of queued) this.clock.schedule(this.delayMs, fn);
+  }
+
+  /** Was gestaut wartet. */
+  get waiting(): number {
+    return this.queue.length;
+  }
+}
+
+/**
+ * Die Strecke eines Rechners zum Vermittler: `up` zum Vermittler, `down` zurück. Für Gastgeber–Vermittler die Strecke des
+ * Gastgebers, für Vermittler–Gast die des Gasts.
+ */
+export class Strand {
+  readonly up: Lane;
+  readonly down: Lane;
+  /** Die Verbindungen über diese Strecke, auch solche im Aufbau. */
+  readonly connections = new Set<Connection>();
+  /** Wie viele Verbindungen THub über diese Strecke aufzubauen begann (zum Vermittler und zum Raum). */
+  attempts = 0;
+
+  constructor(
+    private readonly net: TestNetwork,
+    readonly name: string,
+  ) {
+    this.up = new Lane(net.clock);
+    this.down = new Lane(net.clock);
+  }
+
+  private lanes(which: Which): Lane[] {
+    return which === 'both' ? [this.up, this.down] : [this[which]];
+  }
+
+  /** Jede Lieferung braucht so lange. */
+  delay(ms: number, which: Which = 'both'): void {
+    for (const lane of this.lanes(which)) lane.delayMs = ms;
+  }
+
+  /** Staut alles, bis `release`; danach kommt es in seiner Reihenfolge. */
+  jam(which: Which = 'both'): void {
+    for (const lane of this.lanes(which)) lane.mode = 'jammed';
+  }
+
+  release(which: Which = 'both'): void {
+    for (const lane of this.lanes(which)) lane.release();
+  }
+
+  /** Verstummt, ohne zu schliessen: Alles geht verloren, auch ein neuer Aufbau; niemand erfährt etwas. */
+  mute(which: Which = 'both'): void {
+    for (const lane of this.lanes(which)) lane.mode = 'muted';
+  }
+
+  unmute(which: Which = 'both'): void {
+    for (const lane of this.lanes(which)) if (lane.mode === 'muted') lane.mode = 'ok';
+  }
+
+  /** Trennt jetzt (wie ein Abbruch von TCP): Beide Enden erfahren es sofort, Unterwegs-Gebliebenes geht verloren. */
+  cut(): void {
+    for (const connection of [...this.connections]) connection.cut();
+  }
+}
+
+// ---------- Verbindung ----------
+
+/** Eine Verbindung von THub zum Vermittler, wie der Port Vermittler-Verbindung sie liefert. */
+export class Connection {
+  socket: RelaySocket | null = null;
+  private opened = false;
+  /** Ereignisse zählen nicht mehr: Ende gemeldet oder vom Besitzer aufgegeben. */
+  private done = false;
+  private setupTimer: (() => void) | null = null;
+  readonly link: RelayLink;
+
+  constructor(
+    private readonly net: TestNetwork,
+    readonly strand: Strand,
+    readonly target: RelayTarget,
+    private readonly events: RelayLinkEvents,
+  ) {
+    strand.connections.add(this);
+    strand.attempts++;
+    this.setupTimer = net.clock.schedule(SETUP_TIMEOUT_MS, () => {
+      this.setupTimer = null;
+      if (!this.opened) this.finish({ code: 1006, reason: 'Zeitgrenze für den Aufbau', failure: { kind: 'timeout' } });
+    });
+    strand.up.deliver(() => void net.relay.arrive(this));
+    this.link = {
+      send: (data) => {
+        if (this.done || !this.opened) return;
+        const bytes = typeof data === 'string' ? data : new Uint8Array(data);
+        this.strand.up.deliver(() => this.net.relay.fromClient(this, bytes));
+      },
+      bufferedAmount: () => 0,
+      close: () => {
+        if (this.done) return;
+        this.done = true;
+        this.clearSetup();
+        this.strand.connections.delete(this);
+        // Der Vermittler erfährt es über die Strecke, wie über ein Close-Frame; verstummt nie.
+        this.strand.up.deliver(() => this.net.relay.closedByClient(this));
+      },
+    };
+  }
+
+  /** Der Vermittler nimmt an (über `down` geliefert). */
+  accepted(): void {
+    if (this.done) return;
+    this.opened = true;
+    this.clearSetup();
+    this.events.open();
+  }
+
+  /** Der Vermittler lehnt ab (über `down` geliefert). */
+  refused(failure: RelayFailure): void {
+    this.finish({ code: 1006, reason: '', failure });
+  }
+
+  message(data: string | Uint8Array): void {
+    if (this.done || !this.opened) return;
+    this.events.message(data);
+  }
+
+  /** Der Vermittler hat geschlossen (über `down` geliefert). */
+  closedByRelay(code: number, reason: string): void {
+    this.finish({ code, reason });
+    this.net.relay.dropSocket(this);
+  }
+
+  cut(): void {
+    this.net.relay.dropSocket(this, true);
+    this.finish({ code: 1006, reason: '' });
+  }
+
+  private finish(end: RelayEnd): void {
+    if (this.done) return;
+    this.done = true;
+    this.clearSetup();
+    this.strand.connections.delete(this);
+    this.events.closed(end);
+  }
+
+  private clearSetup(): void {
+    this.setupTimer?.();
+    this.setupTimer = null;
+  }
+}
+
+// ---------- Vermittler ----------
+
+/** Eine Verbindung im „Durable Object“: Anhang, Tags und Zeit des letzten Lebenszeichens. */
+export class RelaySocket {
+  info: ConnectionInfo | null = null;
+  joiner: JoinerInfo | null = null;
+  heartbeat: number | null = null;
+  constructor(
+    readonly connection: Connection,
+    readonly tags: string[],
+  ) {}
+}
+
+export interface MemoryRelayOptions {
+  silentAfterMs?: number;
+  checkMs?: number;
+  roomMs?: number;
+}
+
+/**
+ * Der Vermittler im Arbeitsspeicher: die echten Regeln für Rechner und Räume und die echte Anmeldung, verdrahtet wie in
+ * worker.ts. Alles an Rechner geht über deren Strecke.
+ */
+export class MemoryRelay {
+  sockets: RelaySocket[] = [];
+  room: Room | null = null;
+  private alarmAt: number | null = null;
+  private cancelAlarm: (() => void) | null = null;
+  /** Alle Pakete, wie sie beim Vermittler ankamen, ältestes zuerst (etwa für „was ging über die Sitzung“). */
+  readonly packets: { from: string; to: string; payload: Uint8Array; at: number }[] = [];
+  /** Text der Räume in beiden Richtungen. */
+  readonly roomTexts: { from: 'owner' | 'joiner'; text: string }[] = [];
+  /**
+   * Für Prüfungen ein Vermittler, der Pakete verändert, wiederholt oder verwirft: liefert die Inhalte, die er statt des
+   * angekommenen weiterleitet (leer: verworfen); `undefined` lässt es unverändert.
+   */
+  tamperPacket: ((packet: { from: string; to: string; payload: Uint8Array; at: number }) => Uint8Array[] | undefined) | null =
+    null;
+  /** Für Prüfungen ein Vermittler, der Text im Raum ändert; `null` verwirft ihn. */
+  tamperRoom: ((from: 'owner' | 'joiner', text: string) => string | null) | null = null;
+
+  constructor(
+    private readonly net: TestNetwork,
+    private readonly options: MemoryRelayOptions = {},
+  ) {}
+
+  /** Ein Aufbau ist angekommen: Anmeldung prüfen bzw. dem Raum beitreten. */
+  async arrive(connection: Connection): Promise<void> {
+    const url = new URL(connection.target.wsUrl);
+    const now = this.net.clock.now();
+    if (url.pathname === JOIN_PATH) {
+      const socket = new RelaySocket(connection, ['join']);
+      connection.socket = socket;
+      this.sockets.push(socket);
+      connection.strand.down.deliver(() => connection.accepted());
+      this.rooms().join(socket, connection.target.headers[ROOM_HEADER] ?? '', now);
+      return;
+    }
+    if (url.pathname !== CONNECT_PATH) {
+      connection.strand.down.deliver(() => connection.refused({ kind: 'error', detail: '404' }));
+      return;
+    }
+    const headers = Object.fromEntries(Object.entries(connection.target.headers).map(([k, v]) => [k.toLowerCase(), v]));
+    const login = await checkLogin(
+      { header: (name) => headers[name.toLowerCase()] ?? null, hostAndPath: `${url.host}${url.pathname}` },
+      this.net.accessKey,
+      this.net.clock.now(),
+      syncCrypto,
+    );
+    if (!login.ok) {
+      const failure: RelayFailure = login.reason === 'clock' ? { kind: 'clock', relayTime: login.time } : { kind: 'access' };
+      connection.strand.down.deliver(() => connection.refused(failure));
+      return;
+    }
+    const rules = this.rules();
+    if (rules.alarmWantedFor(login.id, now)) this.alarmBy(now + this.checkMs());
+    const socket = new RelaySocket(connection, [login.id]);
+    connection.socket = socket;
+    this.sockets.push(socket);
+    connection.strand.down.deliver(() => connection.accepted());
+    rules.accept(socket, login.id, now);
+  }
+
+  /** Eine Nachricht eines Rechners oder Beitretenden; das Lebenszeichen beantwortet die „Laufzeit“. */
+  fromClient(connection: Connection, data: string | Uint8Array): void {
+    const socket = connection.socket;
+    if (!socket || !this.sockets.includes(socket)) return;
+    const now = this.net.clock.now();
+    if (data === HEARTBEAT_REQUEST) {
+      socket.heartbeat = now;
+      this.toClient(socket, HEARTBEAT_RESPONSE);
+      return;
+    }
+    const { rules, rooms } = this.parts();
+    if (socket.joiner) {
+      if (typeof data !== 'string') {
+        rooms.joinerMessage(socket, data, now);
+        return;
+      }
+      this.roomTexts.push({ from: 'joiner', text: data });
+      const text = this.tamperRoom ? this.tamperRoom('joiner', data) : data;
+      if (text !== null) rooms.joinerMessage(socket, text, now);
+      return;
+    }
+    if (typeof data === 'string') {
+      this.roomTexts.push({ from: 'owner', text: data });
+      const text = this.tamperRoom ? this.tamperRoom('owner', data) : data;
+      if (text !== null && isLive(socket.info) && rooms.ownerMessage(socket.info.id, text, now)) this.alarmBy(rooms.nextAlarm());
+      return;
+    }
+    if (!isLive(socket.info) || data.length < 32) {
+      rules.message(socket, data, now);
+      return;
+    }
+    const packet = {
+      from: socket.info.id,
+      to: Buffer.from(data.subarray(0, 32)).toString('hex'),
+      payload: data.slice(32),
+      at: now,
+    };
+    this.packets.push(packet);
+    const replaced = this.tamperPacket?.(packet);
+    if (!replaced) {
+      rules.message(socket, data, now);
+      return;
+    }
+    for (const payload of replaced) this.inject(packet.from, packet.to, payload);
+  }
+
+  /** Leitet einen Inhalt weiter, als hätte ihn dieser Rechner geschickt (etwa ein wiederholtes altes Paket). */
+  inject(from: string, to: string, payload: Uint8Array): void {
+    const socket = this.sockets.find((s) => isLive(s.info) && s.info!.id === from);
+    if (!socket) return;
+    const data = new Uint8Array(32 + payload.length);
+    data.set(Buffer.from(to, 'hex'), 0);
+    data.set(payload, 32);
+    this.rules().message(socket, data, this.net.clock.now());
+  }
+
+  /** Ein Rechner hat geschlossen (Close-Frame kam an). */
+  closedByClient(connection: Connection): void {
+    this.dropSocket(connection, true);
+  }
+
+  /** Die Verbindung ist weg (geschlossen oder abgebrochen); bei `notify` erfahren es die Regeln. */
+  dropSocket(connection: Connection, notify = false): void {
+    const socket = connection.socket;
+    if (!socket || !this.sockets.includes(socket)) return;
+    if (notify) this.gone(socket);
+    this.sockets = this.sockets.filter((s) => s !== socket);
+  }
+
+  private gone(socket: RelaySocket): void {
+    const now = this.net.clock.now();
+    const { rules, rooms } = this.parts();
+    if (socket.joiner) {
+      rooms.joinerGone(socket, now);
+      return;
+    }
+    const info = socket.info;
+    rules.disconnected(socket, now);
+    if (info && rules.liveSockets(info.id).length === 0) rooms.ownerGone(info.id, now);
+  }
+
+  private toClient(socket: RelaySocket, data: string | Uint8Array): void {
+    socket.connection.strand.down.deliver(() => socket.connection.message(data));
+  }
+
+  private host(): RelayHost<RelaySocket> {
+    return {
+      sockets: (id) => (id === undefined ? [...this.sockets] : this.sockets.filter((s) => s.tags.includes(id))),
+      info: (s) => (s.info ? { ...s.info } : null),
+      setInfo: (s, info) => {
+        s.info = { ...info };
+      },
+      lastHeartbeat: (s) => s.heartbeat,
+      send: (s, data) => {
+        if (!this.sockets.includes(s)) return false;
+        this.toClient(s, typeof data === 'string' ? data : new Uint8Array(data));
+        return true;
+      },
+      close: (s, code, reason) => {
+        s.connection.strand.down.deliver(() => s.connection.closedByRelay(code, reason));
+      },
+    };
+  }
+
+  rules(): RelayRules<RelaySocket> {
+    return new RelayRules(this.host(), { silentAfterMs: this.options.silentAfterMs ?? SILENT_AFTER_MS });
+  }
+
+  private parts(): { rules: RelayRules<RelaySocket>; rooms: RoomRules<RelaySocket> } {
+    const rules = this.rules();
+    return { rules, rooms: this.roomsWith(rules) };
+  }
+
+  private rooms(): RoomRules<RelaySocket> {
+    return this.roomsWith(this.rules());
+  }
+
+  private roomsWith(rules: RelayRules<RelaySocket>): RoomRules<RelaySocket> {
+    const machines = this.host();
+    const host: RoomHost<RelaySocket> = {
+      joiners: () => this.sockets.filter((s) => s.tags.includes('join')),
+      joinerInfo: (s) => (s.joiner ? { ...s.joiner } : null),
+      setJoinerInfo: (s, info) => {
+        s.joiner = { ...info };
+      },
+      owners: (id) => rules.liveSockets(id),
+      send: (s, data) => machines.send(s, data),
+      close: (s, code, reason) => machines.close(s, code, reason),
+    };
+    return new RoomRules(
+      host,
+      {
+        load: () => (this.room ? { ...this.room } : null),
+        save: (room) => {
+          this.room = room ? { ...room } : null;
+        },
+      },
+      { lifetimeMs: this.options.roomMs ?? ROOM_LIFETIME_MS },
+    );
+  }
+
+  private checkMs(): number {
+    return this.options.checkMs ?? SILENT_CHECK_MS;
+  }
+
+  /** Wie `alarmBy` im Durable Object: Ein früherer Alarm bleibt. */
+  private alarmBy(due: number | null): void {
+    if (due === null || (this.alarmAt !== null && this.alarmAt <= due)) return;
+    this.setAlarm(due);
+  }
+
+  private setAlarm(due: number): void {
+    this.cancelAlarm?.();
+    this.alarmAt = due;
+    this.cancelAlarm = this.net.clock.schedule(due - this.net.clock.now(), () => this.alarm());
+  }
+
+  private alarm(): void {
+    this.alarmAt = null;
+    this.cancelAlarm = null;
+    const now = this.net.clock.now();
+    const { rules, rooms } = this.parts();
+    const again = rules.alarm(now).again;
+    rooms.alarm(now);
+    const roomDue = rooms.nextAlarm();
+    const next = again ? Math.min(now + this.checkMs(), roomDue ?? Infinity) : roomDue;
+    if (next !== null && next !== Infinity) this.setAlarm(next);
+  }
+
+  /** Die Kennungen der Rechner, die gerade zählen. */
+  present(): string[] {
+    return this.sockets.filter((s) => isLive(s.info)).map((s) => s.info!.id);
+  }
+}
+
+// ---------- Rechner ----------
+
+export interface TestMachineOptions {
+  /** Der Windows-Name; Vorgabe der Name des Rechners im Test. */
+  hostName?: string;
+  /** Mit eingerichtetem Vermittler starten (wie `THUB_TEST_RELAY`). */
+  relay?: boolean;
+  appVersion?: string;
+  protocol?: Partial<ProtocolInfo>;
+}
+
+/** Ein Rechner: Workspace-Kern mit nachgemachten Ports und echte Fernsteuerung, über seine Strecke am Vermittler. */
+export class TestMachine {
+  readonly storage = new MemoryRemoteStorage();
+  readonly secrets = new FakeSecrets();
+  readonly energy = new FakeEnergy();
+  readonly strand: Strand;
+  readonly workspace: TestWorkspace;
+  readonly logs: string[] = [];
+  control!: RemoteControl;
+  /** Was die Oberfläche bekommen hat, ältestes zuerst; nach einem Neustart weiter. */
+  readonly views: RemoteView[] = [];
+
+  constructor(
+    private readonly net: TestNetwork,
+    readonly name: string,
+    private options: TestMachineOptions = {},
+  ) {
+    this.strand = new Strand(net, name);
+    this.workspace = new TestWorkspace({ clock: net.clock });
+  }
+
+  private connector(): RelayConnector {
+    return {
+      open: (target, events) => new Connection(this.net, this.strand, target, events).link,
+      online: () => this.strand.up.mode !== 'muted',
+    };
+  }
+
+  /** Startet die Fernsteuerung; mit `relay` wie mit `THUB_TEST_RELAY` und `THUB_TEST_RELAY_KEY`. */
+  async start(): Promise<void> {
+    this.control = createRemoteControl({
+      connector: this.connector(),
+      clock: this.net.clock,
+      storage: this.storage,
+      secrets: this.secrets,
+      energy: this.energy,
+      allowLocalRelay: true,
+      log: (line) => this.logs.push(line),
+      hostName: this.options.hostName ?? this.name,
+      appVersion: this.options.appVersion ?? '0.9.1',
+      protocol: this.options.protocol,
+    });
+    const control = this.control;
+    control.subscribe(() => this.views.push(control.fullView()));
+    await control.start(this.options.relay ? { address: this.net.address, accessKey: this.net.accessKey } : null);
+    await this.net.settle();
+  }
+
+  /** Ein Neustart von THub: geordnet beendet, dann neu auf demselben Speicher; optional mit anderen Angaben. */
+  async restart(options: Partial<TestMachineOptions> = {}): Promise<void> {
+    this.stop();
+    await this.net.settle();
+    await this.workspace.restart();
+    this.options = { ...this.options, ...options };
+    await this.start();
+  }
+
+  /** THub endet (ohne Neustart). */
+  stop(): void {
+    this.control.shutdown();
+  }
+
+  get id(): string {
+    const id = this.control.identityId();
+    if (!id) throw new Error(`${this.name} hat noch keine Kennung`);
+    return id;
+  }
+
+  view(): RemoteView {
+    return this.control.fullView();
+  }
+
+  get machines(): MachinesView {
+    const machines = this.control.fullView().machines;
+    if (!machines) throw new Error('Keine Rechner in der Ansicht');
+    return machines;
+  }
+
+  get pairing(): PairingView | null {
+    return this.machines.pairing;
+  }
+
+  command(command: MachinesCommand | { type: 'forgetRelay' }): void {
+    this.control.command(command);
+  }
+
+  /** Ein Eintrag aus „Diese Rechner kann ich steuern“. */
+  host(machine: TestMachine): HostEntryView | undefined {
+    return this.machines.hosts.find((h) => h.id === machine.id);
+  }
+
+  /** Ein Eintrag aus „Dürfen diesen Rechner steuern“. */
+  guest(machine: TestMachine): GuestEntryView | undefined {
+    return this.machines.guests.find((g) => g.id === machine.id);
+  }
+
+  /** Zustand des Rechners `machine` in „Diese Rechner kann ich steuern“, als Wort. */
+  stateOf(machine: TestMachine): string | undefined {
+    return this.host(machine)?.state.kind;
+  }
+}
+
+// ---------- Netz ----------
+
+export interface TestNetworkOptions extends MemoryRelayOptions {
+  /** Startzeit der Uhr. */
+  now?: number;
+}
+
+/** Ein Vermittler, mehrere Rechner, eine Uhr. */
+export class TestNetwork {
+  readonly clock: FakeClock;
+  readonly relay: MemoryRelay;
+  readonly address = 'http://127.0.0.1:8787';
+  readonly accessKey = `zugang-${crypto.randomBytes(16).toString('hex')}`;
+  readonly machines: TestMachine[] = [];
+
+  constructor(options: TestNetworkOptions = {}) {
+    this.clock = new FakeClock(options.now ?? Date.UTC(2026, 11, 9, 10, 0, 0));
+    this.relay = new MemoryRelay(this, options);
+  }
+
+  /** Ein neuer, gestarteter Rechner. */
+  async machine(name: string, options: TestMachineOptions = {}): Promise<TestMachine> {
+    const machine = new TestMachine(this, name, options);
+    this.machines.push(machine);
+    await machine.start();
+    return machine;
+  }
+
+  /** Bis nichts mehr ansteht: erfüllte Versprechen und Lieferungen ohne Verzögerung. */
+  async settle(): Promise<void> {
+    for (let i = 0; i < 2000; i++) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      if (this.clock.pendingDelays().some((d) => d <= 0)) {
+        this.clock.advance(0);
+        continue;
+      }
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      if (!this.clock.pendingDelays().some((d) => d <= 0)) return;
+    }
+    throw new Error('Das Netz kommt nicht zur Ruhe');
+  }
+
+  /** Lässt die Zeit laufen, Zeitgeber für Zeitgeber, und dazwischen alles zur Ruhe kommen. */
+  async advance(ms: number): Promise<void> {
+    const end = this.clock.now() + ms;
+    await this.settle();
+    for (;;) {
+      const next = Math.min(...this.clock.pendingDelays().filter((d) => d > 0), Infinity);
+      const remaining = end - this.clock.now();
+      if (remaining <= 0) break;
+      this.clock.advance(Math.min(next, remaining));
+      await this.settle();
+    }
+  }
+
+  /**
+   * Koppelt: `host` öffnet den Raum (die Freigabe muss an sein), `guest` tritt mit dem Code bei, `host` erlaubt; danach
+   * schliessen beide den Dialog. Liefert die beiden Prüfzahlen.
+   */
+  async pair(host: TestMachine, guest: TestMachine, options: { allow?: boolean } = {}): Promise<{ host: string; guest: string }> {
+    host.command({ type: 'startPairing' });
+    await this.settle();
+    const code = host.pairing;
+    if (code?.stage !== 'code') throw new Error(`Kein Code: ${JSON.stringify(code)}`);
+    guest.command({ type: 'joinPairing', address: this.address, code: code.code });
+    await this.settle();
+    const atHost = host.pairing;
+    const atGuest = guest.pairing;
+    if (atHost?.stage !== 'confirm' || atGuest?.stage !== 'compare') {
+      throw new Error(`Keine Prüfzahl: ${JSON.stringify(atHost)} / ${JSON.stringify(atGuest)}`);
+    }
+    host.command({ type: 'answerPairing', allow: options.allow ?? true });
+    await this.settle();
+    host.command({ type: 'cancelPairing' });
+    guest.command({ type: 'cancelPairing' });
+    await this.settle();
+    return { host: atHost.number, guest: atGuest.number };
+  }
+}

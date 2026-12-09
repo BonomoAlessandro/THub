@@ -30,7 +30,8 @@ describe('Vermittler im Paket', () => {
 
   it('das Programm hängt nur an sich und der Laufzeit von Cloudflare', () => {
     const files = readdirSync(relayDir).filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'));
-    expect(files.sort()).toEqual(['login.ts', 'protocol.ts', 'rules.ts', 'worker.ts']);
+    // rooms.ts seit Ticket 64 (Räume zum Koppeln).
+    expect(files.sort()).toEqual(['login.ts', 'protocol.ts', 'rooms.ts', 'rules.ts', 'worker.ts']);
     const foreign = files.flatMap((file) => {
       const source = readFileSync(new URL(file, relayDir), 'utf8');
       const imports = [...source.matchAll(/^import\s[^'"]*['"]([^'"]+)['"]/gm)].map((m) => m[1]);

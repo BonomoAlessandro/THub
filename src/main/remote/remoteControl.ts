@@ -1,8 +1,10 @@
 // Fernsteuerung (Ticket 62, Spezifikation „Verbindung“ und „Vermittler“): hält die eine Verbindung zum Vermittler.
 // Modul ohne Electron; alles nach aussen geht über die Ports (ports.ts), die Zeit über die Uhr des Workspace-Kerns.
 //
-// - Verbunden wird vorerst, sobald ein Vermittler eingerichtet ist; die genaue Bedingung (Freigabe, Kopplungen) kommt mit
-//   Ticket 64. Eingerichtet wird er hier nur im Testmodus (`THUB_TEST_RELAY`), bei Cloudflare mit Ticket 63.
+// - Verbunden wird, wenn ein Vermittler eingerichtet ist und die Freigabe an ist, eine der beiden Listen nicht leer ist
+//   oder gerade gekoppelt wird (Ticket 64, machines.ts); sonst steht der Zustand auf „bereit, noch kein Rechner
+//   gekoppelt“. Eingerichtet wird der Vermittler im Testmodus (`THUB_TEST_RELAY`), beim Koppeln und bei Cloudflare
+//   (Ticket 63). Anwesenheit, Pakete und Meldungen zum Raum gehen an die gekoppelten Rechner (machines.ts).
 // - Lebenszeichen alle 60 Sekunden; bleiben zwei ohne Antwort, gilt die Verbindung als unterbrochen. Chromium schickt
 //   selbst keine, und eine stumme Verbindung meldet nichts (Ticket 59).
 // - Neu verbinden nach 1 Sekunde, dann wachsend bis 30 Sekunden; nach dem Aufwachen und bei wiederkehrendem Netz sofort.
@@ -19,12 +21,16 @@ import {
   CLOSE_CODES,
   HEARTBEAT_REQUEST,
   HEARTBEAT_RESPONSE,
+  ID_BYTES,
   MIN_RELAY_VERSION,
   parseRelayMessage,
+  parseRoomEvent,
 } from '../../relay/protocol';
 import type { RemoteCommand, RemoteInterruption, RemoteStatus, RemoteView } from '../../shared/remote';
+import type { MachinesCommand } from '../../shared/remoteMachines';
 import type { CancelTimer, Clock } from '../workspace/ports';
 import { exportPrivateKey, importIdentity, loginHeaders, newIdentity, type Identity } from './identity';
+import { Machines, type ProtocolInfo } from './machines';
 import type { Energy, RelayConnector, RelayEnd, RelayFailure, RelayLink, RemoteStorage, Secrets } from './ports';
 import { parseRelayAddress, type RelayAddress } from './relayAddress';
 import { emptyRemoteFile, readRemoteFile, type RemoteFile } from './remoteSchema';
@@ -56,6 +62,12 @@ export interface RemoteControlDeps {
   allowLocalRelay: boolean;
   /** Zeilen für die Ausgabe; nie mit einem Schlüssel. */
   log?: (line: string) => void;
+  /** Ticket 64: der Windows-Name, Vorgabe für den Namen dieses Rechners. */
+  hostName?: string;
+  /** Ticket 64: die THub-Version, die der erste Austausch einer Sitzung nennt. */
+  appVersion?: string;
+  /** Ticket 64, nur für Prüfungen: eine andere Protokollversion und Fähigkeiten. */
+  protocol?: Partial<ProtocolInfo>;
 }
 
 export interface RemoteControl {
@@ -64,8 +76,11 @@ export interface RemoteControl {
    * Vermittler aus dem Testmodus gilt wie neu eingerichtet.
    */
   start(testRelay?: RelaySetup | null): Promise<void>;
+  /** Adresse und Zustand der Verbindung. */
   view(): RemoteView;
-  /** Meldet jede Änderung von {@link view}. */
+  /** Ticket 64: dazu die gekoppelten Rechner, wie sie die Oberfläche bekommt. */
+  fullView(): RemoteView;
+  /** Meldet jede Änderung von {@link fullView} (mit {@link view}). */
   subscribe(listener: (view: RemoteView) => void): () => void;
   command(command: RemoteCommand): void;
   /** Richtet einen Vermittler ein und verbindet sich; `false`, wenn die Adresse nicht taugt oder das Speichern scheitert. */
@@ -74,6 +89,8 @@ export interface RemoteControl {
   forget(): void;
   /** Kennung dieses Rechners, sobald es sie gibt. */
   identityId(): string | null;
+  /** Ticket 64: die gekoppelten Rechner und ihre Sitzungen (für die Gastgeber- und Gast-Seite späterer Tickets). */
+  machines(): Machines;
   /** Beim Beenden: Verbindung aufgeben, Zeitgeber anhalten, Datei schreiben. */
   shutdown(): void;
 }
@@ -134,9 +151,44 @@ class RemoteControlImpl implements RemoteControl {
   private secretsLoaded: Promise<unknown> = Promise.resolve();
   private stopped = false;
   private readonly log: (line: string) => void;
+  /** Ticket 64: Die Verbindung hat `hello` gemeldet; Anwesenheit und Pakete zählen. */
+  private ready = false;
+  /** Ticket 64: Name, Freigabe, Kopplungen und Sitzungen. */
+  private readonly rechner: Machines;
 
   constructor(private readonly deps: RemoteControlDeps) {
     this.log = deps.log ?? ((line) => console.log(line));
+    this.rechner = new Machines(
+      {
+        clock: deps.clock,
+        secrets: deps.secrets,
+        connector: deps.connector,
+        allowLocalRelay: deps.allowLocalRelay,
+        log: (line) => this.log(line),
+        file: () => this.file,
+        save: () => this.deps.storage.save(this.file),
+        changed: () => this.emit(),
+        wantedChanged: () => this.refresh(),
+        identity: () => this.identity,
+        ensureIdentity: async () => {
+          await this.secretsLoaded;
+          await this.ensureIdentity();
+          if (!this.identity) throw new Error('Kein Schlüsselpaar.');
+          return this.identity;
+        },
+        relay: () =>
+          this.relay ? { target: this.relay.target, accessKey: this.relay.accessKey, name: this.file.relay?.name ?? null } : null,
+        linkReady: () => this.ready && this.link !== null,
+        sendPacket: (to, payload) => this.sendPacket(to, payload),
+        sendText: (text) => {
+          if (!this.ready || !this.link) return false;
+          this.link.send(text);
+          return true;
+        },
+        adoptRelay: (setup) => this.configure(setup),
+      },
+      { hostName: deps.hostName ?? 'Dieser Rechner', appVersion: deps.appVersion ?? '0.0.0', protocol: deps.protocol },
+    );
   }
 
   async start(testRelay?: RelaySetup | null): Promise<void> {
@@ -170,6 +222,9 @@ class RemoteControlImpl implements RemoteControl {
       this.setStatus(NOT_CONFIGURED);
       return;
     }
+    // Ticket 64: Schlüssel der Sitzungen; liessen sich die Geheimnisse nicht lesen, gelten die Kopplungen als verloren.
+    await this.rechner.load(stored.readable);
+    if (this.stopped || forgets !== this.forgets) return;
     if (testRelay) {
       if (await this.configure(testRelay)) return;
       this.log('Fernsteuerung: THUB_TEST_RELAY taugt nicht als Vermittler; es gilt, was gespeichert ist.');
@@ -211,13 +266,19 @@ class RemoteControlImpl implements RemoteControl {
     return { address: this.relay?.target.address ?? this.loadingAddress, status: this.status };
   }
 
+  fullView(): RemoteView {
+    return { ...this.view(), machines: this.rechner.view() };
+  }
+
   subscribe(listener: (view: RemoteView) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
   command(command: RemoteCommand): void {
-    if (command?.type === 'forgetRelay') this.forget();
+    if (typeof command !== 'object' || command === null) return;
+    if (command.type === 'forgetRelay') this.forget();
+    else this.rechner.command(command as MachinesCommand);
   }
 
   async configure(setup: RelaySetup): Promise<boolean> {
@@ -235,6 +296,8 @@ class RemoteControlImpl implements RemoteControl {
     }
     if (this.stopped || generation !== this.generation) return false;
     const previous = this.file.relay;
+    // Ticket 64: Ein anderer Vermittler trennt alle Sitzungen und Kopplungen dieses Rechners, die Freigabe geht aus.
+    if (previous && previous.address !== target.address) this.rechner.relayGone();
     this.file.relay = {
       address: target.address,
       name: setup.name ?? null,
@@ -258,6 +321,8 @@ class RemoteControlImpl implements RemoteControl {
     this.dropLink('Vermittler vergessen');
     this.relay = null;
     this.loadingAddress = null;
+    // Ticket 64: auch alle Sitzungen und Kopplungen; die Freigabe geht aus.
+    this.rechner.relayGone();
     if (this.file.relay) {
       delete this.file.relay;
       this.deps.storage.save(this.file);
@@ -270,11 +335,16 @@ class RemoteControlImpl implements RemoteControl {
     return this.identity?.id ?? null;
   }
 
+  machines(): Machines {
+    return this.rechner;
+  }
+
   shutdown(): void {
     if (this.stopped) return;
     this.stopped = true;
     this.cancelRetry();
     this.stopOnlinePoll();
+    this.rechner.shutdown();
     this.dropLink('THub endet');
     this.stopEnergy?.();
     this.stopEnergy = null;
@@ -337,6 +407,11 @@ class RemoteControlImpl implements RemoteControl {
     this.cancelRetry();
     this.stopOnlinePoll();
     this.dropLink('neu verbinden');
+    if (!this.rechner.wanted()) {
+      // Ticket 64: ohne Freigabe, Kopplung und Koppeln keine Verbindung.
+      this.setStatus({ kind: 'idle' });
+      return;
+    }
     const headers = loginHeaders(identity, relay.accessKey, relay.target.wsUrl, this.deps.clock.now() + this.clockOffset);
     const seq = ++this.linkSeq;
     this.linkOpen = false;
@@ -361,10 +436,21 @@ class RemoteControlImpl implements RemoteControl {
   }
 
   private onMessage(data: string | Uint8Array): void {
-    if (typeof data !== 'string') return; // Pakete anderer Rechner kommen mit Ticket 64.
+    if (typeof data !== 'string') {
+      // Ticket 64: ein Paket eines anderen Rechners, mit der Kennung des Absenders vorne.
+      if (this.ready && data.length > ID_BYTES) {
+        this.rechner.packet(Buffer.from(data.subarray(0, ID_BYTES)).toString('hex'), data.subarray(ID_BYTES));
+      }
+      return;
+    }
     if (data === HEARTBEAT_RESPONSE) {
       this.awaitingPong = false;
       this.missedPongs = 0;
+      return;
+    }
+    const room = parseRoomEvent(data);
+    if (room) {
+      this.rechner.roomEvent(room);
       return;
     }
     const message = parseRelayMessage(data);
@@ -375,12 +461,48 @@ class RemoteControlImpl implements RemoteControl {
         return;
       case 'joined':
         this.present.add(message.id);
+        if (this.ready) this.rechner.joined(message.id);
         return;
       case 'left':
         this.present.delete(message.id);
+        if (this.ready) this.rechner.left(message.id);
         return;
-      default:
+      case 'absent':
+        if (this.ready) this.rechner.left(message.to);
         return;
+      case 'tooLarge':
+        this.log(`Fernsteuerung: Ein Paket war zu gross für den Vermittler (${message.size} Bytes).`);
+        return;
+    }
+  }
+
+  /** Ticket 64: ein Paket an einen anderen Rechner; `false` ohne Verbindung. */
+  private sendPacket(to: string, payload: Uint8Array): boolean {
+    if (!this.ready || !this.link || !/^[0-9a-f]{64}$/.test(to)) return false;
+    const out = new Uint8Array(ID_BYTES + payload.length);
+    out.set(Buffer.from(to, 'hex'), 0);
+    out.set(payload, ID_BYTES);
+    this.link.send(out);
+    return true;
+  }
+
+  /**
+   * Ticket 64: Ob verbunden werden soll, hat sich vielleicht geändert (Freigabe, Listen, Koppeln). Gibt es einen Grund und
+   * steht THub auf „bereit“, verbindet es sich; gibt es keinen mehr, trennt es sich.
+   */
+  private refresh(): void {
+    if (!this.relay || !this.identity || this.stopped) return;
+    const kind = this.status.kind;
+    if (this.rechner.wanted()) {
+      if (kind === 'idle') this.connectNow();
+      return;
+    }
+    if (kind === 'connected' || kind === 'connecting' || kind === 'interrupted') {
+      this.cancelRetry();
+      this.stopOnlinePoll();
+      this.dropLink('nichts mehr gekoppelt');
+      this.log('Fernsteuerung: keine Freigabe und keine Kopplung mehr; getrennt.');
+      this.setStatus({ kind: 'idle' });
     }
   }
 
@@ -399,6 +521,9 @@ class RemoteControlImpl implements RemoteControl {
     for (const id of present) this.present.add(id);
     if (this.status.kind !== 'connected') this.log(`Fernsteuerung: verbunden mit ${this.relay?.target.address}.`);
     this.setStatus({ kind: 'connected' });
+    // Ticket 64: Sitzungen zu den anwesenden Rechnern.
+    this.ready = true;
+    this.rechner.linkUp(present);
   }
 
   private onClosed(end: RelayEnd): void {
@@ -541,6 +666,11 @@ class RemoteControlImpl implements RemoteControl {
     this.present.clear();
     this.heartbeatTimer?.();
     this.heartbeatTimer = null;
+    // Ticket 64: Mit der Verbindung enden alle Sitzungen.
+    if (this.ready) {
+      this.ready = false;
+      this.rechner.linkDown();
+    }
   }
 
   private cancelRetry(): void {
@@ -562,8 +692,13 @@ class RemoteControlImpl implements RemoteControl {
 
   private setStatus(status: RemoteStatus): void {
     this.status = status;
+    this.emit();
+  }
+
+  /** Meldet die Ansicht, wenn sie sich geändert hat (Zustand der Verbindung oder, seit Ticket 64, der Rechner). */
+  private emit(): void {
     const view = this.view();
-    const key = JSON.stringify(view);
+    const key = JSON.stringify(this.fullView());
     if (key === this.lastEmitted) return;
     this.lastEmitted = key;
     for (const listener of this.listeners) listener(view);

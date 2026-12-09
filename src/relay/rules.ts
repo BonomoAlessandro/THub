@@ -161,6 +161,11 @@ export class RelayRules<S> {
     return this.live().length;
   }
 
+  /** Die Verbindungen eines Rechners, die zählen; an sie gehen die Meldungen zum Raum (Ticket 64). */
+  liveSockets(id: string): S[] {
+    return this.live(id).map((c) => c.socket);
+  }
+
   /**
    * Verschwundene Rechner: Nach {@link SILENT_AFTER_MS} ohne beantwortetes Lebenszeichen, gerechnet ab dem letzten oder,
    * solange es keines gab, ab dem Verbinden, schliesst der Vermittler die Verbindung, vermerkt das an ihr und meldet den

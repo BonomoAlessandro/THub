@@ -146,10 +146,11 @@ export class FakeEnergy implements Energy {
 
 /** Speicher im Arbeitsspeicher; `file` ist der Stand der Datei, `null` ohne Datei. */
 export class MemoryRemoteStorage implements RemoteStorage {
-  file: RemoteFile | null = null;
   corrupt = false;
   saves = 0;
   flushes = 0;
+
+  constructor(public file: RemoteFile | null = null) {}
 
   load(): RemoteFileLoad {
     if (this.corrupt) return { kind: 'corrupt', backup: 'fernsteuerung.json.corrupt-1' };
@@ -164,4 +165,12 @@ export class MemoryRemoteStorage implements RemoteStorage {
   flush(): void {
     this.flushes++;
   }
+}
+
+/**
+ * Ein Speicher mit eingeschalteter Freigabe (Ticket 64): Ohne Freigabe, Kopplung und Koppeln verbindet sich die
+ * Fernsteuerung nicht mit dem Vermittler. Die Tests der Verbindung aus Ticket 62 brauchen einen Grund dafür.
+ */
+export function sharedStorage(): MemoryRemoteStorage {
+  return new MemoryRemoteStorage({ version: 1, sharing: true });
 }
