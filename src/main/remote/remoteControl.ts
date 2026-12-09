@@ -74,6 +74,11 @@ export interface RemoteControl {
   forget(): void;
   /** Kennung dieses Rechners, sobald es sie gibt. */
   identityId(): string | null;
+  /**
+   * Der eingerichtete Vermittler samt Zugangsschlüssel und Namen bei Cloudflare, für das Aktualisieren und das Erkennen
+   * des eigenen Vermittlers (Ticket 63); `null` ohne eingerichteten oder solange der Start die Geheimnisse liest.
+   */
+  configured(): RelaySetup | null;
   /** Beim Beenden: Verbindung aufgeben, Zeitgeber anhalten, Datei schreiben. */
   shutdown(): void;
 }
@@ -268,6 +273,11 @@ class RemoteControlImpl implements RemoteControl {
 
   identityId(): string | null {
     return this.identity?.id ?? null;
+  }
+
+  configured(): RelaySetup | null {
+    if (!this.relay) return null;
+    return { address: this.relay.target.address, accessKey: this.relay.accessKey, name: this.file.relay?.name ?? null };
   }
 
   shutdown(): void {
