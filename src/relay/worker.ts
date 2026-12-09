@@ -14,10 +14,15 @@
 // - `permessage-deflate` handelt der Worker nicht aus: Die Antwort mit der Verbindung legt fest, dass es keine
 //   Erweiterung gibt. Die Pakete sind ohnehin verschlüsselt und lassen sich nicht verkleinern.
 //
-// Nur für Teststelle 3: Mit der Bindung `TEST_HOOKS=1` gibt es den Pfad `/test/state` (Verbindungen, Alarm und Zähler
-// der Konstruktor-Aufrufe und der Nachrichten, die das Durable Object erreichen, in SQLite), die Kopfzeile
-// `x-thub-test-fail` für nachgestellte Fehler und kürzere Fristen (`TEST_SILENT_MS`, `TEST_CHECK_MS`). Beim Hochladen
-// (Ticket 63) und in `relay:dev` gibt es diese Bindungen nie.
+// Bindungen im Betrieb: nur `RELAY` (das Durable Object) und das Geheimnis `ACCESS_KEY`.
+//
+// Nur für Teststelle 3 (test/relay/) gibt es drei weitere Bindungen; sie stecken im ausgelieferten Programm, wirken aber
+// nur, wenn sie gesetzt sind. Das Einrichten bei Cloudflare (Ticket 63) und `relay:dev` setzen sie nie:
+// - `TEST_HOOKS=1`: der Pfad `/test/state` ohne Anmeldung (Verbindungen, Alarm und Zähler der Konstruktor-Aufrufe und
+//   der Nachrichten, die das Durable Object erreichen, in SQLite, also mit Schreibvorgängen im Weg eines Pakets) und die
+//   Kopfzeile `x-thub-test-fail` für nachgestellte Fehler;
+// - `TEST_SILENT_MS` und `TEST_CHECK_MS`: kürzere Fristen für verschwundene Rechner und den Alarm, nur zusammen mit
+//   `TEST_HOOKS=1`.
 
 import { DurableObject } from 'cloudflare:workers';
 import { checkLogin, type RelayCrypto } from './login';
@@ -46,7 +51,10 @@ export interface RelayEnv {
 
 /** Die Kennung nach geprüfter Anmeldung, vom Worker an das Durable Object; ein Client kann sie nicht setzen. */
 const VERIFIED_HEADER = 'x-thub-verified-id';
-/** Nur mit `TEST_HOOKS=1`: `worker`, `object` oder `limit` lässt Worker bzw. Durable Object scheitern. */
+/**
+ * Nur mit `TEST_HOOKS=1`: `worker`, `object` oder `limit` lässt Worker bzw. Durable Object scheitern, `alarm` das Setzen
+ * des Alarms beim Verbinden (wie am Tageslimit).
+ */
 const TEST_FAIL_HEADER = 'x-thub-test-fail';
 /** Wortlaut des nachgestellten Tageslimits (nur mit `TEST_HOOKS=1`). */
 const TEST_LIMIT_MESSAGE = 'Exceeded allowed volume of requests in Durable Objects free tier.';
@@ -180,15 +188,30 @@ export class Relay extends DurableObject<RelayEnv> {
     if (!id || (request.headers.get('upgrade') ?? '').toLowerCase() !== 'websocket') {
       return new Response(null, { status: 400 });
     }
+    const now = Date.now();
+    const rules = this.rules();
+    // Der Alarm vor dem Annehmen: Scheitert er (etwa am Tageslimit), ist noch keine Verbindung angenommen und niemandem
+    // gemeldet; sonst bliebe eine, die andere als anwesend sehen. Der Schreibvorgang hält `hello` und `joined` kurz auf;
+    // das betrifft nur das Verbinden, nie den Weg eines Pakets, und nur, wenn noch kein Alarm gesetzt ist.
+    if (rules.alarmWantedFor(id, now)) {
+      if (fail === 'alarm') throw new Error(TEST_LIMIT_MESSAGE);
+      if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + this.checkMs());
+    }
     const pair = new (cfGlobals().WebSocketPair)();
     const client = pair[0];
     const server = pair[1];
     this.ctx.acceptWebSocket(server, [id]);
-    const now = Date.now();
-    const { wantsAlarm } = this.rules().accept(server, id, now);
-    // Erst nach `hello` und `joined`: Ein Schreibvorgang hielte sie sonst bis zur Bestätigung auf.
-    if (wantsAlarm && (await this.ctx.storage.getAlarm()) === null) {
-      await this.ctx.storage.setAlarm(now + this.checkMs());
+    try {
+      rules.accept(server, id, now);
+    } catch (err) {
+      // Nichts Angenommenes zurücklassen: schliessen und als beendet führen, die anderen erfahren es.
+      rules.disconnected(server, now);
+      try {
+        server.close(1000, 'Fehler');
+      } catch {
+        // Schon zu.
+      }
+      throw err;
     }
     // Ohne die Kopfzeile handelte die Laufzeit `permessage-deflate` selbst aus, sobald der Client es anbietet (Chromium
     // tut das immer). Mit ihr gilt, was die Antwort nennt; eine Erweiterung, die niemand kennt, ergibt keine, und die

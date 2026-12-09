@@ -110,3 +110,19 @@ Keine eigene.
   - 63 lädt `dist/relay/worker.js` hoch: mit `RELAY_COMPATIBILITY_DATE`, Klasse `Relay` und Bindung `RELAY` aus `protocol.ts`, dem Geheimnis `ACCESS_KEY` und ohne die Prüfbindungen. Einrichten geht über `RemoteControl.configure`.
   - 64 findet die Anwesenden in der Fernsteuerung; Pakete übergeht sie noch. Die Regeln mit `FakeRelayHost` (`test/remote/relaySupport.ts`) taugen für das Gerüst mit zwei Rechnern im Arbeitsspeicher.
   - 71 ergänzt das Tageslimit samt 1027. 72 prüft `permessage-deflate`, den Wortlaut des Limits und das Schliessen bei Cloudflare.
+
+### Review (2026-12-09)
+
+Das Review (`/code-review`, Stufe high, über `3b12277..` dieses Zweigs) fand sieben Befunde; alle sind berechtigt und behoben:
+
+- **Unbrauchbarer Vermittler aus dem Testmodus:** Scheiterte das Einrichten aus `THUB_TEST_RELAY`, blieb der Zustand für immer „wird verbunden …“ ohne Versuch. Jetzt fällt der Start auf den gespeicherten Vermittler zurück (lesbar → verbinden, unlesbar → „nicht eingerichtet“ mit Erklärung, keiner → „nicht eingerichtet“). `this.relay` setzt erst dieser Weg, der Zustand passt also immer dazu. Tests: Rückfall auf den gespeicherten, ohne gespeicherten nicht eingerichtet, auch wenn das Verschlüsseln scheitert.
+- **„Vergessen“ während des Starts:** `readSecrets()` übernimmt nichts mehr selbst; `start` prüft danach, ob inzwischen vergessen wurde, und verwirft dann den gelesenen Vermittler (das Schlüsselpaar bleibt, wie beim Vergessen). Ein Einrichten wartet, bis der Start die Geheimnisse gelesen hat, und legt so kein zweites Schlüsselpaar an. Tests mit angehaltenem Lesen.
+- **Verstummte in `hello`:** `accept()` sucht zuerst verschwundene Rechner. Sonst nannte `hello` einen längst verstummten als anwesend, wenn er allein verbunden war und darum kein Alarm lief. Tests in den reinen Regeln und in `test:relay`, frisch und nach dem Ruhen.
+- **Geister-Verbindung:** Das Durable Object setzt den Alarm jetzt vor dem Annehmen; scheitert er, ist noch nichts angenommen und niemandem gemeldet. Scheitert danach doch etwas, schliesst es die angenommene Verbindung und führt sie als beendet. Die Entscheidung über den Alarm steht als `alarmWantedFor` in den Regeln. Test in `test:relay` mit der nachgestellten Ablehnung `x-thub-test-fail: alarm` (ergibt „Tageslimit“): Der andere bekommt kein `joined`, ein Dritter sieht nur den ersten. Der Schreibvorgang hält `hello` beim Verbinden kurz auf, nie ein Paket.
+- **Fokus nach „Vergessen“:** Er geht auf den Reiter „Fernsteuerung“ der Seitenleiste, der bleibt; nach „Abbrechen“ wie bisher zurück auf „Vermittler vergessen …“. Als Markup lässt sich der Fokus nicht prüfen (kein DOM in den Tests); geprüft in der Test-App über CDP: `document.activeElement` ist danach der Reiter „Fernsteuerung“, nach „Abbrechen“ der Knopf.
+- **Kopieren:** Ein Fehler der Zwischenablage wird abgefangen (`copyAddress`), und „Kopiert“ erscheint dann nicht. Test.
+- **Beschädigte Datei, die sich nicht beiseitelegen lässt:** `load()` wirft nicht mehr, sondern meldet sie als beschädigt (`backup: null`) und schreibt den Fehler in die Ausgabe. Die Fernsteuerung startet ohne Vermittler, und die Datei wird beim nächsten Speichern ersetzt. Test mit nachgemachtem Umbenennen und Kopieren.
+
+Dazu: Der Kopf von `worker.ts` nennt die Bindungen im Betrieb (`RELAY`, `ACCESS_KEY`) und die drei nur für Teststelle 3. Ticket 63 sagt unter „Hinweise“, dass das Einrichten sie nie setzt und ein Test das am hochgeladenen Inhalt prüft.
+
+Danach grün: Typecheck, `npm test`, `npm run test:relay` (jetzt 25 Tests) und der Build.

@@ -80,6 +80,37 @@ describe('fernsteuerung.json', () => {
     expect(t.connector.links).toEqual([]);
   });
 
+  it('meldet eine beschädigte Datei auch dann, wenn sie sich nicht beiseitelegen lässt, und startet trotzdem', async () => {
+    const dir = makeTempDir();
+    const file = path.join(dir, REMOTE_FILE_NAME);
+    fs.writeFileSync(file, '{ kaputt');
+    const errors: string[] = [];
+    const failing = {
+      renameSync: () => {
+        throw new Error('EPERM: umbenennen geht nicht');
+      },
+      copyFileSync: () => {
+        throw new Error('EPERM: kopieren geht nicht');
+      },
+    };
+    const storage = new RemoteFileStore(file, (message) => errors.push(message), failing);
+    expect(storage.load()).toEqual({ kind: 'corrupt', backup: null });
+    expect(errors).toEqual([`${REMOTE_FILE_NAME} konnte nicht gelesen und auch nicht beiseitegelegt werden:`]);
+    // Die Fernsteuerung startet darauf ohne Vermittler, statt abzubrechen.
+    const logs: string[] = [];
+    const control = createRemoteControl({
+      connector: new FakeConnector(),
+      clock: new FakeClock(),
+      storage,
+      secrets: new FakeSecrets(),
+      allowLocalRelay: true,
+      log: (line) => logs.push(line),
+    });
+    await control.start();
+    expect(control.view().status).toEqual({ kind: 'notConfigured', unreadable: false });
+    expect(logs.join('\n')).toContain('liess sich nicht beiseitelegen');
+  });
+
   it('gilt mit unlesbaren Geheimnissen als nicht eingerichtet und überschreibt die Datei nicht', async () => {
     const dir = makeTempDir();
     const secrets = new FakeSecrets();

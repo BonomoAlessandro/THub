@@ -97,6 +97,17 @@ export class FakeConnector implements RelayConnector {
 export class FakeSecrets implements Secrets {
   broken = false;
   sealFails = false;
+  private gate: Promise<void> | null = null;
+
+  /** Hält das Lesen an, bis die gelieferte Funktion es freigibt (etwa um während des Starts zu vergessen). */
+  hold(): () => void {
+    let release: () => void = () => {};
+    this.gate = new Promise((resolve) => (release = resolve));
+    return () => {
+      this.gate = null;
+      release();
+    };
+  }
 
   async seal(text: string): Promise<string> {
     if (this.sealFails) throw new Error('Die Verschlüsselung von Windows ist nicht verfügbar.');
@@ -104,6 +115,7 @@ export class FakeSecrets implements Secrets {
   }
 
   async open(sealed: string): Promise<string> {
+    if (this.gate) await this.gate;
     if (this.broken) throw new Error('Das Geheimnis lässt sich nicht lesen.');
     return Buffer.from(Buffer.from(sealed, 'base64').map((b) => b ^ 0x5a)).toString('utf8');
   }

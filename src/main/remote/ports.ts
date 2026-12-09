@@ -97,8 +97,8 @@ export interface Energy {
 export type RemoteFileLoad =
   | { kind: 'missing' }
   | { kind: 'loaded'; content: unknown }
-  /** Unlesbar; beiseitegelegt unter `backup`. */
-  | { kind: 'corrupt'; backup: string };
+  /** Unlesbar; beiseitegelegt unter `backup`, oder `null`, wenn auch das scheiterte. */
+  | { kind: 'corrupt'; backup: string | null };
 
 /** Port Fernsteuerungs-Speicher: `fernsteuerung.json` im Datenordner, entprellt und atomar. */
 export interface RemoteStorage {

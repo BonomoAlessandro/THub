@@ -128,8 +128,10 @@ class MemoryRelay {
   async connect(identity: Identity, headers = loginHeaders(identity, ACCESS_KEY, WS_URL, this.now)): Promise<FakeSocket | null> {
     const login = await checkHeaders(headers, ACCESS_KEY, WS_URL, this.now);
     if (!login.ok) return null;
+    // Wie im Durable Object: erst fragen, ob der Alarm laufen soll, dann annehmen.
+    this.lastAlarmWish = this.rules.alarmWantedFor(login.id, this.now);
     const socket = this.host.add(login.id);
-    this.lastAlarmWish = this.rules.accept(socket, login.id, this.now).wantsAlarm;
+    this.rules.accept(socket, login.id, this.now);
     return socket;
   }
 
@@ -300,11 +302,12 @@ describe('Regeln des Vermittlers', () => {
 
   it('rechnet ohne je ein Lebenszeichen ab dem Verbinden; ein frisch verbundener gilt nicht als verschwunden', async () => {
     const relay = new MemoryRelay();
-    const [a, b] = [newIdentity(), newIdentity()];
+    const [a, b, c] = [newIdentity(), newIdentity(), newIdentity()];
     const sa = (await relay.connect(a))!;
-    relay.now = NOW + SILENT_AFTER_MS + 1;
-    // b verbindet sich jetzt: a hat nie ein Lebenszeichen geschickt und ist verschwunden, b nicht.
     const sb = (await relay.connect(b))!;
+    sb.heartbeat = NOW + SILENT_AFTER_MS;
+    relay.now = NOW + SILENT_AFTER_MS + 1;
+    // b schickt jetzt ein Paket: a hat nie ein Lebenszeichen geschickt und ist verschwunden, b nicht.
     relay.send(sb, a.id, 'x');
     expect(sa.closed).toEqual({ code: CLOSE_CODES.silent, reason: 'verstummt' });
     expect(sb.closed).toBeNull();
@@ -312,6 +315,39 @@ describe('Regeln des Vermittlers', () => {
       { type: 'left', id: a.id, reason: 'silent' },
       { type: 'absent', to: a.id },
     ]);
+    // c verbindet sich eben erst und schickt sofort: Es gilt nicht als verschwunden.
+    const sc = (await relay.connect(c))!;
+    relay.send(sc, b.id, 'frisch');
+    expect(sc.closed).toBeNull();
+    expect(sb.packets()).toHaveLength(1);
+  });
+
+  it('nennt beim Verbinden keinen längst verstummten Rechner als anwesend, auch ohne laufenden Alarm', async () => {
+    const relay = new MemoryRelay();
+    const [a, b] = [newIdentity(), newIdentity()];
+    const sa = (await relay.connect(a))!;
+    // Allein verbunden läuft kein Alarm; a verstummt.
+    expect(relay.lastAlarmWish).toBe(false);
+    relay.now = NOW + SILENT_AFTER_MS + 1;
+    const sb = (await relay.connect(b))!;
+    expect(sb.messages()).toEqual([{ type: 'hello', version: RELAY_VERSION, time: relay.now, present: [] }]);
+    expect(sa.closed).toEqual({ code: CLOSE_CODES.silent, reason: 'verstummt' });
+    expect(sa.messages().filter((m) => m.type === 'joined')).toEqual([]);
+    // Mit nur b verbunden soll der Alarm nicht laufen.
+    expect(relay.lastAlarmWish).toBe(false);
+    expect(relay.rules.liveCount()).toBe(1);
+  });
+
+  it('will den Alarm erst bei einem zweiten Rechner; eine Verbindung mit derselben Kennung zählt nicht', async () => {
+    const relay = new MemoryRelay();
+    const [a, b] = [newIdentity(), newIdentity()];
+    await relay.connect(a);
+    expect(relay.lastAlarmWish).toBe(false);
+    // a verbindet sich neu und ersetzt sich selbst: weiterhin nur einer.
+    await relay.connect(a);
+    expect(relay.lastAlarmWish).toBe(false);
+    await relay.connect(b);
+    expect(relay.lastAlarmWish).toBe(true);
   });
 
   it('sucht im Alarm verschwundene Rechner und will weiterlaufen, solange mindestens zwei verbunden sind', async () => {

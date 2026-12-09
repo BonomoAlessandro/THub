@@ -9,8 +9,26 @@ export interface RemoteSettingsProps {
   send(command: RemoteCommand): void;
   /** Legt Text in die Zwischenablage (im Testmodus in die eigene im Speicher). */
   copy(text: string): Promise<void>;
+  /**
+   * Nach „Vergessen“: Der Knopf, der die Rückfrage geöffnet hat, verschwindet mit dem Vermittler. Der Dialog legt den
+   * Fokus deshalb auf etwas, das bleibt (den Reiter „Fernsteuerung“ der Seitenleiste).
+   */
+  onForgotten?(): void;
   /** Nur für Tests des Markups: die Rückfrage ist schon offen. */
   initialQuestion?: boolean;
+}
+
+/**
+ * Kopiert die Adresse; `true`, wenn es gelang. Ein Fehler der Zwischenablage wird kein unbehandelter Fehler, und
+ * „Kopiert“ erscheint dann nicht.
+ */
+export async function copyAddress(copy: (text: string) => Promise<void>, address: string): Promise<boolean> {
+  try {
+    await copy(address);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -19,7 +37,7 @@ export interface RemoteSettingsProps {
  * eingerichtet“; dazu „Vermittler vergessen …“ mit Rückfrage. Einrichten bei Cloudflare kommt mit Ticket 63, Koppeln und
  * Freigabe mit Ticket 64. Den Bereich gibt es nur, wenn es die Fernsteuerung gibt.
  */
-export function RemoteSettings({ view, send, copy, initialQuestion = false }: RemoteSettingsProps) {
+export function RemoteSettings({ view, send, copy, onForgotten, initialQuestion = false }: RemoteSettingsProps) {
   const [asking, setAsking] = useState(initialQuestion);
   const [copied, setCopied] = useState(false);
   const forgetButton = useRef<HTMLButtonElement>(null);
@@ -60,7 +78,7 @@ export function RemoteSettings({ view, send, copy, initialQuestion = false }: Re
                 type="button"
                 className="btn sm"
                 aria-label={`Adresse kopieren: ${address}`}
-                onClick={() => void copy(address).then(() => setCopied(true))}
+                onClick={() => void copyAddress(copy, address).then((ok) => ok && setCopied(true))}
               >
                 {copied ? 'Kopiert' : 'Kopieren'}
               </button>
@@ -76,12 +94,21 @@ export function RemoteSettings({ view, send, copy, initialQuestion = false }: Re
           Vermittler vergessen …
         </button>
       )}
-      {asking && <ForgetQuestion onConfirm={() => send({ type: 'forgetRelay' })} onClose={closeQuestion} />}
+      {asking && (
+        <ForgetQuestion
+          onConfirm={() => {
+            send({ type: 'forgetRelay' });
+            setAsking(false);
+            onForgotten?.();
+          }}
+          onClose={closeQuestion}
+        />
+      )}
     </>
   );
 }
 
-/** Rückfrage vor „Vermittler vergessen“. */
+/** Rückfrage vor „Vermittler vergessen“; „Abbrechen“ und Escape gehen zu `onClose`, „Vergessen“ zu `onConfirm`. */
 function ForgetQuestion({ onConfirm, onClose }: { onConfirm(): void; onClose(): void }) {
   const { title, text } = forgetQuestion();
   return (
@@ -93,14 +120,7 @@ function ForgetQuestion({ onConfirm, onClose }: { onConfirm(): void; onClose(): 
           <button type="button" className="btn" data-autofocus onClick={onClose}>
             Abbrechen
           </button>
-          <button
-            type="button"
-            className="btn danger"
-            onClick={() => {
-              onConfirm();
-              onClose();
-            }}
-          >
+          <button type="button" className="btn danger" onClick={onConfirm}>
             Vergessen
           </button>
         </>

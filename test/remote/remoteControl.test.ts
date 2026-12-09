@@ -89,6 +89,75 @@ describe('Fernsteuerung: Aufbau', () => {
     expect(t.logs.join('\n')).toContain('THUB_TEST_RELAY');
   });
 
+  it('fällt bei einem unbrauchbaren Vermittler aus dem Testmodus auf den gespeicherten zurück', async () => {
+    const storage = new MemoryRemoteStorage();
+    const secrets = new FakeSecrets();
+    const stored = { address: 'https://thub-abc123.beispiel.workers.dev', accessKey: 'gespeicherter-zugang-0123456789' };
+    const first = setup({ storage, secrets, allowLocal: false });
+    await first.control.start(stored);
+    first.control.shutdown();
+    // Ohne TLS gilt die Adresse aus der Umgebung hier nicht: Es gilt, was gespeichert ist.
+    const t = setup({ storage, secrets, allowLocal: false });
+    await t.control.start(RELAY);
+    expect(t.connector.links).toHaveLength(1);
+    expect(t.connector.last.target.wsUrl).toBe('wss://thub-abc123.beispiel.workers.dev/connect');
+    expect(t.control.view()).toEqual({ address: stored.address, status: { kind: 'connecting' } });
+    expect(t.logs.join('\n')).toContain('es gilt, was gespeichert ist');
+  });
+
+  it('steht bei einem unbrauchbaren Vermittler aus dem Testmodus ohne gespeicherten nicht auf „wird verbunden“', async () => {
+    const t = setup();
+    await t.control.start({ address: 'ftp://127.0.0.1:1', accessKey: 'x' });
+    expect(t.control.view()).toEqual({ address: null, status: { kind: 'notConfigured', unreadable: false } });
+    expect(t.connector.links).toEqual([]);
+    // Ebenso, wenn das Verschlüsseln scheitert.
+    const s = new FakeSecrets();
+    s.sealFails = true;
+    const u = setup({ secrets: s });
+    await u.control.start(RELAY);
+    expect(u.control.view().status).toEqual({ kind: 'notConfigured', unreadable: false });
+    expect(u.connector.links).toEqual([]);
+  });
+
+  it('ein „Vergessen“ während des Starts bleibt; der gelesene Vermittler kommt nicht zurück', async () => {
+    const storage = new MemoryRemoteStorage();
+    const secrets = new FakeSecrets();
+    const first = await connected({ storage, secrets });
+    const id = first.control.identityId();
+    first.control.shutdown();
+    const release = secrets.hold();
+    const t = setup({ storage, secrets });
+    const starting = t.control.start();
+    expect(t.control.view()).toEqual({ address: RELAY.address, status: { kind: 'connecting' } });
+    t.control.forget();
+    expect(t.control.view()).toEqual({ address: null, status: { kind: 'notConfigured', unreadable: false } });
+    release();
+    await starting;
+    expect(t.control.view()).toEqual({ address: null, status: { kind: 'notConfigured', unreadable: false } });
+    expect(t.connector.links).toEqual([]);
+    expect(storage.file?.relay).toBeUndefined();
+    // Das Schlüsselpaar bleibt dasselbe.
+    expect(t.control.identityId()).toBe(id);
+  });
+
+  it('ein Einrichten während des Starts wartet auf die Geheimnisse und legt kein zweites Schlüsselpaar an', async () => {
+    const storage = new MemoryRemoteStorage();
+    const secrets = new FakeSecrets();
+    const first = await connected({ storage, secrets });
+    const id = first.control.identityId();
+    first.control.shutdown();
+    const release = secrets.hold();
+    const t = setup({ storage, secrets });
+    const starting = t.control.start();
+    const configuring = t.control.configure({ ...RELAY, accessKey: 'neuer-zugang-0123456789' });
+    release();
+    await starting;
+    expect(await configuring).toBe(true);
+    expect(t.control.identityId()).toBe(id);
+    expect(t.connector.last.header('x-thub-id')).toBe(id);
+    expect(t.connector.last.header('authorization')).toBe('Bearer neuer-zugang-0123456789');
+  });
+
   it('nennt den Zugangsschlüssel nie in der Ausgabe', async () => {
     const t = await connected();
     t.connector.last.fail({ kind: 'offline', detail: 'net::ERR_CONNECTION_REFUSED' });

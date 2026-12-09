@@ -274,6 +274,22 @@ describe.each([
     a.close();
   });
 
+  it('scheitert der Alarm beim Verbinden, bleibt keine angenommene Verbindung zurück', async () => {
+    const a = await connect();
+    await resting.before();
+    const b = newIdentity();
+    const rejected = await rawUpgrade(relay.wsUrl, { ...relay.headers(b), 'x-thub-test-fail': 'alarm' });
+    expect([rejected.status, relayReply(rejected.body).reason]).toEqual([429, 'dailyLimit']);
+    expect(await a.maybe(isType('joined', b.id), 500)).toBeNull();
+    const c = await connect();
+    expect(c.hello?.present).toEqual([a.id]);
+    await a.next(isType('joined', c.id));
+    expect((await relay.state()).sockets.some((s) => s.info?.id === b.id)).toBe(false);
+    await resting.after();
+    a.close();
+    c.close();
+  });
+
   it('ein hart beendeter Rechner in einem eigenen Prozess erscheint bei den anderen als getrennt', async () => {
     const a = await connect();
     const child = newIdentity();
@@ -343,6 +359,27 @@ describe.each([
       await relay.dispose();
     }
     expect(await b?.waitClose()).toEqual({ code: CLOSE_CODES.silent, reason: 'verstummt', wasClean: true });
+  });
+
+  it('nennt beim Verbinden keinen längst verstummten Rechner als anwesend, auch ohne laufenden Alarm', async () => {
+    const relay = await relayWith(10 * 60 * 1000);
+    const resting = rest(() => relay, hibernate);
+    let a: RelayClient | null = null;
+    try {
+      // a ist allein (kein Alarm) und schickt nie ein Lebenszeichen.
+      a = await relay.connect();
+      const silent = a;
+      await resting.before();
+      await sleep(SILENT_MS + 300);
+      const b = await relay.connect();
+      expect(b.hello?.present).toEqual([]);
+      await vi.waitFor(() => expect(silent.closing()).toBe(true));
+      await resting.after();
+      b.close();
+    } finally {
+      await relay.dispose();
+    }
+    expect(await a?.waitClose()).toEqual({ code: CLOSE_CODES.silent, reason: 'verstummt', wasClean: true });
   });
 
   it('findet einen verstummten Rechner auch über den Alarm, der nur bei mindestens zwei Verbundenen läuft', async () => {

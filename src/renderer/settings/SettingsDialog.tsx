@@ -113,7 +113,12 @@ export function SettingsDialog({
       />
     ),
     remote: remote && (
-      <RemoteSettings view={remote} send={(command) => api.sendRemote(command)} copy={(text) => api.writeClipboard(text)} />
+      <RemoteSettings
+        view={remote}
+        send={(command) => api.sendRemote(command)}
+        copy={(text) => api.writeClipboard(text)}
+        onForgotten={() => document.getElementById(tabId('remote'))?.focus()}
+      />
     ),
     shortcuts: <ShortcutsSection />,
   };

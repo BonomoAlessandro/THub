@@ -72,11 +72,24 @@ export class RelayRules<S> {
   }
 
   /**
-   * Eine neue, angemeldete Verbindung (schon mit ihrer Kennung als Tag angenommen). Eine bestehende mit derselben
-   * Kennung weicht mit „ersetzt“, etwa nach dem Aufwachen. Die neue bekommt `hello`, die anderen `joined`.
-   * @returns ob der Alarm für verschwundene Rechner laufen soll (mindestens zwei verbunden)
+   * Ob der Alarm für verschwundene Rechner laufen soll, sobald eine Verbindung mit dieser Kennung dazukommt: dann sind
+   * mindestens zwei verbunden. Vorher sucht der Vermittler verschwundene Rechner; eine Verbindung mit derselben Kennung
+   * zählt nicht, sie weicht der neuen. Das Durable Object fragt das vor dem Annehmen, damit ein scheiternder Alarm keine
+   * angenommene Verbindung zurücklässt.
    */
-  accept(socket: S, id: string, now: number): { wantsAlarm: boolean } {
+  alarmWantedFor(id: string, now: number): boolean {
+    this.checkSilent(now);
+    return this.live().some((c) => c.info.id !== id);
+  }
+
+  /**
+   * Eine neue, angemeldete Verbindung (schon mit ihrer Kennung als Tag angenommen). Zuerst sucht der Vermittler
+   * verschwundene Rechner, damit `hello` keinen längst verstummten als anwesend nennt; der Alarm läuft ja nur bei
+   * mindestens zwei Verbundenen. Eine bestehende Verbindung mit derselben Kennung weicht mit „ersetzt“, etwa nach dem
+   * Aufwachen. Die neue bekommt `hello`, die anderen `joined`.
+   */
+  accept(socket: S, id: string, now: number): void {
+    this.checkSilent(now);
     for (const old of this.host.sockets(id)) {
       const info = this.host.info(old);
       if (old === socket || !isLive(info)) continue;
@@ -88,7 +101,6 @@ export class RelayRules<S> {
     const present = [...new Set(others.map((c) => c.info.id).filter((other) => other !== id))];
     this.sendMessage(socket, { type: 'hello', version: this.version, time: now, present });
     for (const other of others) this.sendMessage(other.socket, { type: 'joined', id });
-    return { wantsAlarm: this.liveCount() >= 2 };
   }
 
   /**

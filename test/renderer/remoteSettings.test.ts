@@ -24,7 +24,7 @@ vi.stubGlobal('window', {
   } satisfies Partial<THubApi>,
 });
 
-const { RemoteSettings } = await import('../../src/renderer/settings/RemoteSettings');
+const { RemoteSettings, copyAddress } = await import('../../src/renderer/settings/RemoteSettings');
 const { SettingsDialog } = await import('../../src/renderer/settings/SettingsDialog');
 const { REMOTE_SECTION, SETTINGS_SECTIONS, sectionAfterKey, settingsSections } = await import(
   '../../src/renderer/settings/settingsSections'
@@ -140,6 +140,20 @@ describe('Bereich „Fernsteuerung“', () => {
     expect(html).toContain('<button type="button" class="btn" data-autofocus="true">Abbrechen</button>');
     expect(html).toContain('<button type="button" class="btn danger">Vergessen</button>');
     expect(forgetQuestion().text.join(' ')).toContain('bleibt bei Cloudflare');
+  });
+});
+
+describe('Adresse kopieren', () => {
+  it('meldet ein Gelingen; ein Fehler der Zwischenablage wird kein unbehandelter Fehler und kein „Kopiert“', async () => {
+    const copied: string[] = [];
+    expect(await copyAddress(async (text) => void copied.push(text), ADDRESS)).toBe(true);
+    expect(copied).toEqual([ADDRESS]);
+    expect(await copyAddress(() => Promise.reject(new Error('Zwischenablage belegt')), ADDRESS)).toBe(false);
+    expect(
+      await copyAddress(() => {
+        throw new Error('sofort');
+      }, ADDRESS),
+    ).toBe(false);
   });
 });
 

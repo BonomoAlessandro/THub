@@ -88,6 +88,14 @@ interface ActiveRelay {
   accessKey: string;
 }
 
+/** Was beim Start aus der Datei gelesen wurde. */
+interface StoredSecrets {
+  /** Beide Geheimnisse, soweit vorhanden, liessen sich lesen. */
+  readable: boolean;
+  relay: ActiveRelay | null;
+  identity: Identity | null;
+}
+
 const NOT_CONFIGURED: RemoteStatus = { kind: 'notConfigured', unreadable: false };
 
 class RemoteControlImpl implements RemoteControl {
@@ -120,6 +128,10 @@ class RemoteControlImpl implements RemoteControl {
   private stopEnergy: (() => void) | null = null;
   /** Zählt Einrichten und Vergessen; ein älteres, noch laufendes Einrichten gibt danach auf. */
   private generation = 0;
+  /** Zählt nur „Vergessen“: Was der Start vorher gelesen hat, gilt danach nicht mehr. */
+  private forgets = 0;
+  /** Solange der Start die Geheimnisse liest; ein Einrichten wartet darauf, damit es kein zweites Schlüsselpaar anlegt. */
+  private secretsLoaded: Promise<unknown> = Promise.resolve();
   private stopped = false;
   private readonly log: (line: string) => void;
 
@@ -130,29 +142,55 @@ class RemoteControlImpl implements RemoteControl {
   async start(testRelay?: RelaySetup | null): Promise<void> {
     const loaded = this.deps.storage.load();
     if (loaded.kind === 'loaded') this.file = readRemoteFile(loaded.content);
-    if (loaded.kind === 'corrupt') this.log(`Fernsteuerung: Datei unlesbar, beiseitegelegt als ${loaded.backup}.`);
-    const stored = this.file.relay;
-    if (stored) {
-      this.loadingAddress = stored.address;
+    if (loaded.kind === 'corrupt') {
+      this.log(
+        loaded.backup
+          ? `Fernsteuerung: Datei unlesbar, beiseitegelegt als ${loaded.backup}.`
+          : 'Fernsteuerung: Datei unlesbar; sie liess sich nicht beiseitelegen und wird beim nächsten Speichern ersetzt.',
+      );
+    }
+    if (this.file.relay) {
+      // Bis die Geheimnisse gelesen sind, steht der gespeicherte Vermittler als „wird verbunden“ da.
+      this.loadingAddress = this.file.relay.address;
       this.setStatus({ kind: 'connecting' });
     }
     this.stopEnergy =
       this.deps.energy?.subscribe({ suspend: () => this.suspend(), resume: () => this.resume() }) ?? null;
 
-    const generation = this.generation;
-    const unreadable = !(await this.readSecrets());
+    const forgets = this.forgets;
+    const reading = this.readSecrets();
+    this.secretsLoaded = reading;
+    const stored = await reading;
     this.loadingAddress = null;
-    if (this.stopped || generation !== this.generation) return;
-    if (testRelay) {
-      if (!(await this.configure(testRelay))) this.log('Fernsteuerung: THUB_TEST_RELAY taugt nicht als Vermittler.');
+    if (this.stopped) return;
+    // Das Schlüsselpaar gilt auch nach einem „Vergessen“ während des Lesens; das lässt es stehen.
+    if (stored.readable && !this.identity) this.identity = stored.identity;
+    if (forgets !== this.forgets) {
+      // Während des Lesens vergessen: Der gelesene Vermittler kommt nicht zurück.
+      this.setStatus(NOT_CONFIGURED);
       return;
     }
-    if (unreadable) {
+    if (testRelay) {
+      if (await this.configure(testRelay)) return;
+      this.log('Fernsteuerung: THUB_TEST_RELAY taugt nicht als Vermittler; es gilt, was gespeichert ist.');
+      if (this.stopped || forgets !== this.forgets) return;
+    }
+    await this.useStored(stored, forgets);
+  }
+
+  /**
+   * Verbindet sich mit dem gespeicherten Vermittler, wenn er sich lesen lässt; sonst gilt er als nicht eingerichtet. Der
+   * Zustand passt danach immer zum Vermittler, den die Fernsteuerung hält.
+   */
+  private async useStored(stored: StoredSecrets, forgets: number): Promise<void> {
+    if (!stored.readable) {
       this.log('Fernsteuerung: Die gespeicherten Schlüssel lassen sich nicht lesen; der Vermittler gilt als nicht eingerichtet.');
+      this.relay = null;
       this.setStatus({ kind: 'notConfigured', unreadable: true });
       return;
     }
-    if (!this.relay) {
+    if (!stored.relay) {
+      this.relay = null;
       this.setStatus(NOT_CONFIGURED);
       return;
     }
@@ -164,7 +202,8 @@ class RemoteControlImpl implements RemoteControl {
       this.setStatus(NOT_CONFIGURED);
       return;
     }
-    if (this.stopped || generation !== this.generation) return;
+    if (this.stopped || forgets !== this.forgets) return;
+    this.relay = stored.relay;
     this.connectNow();
   }
 
@@ -184,6 +223,7 @@ class RemoteControlImpl implements RemoteControl {
   async configure(setup: RelaySetup): Promise<boolean> {
     const target = parseRelayAddress(setup.address, this.deps.allowLocalRelay);
     if (!target || setup.accessKey === '') return false;
+    await this.secretsLoaded;
     const generation = ++this.generation;
     let sealedKey: string;
     try {
@@ -212,10 +252,12 @@ class RemoteControlImpl implements RemoteControl {
 
   forget(): void {
     this.generation++;
+    this.forgets++;
     this.cancelRetry();
     this.stopOnlinePoll();
     this.dropLink('Vermittler vergessen');
     this.relay = null;
+    this.loadingAddress = null;
     if (this.file.relay) {
       delete this.file.relay;
       this.deps.storage.save(this.file);
@@ -245,8 +287,11 @@ class RemoteControlImpl implements RemoteControl {
 
   // ---------- Geheimnisse und Schlüssel ----------
 
-  /** Liest Zugangsschlüssel und privaten Schlüssel; `false`, wenn sich eines nicht lesen lässt. */
-  private async readSecrets(): Promise<boolean> {
+  /**
+   * Liest Zugangsschlüssel und privaten Schlüssel, ohne etwas zu übernehmen: Was gilt, entscheidet `start` danach, weil
+   * während des Lesens vergessen oder neu eingerichtet werden kann.
+   */
+  private async readSecrets(): Promise<StoredSecrets> {
     let readable = true;
     let relay: ActiveRelay | null = null;
     let identity: Identity | null = null;
@@ -270,9 +315,7 @@ class RemoteControlImpl implements RemoteControl {
       if (!identity) readable = false;
     }
     // Lässt sich eines nicht lesen, gilt der Vermittler als nicht eingerichtet; ein neues Einrichten ersetzt beides.
-    this.relay = readable ? relay : null;
-    this.identity = readable ? identity : null;
-    return readable;
+    return readable ? { readable, relay, identity } : { readable, relay: null, identity: null };
   }
 
   /** Erzeugt das Schlüsselpaar beim ersten Gebrauch und speichert den privaten Schlüssel verschlüsselt. */

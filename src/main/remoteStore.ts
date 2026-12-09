@@ -13,6 +13,12 @@ const SAVE_DEBOUNCE_MS = 200;
 /** Name der Datei im Datenordner. */
 export const REMOTE_FILE_NAME = 'fernsteuerung.json';
 
+/** Wie eine beschädigte Datei beiseitegelegt wird; in den Tests nachgemacht, um ein Scheitern zu prüfen. */
+export interface SetAsideOps {
+  renameSync(from: string, to: string): void;
+  copyFileSync(from: string, to: string): void;
+}
+
 export class RemoteFileStore implements RemoteStorage {
   private pending: RemoteFile | null = null;
   private saveTimer: NodeJS.Timeout | null = null;
@@ -20,6 +26,7 @@ export class RemoteFileStore implements RemoteStorage {
   constructor(
     private readonly file: string,
     private readonly logError: (message: string, err: unknown) => void = console.error,
+    private readonly setAside: SetAsideOps = fs,
   ) {}
 
   load(): RemoteFileLoad {
@@ -35,12 +42,18 @@ export class RemoteFileStore implements RemoteStorage {
       if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('Kein JSON-Objekt');
       return { kind: 'loaded', content: parsed };
     } catch (err) {
-      // Nicht stillschweigend überschreiben: beiseitelegen.
+      // Nicht stillschweigend überschreiben: beiseitelegen. Scheitert auch das, startet die Fernsteuerung trotzdem, ohne
+      // Vermittler; die Datei wird dann beim nächsten Speichern ersetzt.
       const backup = `${this.file}.corrupt-${Date.now()}`;
       try {
-        fs.renameSync(this.file, backup);
-      } catch {
-        fs.copyFileSync(this.file, backup);
+        try {
+          this.setAside.renameSync(this.file, backup);
+        } catch {
+          this.setAside.copyFileSync(this.file, backup);
+        }
+      } catch (setAsideErr) {
+        this.logError(`${REMOTE_FILE_NAME} konnte nicht gelesen und auch nicht beiseitegelegt werden:`, setAsideErr);
+        return { kind: 'corrupt', backup: null };
       }
       this.logError(`${REMOTE_FILE_NAME} konnte nicht gelesen werden, beiseitegelegt als ${backup}:`, err);
       return { kind: 'corrupt', backup };
