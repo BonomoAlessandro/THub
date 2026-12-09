@@ -663,6 +663,8 @@ export function makeImage(term, ser, { level = 'intern', extras, tail = '' } = {
     const cell = b.getNullCell();
     cell.fg = attr.fg;
     cell.bg = attr.bg;
+    // Unterstreichungsart und -farbe stehen in den erweiterten Angaben (intern), nicht in fg/bg.
+    if (attr.extended) cell.extended = attr.extended;
     return sgrOf(cell);
   };
   // Vollbild-Puffer aktiv: Der Serialisierer setzt vor „?1049h“ die aktuelle Farbe (die des Vollbild-Puffers); „?1049h“
@@ -766,7 +768,17 @@ export function sgrOf(cell) {
   else if (cell.isBgPalette()) { const c = cell.getBgColor(); seq.push(...(c >= 16 ? [48, 5, c] : [c & 8 ? 100 + (c & 7) : 40 + (c & 7)])); }
   if (cell.isInverse()) seq.push(7);
   if (cell.isBold()) seq.push(1);
-  if (cell.isUnderline()) seq.push(4);
+  if (cell.isUnderline()) {
+    // Art (4:1 einfach bis 4:5 gestrichelt) und Farbe (58) aus den erweiterten Angaben, soweit vorhanden (intern).
+    const ext = cell.extended;
+    const style = ext?.underlineStyle ?? 1;
+    seq.push(style > 1 ? `4:${style}` : 4);
+    const uc = ext?.underlineColor ?? 0;
+    // underlineColor: Modus in den Bits 24 bis 25 (1 = 16 Farben, 2 = 256, 3 = RGB), Farbe darunter, wie in xterm.js.
+    const mode = (uc >>> 24) & 3;
+    if (mode === 3) seq.push(`58:2::${(uc >>> 16) & 255}:${(uc >>> 8) & 255}:${uc & 255}`);
+    else if (mode === 1 || mode === 2) seq.push(`58:5:${uc & 255}`);
+  }
   if (cell.isOverline()) seq.push(53);
   if (cell.isBlink()) seq.push(5);
   if (cell.isInvisible()) seq.push(8);
@@ -805,23 +817,58 @@ export function paletteColor(theme, i) {
   return `#${h}${h}${h}`;
 }
 
+/**
+ * Teilt den Inhalt einer Farbsequenz in Anfragen und gesetzte Farben. OSC 4 hat Paare „Nummer;Farbe“; OSC 10, 11 und 12
+ * haben Werte für die Farbe der Nummer und die folgenden (OSC 10;a;b setzt 10 und 11).
+ */
+export function splitColorSequence(id, data) {
+  const parts = data.split(';');
+  const queries = [];
+  const sets = [];
+  if (id === 4) {
+    for (let i = 0; i + 1 < parts.length; i += 2) (parts[i + 1] === '?' ? queries : sets).push({ id: 4, index: Number(parts[i]), value: parts[i + 1] });
+  } else {
+    parts.forEach((value, i) => (value === '?' ? queries : sets).push({ id: id + i, value }));
+  }
+  return { queries, sets };
+}
+
+/** Die gesetzten Farben einer gemischten Sequenz als eigene Sequenzen, ohne die Anfragen. */
+function setsOnly(sets) {
+  return sets.map((s) => (s.id === 4 ? `\x1b]4;${s.index};${s.value}\x1b\\` : `\x1b]${s.id};${s.value}\x1b\\`)).join('');
+}
+
+/**
+ * Behandelt Anfragen in OSC 4/10/11/12: `onQuery` für jede Anfrage. Ohne Anfrage übernimmt xterm.js die Sequenz wie
+ * gewohnt. Mit Anfrage schluckt der Handler sie und schreibt die gesetzten Farben derselben Sequenz noch einmal ohne die
+ * Anfragen; sie gelten damit kurz nach dem, was im selben Stück folgt, statt gar nicht.
+ */
+function handleColorQueries(term, onQuery) {
+  const d = [];
+  for (const id of [4, 10, 11, 12]) {
+    d.push(
+      term.parser.registerOscHandler(id, (data) => {
+        const { queries, sets } = splitColorSequence(id, data);
+        if (queries.length === 0) return false;
+        queries.forEach(onQuery);
+        if (sets.length > 0) term.write(setsOnly(sets));
+        return true;
+      }),
+    );
+  }
+  return d;
+}
+
 /** Der Spiegel beantwortet Farbanfragen (OSC 4/10/11/12 mit `?`) selbst; das Format wie das Browser-Paket. */
 export function answerColors(term, theme, send) {
   const report = (id, hex) => send(`\x1b]${id};${rgbString(hex)}\x1b\\`);
-  term.parser.registerOscHandler(10, (d) => (d === '?' ? (report(10, theme.foreground), true) : false));
-  term.parser.registerOscHandler(11, (d) => (d === '?' ? (report(11, theme.background), true) : false));
-  term.parser.registerOscHandler(12, (d) => (d === '?' ? (report(12, theme.cursor), true) : false));
-  term.parser.registerOscHandler(4, (d) => {
-    const parts = d.split(';');
-    if (!parts.includes('?')) return false;
-    for (let i = 0; i + 1 < parts.length; i += 2) {
-      if (parts[i + 1] === '?') {
-        const idx = Number(parts[i]);
-        if (idx >= 0 && idx < 256) report(`4;${idx}`, paletteColor(theme, idx));
-      }
-    }
-    return true;
+  const special = { 10: theme.foreground, 11: theme.background, 12: theme.cursor };
+  const d = handleColorQueries(term, (q) => {
+    if (q.id === 4) {
+      if (q.index >= 0 && q.index < 256) report(`4;${q.index}`, paletteColor(theme, q.index));
+    } else if (special[q.id]) report(q.id, special[q.id]);
   });
+  return { dispose: () => d.forEach((x) => x.dispose()) };
 }
 
 /**
@@ -841,7 +888,7 @@ export function suppressAnswers(term) {
   d.push(p.registerCsiHandler({ prefix: '?', intermediates: '$', final: 'p' }, swallow)); // DECRQM DEC
   d.push(p.registerCsiHandler({ final: 't' }, (params) => WINOPS_REPORTS.has(String(params[0])))); // nur Berichte
   d.push(p.registerDcsHandler({ intermediates: '$', final: 'q' }, swallow)); // DECRQSS
-  for (const id of [4, 10, 11, 12]) d.push(p.registerOscHandler(id, (data) => data.split(';').includes('?')));
+  d.push(...handleColorQueries(term, () => {}));
   return { dispose: () => d.forEach((x) => x.dispose()) };
 }
 

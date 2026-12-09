@@ -167,10 +167,17 @@ async function runRemote(relay, kind, delay) {
   const handshakeMs = performance.now() - hsStart;
 
   const watch = new Watch();
+  let unlesbar = 0;
   guest.onMessage = (m) => {
     if (!m.bin || m.bin[32 + 9] !== TYP.transport) return;
-    const p = JSON.parse(decrypt(hs.receive, m.bin.subarray(32 + 10)).toString('utf8'));
-    watch.push(p.o, p);
+    try {
+      const p = JSON.parse(decrypt(hs.receive, m.bin.subarray(32 + 10)).toString('utf8'));
+      watch.push(p.o, p);
+    } catch (e) {
+      // Ein verspätetes oder doppeltes Paket darf den Lauf nicht abbrechen: Dann fehlte der Bericht, und workerd liefe
+      // weiter. Die Taste gilt danach über die Zeitgrenze als verpasst.
+      if (unlesbar++ === 0) console.error(`Paket nicht lesbar: ${e?.message ?? e}`);
+    }
   };
   guest.msgs.length = 0;
   await sleep(300);

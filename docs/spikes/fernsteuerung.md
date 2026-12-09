@@ -156,12 +156,12 @@ Zeit von `requestHistory` bis `saveHistory` in der Test-App:
 | Regel | Nachrichten mit Ausgabe | insgesamt mit Bestätigungen und Lebenszeichen | Sparstufe (1 s) |
 |---|---|---|---|
 | Plan der Spezifikation (sofort nach Ruhe, 100 ms nach einer Eingabe, sonst 250 ms) | 14'292 | 15'132 | 3'606 / 4'452 |
-| nur das Echo sofort, sonst 250 ms | 9'924 | 10'746 | 3'606 / 4'452 |
+| nur das Echo sofort, sonst 250 ms (Entscheidung) | 9'924 | 10'746 | 3'450 / 4'260 |
 | nur das Echo sofort, sonst 500 ms | 7'206 | 8'052 | – |
 
 - **Tasten:** Eine Taste in Claude ergibt ein Stück mit rund 45 Bytes nach 3 bis 4 ms, also zwei Nachrichten pro Taste. Claude in Ruhe gibt nichts aus.
-- **Gemischter Tag** aus Ticket 71 (4 h Prüfstück, eine halbe Stunde Maus, 10'000 Tasten über 2 h, Rest Ruhe): 90'338 Nachrichten nach Plan, 72'811 mit „nur das Echo sofort“.
-- **Tippen, während Claude zeichnet:** 48'815 Nachrichten pro Stunde nach Plan, weil das 100-ms-Fenster nach jeder Taste dauernd offen ist; mit „nur das Echo sofort“ 35'069.
+- **Gemischter Tag** aus Ticket 71 (4 h Prüfstück, eine halbe Stunde Maus, 10'000 Tasten über 2 h, Rest Ruhe): 90'338 Nachrichten nach Plan, 72'772 mit „nur das Echo sofort“ samt Sparstufe.
+- **Tippen, während Claude zeichnet:** 48'815 Nachrichten pro Stunde nach Plan, weil das 100-ms-Fenster nach jeder Taste dauernd offen ist; mit „nur das Echo sofort“ 33'389, in der Sparstufe 30'413.
 - **Maus:** Claude im Vollbild lässt sich jede Bewegung melden (`?1003h`), reagiert aber nur über Links. Eine Minute mit 60 Hz ergab 3'385 Bewegungen und 19 Ausgabe-Stücke. Gedrosselt auf 250 ms schickt der Gast 240 Nachrichten pro Minute.
 - **Bytes:** roh 2,2 MB pro Stunde. Einzeln komprimiert ab 512 Bytes trifft es nur 1,4 % der Nachrichten; die Bytes sind nicht das Limit.
 

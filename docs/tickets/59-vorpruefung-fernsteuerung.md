@@ -59,6 +59,16 @@ Keine.
   - Die Lock-Datei des Spikes nannte die interne Paketquelle des Rechners; sie zeigt jetzt auf die öffentliche npm-Quelle (gleiche Prüfsummen).
   - `miniflare` holt ohne `cf: false` beim Start Angaben zum Standort bei Cloudflare und legt sie unter `.wrangler/` ab. Im Spike abgeschaltet, `.wrangler/` steht in `.gitignore`, und die Spielregeln verlangen `cf: false`.
 - **Ungeklärt:** In einem frischen Electron-Prozess erreichte zwei- bis dreimal keine WebSocket-Verbindung den Server, ohne jedes Ereignis, bei stark belastetem Rechner. Die Zeitgrenze für den Aufbau aus Ticket 62 fängt das ab.
+- **Review** (`/code-review`, Stufe high, über die Commits des Tickets), neun Befunde:
+  - **Behoben:**
+    - Die Tagesrechnung der Nachrichten rechnete die entschiedene Regel noch mit dem 100-ms-Fenster nach einer Eingabe. `simulieren.mjs` rechnet sie jetzt ausdrücklich; die Zahlen in Spezifikation, Ticket 71 und Befund sind nachgeführt (gemischter Tag 72'772, Tippen während Claude zeichnet 33'389 pro Stunde). An der Entscheidung ändert das nichts.
+    - Vorlage Vermittler: eine verstummte Verbindung wurde bei jedem Paket erneut als weg gemeldet, und eine ersetzte zählte bis zum Abbruch von TCP noch als Ziel und als anwesend. Beide gelten jetzt überall als aufgegeben.
+    - Vorlage Bild: Eine Farbsequenz, die setzt und zugleich fragt, verlor die gesetzten Farben; Unterstreichungsart und -farbe des gespeicherten und des aktuellen Attributs fehlten im Bild.
+    - Vorlage Noise: Eine zu grosse Nachricht liess den Handshake halb fortgeschritten zurück, und zu grosser Klartext beim Transport wurde gar nicht abgewiesen.
+    - Echo-Messung: Ein unlesbares Paket beendete den Lauf ohne Bericht.
+    - Kommentar und Bezeichnungen in `simulieren.mjs` nannten noch die verworfene Regel als „Plan“.
+  - **Nicht behoben:** Der Gastgeber im Echo-Spike ersetzt seine Sitzung bei jedem ersten Handshake und beendet sie bei einem unlesbaren Paket. Das ist Wegwerf-Code für die Zeitmessung; für die Umsetzung legen Spezifikation und Ticket 64 schon fest, dass eine Sitzung erst nach der zweiten gültigen Nachricht ersetzt wird. Dass ein nicht prüfbares Paket der eigenen Sitzung sie beendet, bleibt bewusst so: Ein Vermittler, der Pakete verfälscht, kann ohnehin welche verwerfen.
+  - Gegenprobe: Prüfungen von Noise und Vermittler (`noise-pruefen.mjs`, `vermittler-pruefen.mjs --schnell`) und die Simulation laufen ohne Fehler; die Korrekturen an Farben, Unterstreichung und Noise sind einzeln nachgeprüft.
 - **Nebenbefunde ausserhalb der Fernsteuerung** (keine Tickets dafür):
   - Programme, die die Maus ohne SGR-Kodierung (`?1006`) einschalten, bekommen in THub keine Klicks, weil THub `onBinary` nicht weiterleitet. Claude ist nicht betroffen.
   - Bei minimierter oder verdeckter THub fällt die regelmässige Sicherung des Verlaufs für unbestimmte Zeit aus, sobald die gebremste Oberfläche mit der Ausgabe in Rückstand gerät (gemessen bis 31 Minuten).

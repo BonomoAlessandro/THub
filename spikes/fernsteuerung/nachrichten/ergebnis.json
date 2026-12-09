@@ -29,7 +29,7 @@
         "ab512": 33
       },
       {
-        "variante": "Plan: sofort nach Ruhe, dann 250 ms",
+        "variante": "früherer Plan: sofort nach Ruhe, dann 250 ms",
         "nachrichten": 2382,
         "proStunde": 14292,
         "bestaetigungenProStunde": 720,
@@ -45,7 +45,7 @@
         "ab512": 33
       },
       {
-        "variante": "250 ms ohne „sofort nach Ruhe“",
+        "variante": "Entscheidung: nur Echo sofort, sonst 250 ms",
         "nachrichten": 1654,
         "proStunde": 9924,
         "bestaetigungenProStunde": 702,
@@ -91,6 +91,22 @@
         "verzoegerungP95": 931,
         "verzoegerungMax": 1000,
         "ab512": 197
+      },
+      {
+        "variante": "Entscheidung in der Sparstufe: nur Echo sofort, sonst 1 s",
+        "nachrichten": 575,
+        "proStunde": 3450,
+        "bestaetigungenProStunde": 690,
+        "totalProStunde": 4260,
+        "bytesRoh": 378128,
+        "bytesKomprimiert": 214044,
+        "bytesFortlaufend": 33860,
+        "kbProStundeRoh": 2216,
+        "kbProStundeKomprimiert": 1254,
+        "verzoegerungMittel": 555,
+        "verzoegerungP95": 1000,
+        "verzoegerungMax": 1000,
+        "ab512": 210
       }
     ]
   },
@@ -124,7 +140,7 @@
         "ab512": 37
       },
       {
-        "variante": "Plan: sofort nach Ruhe, dann 250 ms",
+        "variante": "früherer Plan: sofort nach Ruhe, dann 250 ms",
         "nachrichten": 2380,
         "proStunde": 14279,
         "bestaetigungenProStunde": 720,
@@ -140,7 +156,7 @@
         "ab512": 36
       },
       {
-        "variante": "250 ms ohne „sofort nach Ruhe“",
+        "variante": "Entscheidung: nur Echo sofort, sonst 250 ms",
         "nachrichten": 1666,
         "proStunde": 9995,
         "bestaetigungenProStunde": 696,
@@ -186,6 +202,22 @@
         "verzoegerungP95": 932,
         "verzoegerungMax": 1000,
         "ab512": 248
+      },
+      {
+        "variante": "Entscheidung in der Sparstufe: nur Echo sofort, sonst 1 s",
+        "nachrichten": 575,
+        "proStunde": 3450,
+        "bestaetigungenProStunde": 690,
+        "totalProStunde": 4260,
+        "bytesRoh": 357978,
+        "bytesKomprimiert": 187260,
+        "bytesFortlaufend": 27672,
+        "kbProStundeRoh": 2097,
+        "kbProStundeKomprimiert": 1097,
+        "verzoegerungMittel": 555,
+        "verzoegerungP95": 1000,
+        "verzoegerungMax": 1000,
+        "ab512": 259
       }
     ]
   },
@@ -376,7 +408,7 @@
   "tippenWaehrendZeichnen": {
     "claude-bedienen-vollbild": [
       {
-        "variante": "Plan (100 ms bis 0,5 s nach Eingabe, sonst 250 ms)",
+        "variante": "früherer Plan (100 ms bis 0,5 s nach Eingabe, sonst 250 ms)",
         "tasten": 2470,
         "ausgabe": 33869,
         "eingaben": 14820,
@@ -408,17 +440,25 @@
         "totalProStunde": 30485
       },
       {
-        "variante": "nur Echo sofort, sonst 250 ms ohne „sofort nach Ruhe“",
+        "variante": "Entscheidung: nur Echo sofort, sonst 250 ms ohne „sofort nach Ruhe“",
         "tasten": 2470,
         "ausgabe": 18444,
         "eingaben": 14820,
         "bestaetigungen": 6,
         "totalProStunde": 33389
+      },
+      {
+        "variante": "Entscheidung in der Sparstufe: nur Echo sofort, sonst 1 s",
+        "tasten": 2470,
+        "ausgabe": 15468,
+        "eingaben": 14820,
+        "bestaetigungen": 6,
+        "totalProStunde": 30413
       }
     ],
     "claude-bedienen-normal": [
       {
-        "variante": "Plan (100 ms bis 0,5 s nach Eingabe, sonst 250 ms)",
+        "variante": "früherer Plan (100 ms bis 0,5 s nach Eingabe, sonst 250 ms)",
         "tasten": 2470,
         "ausgabe": 33508,
         "eingaben": 14819,
@@ -450,17 +490,237 @@
         "totalProStunde": 30490
       },
       {
-        "variante": "nur Echo sofort, sonst 250 ms ohne „sofort nach Ruhe“",
+        "variante": "Entscheidung: nur Echo sofort, sonst 250 ms ohne „sofort nach Ruhe“",
         "tasten": 2470,
         "ausgabe": 18455,
         "eingaben": 14819,
         "bestaetigungen": 6,
         "totalProStunde": 33400
+      },
+      {
+        "variante": "Entscheidung in der Sparstufe: nur Echo sofort, sonst 1 s",
+        "tasten": 2470,
+        "ausgabe": 15473,
+        "eingaben": 14819,
+        "bestaetigungen": 6,
+        "totalProStunde": 30418
       }
     ]
   },
   "tag": {
-    "claude-bedienen-vollbild: Plan (Sparstufe 1 s)": {
+    "claude-bedienen-vollbild: Entscheidung (nur Echo sofort, sonst 250 ms, Sparstufe 1 s, Maus in der Sparstufe 1 s)": {
+      "rows": [
+        {
+          "abschnitt": "Prüfstück (vollbild), 4 h",
+          "stunden": 4,
+          "ohneSparstufe": 42961,
+          "mitSparstufe": 17013,
+          "gezaehlt": 42961,
+          "summe": 42961,
+          "hinweis": "",
+          "teile": {
+            "ausgabe": 39696,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 2785,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 480
+          },
+          "teileSpar": {
+            "ausgabe": 13777,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 2756,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 480
+          }
+        },
+        {
+          "abschnitt": "Mausbewegung, 30 min",
+          "stunden": 0.5,
+          "ohneSparstufe": 7411,
+          "mitSparstufe": 1953,
+          "gezaehlt": 7411,
+          "summe": 50372,
+          "hinweis": "",
+          "teile": {
+            "ausgabe": 150,
+            "eingaben": 0,
+            "maus": 7200,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 60
+          },
+          "teileSpar": {
+            "ausgabe": 90,
+            "eingaben": 0,
+            "maus": 1802,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 60
+          }
+        },
+        {
+          "abschnitt": "10'000 Tasten (vollbild), 60 Prompts",
+          "stunden": 2,
+          "ohneSparstufe": 20300,
+          "mitSparstufe": 20300,
+          "gezaehlt": 20299,
+          "summe": 70671,
+          "hinweis": "Sparstufe ab 115 min",
+          "teile": {
+            "ausgabe": 10000,
+            "eingaben": 10000,
+            "maus": 0,
+            "bestaetigungenGast": 60,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 240
+          },
+          "teileSpar": {
+            "ausgabe": 10000,
+            "eingaben": 10000,
+            "maus": 0,
+            "bestaetigungenGast": 60,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 240
+          }
+        },
+        {
+          "abschnitt": "Ruhe, Rest des Tages",
+          "stunden": 17.5,
+          "ohneSparstufe": 2101,
+          "mitSparstufe": 2101,
+          "gezaehlt": 2101,
+          "summe": 72772,
+          "hinweis": "Sparstufe",
+          "teile": {
+            "ausgabe": 0,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 2100
+          },
+          "teileSpar": {
+            "ausgabe": 0,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 2100
+          }
+        }
+      ],
+      "total": 72772,
+      "switchedAt": 23083709.915601693
+    },
+    "claude-bedienen-vollbild: Entscheidung ohne Sparstufe": {
+      "rows": [
+        {
+          "abschnitt": "Prüfstück (vollbild), 4 h",
+          "stunden": 4,
+          "ohneSparstufe": 42961,
+          "mitSparstufe": 17013,
+          "gezaehlt": 42961,
+          "summe": 42961,
+          "hinweis": "",
+          "teile": {
+            "ausgabe": 39696,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 2785,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 480
+          },
+          "teileSpar": {
+            "ausgabe": 13777,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 2756,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 480
+          }
+        },
+        {
+          "abschnitt": "Mausbewegung, 30 min",
+          "stunden": 0.5,
+          "ohneSparstufe": 7411,
+          "mitSparstufe": 7351,
+          "gezaehlt": 7411,
+          "summe": 50372,
+          "hinweis": "",
+          "teile": {
+            "ausgabe": 150,
+            "eingaben": 0,
+            "maus": 7200,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 60
+          },
+          "teileSpar": {
+            "ausgabe": 90,
+            "eingaben": 0,
+            "maus": 7200,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 60
+          }
+        },
+        {
+          "abschnitt": "10'000 Tasten (vollbild), 60 Prompts",
+          "stunden": 2,
+          "ohneSparstufe": 20300,
+          "mitSparstufe": 20300,
+          "gezaehlt": 20300,
+          "summe": 70672,
+          "hinweis": "",
+          "teile": {
+            "ausgabe": 10000,
+            "eingaben": 10000,
+            "maus": 0,
+            "bestaetigungenGast": 60,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 240
+          },
+          "teileSpar": {
+            "ausgabe": 10000,
+            "eingaben": 10000,
+            "maus": 0,
+            "bestaetigungenGast": 60,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 240
+          }
+        },
+        {
+          "abschnitt": "Ruhe, Rest des Tages",
+          "stunden": 17.5,
+          "ohneSparstufe": 2101,
+          "mitSparstufe": 2101,
+          "gezaehlt": 2101,
+          "summe": 72773,
+          "hinweis": "",
+          "teile": {
+            "ausgabe": 0,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 2100
+          },
+          "teileSpar": {
+            "ausgabe": 0,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 2100
+          }
+        }
+      ],
+      "total": 72773,
+      "switchedAt": null
+    },
+    "claude-bedienen-vollbild: früherer Plan (Sparstufe 1 s)": {
       "rows": [
         {
           "abschnitt": "Prüfstück (vollbild), 4 h",
@@ -566,7 +826,7 @@
       "total": 90338,
       "switchedAt": 17009438.7615297
     },
-    "claude-bedienen-vollbild: ohne Sparstufe": {
+    "claude-bedienen-vollbild: früherer Plan ohne Sparstufe": {
       "rows": [
         {
           "abschnitt": "Prüfstück (vollbild), 4 h",
@@ -672,113 +932,7 @@
       "total": 90339,
       "switchedAt": null
     },
-    "claude-bedienen-vollbild: Sparstufe 1 s, Maus in der Sparstufe 1 s": {
-      "rows": [
-        {
-          "abschnitt": "Prüfstück (vollbild), 4 h",
-          "stunden": 4,
-          "ohneSparstufe": 60486,
-          "mitSparstufe": 17762,
-          "gezaehlt": 60486,
-          "summe": 60486,
-          "hinweis": "",
-          "teile": {
-            "ausgabe": 57145,
-            "eingaben": 0,
-            "maus": 0,
-            "bestaetigungenGast": 2860,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 480
-          },
-          "teileSpar": {
-            "ausgabe": 14401,
-            "eingaben": 0,
-            "maus": 0,
-            "bestaetigungenGast": 2881,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 480
-          }
-        },
-        {
-          "abschnitt": "Mausbewegung, 30 min",
-          "stunden": 0.5,
-          "ohneSparstufe": 7411,
-          "mitSparstufe": 2013,
-          "gezaehlt": 7411,
-          "summe": 67897,
-          "hinweis": "",
-          "teile": {
-            "ausgabe": 150,
-            "eingaben": 0,
-            "maus": 7200,
-            "bestaetigungenGast": 0,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 60
-          },
-          "teileSpar": {
-            "ausgabe": 150,
-            "eingaben": 0,
-            "maus": 1802,
-            "bestaetigungenGast": 0,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 60
-          }
-        },
-        {
-          "abschnitt": "10'000 Tasten (vollbild), 60 Prompts",
-          "stunden": 2,
-          "ohneSparstufe": 20341,
-          "mitSparstufe": 20341,
-          "gezaehlt": 20340,
-          "summe": 88237,
-          "hinweis": "Sparstufe ab 13 min",
-          "teile": {
-            "ausgabe": 10041,
-            "eingaben": 10000,
-            "maus": 0,
-            "bestaetigungenGast": 60,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 240
-          },
-          "teileSpar": {
-            "ausgabe": 10041,
-            "eingaben": 10000,
-            "maus": 0,
-            "bestaetigungenGast": 60,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 240
-          }
-        },
-        {
-          "abschnitt": "Ruhe, Rest des Tages",
-          "stunden": 17.5,
-          "ohneSparstufe": 2101,
-          "mitSparstufe": 2101,
-          "gezaehlt": 2101,
-          "summe": 90338,
-          "hinweis": "Sparstufe",
-          "teile": {
-            "ausgabe": 0,
-            "eingaben": 0,
-            "maus": 0,
-            "bestaetigungenGast": 0,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 2100
-          },
-          "teileSpar": {
-            "ausgabe": 0,
-            "eingaben": 0,
-            "maus": 0,
-            "bestaetigungenGast": 0,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 2100
-          }
-        }
-      ],
-      "total": 90338,
-      "switchedAt": 17009438.7615297
-    },
-    "claude-bedienen-vollbild: Sparstufe 2 s": {
+    "claude-bedienen-vollbild: früherer Plan, Sparstufe 2 s": {
       "rows": [
         {
           "abschnitt": "Prüfstück (vollbild), 4 h",
@@ -884,7 +1038,7 @@
       "total": 90338,
       "switchedAt": 17009438.7615297
     },
-    "claude-bedienen-vollbild: ohne „sofort nach Ruhe“ (250 ms, Sparstufe 1 s)": {
+    "claude-bedienen-vollbild: früherer Plan ohne „sofort nach Ruhe“ (100-ms-Fenster bleibt)": {
       "rows": [
         {
           "abschnitt": "Prüfstück (vollbild), 4 h",
@@ -990,7 +1144,219 @@
       "total": 72811,
       "switchedAt": 23078022.430038325
     },
-    "claude-bedienen-normal: Plan (Sparstufe 1 s)": {
+    "claude-bedienen-normal: Entscheidung (nur Echo sofort, sonst 250 ms, Sparstufe 1 s, Maus in der Sparstufe 1 s)": {
+      "rows": [
+        {
+          "abschnitt": "Prüfstück (vollbild), 4 h",
+          "stunden": 4,
+          "ohneSparstufe": 42961,
+          "mitSparstufe": 17013,
+          "gezaehlt": 42961,
+          "summe": 42961,
+          "hinweis": "",
+          "teile": {
+            "ausgabe": 39696,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 2785,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 480
+          },
+          "teileSpar": {
+            "ausgabe": 13777,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 2756,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 480
+          }
+        },
+        {
+          "abschnitt": "Mausbewegung, 30 min",
+          "stunden": 0.5,
+          "ohneSparstufe": 7411,
+          "mitSparstufe": 1953,
+          "gezaehlt": 7411,
+          "summe": 50372,
+          "hinweis": "",
+          "teile": {
+            "ausgabe": 150,
+            "eingaben": 0,
+            "maus": 7200,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 60
+          },
+          "teileSpar": {
+            "ausgabe": 90,
+            "eingaben": 0,
+            "maus": 1802,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 60
+          }
+        },
+        {
+          "abschnitt": "10'000 Tasten (normal), 60 Prompts",
+          "stunden": 2,
+          "ohneSparstufe": 20300,
+          "mitSparstufe": 20300,
+          "gezaehlt": 20299,
+          "summe": 70671,
+          "hinweis": "Sparstufe ab 115 min",
+          "teile": {
+            "ausgabe": 10000,
+            "eingaben": 10000,
+            "maus": 0,
+            "bestaetigungenGast": 60,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 240
+          },
+          "teileSpar": {
+            "ausgabe": 10000,
+            "eingaben": 10000,
+            "maus": 0,
+            "bestaetigungenGast": 60,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 240
+          }
+        },
+        {
+          "abschnitt": "Ruhe, Rest des Tages",
+          "stunden": 17.5,
+          "ohneSparstufe": 2101,
+          "mitSparstufe": 2101,
+          "gezaehlt": 2101,
+          "summe": 72772,
+          "hinweis": "Sparstufe",
+          "teile": {
+            "ausgabe": 0,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 2100
+          },
+          "teileSpar": {
+            "ausgabe": 0,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 2100
+          }
+        }
+      ],
+      "total": 72772,
+      "switchedAt": 23083710.915601693
+    },
+    "claude-bedienen-normal: Entscheidung ohne Sparstufe": {
+      "rows": [
+        {
+          "abschnitt": "Prüfstück (vollbild), 4 h",
+          "stunden": 4,
+          "ohneSparstufe": 42961,
+          "mitSparstufe": 17013,
+          "gezaehlt": 42961,
+          "summe": 42961,
+          "hinweis": "",
+          "teile": {
+            "ausgabe": 39696,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 2785,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 480
+          },
+          "teileSpar": {
+            "ausgabe": 13777,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 2756,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 480
+          }
+        },
+        {
+          "abschnitt": "Mausbewegung, 30 min",
+          "stunden": 0.5,
+          "ohneSparstufe": 7411,
+          "mitSparstufe": 7351,
+          "gezaehlt": 7411,
+          "summe": 50372,
+          "hinweis": "",
+          "teile": {
+            "ausgabe": 150,
+            "eingaben": 0,
+            "maus": 7200,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 60
+          },
+          "teileSpar": {
+            "ausgabe": 90,
+            "eingaben": 0,
+            "maus": 7200,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 60
+          }
+        },
+        {
+          "abschnitt": "10'000 Tasten (normal), 60 Prompts",
+          "stunden": 2,
+          "ohneSparstufe": 20300,
+          "mitSparstufe": 20300,
+          "gezaehlt": 20300,
+          "summe": 70672,
+          "hinweis": "",
+          "teile": {
+            "ausgabe": 10000,
+            "eingaben": 10000,
+            "maus": 0,
+            "bestaetigungenGast": 60,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 240
+          },
+          "teileSpar": {
+            "ausgabe": 10000,
+            "eingaben": 10000,
+            "maus": 0,
+            "bestaetigungenGast": 60,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 240
+          }
+        },
+        {
+          "abschnitt": "Ruhe, Rest des Tages",
+          "stunden": 17.5,
+          "ohneSparstufe": 2101,
+          "mitSparstufe": 2101,
+          "gezaehlt": 2101,
+          "summe": 72773,
+          "hinweis": "",
+          "teile": {
+            "ausgabe": 0,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 2100
+          },
+          "teileSpar": {
+            "ausgabe": 0,
+            "eingaben": 0,
+            "maus": 0,
+            "bestaetigungenGast": 0,
+            "quittungenGastgeber": 0,
+            "lebenszeichen": 2100
+          }
+        }
+      ],
+      "total": 72773,
+      "switchedAt": null
+    },
+    "claude-bedienen-normal: früherer Plan (Sparstufe 1 s)": {
       "rows": [
         {
           "abschnitt": "Prüfstück (vollbild), 4 h",
@@ -1096,7 +1462,7 @@
       "total": 90338,
       "switchedAt": 17009438.7615297
     },
-    "claude-bedienen-normal: ohne Sparstufe": {
+    "claude-bedienen-normal: früherer Plan ohne Sparstufe": {
       "rows": [
         {
           "abschnitt": "Prüfstück (vollbild), 4 h",
@@ -1202,113 +1568,7 @@
       "total": 90339,
       "switchedAt": null
     },
-    "claude-bedienen-normal: Sparstufe 1 s, Maus in der Sparstufe 1 s": {
-      "rows": [
-        {
-          "abschnitt": "Prüfstück (vollbild), 4 h",
-          "stunden": 4,
-          "ohneSparstufe": 60486,
-          "mitSparstufe": 17762,
-          "gezaehlt": 60486,
-          "summe": 60486,
-          "hinweis": "",
-          "teile": {
-            "ausgabe": 57145,
-            "eingaben": 0,
-            "maus": 0,
-            "bestaetigungenGast": 2860,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 480
-          },
-          "teileSpar": {
-            "ausgabe": 14401,
-            "eingaben": 0,
-            "maus": 0,
-            "bestaetigungenGast": 2881,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 480
-          }
-        },
-        {
-          "abschnitt": "Mausbewegung, 30 min",
-          "stunden": 0.5,
-          "ohneSparstufe": 7411,
-          "mitSparstufe": 2013,
-          "gezaehlt": 7411,
-          "summe": 67897,
-          "hinweis": "",
-          "teile": {
-            "ausgabe": 150,
-            "eingaben": 0,
-            "maus": 7200,
-            "bestaetigungenGast": 0,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 60
-          },
-          "teileSpar": {
-            "ausgabe": 150,
-            "eingaben": 0,
-            "maus": 1802,
-            "bestaetigungenGast": 0,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 60
-          }
-        },
-        {
-          "abschnitt": "10'000 Tasten (normal), 60 Prompts",
-          "stunden": 2,
-          "ohneSparstufe": 20341,
-          "mitSparstufe": 20341,
-          "gezaehlt": 20340,
-          "summe": 88237,
-          "hinweis": "Sparstufe ab 13 min",
-          "teile": {
-            "ausgabe": 10041,
-            "eingaben": 10000,
-            "maus": 0,
-            "bestaetigungenGast": 60,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 240
-          },
-          "teileSpar": {
-            "ausgabe": 10041,
-            "eingaben": 10000,
-            "maus": 0,
-            "bestaetigungenGast": 60,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 240
-          }
-        },
-        {
-          "abschnitt": "Ruhe, Rest des Tages",
-          "stunden": 17.5,
-          "ohneSparstufe": 2101,
-          "mitSparstufe": 2101,
-          "gezaehlt": 2101,
-          "summe": 90338,
-          "hinweis": "Sparstufe",
-          "teile": {
-            "ausgabe": 0,
-            "eingaben": 0,
-            "maus": 0,
-            "bestaetigungenGast": 0,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 2100
-          },
-          "teileSpar": {
-            "ausgabe": 0,
-            "eingaben": 0,
-            "maus": 0,
-            "bestaetigungenGast": 0,
-            "quittungenGastgeber": 0,
-            "lebenszeichen": 2100
-          }
-        }
-      ],
-      "total": 90338,
-      "switchedAt": 17009438.7615297
-    },
-    "claude-bedienen-normal: Sparstufe 2 s": {
+    "claude-bedienen-normal: früherer Plan, Sparstufe 2 s": {
       "rows": [
         {
           "abschnitt": "Prüfstück (vollbild), 4 h",
@@ -1414,7 +1674,7 @@
       "total": 90338,
       "switchedAt": 17009438.7615297
     },
-    "claude-bedienen-normal: ohne „sofort nach Ruhe“ (250 ms, Sparstufe 1 s)": {
+    "claude-bedienen-normal: früherer Plan ohne „sofort nach Ruhe“ (100-ms-Fenster bleibt)": {
       "rows": [
         {
           "abschnitt": "Prüfstück (vollbild), 4 h",

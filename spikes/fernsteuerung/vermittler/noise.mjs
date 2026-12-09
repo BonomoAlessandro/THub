@@ -92,6 +92,7 @@ export class CipherState {
   }
 
   encryptWithAd(ad, plaintext) {
+    if (plaintext.length > MAX_PLAINTEXT) throw new Error('Nachricht zu gross');
     if (this.#k === null) return Buffer.from(plaintext);
     if (this.#n >= MAX_NONCE) throw new Error('Nonce erschöpft');
     const c = crypto.createCipheriv('aes-256-gcm', this.#k, nonceBytes(this.#n));
@@ -224,6 +225,11 @@ export class HandshakeKK {
 
   writeMessage(payload = Buffer.alloc(0)) {
     if (this.finished || !this.#myTurn()) throw new Error('nicht an der Reihe');
+    // Grösse vorher prüfen: Danach ändern sich Hash, Schlüssel und Stand des Handshakes, und ein Fehler liesse ihn halb
+    // fortgeschritten zurück. Jedes „e“ bringt DHLEN Bytes, die Nutzlast ihr Tag, sobald ein Schlüssel da ist (in KK
+    // nach dem ersten Token).
+    const eCount = KK.messages[this.#index].filter((t) => t === 'e').length;
+    if (eCount * DHLEN + payload.length + TAGLEN > MAX_MESSAGE) throw new Error('Nachricht zu gross');
     const parts = [];
     for (const t of KK.messages[this.#index]) {
       if (t === 'e') {

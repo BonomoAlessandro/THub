@@ -5,8 +5,12 @@
 // claude-bedienen-*.jsonl.gz) und schreibt die Tabellen nach stdout, mit --json zusätzlich ergebnis.json daneben.
 //
 // Regeln (Spezifikation „Übertragung und Limit“, Ticket 71):
-// - Ausgabe: nach einer Pause sofort (Abstand zur letzten Nachricht ≥ Intervall) und die erste nach einer Eingabe
-//   sofort; bis 500 ms nach einer Eingabe höchstens alle 100 ms, sonst höchstens alle 250 ms (Sparstufe 1000 ms).
+// - Ausgabe, entschieden nach dieser Messung („Entscheidung“): nur die erste Ausgabe nach einer Eingabe sofort (Echo),
+//   sonst höchstens alle 250 ms, auch nach einer Pause (Sparstufe 1000 ms). In bundle() heisst das leading: false und
+//   fast gleich base.
+// - Zum Vergleich der frühere Plan („früherer Plan“): nach einer Pause sofort (Abstand zur letzten Nachricht ≥
+//   Intervall) und die erste nach einer Eingabe sofort; bis 500 ms nach einer Eingabe höchstens alle 100 ms, sonst
+//   höchstens alle 250 ms. Das sind die Vorgaben von bundle().
 // - Eingaben: sofort, was innerhalb von 15 ms dazukommt, geht zusammen.
 // - Mausbewegungen ohne Taste: nur die letzte, höchstens alle 250 ms; zählen nicht als Eingabe, ohne Quittung.
 // - Quittungen des Gastgebers: mit der nächsten Ausgabe, ohne Ausgabe gesammelt nach höchstens 1 s.
@@ -223,10 +227,11 @@ const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
 
 const VARIANTS = [
   { name: 'jedes Stück einzeln', base: 0, fast: 0, leading: true },
-  { name: 'Plan: sofort nach Ruhe, dann 250 ms', base: 250 },
-  { name: '250 ms ohne „sofort nach Ruhe“', base: 250, leading: false },
+  { name: 'früherer Plan: sofort nach Ruhe, dann 250 ms', base: 250 },
+  { name: 'Entscheidung: nur Echo sofort, sonst 250 ms', base: 250, fast: 250, leading: false },
   { name: '500 ms (sofort nach Ruhe)', base: 500 },
   { name: 'Sparstufe: 1 s (sofort nach Ruhe)', base: 1000 },
+  { name: 'Entscheidung in der Sparstufe: nur Echo sofort, sonst 1 s', base: 1000, fast: 1000, leading: false },
 ];
 
 function chunkStats(chunks, ms) {
@@ -488,14 +493,15 @@ function phaseTimes(input, opt, spanMs) {
  * Geht die Abschnitte des Tages durch; ab 70'000 gezählten Nachrichten gilt die Sparstufe (Intervall `spar`).
  * phases: [{ name, spanMs, input, extraOpt }]
  */
-function day(phases, { base = 250, spar = 1000, threshold = 70_000, sparMouseMs = 250, leading = true } = {}) {
+function day(phases, { base = 250, spar = 1000, threshold = 70_000, sparMouseMs = 250, leading = true, echoOnly = false } = {}) {
   let total = 0;
   let clock = 0;
   let switchedAt = null;
   const rows = [];
   for (const ph of phases) {
-    const normal = phaseTimes(ph.input, { base, mouseEveryMs: 250, leading }, ph.spanMs);
-    const sparsam = phaseTimes(ph.input, { base: spar, mouseEveryMs: sparMouseMs, leading }, ph.spanMs);
+    // echoOnly: Nach einer Eingabe geht nur das Echo sofort, danach gilt der normale Abstand (kein 100-ms-Fenster).
+    const normal = phaseTimes(ph.input, { base, mouseEveryMs: 250, leading, ...(echoOnly ? { fast: base } : {}) }, ph.spanMs);
+    const sparsam = phaseTimes(ph.input, { base: spar, mouseEveryMs: sparMouseMs, leading, ...(echoOnly ? { fast: spar } : {}) }, ph.spanMs);
     let count;
     let note = '';
     if (switchedAt !== null) {
@@ -608,11 +614,12 @@ function main() {
     const factor = HOUR / dSpan;
     const rows = [];
     for (const [label, opt] of [
-      ['Plan (100 ms bis 0,5 s nach Eingabe, sonst 250 ms)', { base: 250 }],
+      ['früherer Plan (100 ms bis 0,5 s nach Eingabe, sonst 250 ms)', { base: 250 }],
       ['nach Eingabe nur das Echo sofort, sonst 250 ms', { base: 250, fast: 250 }],
       ['Sparstufe (100 ms bis 0,5 s nach Eingabe, sonst 1 s)', { base: 1000 }],
       ['Sparstufe, nach Eingabe nur das Echo sofort, sonst 1 s', { base: 1000, fast: 1000 }],
-      ['nur Echo sofort, sonst 250 ms ohne „sofort nach Ruhe“', { base: 250, fast: 250, leading: false }],
+      ['Entscheidung: nur Echo sofort, sonst 250 ms ohne „sofort nach Ruhe“', { base: 250, fast: 250, leading: false }],
+      ['Entscheidung in der Sparstufe: nur Echo sofort, sonst 1 s', { base: 1000, fast: 1000, leading: false }],
     ]) {
       const tr = traffic({ chunks, keys }, opt);
       const total = tr.msgs.length + tr.keySends.length + tr.gAcks.length + tr.hAcks.length;
@@ -654,11 +661,12 @@ function main() {
       { name: 'Ruhe, Rest des Tages', spanMs: restMs, input: { chunks: repeat(idleChunks, 0, idleSpan, restReps).filter((c) => c.t < restMs) } },
     ];
     for (const [label, opts] of [
-      ['Plan (Sparstufe 1 s)', {}],
-      ['ohne Sparstufe', { threshold: Infinity }],
-      ['Sparstufe 1 s, Maus in der Sparstufe 1 s', { sparMouseMs: 1000 }],
-      ['Sparstufe 2 s', { spar: 2000 }],
-      ['ohne „sofort nach Ruhe“ (250 ms, Sparstufe 1 s)', { leading: false }],
+      ['Entscheidung (nur Echo sofort, sonst 250 ms, Sparstufe 1 s, Maus in der Sparstufe 1 s)', { leading: false, echoOnly: true, sparMouseMs: 1000 }],
+      ['Entscheidung ohne Sparstufe', { leading: false, echoOnly: true, threshold: Infinity }],
+      ['früherer Plan (Sparstufe 1 s)', {}],
+      ['früherer Plan ohne Sparstufe', { threshold: Infinity }],
+      ['früherer Plan, Sparstufe 2 s', { spar: 2000 }],
+      ['früherer Plan ohne „sofort nach Ruhe“ (100-ms-Fenster bleibt)', { leading: false }],
     ]) {
       const d = day(phases, opts);
       const key = `${typingName}: ${label}`;

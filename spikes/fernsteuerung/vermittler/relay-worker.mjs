@@ -120,6 +120,11 @@ export class Relay extends DurableObject {
     this.ctx.storage.sql.exec('INSERT INTO ereignis (zeit, art, text) VALUES (?, ?, ?)', Date.now(), art, JSON.stringify(data));
   }
 
+  /** Verbindung, die der Vermittler schon aufgegeben hat (verstummt oder durch eine neue ersetzt). */
+  static aus(a) {
+    return Boolean(a?.verstummt || a?.ersetzt);
+  }
+
   sockets() {
     return this.ctx.getWebSockets().map((ws) => ({ ws, a: ws.deserializeAttachment() ?? {} }));
   }
@@ -127,7 +132,7 @@ export class Relay extends DurableObject {
   broadcast(msg, except) {
     const text = JSON.stringify(msg);
     for (const { ws, a } of this.sockets()) {
-      if (ws === except || a.verstummt) continue;
+      if (ws === except || Relay.aus(a)) continue;
       try {
         ws.send(text);
       } catch (e) {
@@ -179,16 +184,19 @@ export class Relay extends DurableObject {
     if (!id) return json(400, { grund: 'ohne-kennung' });
     // Gleiche Kennung: die alte Verbindung weicht (etwa nach dem Aufwachen).
     for (const old of this.ctx.getWebSockets(id)) {
+      const oa = old.deserializeAttachment() ?? {};
       try {
         old.close(4001, 'ersetzt');
       } catch {}
+      // Wie bei „verstummt“: Die alte Verbindung bleibt in getWebSockets(), bis TCP abbricht; deshalb merken.
+      if (!Relay.aus(oa)) old.serializeAttachment({ ...oa, ersetzt: Date.now() });
       this.log('ersetzt', { id });
     }
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server, [id]);
     const now = Date.now();
     server.serializeAttachment({ id, verbunden: now });
-    const present = [...new Set(this.sockets().filter(({ a }) => !a.verstummt).map(({ a }) => a.id).filter((x) => x && x !== id))];
+    const present = [...new Set(this.sockets().filter(({ a }) => !Relay.aus(a)).map(({ a }) => a.id).filter((x) => x && x !== id))];
     server.send(JSON.stringify({ typ: 'hallo', version: VERSION, zeit: now, anwesend: present }));
     this.broadcast({ typ: 'da', id }, server);
     this.log('verbunden', { id });
@@ -205,6 +213,8 @@ export class Relay extends DurableObject {
     const now = Date.now();
     const limit = Number(this.env.STILL_MS);
     for (const { ws, a } of this.sockets()) {
+      // Schon aufgegeben: nicht noch einmal schliessen und melden.
+      if (Relay.aus(a)) continue;
       const last = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? a.verbunden;
       if (now - last > limit) {
         this.log('verstummt', { id: a.id, seitMs: now - last });
@@ -233,7 +243,7 @@ export class Relay extends DurableObject {
     const buf = new Uint8Array(message);
     if (buf.length < 32) return;
     const to = toHex(buf.subarray(0, 32));
-    const targets = this.ctx.getWebSockets(to).filter((t) => !t.deserializeAttachment()?.verstummt);
+    const targets = this.ctx.getWebSockets(to).filter((t) => !Relay.aus(t.deserializeAttachment()));
     if (targets.length === 0) {
       ws.send(JSON.stringify({ typ: 'nicht-da', an: to }));
       return;
@@ -258,16 +268,16 @@ export class Relay extends DurableObject {
     try {
       ws.close(code === 1005 || code === 1006 ? 1000 : code, 'tschüss');
     } catch {}
-    const stillThere = this.ctx.getWebSockets(a.id).some((o) => o !== ws);
-    if (!stillThere && !a.verstummt) this.broadcast({ typ: 'weg', id: a.id, grund: 'getrennt' }, ws);
+    const stillThere = this.ctx.getWebSockets(a.id).some((o) => o !== ws && !Relay.aus(o.deserializeAttachment()));
+    if (!stillThere && !Relay.aus(a)) this.broadcast({ typ: 'weg', id: a.id, grund: 'getrennt' }, ws);
   }
 
   // Lokal (workerd unter Windows) endet eine hart abgebrochene TCP-Verbindung hier, nicht in webSocketClose.
   async webSocketError(ws, error) {
     const a = ws.deserializeAttachment() ?? {};
     this.log('error', { id: a.id, text: String(error?.message ?? error) });
-    const stillThere = this.ctx.getWebSockets(a.id).some((o) => o !== ws);
-    if (!stillThere && !a.verstummt) this.broadcast({ typ: 'weg', id: a.id, grund: 'fehler' }, ws);
+    const stillThere = this.ctx.getWebSockets(a.id).some((o) => o !== ws && !Relay.aus(o.deserializeAttachment()));
+    if (!stillThere && !Relay.aus(a)) this.broadcast({ typ: 'weg', id: a.id, grund: 'fehler' }, ws);
   }
 
   async alarm(info) {
@@ -275,7 +285,7 @@ export class Relay extends DurableObject {
     this.log('alarm', { instanz: this.instance, retryCount: info?.retryCount ?? null });
     this.broadcast({ typ: 'alarm', instanz: this.instance, zeit: Date.now() });
     this.checkSilent();
-    const live = this.sockets().filter(({ a }) => !a.verstummt).length;
+    const live = this.sockets().filter(({ a }) => !Relay.aus(a)).length;
     if (live >= 2 && this.env.ALARM_WIEDERHOLEN === '1') await this.ctx.storage.setAlarm(Date.now() + Number(this.env.ALARM_MS));
   }
 }

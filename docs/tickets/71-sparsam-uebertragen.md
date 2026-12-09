@@ -27,9 +27,9 @@ Ein Arbeitstag mit Fernsteuerung bleibt im Gratis-Angebot von Cloudflare, und Ti
 
 ## Akzeptanzkriterien
 
-- [ ] Das Prüfstück aus Ticket 59 (ständig zeichnende Claude-Session) läuft mit steuerbarer Uhr eine Stunde durch zwei Rechner: höchstens 10'000 Nachrichten mit Ausgabe und höchstens 10'900 insgesamt, beide Seiten samt Bestätigungen und Lebenszeichen; in der Sparstufe höchstens 3'600 und 4'500. Gemessen im Spike: 9'924 bzw. 10'746. Der Inhalt beim Gast ist am Ende gleich.
-- [ ] Ein gemischter Tag bleibt unter 80'000 Nachrichten, in dieser Reihenfolge: 4 Stunden Prüfstück, eine halbe Stunde Mausbewegung, 10'000 Tastendrücke mit je einem Echo über 2 Stunden, Rest des Tages Ruhe. Gemessen im Spike: 72'811. Die Sparstufe greift dabei erst beim Tippen und spart dort nichts, weil jedes Echo sofort geht; der Hebel sind die Abstände ausserhalb der Echos.
-- [ ] Tippen, während Claude zeichnet: höchstens 36'000 Nachrichten pro Stunde (gemessen 35'069).
+- [ ] Das Prüfstück aus Ticket 59 (ständig zeichnende Claude-Session) läuft mit steuerbarer Uhr eine Stunde durch zwei Rechner: höchstens 10'000 Nachrichten mit Ausgabe und höchstens 10'900 insgesamt, beide Seiten samt Bestätigungen und Lebenszeichen; in der Sparstufe höchstens 3'600 und 4'500. Gemessen im Spike: 9'924 bzw. 10'746, in der Sparstufe 3'450 bzw. 4'260. Der Inhalt beim Gast ist am Ende gleich.
+- [ ] Ein gemischter Tag bleibt unter 80'000 Nachrichten, in dieser Reihenfolge: 4 Stunden Prüfstück, eine halbe Stunde Mausbewegung, 10'000 Tastendrücke mit je einem Echo über 2 Stunden, Rest des Tages Ruhe. Gemessen im Spike: 72'772. Die Sparstufe greift dabei erst beim Tippen und spart dort nichts, weil jedes Echo sofort geht; der Hebel sind die Abstände ausserhalb der Echos.
+- [ ] Tippen, während Claude zeichnet: höchstens 34'000 Nachrichten pro Stunde (gemessen 33'389).
 - [ ] Ein verbundener, ruhender Gast braucht höchstens 20 Nachrichten pro Stunde, ohne die Lebenszeichen (60 je Seite).
 - [ ] Echo: Nach einer Eingabe geht die erste Ausgabe ohne Wartezeit weg (Uhr steht still).
 - [ ] Eingaben: schnelles Tippen, Einfügen und Steuerzeichen kommen vollständig und in der richtigen Reihenfolge an. Eine Mausbewegung und `Enter` im selben Bündel: Die Antwort auf Claudes Rückfrage wird erkannt.

@@ -193,6 +193,8 @@ Zuerst mit 60 Hz, nach 10 s Pause dieselbe Bahn gedrosselt: nur die letzte Lage 
 
 ## Folgen für den Plan
 
+> **Nachtrag nach dem Review (Ticket 59):** Die Tagesrechnung „ohne sofort nach Ruhe“ (72'811) behielt das 100-ms-Fenster nach einer Eingabe bei. Entschieden ist Vorschlag 1 und 2 zusammen: nur das Echo sofort, sonst 250 ms, auch in der Sparstufe ohne Fenster. `simulieren.mjs` rechnet diese Regel jetzt ausdrücklich als „Entscheidung“: gemischter Tag 72'772, Tippen während Claude zeichnet 33'389 pro Stunde (Sparstufe 30'413), zeichnende Session in der Sparstufe 3'450 bzw. 4'260 pro Stunde. Die übrigen Zahlen unten gelten unverändert.
+
 **Der Plan gilt:** Die Ziele werden erreicht, mit 15'132 bzw. 4'452 pro Stunde und 90'338 für den gemischten Tag. Die Reserve ist aber klein (168 bzw. 48 pro Stunde, 9'662 am Tag). Zwei Lücken zeigt die Messung, und eine Regel kostet viel und bringt wenig. Vorschläge, nach Wirkung geordnet:
 
 1. **„Sofort nach Ruhe“ streichen** (Spezifikation „Bündeln“, Ticket 71 Punkt 1). Nur die erste Ausgabe nach einer Eingabe geht sofort; sonst wartet Ausgabe höchstens 250 ms und sammelt.
