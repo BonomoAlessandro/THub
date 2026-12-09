@@ -4,6 +4,7 @@
 
 import type { ClaudeAccountSettings } from './accounts';
 import type { LaterChoice, ReminderKind } from './reminders';
+import type { RelaySetupCommand, RelaySetupView } from './relaySetup';
 import type { RemoteCommand, RemoteView } from './remote';
 import type { ListColor, Task, TaskList } from './tasks';
 
@@ -919,6 +920,12 @@ export interface OwnComputerApi {
   /** Meldet jede Änderung von Adresse und Zustand. */
   onRemoteChange(listener: (view: RemoteView) => void): Unsubscribe;
   sendRemote(command: RemoteCommand): void;
+
+  /** Einrichten des Vermittlers bei Cloudflare (Ticket 63); `null`, wenn es die Fernsteuerung nicht gibt. */
+  loadRelaySetup(): Promise<RelaySetupView | null>;
+  /** Meldet jeden Schritt des Einrichtens. */
+  onRelaySetupChange(listener: (view: RelaySetupView) => void): Unsubscribe;
+  sendRelaySetup(command: RelaySetupCommand): void;
 }
 
 /**
@@ -945,4 +952,7 @@ export const IPC = {
   remoteView: 'remote:view',
   remoteEvent: 'remote:event',
   remoteCommand: 'remote:command',
+  relaySetupView: 'relay-setup:view',
+  relaySetupEvent: 'relay-setup:event',
+  relaySetupCommand: 'relay-setup:command',
 } as const;

@@ -16,6 +16,7 @@ import {
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import type { RelaySetupCommand } from '../shared/relaySetup';
 import type { RemoteCommand } from '../shared/remote';
 import { IPC, type DirectoryPurpose, type WorkspaceCommand } from '../shared/types';
 import { createAutostart } from './autostart';
@@ -29,7 +30,9 @@ import { openTabFolder } from './openFolder';
 import { openWebLink } from './openLink';
 import { PtyManager } from './ptyManager';
 import { createRelayConnector, type ElectronWebSocketClass } from './relayConnection';
+import { startRelaySetup } from './relaySetupMain';
 import { localRelayAllowed, remoteEnabled, testRelayFromEnv } from './remote/enabled';
+import type { RelaySetupController } from './remote/relaySetup';
 import { createRemoteControl, type RemoteControl } from './remote/remoteControl';
 import { REMOTE_FILE_NAME, RemoteFileStore } from './remoteStore';
 import { createSecrets } from './secrets';
@@ -76,6 +79,8 @@ const TEST_HIDDEN = process.env.THUB_TEST_HIDDEN === '1';
 const REMOTE = remoteEnabled({ testMode: TEST_HIDDEN, packaged: app.isPackaged, env: process.env });
 let workspace: Workspace | null = null;
 let remote: RemoteControl | null = null;
+/** Einrichten des Vermittlers bei Cloudflare (Ticket 63); nur mit Fernsteuerung. */
+let relaySetup: RelaySetupController | null = null;
 let localApi: LocalApiServer | null = null;
 let shutdown: 'running' | 'stopping' | 'done' = 'running';
 
@@ -170,6 +175,18 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
   registerIpc(workspace);
   // Fernsteuerung (Ticket 62): erst nach `ready`, weil `net.WebSocket` und die Session vorher werfen.
   remote = REMOTE ? startRemote() : null;
+  relaySetup = remote
+    ? startRelaySetup({
+        remote,
+        sessionFetch: (url, init) => session.defaultSession.fetch(url, init),
+        appPath: app.getAppPath(),
+        clock: systemClock,
+        testMode: TEST_HIDDEN,
+        env: process.env,
+        openExternal: (url) => shell.openExternal(url),
+        send: (view) => sendToRenderer(IPC.relaySetupEvent, view),
+      })
+    : null;
   registerRemoteIpc();
   createWindow(workspace, theme);
 }
@@ -208,6 +225,9 @@ function startRemote(): RemoteControl {
 function registerRemoteIpc(): void {
   ipcMain.handle(IPC.remoteView, () => remote?.fullView() ?? null);
   ipcMain.on(IPC.remoteCommand, (_e, command: RemoteCommand) => remote?.command(command));
+  // Einrichten bei Cloudflare (Ticket 63): Der Schlüssel kommt nur mit `start` herein und bleibt im Hauptprozess.
+  ipcMain.handle(IPC.relaySetupView, () => relaySetup?.view() ?? null);
+  ipcMain.on(IPC.relaySetupCommand, (_e, command: RelaySetupCommand) => relaySetup?.command(command));
 }
 
 /**
@@ -277,7 +297,8 @@ function onBeforeQuit(event: Electron.Event): void {
   event.preventDefault();
   if (shutdown === 'stopping') return;
   shutdown = 'stopping';
-  // Die Verbindung zum Vermittler endet sofort, ohne auf ihr `close` zu warten (Ticket 62).
+  // Die Verbindung zum Vermittler endet sofort, ohne auf ihr `close` zu warten (Ticket 62); ein Einrichten ebenso.
+  relaySetup?.shutdown();
   remote?.shutdown();
   workspace
     .shutdown()
