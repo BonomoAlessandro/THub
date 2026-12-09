@@ -156,6 +156,28 @@ describe('Entfernen und „Vermittler vergessen“', () => {
     expect(notebook.stateOf(home)).toBe('unreachable');
   });
 
+  it('ein anderer Vermittler (beim Koppeln mit Bestätigung) trennt alle bisherigen Kopplungen, die Freigabe geht aus', async () => {
+    const { net, home, notebook } = await paired();
+    const office = await net.machine('Büro', { relay: true });
+    office.command({ type: 'setSharing', on: true });
+    notebook.command({ type: 'setSharing', on: true });
+    await net.settle();
+    await net.pair(notebook, office);
+    expect(notebook.machines.guests.map((g) => g.name)).toEqual(['Büro']);
+    // Das Büro nennt eine andere Adresse (im Arbeitsspeicher gibt es nur einen Vermittler; er nimmt jede Adresse).
+    office.command({ type: 'startPairing' });
+    await net.settle();
+    const code = office.pairing?.stage === 'code' ? office.pairing.code : '';
+    notebook.command({ type: 'joinPairing', address: 'http://127.0.0.1:9999', code, switchRelay: true });
+    await net.settle();
+    office.command({ type: 'answerPairing', allow: true });
+    await net.settle();
+    expect(notebook.view().address).toBe('http://127.0.0.1:9999');
+    expect(notebook.machines).toMatchObject({ sharing: false, guests: [] });
+    expect(notebook.machines.hosts.map((h) => h.name)).toEqual(['Büro']);
+    expect(home.guest(notebook)?.connected).toBe(false);
+  });
+
   it('„Vermittler vergessen“ am Gast: löscht seine Listen und trennt sich', async () => {
     const { net, home, notebook } = await paired();
     notebook.command({ type: 'forgetRelay' });

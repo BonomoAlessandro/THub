@@ -454,7 +454,7 @@ describe.each([
     const j = await relay.join(CODE_HASH);
     clients.push(j);
     expect((await j.next(isJoin)).json).toMatchObject({ type: 'join', ok: true });
-    await a.next(isRoom('joined'));
+    await a.next(isRoom('joined'), 15000);
     await resting.after();
     expect((await relay.state()).room).toMatchObject({ owner: a.id, codeHash: CODE_HASH, used: true, wrong: 0 });
     j.ws.send('{"t":"keys"}');

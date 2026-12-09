@@ -28,7 +28,8 @@
   border-color: var(--border);
   font-weight: 400;
 }
-.remote-list {
+/* Stärker als `.dlg-body ul` (eingerückte Liste in Rückfragen). */
+.dlg-body .remote-list {
   margin: 6px 0 0;
   padding: 0;
   list-style: none;

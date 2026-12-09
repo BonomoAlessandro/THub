@@ -1,6 +1,6 @@
 # 64 – Rechner koppeln und freigeben
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `erledigt` (2026-12-09) · Typ: AFK
 Blockiert durch: 62
 Herkunft: Spezifikation „Fernsteuerung zwischen Rechnern“ vom 2026-12-07.
 Spezifikation: [fernsteuerung.md](../specs/fernsteuerung.md), User Stories 12 bis 29 (28 ohne die Steuerung), 37, 70 und 75; Abschnitte „Koppeln“, „Verschlüsselte Sitzung“, „Verbindung“, „Oberfläche“ (Symbol der Freigabe, Bereich „Fernsteuerung“), „Datenmodell“
@@ -49,8 +49,8 @@ Zuhause                                         Notebook
 
 ## Akzeptanzkriterien
 
-- [ ] Verschlüsselung gegen veröffentlichte Testvektoren; verändertes, wiederholtes, ausgelassenes und vertauschtes Paket der eigenen Sitzung beendet sie; Pakete einer alten Sitzung und einer zweiten in der Gegenrichtung stören nicht; wiederholte erste Nachricht ersetzt keine bestehende Sitzung; Inhalt von 1 MB in einem Paket; falscher Schlüssel kommt nie zustande.
-- [ ] Tests mit zwei Rechnern:
+- [x] Verschlüsselung gegen veröffentlichte Testvektoren; verändertes, wiederholtes, ausgelassenes und vertauschtes Paket der eigenen Sitzung beendet sie; Pakete einer alten Sitzung und einer zweiten in der Gegenrichtung stören nicht; wiederholte erste Nachricht ersetzt keine bestehende Sitzung; Inhalt von 1 MB in einem Paket; falscher Schlüssel kommt nie zustande.
+- [x] Tests mit zwei Rechnern:
   - gleiche Prüfzahl, Erlauben, Ablehnen, Abbrechen auf jeder Seite;
   - falscher Code, zwanzig falsche, abgelaufen, zweites Mal derselbe Code, zweiter Teilnehmer, neuer Raum ersetzt den alten;
   - ein Vermittler, der beiden Seiten eigene Schlüssel unterschiebt, ergibt verschiedene Prüfzahlen; dieselben Rechner ergeben bei jedem Versuch eine andere; eine Aufdeckung, die nicht zur Festlegung passt, bricht ab;
@@ -62,11 +62,11 @@ Zuhause                                         Notebook
   - drei Rechner, einer steuerbar von zwei;
   - ältere verträgliche und unverträgliche Protokollversion, unbekannte Nachricht;
   - geänderter Name kommt an.
-- [ ] `npm run test:relay`: Raum öffnen, beitreten, Ablauf, falsche Codes, auch nach dem Ruhen; ohne Zugangsschlüssel ist nur das Beitreten möglich, und eine solche Verbindung erreicht keinen Rechner ausserhalb des Raums.
-- [ ] Speicher: keine Geheimnisse im Klartext, unlesbare Geheimnisse → Kopplungen gelten als verloren, mit Erklärung.
-- [ ] Markup: Dialoge aus der Skizze, Dialog zur Freigabe, beide Listen in jedem Zustand, Symbol aus, an, verbunden.
-- [ ] Zwei Test-Apps mit eigenem Datenordner und `relay:dev` über CDP: koppeln, Zahlen gleich, „erreichbar“; eine beenden → „nicht erreichbar“; neu starten → „erreichbar“; Freigabe aus → „nicht freigegeben“. Bildschirmfotos hell und dunkel.
-- [ ] Die bisherigen Tests laufen weiter. Typecheck, `npm test`, `npm run test:relay` und der Build sind grün.
+- [x] `npm run test:relay`: Raum öffnen, beitreten, Ablauf, falsche Codes, auch nach dem Ruhen; ohne Zugangsschlüssel ist nur das Beitreten möglich, und eine solche Verbindung erreicht keinen Rechner ausserhalb des Raums.
+- [x] Speicher: keine Geheimnisse im Klartext, unlesbare Geheimnisse → Kopplungen gelten als verloren, mit Erklärung.
+- [x] Markup: Dialoge aus der Skizze, Dialog zur Freigabe, beide Listen in jedem Zustand, Symbol aus, an, verbunden.
+- [x] Zwei Test-Apps mit eigenem Datenordner und `relay:dev` über CDP: koppeln, Zahlen gleich, „erreichbar“; eine beenden → „nicht erreichbar“; neu starten → „erreichbar“; Freigabe aus → „nicht freigegeben“. Bildschirmfotos hell und dunkel.
+- [x] Die bisherigen Tests laufen weiter. Typecheck, `npm test`, `npm run test:relay` und der Build sind grün.
 
 ## Abnahme von Hand
 
@@ -78,3 +78,37 @@ Koppeln zweier echter Rechner steht in Ticket 72.
 - **Kein eigenes Verfahren:** Noise genau nach der [Spezifikation](https://noiseprotocol.org/noise.html) umsetzen. Beim Koppeln kennen sich die Schlüssel noch nicht; dort gilt der Austausch mit Festlegung und Prüfzahl. Beides im Kopf des Moduls kurz erklären und im Review ausdrücklich prüfen lassen.
 - Der Code ist kein Schutz gegen den Vermittler, er sieht seinen Hash. Dagegen schützt die Prüfzahl, und sie nur mit dem frischen Zufall: Sonst fände ein Vermittler, der die dauerhaften Schlüssel kennt, in Minuten eigene mit derselben sechsstelligen Zahl.
 - Fundstellen: `src/main/workspace/ports.ts` (Autostart für „Mit Windows starten“), `src/renderer/popup/Dialog.tsx`, `src/renderer/settings/AccountSettings.tsx` (Umbenennen, Listen, Rückfragen), Titelleiste in `src/renderer/tabs/TabBar.tsx`, Gerüst `test/support/harness.ts`.
+
+## Hinweise aus der Umsetzung
+
+- **Aufbau** (Einzelheiten in `docs/entwicklung.md`, Abschnitt „Fernsteuerung“):
+  - Vermittler: `src/relay/rooms.ts` (Räume, rein) neben `rules.ts`, das dafür nur `liveSockets` bekam; `worker.ts` verdrahtet `/join`, den Text der Rechner und den Alarm am früheren von Suche nach Verschwundenen und Ablauf des Raums; `protocol.ts` hat die Konstanten und Leser der Räume.
+  - THub, alles ohne Electron in `src/main/remote/`: `noise.ts` (Noise KK), `session.ts` (Pakete und Sitzung), `pairingCrypto.ts` (Code, Festlegung, Prüfzahl), `pairing.ts` (Ablauf des Koppelns), `machines.ts` (Name, Freigabe, Listen, Sitzungen). `remoteControl.ts` erzeugt `Machines` und reicht Anwesenheit, Pakete und Meldungen zum Raum weiter; dazu die Bedingung für die Verbindung.
+  - Oberfläche in eigenen Dateien: `RemoteMachines.tsx` und `machinesText.ts` unter dem bisherigen Bereich, `SharingButton.tsx` in der Titelleiste, `remote.css`; Typen in `src/shared/remoteMachines.ts`. An bestehenden Dateien nur wenige Zeilen (`RemoteSettings.tsx`, `SettingsDialog.tsx`, `TabBar.tsx`, `App.tsx`, `main.tsx`, `main.ts`, `remote.ts`, `remoteText.ts`), damit Ticket 63 daneben wenig stört.
+  - `RemoteControl.view()` bleibt Adresse und Zustand; die Kanäle zur Oberfläche liefern `fullView()` mit `machines`.
+- **Protokoll:**
+  - Raum: Der zu steuernde Rechner schickt `room` (`open` mit dem Hash des Codes, `close`, `send`) als Text über seine angemeldete Verbindung und bekommt `room` (`opened`, `joined`, `data`, `left`, `closed` mit `expired`, `replaced` oder `wrongCodes`). Der andere tritt über `/join` mit `x-thub-room` bei; die erste Nachricht an ihn ist `join` (ok oder `noRoom`, `wrongCode`, `used`). Close-Codes 4010 (Raum zu) und 4011 (zu gross). Hash des Codes: SHA-256 über „THub Koppeln Code 1“ und den Code.
+  - Koppeln: `commit`, `keys`, `reveal`, `noise` (Handshake KK mit dem Hash des Austauschs im Prologue, danach `allow` bzw. `reject` und `saved`), `cancel`. Die Prüfzahl sind 64 Bit aus SHA-256 über den Austausch, modulo eine Million.
+  - Sitzung: Paket aus Art, Sitzungskennung, Absender und Noise-Nachrichten; Prologue aus Sitzungskennung und den Kennungen von Gast und Gastgeber. Nachrichten `ready`, `welcome`, `name`, `bye`; alles andere geht an die Abonnenten (Tickets 65 bis 71).
+  - Die Version des Vermittlers bleibt 1: Die Räume gehören zur ersten Fassung, und ausgeliefert ist noch keine (Ticket 72).
+- **Entscheidungen, die das Ticket offenliess:**
+  - „unbekannt“ und „freigegeben“ sind Hinweise ohne Verschlüsselung (beim Unbekannten gibt es keinen Schlüssel). Sie stossen nur etwas an: „freigegeben“ einen neuen Aufbau, „unbekannt“ die Anzeige „nicht mehr gekoppelt“, und die nur als Antwort auf den eigenen laufenden Aufbau.
+  - Der Gast zeigt „erreichbar“ erst mit `welcome`, das der Gastgeber nach der zweiten gültigen Nachricht schickt; bleibt es aus, baut er nach den üblichen Abständen neu auf. So sind sich beide Seiten einig, wer verbunden ist.
+  - Passt ein Paket der eigenen Sitzung nicht, sagt die empfangende Seite es noch mit `bye` (ihr Senden ist unberührt), und der Gast baut nach 5 Sekunden neu auf.
+  - Sitzungen enden mit der Verbindung zum Vermittler; nach `hello` bzw. `joined` baut der Gast neu auf, und der Gastgeber verwirft die Sitzung eines Gasts, der neu erscheint.
+  - Ohne Vermittler ist der Schalter der Freigabe gesperrt; „Mit Code koppeln“ geht auch ohne, dabei wird der Vermittler eingerichtet. Der zweite Rechner bekommt auch den Namen des Workers, damit Ticket 63 dort aktualisieren kann.
+  - Eine andere Adresse als die eingerichtete meldet der Hauptprozess als `needsSwitch`; die Oberfläche fragt dann nach und schickt den Beitritt mit `switchRelay` noch einmal. Erst nach „Erlauben“ wechselt der Vermittler und mit ihm verschwinden die bisherigen Kopplungen.
+  - Verlässt man die Einstellungen mitten im Koppeln, bricht es ab. „Ablehnen“ schliesst den Dialog sofort, ebenso Escape bei der Prüfzahl.
+  - Lassen sich die Schlüssel nicht lesen, fallen beide Listen und das Schlüsselpaar der Sitzungen weg; der Bereich erklärt das, bis neu gekoppelt wird.
+- **Abweichungen:** Drei bestehende Tests sind angepasst, weil dieses Ticket das „vorerst“ aus Ticket 62 ersetzt: Die Tests der Verbindung in `remoteControl.test.ts` und `remoteStore.test.ts` beginnen mit eingeschalteter Freigabe (`sharedStorage()` bzw. eine Datei mit `sharing`), ausser wo es um den leeren Speicher geht; `relayPackage.test.ts` kennt `rooms.ts`. Ihre Erwartungen sind sonst unverändert.
+- **Gefunden, für das Review und spätere Tickets:**
+  - **Der Gast bestätigt nichts.** Nach Spezifikation bestätigt nur der zu steuernde Rechner die Prüfzahl; der andere zeigt sie und wartet. Gegen einen Vermittler, der sich dazwischensetzt, ist damit der zu steuernde Rechner geschützt, der Gast aber nicht: Ein Vermittler, der ihm gegenüber den Gastgeber spielt, kann sofort `allow` schicken, und der Gast speichert einen fremden Rechner als „Zuhause“, ohne dass sein Nutzer etwas bestätigt. Später tippte er dort, was für den eigenen Rechner gedacht war. Vorschlag: auch am Gast „Stimmt überein“ verlangen, bevor er speichert (wie beim Vergleich am Bluetooth-Gerät). Umgesetzt ist, was Ticket und Spezifikation verlangen.
+  - **`safeStorage` nach hartem Beenden:** In einem neuen Datenordner schreibt Chromium den Schlüssel von `safeStorage` erst nach rund 10 Sekunden in `Local State`. Wird THub vorher hart beendet (Absturz, Task-Manager, Installer), lassen sich danach alle Geheimnisse nicht mehr lesen: neue Kennung, Vermittler und Kopplungen verloren. Gemessen mit der Test-App: hart beendet nach 4 Sekunden verloren, nach 15 Sekunden nicht. Betrifft den Port Geheimnisse aus Ticket 62; eine Lösung gibt es in Electron nicht als Schnittstelle. Für Ticket 72 im Handbuch erwähnen oder beim ersten Einrichten den Schlüssel anders sichern.
+- **Prüfungen:** Typecheck, `npm test` (114 Dateien, 2731 Tests; neu `noise`, `session`, `pairingCrypto`, `relayRooms`, `pairing`, `remoteSessions` und `remoteMachines`), `npm run test:relay` (33 Tests, rund 40 Sekunden, die Räume frisch und nach dem Ruhen) und `npm run build`: grün. Ein Lauf von `test:relay` unter starker Last scheiterte einmal im Beitritt nach dem Ruhen; die Wartezeit dort ist jetzt grosszügiger, acht weitere Läufe waren grün.
+- **Zwei Test-Apps über CDP gegen `relay:dev`** (`THUB_TEST_HIDDEN=1`, eigene Datenordner im Temp-Ordner, zufällige Debug-Ports, `--disable-features=CalculateNativeWinOcclusion`; nur der zu steuernde Rechner mit `THUB_TEST_RELAY`):
+  - Vorher „bereit, noch kein Rechner gekoppelt“ bzw. „noch nicht eingerichtet“. Freigabe über den Schalter mit Rückfrage: nach 0,2 s verbunden.
+  - „Rechner koppeln“ zeigt Adresse und Code; der Code klein geschrieben am anderen Rechner eingegeben: beide zeigen dieselbe Zahl (in drei Läufen 340 181, 652 250, 087 709), „„Notebook“ möchte diesen Rechner steuern. Steht dort dieselbe Zahl?“. Nach „Erlauben“ sofort „erreichbar“ bzw. „verbunden“, das Symbol der Freigabe hervorgehoben (`share-btn on`).
+  - Zuhause hart beendet (nachdem `Local State` den Schlüssel hatte): beim Notebook nach 0,2 s „nicht erreichbar“; neu gestartet: wieder „erreichbar“, bevor die Seite fertig geladen war.
+  - „Freigabe ausschalten“ im Menü des Symbols: beim Notebook nach wenigen Millisekunden „nicht freigegeben“, Zuhause bleibt verbunden; wieder eingeschaltet: nach 0,2 s „erreichbar“, ohne neue Verbindung.
+  - In beiden `fernsteuerung.json` weder Zugangsschlüssel noch private Schlüssel im Klartext; `state.json` ohne Fernsteuerung.
+  - Bildschirmfotos hell und dunkel: Freigabe-Dialog, Code, Prüfzahl auf beiden Seiten, gekoppelt, beide Listen in den Zuständen erreichbar, nicht erreichbar, nicht freigegeben, verbunden, Symbol und sein Menü. Sie zeigen keine Pfade mit Benutzernamen (Ordner `C:\`), sind aber nicht eingecheckt.

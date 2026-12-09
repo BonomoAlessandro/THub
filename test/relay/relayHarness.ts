@@ -53,11 +53,15 @@ export async function startLocalRelay(bindings: Record<string, string> = { TEST_
       client.hello = (await client.next((m) => m.json?.type === 'hello')).json as Extract<RelayMessage, { type: 'hello' }>;
       return client;
     },
-    /** Ticket 64: tritt einem Raum bei, ohne Zugangsschlüssel, nur mit dem Hash des Codes; wartet auf das Ergebnis. */
+    /**
+     * Ticket 64: tritt einem Raum bei, ohne Zugangsschlüssel, nur mit dem Hash des Codes; wartet auf das Ergebnis und legt
+     * es zurück in den Puffer. Grosszügig gewartet: Nach dem Ruhen weckt erst dieser Aufbau das Durable Object.
+     */
     async join(codeHash: string, headers: Record<string, string> = {}): Promise<RelayClient> {
       const client = new RelayClient(joinUrl, { [ROOM_HEADER]: codeHash, ...headers }, newIdentity());
       await client.opened;
-      await client.next((m) => (m.json as { type?: string } | undefined)?.type === 'join', 5000).then((m) => client.received.unshift(m));
+      const result = await client.next((m) => (m.json as { type?: string } | undefined)?.type === 'join', 15000);
+      client.received.unshift(result);
       return client;
     },
     joinUrl,
