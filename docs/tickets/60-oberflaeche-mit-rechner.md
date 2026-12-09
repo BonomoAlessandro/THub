@@ -1,6 +1,6 @@
 # 60 – Umbau: Die Oberfläche bekommt ihren Rechner hineingereicht
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: –
 Herkunft: Spezifikation „Fernsteuerung zwischen Rechnern“ vom 2026-12-07, Vorarbeit für den Umschalter.
 Spezifikation: [fernsteuerung.md](../specs/fernsteuerung.md), „Oberfläche“ → „Quelle statt globaler Schnittstelle“, „Zwei Arbeitsflächen“, „Immer vom eigenen Rechner“
