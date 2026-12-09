@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LOCAL_SIDE, type SideId } from '../../src/main/workspace/workspace';
 import { barEntries } from '../../src/shared/barEntries';
 import type { TabSnapshot, ToastSnapshot, WorkspaceEvent } from '../../src/shared/types';
@@ -597,22 +597,55 @@ describe('Gäste als Seiten (Ticket 61)', () => {
       expect(h.renderer.screen(tab)).toBe('früher\r\neinszweidrei');
     });
 
-    it('höchstens 2 MB: darüber fällt das Älteste weg', () => {
+    it('über 2 MB fallen die ältesten Ausgaben ganz weg; an ihrer Stelle ein leerer Bereich und ein Hinweis', () => {
       const s = scene();
       const { h, guest } = s;
       guest.take();
       const tab = h.workspace.createTab({}, guest.id);
       h.workspace.viewReady(tab, GUEST.cols, GUEST.rows, guest.id);
       const MB = 1024 * 1024;
+      const chunks = ['a'.repeat(MB), 'b'.repeat(MB), 'c'.repeat(MB / 2)];
 
-      h.terminal.output(tab, 'a'.repeat(MB));
-      h.terminal.output(tab, 'b'.repeat(MB));
-      h.terminal.output(tab, 'c'.repeat(MB / 2));
+      for (const chunk of chunks) h.terminal.output(tab, chunk);
       h.terminal.exit(tab, 0);
       h.workspace.viewReady(tab, LOCAL.cols, LOCAL.rows);
 
-      expect(h.renderer.screen(tab)).toBe('a'.repeat(MB / 2) + 'b'.repeat(MB) + 'c'.repeat(MB / 2));
-      expect(h.eventsOfType('exit').at(-1)).toEqual({ type: 'exit', tabId: tab, exitCode: 0 });
+      const local = h.events.filter((e) => 'tabId' in e && e.tabId === tab);
+      const clearedArea = `${'\r\n'.repeat(LOCAL.rows)}\x1b[H`;
+      const gap = expect.stringContaining('fehlt ältere Ausgabe');
+      expect(local).toEqual([
+        { type: 'output', tabId: tab, data: clearedArea },
+        { type: 'notice', tabId: tab, level: 'info', text: gap, beforeStart: true },
+        { type: 'output', tabId: tab, data: chunks[1] },
+        { type: 'output', tabId: tab, data: chunks[2] },
+        { type: 'exit', tabId: tab, exitCode: 0 },
+      ]);
+    });
+
+    it('den zurückgehaltenen Verlauf verwirft der Kern nie, auch über 2 MB', async () => {
+      const h = startWorkspace({ homeDir: HOME, directories: [WEB] });
+      const tab = h.workspace.createTab({ cwd: WEB });
+      localViews(h);
+      h.terminal.output(tab, 'früher');
+      h.workspace.closeTab(tab);
+      const history = `${'h'.repeat(3 * 1024 * 1024)}Ende`;
+      h.storage.saveHistory(tab, { content: history, savedAt: h.clock.now() });
+      const guest = new Guest(h, 'notebook', 'Notebook').connect();
+      guest.take();
+
+      h.workspace.reopenClosedTab(undefined, guest.id);
+      h.workspace.viewReady(tab, GUEST.cols, GUEST.rows, guest.id);
+      h.terminal.output(tab, 'eins');
+      h.workspace.viewReady(tab, LOCAL.cols, LOCAL.rows);
+
+      expect(h.eventsOfType('restoreHistory')).toEqual([
+        { type: 'restoreHistory', tabId: tab, content: history, savedAt: expect.any(Number) },
+      ]);
+      expect(h.eventsOfType('notice').map((e) => e.text)).toEqual([expect.stringContaining('fehlt ältere Ausgabe')]);
+      // Die nächste Sicherung schreibt den ganzen Verlauf zurück, nicht einen gekürzten.
+      h.clock.advance(HISTORY_SAVE_INTERVAL_MS);
+      expect(h.storedHistory(tab)?.content.startsWith(history)).toBe(true);
+      await settle();
     });
 
     it('ohne Ansicht am eigenen Rechner fragt der Kern nicht nach dem Verlauf, und das Beenden wartet nicht', async () => {
@@ -1023,6 +1056,74 @@ describe('Gäste als Seiten (Ticket 61)', () => {
       expect(tab).not.toBe('');
       expect(h.workspace.controller()).toEqual({ side: 'local' });
       expect(h.snapshot()).toMatchObject({ activeTabId: tab, sharedActiveTabId: tab });
+    });
+  });
+
+  describe('was ein Gast bekommt', () => {
+    it('nie ein Ereignis zum Aufgaben-Tab oder zu Aufgaben, und bis Ticket 69 keine Hinweise', async () => {
+      const h = await startWorkspaceWithApi({ homeDir: HOME });
+      localViews(h);
+      h.workspace.windowVisible(true);
+      const guest = new Guest(h, 'notebook', 'Notebook').connect();
+      guest.window(true, true);
+      const tasks = h.workspace.openTasks();
+      h.workspace.viewReady(tasks, 80, 30);
+      const claude = await ClaudeTab.launch(h, tasks);
+      await claude.statusLine();
+      h.terminal.output(tasks, 'Aufgaben-Ausgabe');
+      await h.mcp(tasks).callTool('aufgabe_erfassen', { titel: 'Etwas' });
+      const task = h.snapshot().tasks.tasks[0].id;
+      h.workspace.showTask(task);
+      h.workspace.tasksViewChange({ claudeWidth: 0.5 });
+      h.workspace.windowForeground(false);
+      await claude.answer();
+      h.terminal.exit(tasks, 1);
+
+      // Der eigene Rechner bekam das alles.
+      const localTypes = new Set(h.events.map((e) => e.type));
+      for (const type of ['tasks', 'showTask', 'taskCaptured', 'toasts', 'output', 'exit', 'usage'] as const) {
+        expect(localTypes).toContain(type);
+      }
+      expect(h.eventsOfType('usage').some((e) => tasks in e.usage.tabs)).toBe(true);
+      // Der Gast nichts davon.
+      const types = guest.events.map((e) => e.type);
+      for (const type of ['tasks', 'showTask', 'taskCaptured', 'toasts']) expect(types).not.toContain(type);
+      expect(guest.events.filter((e) => 'tabId' in e && e.tabId === tasks)).toEqual([]);
+      for (const event of guest.eventsOfType('tabs')) {
+        expect(event.tabs.map((t) => t.id)).not.toContain(tasks);
+        expect(event.activeTabId).toBe(event.sharedActiveTabId);
+      }
+      for (const event of guest.eventsOfType('usage')) expect(event.usage.tabs).not.toHaveProperty(tasks);
+      expect(JSON.stringify(guest.events)).not.toContain(tasks);
+      // Den Stand der Limits meldete Claude im Aufgaben-Tab; beim Gast steht er ohne diesen Tab.
+      expect(guest.eventsOfType('usage').at(-1)?.usage.limits.standard).toMatchObject({ tabId: '', tabName: '' });
+      const local = h.eventsOfType('usage').at(-1)?.usage.limits.standard;
+      expect(local).toMatchObject({ tabId: tasks, tabName: 'Aufgaben' });
+    });
+
+    it('wirft sein Empfänger, läuft der Kern weiter; der Gast ist abgemeldet, andere bekommen ihre Ereignisse', () => {
+      const s = scene();
+      const { h } = s;
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      let calls = 0;
+      h.workspace.connectGuest({ id: 'kaputt', name: 'Kaputt' }, () => {
+        calls++;
+        throw new Error('Leitung weg');
+      });
+      const office = new Guest(h, 'buero', 'Büro').connect();
+
+      const tab = h.workspace.createTab();
+
+      expect(ids(h)).toContain(tab);
+      expect(h.eventsOfType('tabs').at(-1)?.tabs.map((t) => t.id)).toContain(tab);
+      expect(office.eventsOfType('tabs').at(-1)?.tabs.map((t) => t.id)).toContain(tab);
+      expect(calls).toBe(1);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('Gast kaputt'), expect.any(Error));
+      h.workspace.renameTab(tab, 'Neu');
+      h.workspace.takeControl('kaputt');
+      expect(calls).toBe(1);
+      expect(h.workspace.controller()).toEqual({ side: 'local' });
+      error.mockRestore();
     });
   });
 

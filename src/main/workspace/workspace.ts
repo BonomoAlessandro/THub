@@ -178,9 +178,12 @@ const ACCOUNT_SWITCH_EXIT_MS = 5000;
 const ACCOUNT_SWITCH_RETRY_MS = 250;
 /**
  * So viel hält der Kern für den eigenen Rechner pro Tab höchstens zurück, solange dessen Ansicht noch nicht bereit ist
- * (Ticket 61), gezählt in Zeichen von Verlauf, Hinweisen und Ausgabe. Darüber fällt das Älteste weg.
+ * (Ticket 61), gezählt in Zeichen von Verlauf, Hinweisen und Ausgabe. Darüber fallen die ältesten Ausgaben weg, immer
+ * ganz; Verlauf, Hinweise und das Ende der Shell bleiben.
  */
 const HELD_FOR_LOCAL_LIMIT = 2 * 1024 * 1024;
+/** Der Hinweis im Terminal, wo zurückgehaltene Ausgabe weggefallen ist (`HELD_FOR_LOCAL_LIMIT`). */
+const HELD_GAP_NOTICE = 'Hier fehlt ältere Ausgabe: Bevor der Tab hier angezeigt wurde, kamen mehr als 2 MB.';
 
 /**
  * Eine Seite, die die Tabs dieses Rechners zeigt (Ticket 61): der eigene Rechner (`LOCAL_SIDE`) oder ein Gast mit
@@ -248,10 +251,12 @@ export interface Workspace extends ClaudeReceiver {
 
   /**
    * Ein Gast meldet sich an (Ticket 61, später über die Fernsteuerung): Er ist ab jetzt eine Seite und bekommt über
-   * `listener` alle Ereignisse ausser denen, die nur einer anderen Seite gelten, und zwar sofort, auch die zum Terminal
-   * eines Tabs; gespeicherte Verläufe nie. Meldet er sich mit derselben Kennung wieder an, gelten der neue Name und
-   * Empfänger. Anmelden übernimmt nie die Steuerung; steuerte der Gast vor dem Abmelden, steuert er weiter. Leere
-   * Kennungen, die des eigenen Rechners (`LOCAL_SIDE`) und unbrauchbare Werte ändern nichts.
+   * `listener` die Ereignisse, die nicht nur einer anderen Seite gelten, und zwar sofort, auch die zum Terminal eines
+   * Tabs. Nie etwas zum Aufgaben-Tab oder zu den Aufgaben, keine gespeicherten Verläufe und bis Ticket 69 keine
+   * Hinweise; im Ereignis `tabs` fehlt der Aufgaben-Tab, und aktiv ist der gemeinsame Tab. Wirft `listener`, ist der
+   * Gast danach abgemeldet. Meldet er sich mit derselben Kennung wieder an, gelten der neue Name und Empfänger.
+   * Anmelden übernimmt nie die Steuerung; steuerte der Gast vor dem Abmelden, steuert er weiter. Leere Kennungen, die
+   * des eigenen Rechners (`LOCAL_SIDE`) und unbrauchbare Werte ändern nichts.
    */
   connectGuest(guest: GuestInfo, listener: (event: WorkspaceEvent) => void): void;
   /**
@@ -541,7 +546,8 @@ export interface Workspace extends ClaudeReceiver {
    *
    * Seiten (Ticket 61): „Bereit“ und Grösse merkt sich der Kern für jede Seite, auch die zuschauende; wirksam ist die
    * Meldung der steuernden. Die Ansicht des eigenen Rechners bekommt mit „bereit“, was der Kern für sie zurückgehalten
-   * hat (Verlauf, Hinweise, Ausgabe, Ende der Shell; höchstens 2 MB, darüber fällt das Älteste weg).
+   * hat (Verlauf, Hinweise, Ausgabe, Ende der Shell; höchstens 2 MB, darüber fallen die ältesten Ausgaben ganz weg,
+   * und an ihrer Stelle stehen ein leerer Bereich und ein Hinweis; den Verlauf behält der Kern immer).
    */
   viewReady(tabId: string, cols: number, rows: number, side?: SideId): void;
   /** Die Ansicht hat eine neue Grösse; vor ihrem „bereit“ zählt nur die dort gemeldete. */
@@ -650,9 +656,12 @@ interface TerminalSize {
 /** Die Ereignisse zum Terminal eines Tabs, die der eigene Rechner erst mit seiner Ansicht bekommt (Ticket 61). */
 type TerminalEvent = Extract<WorkspaceEvent, { type: 'restoreHistory' | 'notice' | 'output' | 'exit' }>;
 
-/** Was der Kern für den eigenen Rechner zu einem Tab zurückhält (Ticket 61), in der Reihenfolge, und wie viel es ist. */
+/**
+ * Was der Kern für den eigenen Rechner zu einem Tab zurückhält (Ticket 61), in der Reihenfolge, und wie viel es ist.
+ * Eine Lücke (`gap`) steht, wo ältere Ausgabe weggefallen ist.
+ */
 interface HeldForLocal {
-  events: TerminalEvent[];
+  events: (TerminalEvent | { type: 'gap' })[];
   /** Zeichen von Verlauf, Hinweisen und Ausgabe zusammen (`HELD_FOR_LOCAL_LIMIT`). */
   size: number;
 }
@@ -2354,7 +2363,7 @@ class WorkspaceCore implements Workspace {
     // Gemerkt für jede Seite, auch die zuschauende: Die Oberfläche meldet „bereit“ nur einmal (Ticket 61).
     runtime.views.set(side, { cols, rows });
     // Was der eigene Rechner zu diesem Tab noch nicht bekommen hat, kommt jetzt, in der richtigen Reihenfolge.
-    if (side === LOCAL_SIDE) this.releaseHeldForLocal(runtime);
+    if (side === LOCAL_SIDE) this.releaseHeldForLocal(tabId, runtime, rows);
     if (side !== this.controllerOf(tab)) return;
     runtime.size = { cols, rows };
     // Ein pausierter Claude-Tab startet erst, wenn er angezeigt wird (`showTab`).
@@ -3824,31 +3833,93 @@ class WorkspaceCore implements Workspace {
 
   /**
    * Hält ein Ereignis zum Terminal eines Tabs für den eigenen Rechner zurück, bis seine Ansicht bereit ist: höchstens
-   * `HELD_FOR_LOCAL_LIMIT` Zeichen. Darüber fällt das Älteste weg, von einer Ausgabe nur so viel von ihrem Anfang wie
-   * nötig.
+   * `HELD_FOR_LOCAL_LIMIT` Zeichen. Darüber fallen die ältesten Ausgaben weg, immer ganz, damit nie ein halbes Stück
+   * ankommt, etwa mitten in einer Escape-Sequenz. Den Verlauf behält der Kern immer: Fehlte er in der Ansicht,
+   * überschriebe ihn die nächste Sicherung. Wo die erste Ausgabe wegfällt, steht eine Lücke; alle späteren, die
+   * wegfallen, standen dahinter.
    */
   private holdForLocal(runtime: TabRuntime, event: TerminalEvent): void {
     const held = (runtime.heldForLocal ??= { events: [], size: 0 });
     held.events.push(event);
     held.size += heldSize(event);
     while (held.size > HELD_FOR_LOCAL_LIMIT) {
-      const oldest = held.events[0];
-      const excess = held.size - HELD_FOR_LOCAL_LIMIT;
-      if (oldest.type === 'output' && oldest.data.length > excess) {
-        held.events[0] = { ...oldest, data: oldest.data.slice(excess) };
-        held.size -= excess;
-      } else {
-        held.events.shift();
-        held.size -= heldSize(oldest);
-      }
+      const index = held.events.findIndex((e) => e.type === 'output');
+      const oldest = held.events[index];
+      if (oldest?.type !== 'output') return;
+      held.events.splice(index, 1);
+      held.size -= heldSize(oldest);
+      if (!held.events.some((e) => e.type === 'gap')) held.events.splice(index, 0, { type: 'gap' });
     }
   }
 
-  /** Die Ansicht des eigenen Rechners ist bereit: Was er zum Tab noch nicht bekommen hat, kommt jetzt der Reihe nach. */
-  private releaseHeldForLocal(runtime: TabRuntime): void {
+  /**
+   * Der Verbrauch, wie ihn ein Gast bekommt: Modell und Kosten nur der Tabs, die er sieht, also nie des Aufgaben-Tabs.
+   * Ein Stand der Limits nennt seinen Tab nur, wenn der Gast ihn sieht; sonst steht er ohne Tab da, wie die Oberfläche
+   * ihn auch sonst zeigen kann.
+   */
+  private usageForGuest(usage: UsageSnapshot): UsageSnapshot {
+    const seen = new Set(this.state.tabs.filter((t) => !t.special).map((t) => t.id));
+    const tabs = Object.fromEntries(Object.entries(usage.tabs).filter(([id]) => seen.has(id)));
+    const limits = Object.fromEntries(
+      Object.entries(usage.limits).map(([account, limit]) => [
+        account,
+        seen.has(limit.tabId) ? limit : { ...limit, tabId: '', tabName: '' },
+      ]),
+    );
+    return { tabs, limits };
+  }
+
+  /**
+   * Die Ansicht des eigenen Rechners ist bereit: Was er zum Tab noch nicht bekommen hat, kommt jetzt der Reihe nach. An
+   * einer Lücke kommen statt der weggefallenen Ausgabe ein leerer Bereich und darüber ein Hinweis; die Ausgabe danach
+   * beginnt so in einem sauberen Bereich.
+   * @param rows die Zeilen der eben gemeldeten Ansicht
+   */
+  private releaseHeldForLocal(tabId: string, runtime: TabRuntime, rows: number): void {
     const held = runtime.heldForLocal;
     runtime.heldForLocal = undefined;
-    for (const event of held?.events ?? []) this.deliverLocal(event);
+    for (const event of held?.events ?? []) {
+      if (event.type !== 'gap') {
+        this.deliverLocal(event);
+        continue;
+      }
+      this.deliverLocal({ type: 'output', tabId, data: clearedArea(rows) });
+      this.deliverLocal({ type: 'notice', tabId, level: 'info', text: HELD_GAP_NOTICE, beforeStart: true });
+    }
+  }
+
+  /**
+   * Was ein Gast von einem Ereignis bekommt (Ticket 61); `undefined`, wenn nichts. Nie etwas zum Aufgaben-Tab oder zu
+   * den Aufgaben: Der Aufgaben-Tab gehört immer dem eigenen Rechner. Im Ereignis `tabs` fehlt er, und aktiv ist der
+   * gemeinsame Tab; im Verbrauch fehlt er auch (`usageForGuest`). Hinweise bekommen Gäste erst mit Ticket 69. Was ein
+   * Gast sonst nicht bekommt (etwa die Einstellungen), filtert die Gastgeber-Seite. Jede Art von Ereignis steht hier
+   * ausdrücklich, damit eine neue entschieden werden muss.
+   */
+  private forGuest(event: WorkspaceEvent): WorkspaceEvent | undefined {
+    const tasksId = this.tasksTab()?.id;
+    switch (event.type) {
+      case 'tasks':
+      case 'showTask':
+      case 'taskCaptured':
+      case 'toasts':
+        return undefined;
+      case 'restoreHistory':
+      case 'notice':
+      case 'output':
+      case 'exit':
+        return event.tabId === tasksId ? undefined : event;
+      case 'tabs':
+        return { ...event, tabs: event.tabs.filter((t) => !t.special), activeTabId: event.sharedActiveTabId };
+      case 'usage':
+        return { ...event, usage: this.usageForGuest(event.usage) };
+      case 'groupCreated':
+      case 'control':
+      case 'settings':
+      case 'accountLogins':
+      case 'requestHistory':
+      case 'askClose':
+        return event;
+    }
   }
 
   // ---------- Intern ----------
@@ -3950,8 +4021,20 @@ class WorkspaceCore implements Workspace {
       if (runtime && isTerminalEvent(event) && !runtime.views.has(LOCAL_SIDE)) this.holdForLocal(runtime, event);
       else this.deliverLocal(event);
     }
-    for (const [id, guest] of this.guests) {
-      if (guest.listener && (to === undefined || to === id)) guest.listener(event);
+    if (to === LOCAL_SIDE) return;
+    const receivers = [...this.guests].filter(([id, guest]) => guest.listener && (to === undefined || to === id));
+    const forGuest = receivers.length > 0 ? this.forGuest(event) : undefined;
+    if (!forGuest) return;
+    for (const [id, guest] of receivers) {
+      const listener = guest.listener;
+      if (!listener) continue;
+      // Ein Empfänger, der wirft, bricht nie ab, was der Kern gerade tut; der Gast ist danach abgemeldet.
+      try {
+        listener(forGuest);
+      } catch (err) {
+        console.error(`Gast ${id} hat ein Ereignis (${event.type}) nicht angenommen und ist abgemeldet:`, err);
+        this.disconnectGuest(id);
+      }
     }
   }
 
@@ -3995,6 +4078,14 @@ function taskCapture({ task, list, listCreated }: PlacedTask): TaskCapture {
 /** Ob ein Ereignis zum Terminal eines Tabs gehört (siehe `TerminalEvent`). */
 function isTerminalEvent(event: WorkspaceEvent): event is TerminalEvent {
   return event.type === 'restoreHistory' || event.type === 'notice' || event.type === 'output' || event.type === 'exit';
+}
+
+/**
+ * Ein leerer sichtbarer Bereich mit dem Cursor oben links, wie `startArea` der Oberfläche: Was darin stand, rutscht in
+ * den Scrollback.
+ */
+function clearedArea(rows: number): string {
+  return `${'\r\n'.repeat(rows)}\x1b[H`;
 }
 
 /** Wie viel ein zurückgehaltenes Ereignis zählt (`HELD_FOR_LOCAL_LIMIT`): die Zeichen seines Inhalts. */
