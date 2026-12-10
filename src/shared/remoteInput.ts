@@ -52,3 +52,34 @@ export function splitInput(data: string, maxBytes = INPUT_PART_BYTES): string[] 
 export function inputFits(data: string): boolean {
   return data.length <= MAX_INPUT_CHARS && splitInput(data).length <= MAX_INPUT_PARTS;
 }
+
+// ---------- Zwischenablage (Ticket 68) ----------
+
+/**
+ * Höchstens so viele Bytes Text gehen über die Zwischenablage zwischen den Rechnern, als JSON gezählt wie die Teile
+ * einer Eingabe: beim Einfügen in PowerShell (der Gastgeber legt den Text in seine Zwischenablage und schickt `^V`) und
+ * zurück zum Gast. Gewöhnlicher Text zählt damit wie in UTF-8; ein Steuerzeichen braucht als JSON bis sechs Bytes, so
+ * passt die Nachricht immer in ein Paket.
+ */
+export const MAX_CLIPBOARD_BYTES = 1024 * 1024;
+
+/** Wie viele Bytes ein Text als JSON-Text in UTF-8 braucht, ohne die Anführungszeichen. */
+export function jsonTextBytes(text: string): number {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    const next = i + 1 < text.length ? text.charCodeAt(i + 1) : 0;
+    if (code >= 0xd800 && code <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
+      bytes += 4;
+      i++;
+    } else {
+      bytes += jsonBytes(code);
+    }
+  }
+  return bytes;
+}
+
+/** Ob ein Text über die Zwischenablage zwischen den Rechnern gehen darf: nicht leer und höchstens 1 MB. */
+export function clipboardFits(text: string): boolean {
+  return text.length > 0 && text.length <= MAX_CLIPBOARD_BYTES && jsonTextBytes(text) <= MAX_CLIPBOARD_BYTES;
+}

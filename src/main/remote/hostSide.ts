@@ -22,7 +22,14 @@
 //   schnellste Paket der letzten zehn Minuten, endet die Sitzung, und alles Weitere aus ihr verfällt.
 // - Die Rückfrage vor dem Schliessen und das Umbenennen einer neuen Gruppe gehen nur an den Gast, der den Befehl gab.
 // - Freigabe aus und Kopplung entfernt entziehen dem Gast die Steuerung; ein Abbruch nicht.
+// - Zwischenablage und Ordner (Ticket 68): Der steuernde Gast fügt in PowerShell über die Zwischenablage ein (`paste`:
+//   der Text kommt in die Zwischenablage, dann `^V` in die Shell). Solange er steuert und diesen Rechner im Vordergrund
+//   zeigt, bekommt er jeden neuen Text der Zwischenablage (`clipboard`, höchstens 1 MB, nie Vertrauliches, nie den
+//   Inhalt von vorher oder was THub selbst dort abgelegt hat); danach hört das Beobachten sofort auf. Zu einem
+//   angefangenen Pfad liefert sie ihm höchstens 50 Unterordner (`folders`), ohne Steuerung keine.
 
+import { MAX_FOLDER_INPUT, type FolderSuggestions } from '../../shared/folderInput';
+import { clipboardFits } from '../../shared/remoteInput';
 import { isResize, type ScreenItem, type TerminalImage } from '../../shared/terminalImage';
 import type { WorkspaceEvent } from '../../shared/types';
 import type { TabMirror } from '../mirror/mirror';
@@ -58,8 +65,22 @@ const IMAGE_SCROLLBACK_STEPS = [1000, 200, 0];
  * - `input`: Eingabe in einen Tab, in Stücken wie getippt, oder ein Teil einer grossen Eingabe;
  * - `cmd`: ein Befehl aus `GUEST_COMMANDS` (guestCommands.ts), auch übernehmen;
  * - `recentDirs`, `closedTabs`: zuletzt benutzte Ordner bzw. geschlossene Tabs abfragen.
+ * Seit Ticket 68:
+ * - `paste`: Text für die Zwischenablage dieses Rechners, danach `^V` in den Tab (PowerShell ohne Bracketed Paste), wie
+ *   `input` auch in Teilen; nur vom steuernden Gast und höchstens 1 MB;
+ * - `folders`: Unterordner zu einem angefangenen Pfad; nur mit Steuerung.
  */
-export const GUEST_MESSAGES: readonly string[] = ['watch', 'window', 'input', 'cmd', 'recentDirs', 'closedTabs'];
+export const GUEST_MESSAGES: readonly string[] = [
+  'watch',
+  'window',
+  'input',
+  'cmd',
+  'recentDirs',
+  'closedTabs',
+  // Ticket 68
+  'paste',
+  'folders',
+];
 
 /** Höchstens so viele Stücke hat eine Nachricht `input`, höchstens so lang ist ein Stück. */
 const MAX_INPUT_PIECES = 1000;
@@ -114,6 +135,13 @@ export interface HostSideDeps {
    * `performance.now()`: Eine korrigierte Wanduhr darf keine Eingabe alt machen. Ohne Angabe `clock.now()`.
    */
   elapsed?(): number;
+  /**
+   * Die Zwischenablage dieses Rechners (Ticket 68): Einfügen über `^V` und neuer Text für den steuernden Gast. Ohne sie
+   * bleibt `paste` ohne Wirkung, und der Gast bekommt nichts zurück.
+   */
+  clipboard?: { writeText(text: string): Promise<void>; watch(listener: (text: string) => void): () => void };
+  /** Vorschläge für Ordner (Ticket 68); ohne sie keine. */
+  folders?: { suggest(input: string): Promise<FolderSuggestions> };
 }
 
 /** Was die Gastgeber-Seite über einen verbundenen Gast weiss, je Sitzung neu. */
@@ -127,8 +155,15 @@ interface GuestRecord {
   /** Die höchste Nummer, die er noch bestätigt bekommen soll; `null` keine. */
   ack: number | null;
   ackTimer: CancelTimer | null;
-  /** Eine Eingabe in Teilen, die noch nicht vollständig ist. */
-  parts: { tabId: string; id: number; count: number; pieces: string[]; chars: number } | null;
+  /** Eine Eingabe in Teilen, die noch nicht vollständig ist; `paste` eine Einfügung über die Zwischenablage (Ticket 68). */
+  parts: { tabId: string; id: number; count: number; pieces: string[]; chars: number; paste?: boolean } | null;
+  /** Ob sein Fenster im Vordergrund ist und diesen Rechner zeigt, wie zuletzt gemeldet (Ticket 68). */
+  window?: { foreground: boolean; showsHost: boolean };
+  /**
+   * Eine Einfügung über die Zwischenablage läuft (Ticket 68): Bis der Text dort liegt und `^V` hinaus ist, warten seine
+   * weiteren Eingaben hier, damit sie in ihrer Reihenfolge ankommen.
+   */
+  held?: (() => void)[];
 }
 
 /** Was ein Gast gerade zeigt und was er davon schon hat. */
@@ -157,6 +192,9 @@ export class HostSide {
   private timer: CancelTimer | null = null;
   private lastSent = Number.NEGATIVE_INFINITY;
   private readonly stops: (() => void)[] = [];
+  /** Der Gast, für den die Zwischenablage beobachtet wird, und wie das Beobachten endet (Ticket 68). */
+  private clipboardPeer: string | null = null;
+  private stopClipboard: (() => void) | null = null;
 
   constructor(private readonly deps: HostSideDeps) {}
 
@@ -183,6 +221,8 @@ export class HostSide {
     this.stops.push(
       this.deps.workspace.subscribe((event) => {
         if (affectsGuests(event)) this.changed();
+        // Wer steuert, entscheidet, wem die Zwischenablage gilt (Ticket 68).
+        if (event.type === 'control') this.updateClipboard();
       }),
     );
     if (this.deps.subscribeGuests) this.stops.push(this.deps.subscribeGuests(() => this.guestsChanged()));
@@ -194,6 +234,9 @@ export class HostSide {
     this.timer = null;
     for (const peer of [...this.screens.keys()]) this.stopScreen(peer);
     for (const peer of [...this.guests.keys()]) this.forget(peer);
+    this.stopClipboard?.();
+    this.stopClipboard = null;
+    this.clipboardPeer = null;
   }
 
   /**
@@ -231,6 +274,7 @@ export class HostSide {
     record.ackTimer?.();
     this.guests.delete(peer);
     this.deps.workspace.disconnectGuest?.(peer);
+    this.updateClipboard();
   }
 
   /** Freigabe, Liste oder Namen haben sich vielleicht geändert. */
@@ -356,9 +400,12 @@ export class HostSide {
       case 'window':
         if (typeof msg.foreground === 'boolean' && typeof msg.showsHost === 'boolean') {
           this.deps.workspace.guestWindow?.(peer, { foreground: msg.foreground, showsHost: msg.showsHost });
+          record.window = { foreground: msg.foreground, showsHost: msg.showsHost };
+          this.updateClipboard();
         }
         return;
       case 'input':
+      case 'paste':
         this.input(peer, record, msg);
         return;
       case 'cmd':
@@ -367,6 +414,9 @@ export class HostSide {
       case 'recentDirs':
       case 'closedTabs':
         this.query(peer, type, msg.id);
+        return;
+      case 'folders':
+        this.folders(peer, record, msg.id, msg.path);
         return;
     }
   }
@@ -404,6 +454,8 @@ export class HostSide {
     const ws = this.deps.workspace;
     const tabId = msg.tabId;
     const data = msg.data;
+    // Eine Einfügung über die Zwischenablage (Ticket 68) ist ein einziger Text, auch in Teilen.
+    const paste = msg.type === 'paste';
     if (!ws.writeToTab || typeof tabId !== 'string') return;
     if (!this.visibleTab(tabId)) {
       // Der Tab ist inzwischen weg: Der Rest einer grossen Eingabe in ihn braucht nicht mehr zu kommen.
@@ -414,7 +466,11 @@ export class HostSide {
     if (!data.every((piece) => typeof piece === 'string' && piece.length <= MAX_PIECE_CHARS)) return;
     const pieces = data as string[];
     if (msg.part === undefined) {
-      for (const piece of pieces) ws.writeToTab(tabId, piece, peer);
+      if (paste) {
+        if (pieces.length === 1) this.pasteText(peer, record, tabId, pieces[0]);
+        return;
+      }
+      for (const piece of pieces) this.write(peer, record, tabId, piece);
       return;
     }
     const part = readPart(msg.part);
@@ -422,7 +478,7 @@ export class HostSide {
       this.refuseParts(peer, record, msg.part);
       return;
     }
-    if (part.index === 0) record.parts = { tabId, id: part.id, count: part.count, pieces: [], chars: 0 };
+    if (part.index === 0) record.parts = { tabId, id: part.id, count: part.count, pieces: [], chars: 0, paste };
     const parts = record.parts;
     // Nur der nächste Teil derselben Eingabe zählt; alles andere verwirft die angefangene.
     const next =
@@ -430,7 +486,8 @@ export class HostSide {
       parts.id === part.id &&
       parts.tabId === tabId &&
       parts.count === part.count &&
-      parts.pieces.length === part.index;
+      parts.pieces.length === part.index &&
+      (parts.paste === true) === paste;
     if (!next || parts.chars + pieces[0].length > MAX_INPUT_CHARS) {
       this.refuseParts(peer, record, msg.part);
       return;
@@ -442,7 +499,91 @@ export class HostSide {
       return;
     }
     record.parts = null;
-    ws.writeToTab(tabId, parts.pieces.join(''), peer);
+    if (paste) this.pasteText(peer, record, tabId, parts.pieces.join(''));
+    else this.write(peer, record, tabId, parts.pieces.join(''));
+  }
+
+  /** Eine Eingabe an den Kern; läuft gerade eine Einfügung über die Zwischenablage, danach (Ticket 68). */
+  private write(peer: string, record: GuestRecord, tabId: string, data: string): void {
+    if (record.held) record.held.push(() => this.deps.workspace.writeToTab?.(tabId, data, peer));
+    else this.deps.workspace.writeToTab?.(tabId, data, peer);
+  }
+
+  // ---------- Zwischenablage und Ordner (Ticket 68) ----------
+
+  /**
+   * Einfügen in PowerShell ohne Bracketed Paste: Der Text kommt in die Zwischenablage dieses Rechners, danach `^V` in den
+   * Tab, und PSReadLine fügt ihn als Ganzes ein. Nur vom steuernden Gast, nur Text bis 1 MB; die Zwischenablage ersetzt
+   * THub dabei (entschieden, siehe Ticket 68), und was es so hineinlegt, geht nie an einen Gast zurück.
+   */
+  private pasteText(peer: string, record: GuestRecord, tabId: string, text: string): void {
+    const clipboard = this.deps.clipboard;
+    if (!clipboard || !clipboardFits(text) || !this.controls(peer)) return;
+    const send = () => {
+      // Ab jetzt warten weitere Eingaben, bis `^V` hinaus ist.
+      record.held = [];
+      // Endet die Sitzung inzwischen, verfällt alles, auch `^V` (Eingaben werden nie nachgeschickt).
+      const current = () => this.guests.get(peer) === record;
+      void clipboard
+        .writeText(text)
+        .then(
+          () => {
+            if (current()) this.deps.workspace.writeToTab?.(tabId, '\x16', peer);
+          },
+          (err: unknown) => console.error('Fernsteuerung: Text liess sich nicht in die Zwischenablage legen:', err),
+        )
+        .finally(() => {
+          // Was inzwischen kam, geht jetzt, in seiner Reihenfolge; eine weitere Einfügung darin hält den Rest wieder an.
+          const waiting = current() ? (record.held ?? []) : [];
+          record.held = undefined;
+          // `held` setzt erst eine weitere Einfügung unter den Wartenden wieder.
+          const holding = (): (() => void)[] | undefined => record.held;
+          while (waiting.length > 0 && !holding()) waiting.shift()!();
+          holding()?.push(...waiting);
+        });
+    };
+    if (record.held) record.held.push(send);
+    else send();
+  }
+
+  /** Ob dieser Gast steuert. */
+  private controls(peer: string): boolean {
+    const controller = this.deps.workspace.controller?.();
+    return controller?.side === 'guest' && controller.guestId === peer;
+  }
+
+  /**
+   * Beobachtet die Zwischenablage für den steuernden Gast, solange er diesen Rechner im Vordergrund zeigt, und hört sonst
+   * sofort auf. Jedes neue Beobachten beginnt beim jetzigen Inhalt: Was vorher darin stand, bekommt er nie.
+   */
+  private updateClipboard(): void {
+    const controller = this.deps.workspace.controller?.();
+    const peer = controller?.side === 'guest' ? controller.guestId : null;
+    const window = peer !== null ? this.guests.get(peer)?.window : undefined;
+    const wanted = peer !== null && window?.foreground === true && window.showsHost ? peer : null;
+    if (wanted === this.clipboardPeer) return;
+    this.stopClipboard?.();
+    this.stopClipboard = null;
+    this.clipboardPeer = wanted;
+    if (wanted === null || !this.deps.clipboard) return;
+    this.stopClipboard = this.deps.clipboard.watch((text) => {
+      if (this.clipboardPeer !== wanted || !clipboardFits(text)) return;
+      this.sendTo(wanted, { type: 'clipboard', text });
+    });
+  }
+
+  /** Unterordner zu einem angefangenen Pfad, nur für den steuernden Gast; ohne Steuerung keine Vorschläge. */
+  private folders(peer: string, record: GuestRecord, id: unknown, input: unknown): void {
+    if (typeof id !== 'number' || !Number.isSafeInteger(id)) return;
+    const reply = (result: FolderSuggestions) => {
+      if (this.guests.get(peer) === record) this.sendTo(peer, { type: 'reply', id, ...result });
+    };
+    const folders = this.deps.folders;
+    if (!folders || typeof input !== 'string' || input.length > MAX_FOLDER_INPUT || !this.controls(peer)) {
+      reply({ folders: [], exists: null });
+      return;
+    }
+    void folders.suggest(input).then(reply, () => reply({ folders: [], exists: null }));
   }
 
   /**
@@ -657,7 +798,7 @@ function affectsGuests(event: WorkspaceEvent): boolean {
  * der eigenen Ansicht, auch übernehmen.
  */
 function actsOnTabs(msg: Record<string, unknown>): boolean {
-  if (msg.type === 'input') return true;
+  if (msg.type === 'input' || msg.type === 'paste') return true;
   if (msg.type !== 'cmd') return false;
   const command = msg.command;
   const type = typeof command === 'object' && command !== null ? (command as Record<string, unknown>).type : undefined;

@@ -21,6 +21,7 @@ import type { RemoteCommand } from '../shared/remote';
 import { TERMINAL_COLORS } from '../shared/terminalColors';
 import { IPC, type DirectoryPurpose, type WorkspaceCommand } from '../shared/types';
 import { createAutostart } from './autostart';
+import { createClipboard, type ClipboardPort } from './clipboard';
 import { createClaudeAccounts } from './claudeAccounts';
 import { dataFolders, takeOverLegacyData, type DataFolders } from './dataFolder';
 import { createEnergy } from './energy';
@@ -37,6 +38,7 @@ import { localRelayAllowed, remoteEnabled, testRelayFromEnv } from './remote/ena
 import type { RelaySetupController } from './remote/relaySetup';
 import { emptyComputerSnapshot } from './remote/guestState';
 import { createRemoteControl, type RemoteControl } from './remote/remoteControl';
+import { FolderSuggester, nodeFolderFs } from './remote/folderSuggestions';
 import { startRemoteSides, type RemoteSides } from './remote/remoteSides';
 import { REMOTE_FILE_NAME, RemoteFileStore } from './remoteStore';
 import { createSecrets } from './secrets';
@@ -199,11 +201,19 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
     if (mainWindow) showRemoteChrome(mainWindow, theme.current(), showsRemote);
   });
 
-  registerIpc(workspace);
+  // Port Zwischenablage (Ticket 68): im Testmodus eine eigene im Speicher, nie die echte des Nutzers; was ein anderes
+  // Programm dort ablegt, kommt dann aus der Datei `THUB_TEST_CLIPBOARD`.
+  const clipboardPort = createClipboard({
+    testMode: TEST_HIDDEN,
+    text: clipboard,
+    clock: systemClock,
+    testFile: process.env.THUB_TEST_CLIPBOARD,
+  });
+  registerIpc(workspace, clipboardPort);
   // Fernsteuerung (Ticket 62): erst nach `ready`, weil `net.WebSocket` und die Session vorher werfen.
   remote = REMOTE ? startRemote() : null;
   // Gastgeber- und Gast-Seite (Ticket 65): Tabs dieses Rechners für Gäste, Tabs der Rechner, die dieser steuern kann.
-  sides = remote ? startSides(workspace, remote, mirrors) : null;
+  sides = remote ? startSides(workspace, remote, mirrors, clipboardPort) : null;
   relaySetup = remote
     ? startRelaySetup({
         remote,
@@ -254,9 +264,18 @@ function startRemote(): RemoteControl {
  * Gastgeber- und Gast-Seite (Ticket 65): Die Gast-Seite meldet der Oberfläche die Liste der Rechner, die dieser steuern
  * kann, und jeden neuen Stand eines davon.
  */
-function startSides(ws: Workspace, control: RemoteControl, mirrors: MirrorHub | undefined): RemoteSides {
-  // Dauern misst die Fernsteuerung monoton (Ticket 67): Eine korrigierte Uhrzeit macht keine Eingabe alt.
-  const started = startRemoteSides(ws, control, systemClock, mirrors, () => performance.now());
+function startSides(
+  ws: Workspace,
+  control: RemoteControl,
+  mirrors: MirrorHub | undefined,
+  clipboardPort: ClipboardPort,
+): RemoteSides {
+  // Dauern misst die Fernsteuerung monoton (Ticket 67): Eine korrigierte Uhrzeit macht keine Eingabe alt. Zwischenablage
+  // und Vorschläge für Ordner bringt Ticket 68.
+  const started = startRemoteSides(ws, control, systemClock, mirrors, () => performance.now(), {
+    clipboard: clipboardPort,
+    folders: new FolderSuggester(nodeFolderFs, systemClock),
+  });
   started.guest.subscribe({
     computers: (view) => sendToRenderer(IPC.computersEvent, view),
     event: (computerId, event) => sendToRenderer(IPC.computerEvent, computerId, event),
@@ -289,6 +308,15 @@ function registerRemoteIpc(): void {
   );
   ipcMain.handle(IPC.computerClosedTabs, (_e, computerId: unknown) =>
     sides && typeof computerId === 'string' ? sides.guest.closedTabs(computerId) : [],
+  );
+  // Ticket 68: Einfügen über die Zwischenablage des Gastgebers (PowerShell) und Vorschläge für Ordner auf ihm.
+  ipcMain.on(IPC.computerPaste, (_e, computerId: unknown, tabId: unknown, text: unknown) => {
+    if (typeof computerId === 'string' && typeof tabId === 'string' && typeof text === 'string') {
+      sides?.guest.pasteViaClipboard(computerId, tabId, text);
+    }
+  });
+  ipcMain.handle(IPC.computerFolders, (_e, computerId: unknown, input: unknown) =>
+    sides && typeof computerId === 'string' && typeof input === 'string' ? sides.guest.folders(computerId, input) : null,
   );
 }
 
@@ -592,7 +620,7 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
-function registerIpc(ws: Workspace): void {
+function registerIpc(ws: Workspace, clipboardPort: ClipboardPort): void {
   ipcMain.handle(IPC.workspaceSnapshot, () => ws.snapshot());
   ipcMain.on(IPC.workspaceCommand, (_e, command: WorkspaceCommand) => handleCommand(ws, command));
   ipcMain.handle(IPC.workspaceRecentDirs, () => ws.recentDirs());
@@ -633,13 +661,9 @@ function registerIpc(ws: Workspace): void {
   ipcMain.handle(IPC.appInfo, () => ({ version: app.getVersion(), packaged: app.isPackaged }));
 
   // Im Testmodus eine eigene Zwischenablage im Speicher: Prüfungen von „Pfad kopieren“ oder Kopieren im Terminal
-  // dürfen die echte Zwischenablage des Nutzers weder lesen noch überschreiben.
-  let testClipboard = '';
-  ipcMain.handle(IPC.clipboardRead, () => (TEST_HIDDEN ? testClipboard : clipboard.readText()));
-  ipcMain.handle(IPC.clipboardWrite, (_e, text: string) => {
-    if (TEST_HIDDEN) testClipboard = String(text);
-    else clipboard.writeText(text);
-  });
+  // dürfen die echte Zwischenablage des Nutzers weder lesen noch überschreiben. Beides über den Port (Ticket 68).
+  ipcMain.handle(IPC.clipboardRead, () => clipboardPort.readText());
+  ipcMain.handle(IPC.clipboardWrite, (_e, text: string) => clipboardPort.writeText(String(text)));
 
   // Ctrl+Klick auf einen Link im Terminal. Die Adresse prüft der Hauptprozess selbst noch einmal (nur http und https),
   // bevor er sie im Standardbrowser öffnet. Im Testmodus geht kein Browser auf dem Desktop auf; die Adresse steht nur

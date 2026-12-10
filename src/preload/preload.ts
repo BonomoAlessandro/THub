@@ -63,6 +63,9 @@ const api: THubApi = {
   sendComputer: (computerId, command) => ipcRenderer.send(IPC.computerCommand, computerId, command),
   loadComputerRecentDirs: (computerId) => ipcRenderer.invoke(IPC.computerRecentDirs, computerId),
   loadComputerClosedTabs: (computerId) => ipcRenderer.invoke(IPC.computerClosedTabs, computerId),
+  // Ticket 68
+  pasteToComputer: (computerId, tabId, text) => ipcRenderer.send(IPC.computerPaste, computerId, tabId, text),
+  loadComputerFolders: (computerId, path) => ipcRenderer.invoke(IPC.computerFolders, computerId, path),
   showsRemote: (remote) => ipcRenderer.send(IPC.windowShowsRemote, remote),
   watchRemote: (computerId, visible, foreground) =>
     ipcRenderer.send(IPC.computersWatch, computerId, visible, foreground),

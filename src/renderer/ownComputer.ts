@@ -53,6 +53,9 @@ export const ownApi: OwnComputerApi = {
   sendComputer: (computerId, command) => window.thub.sendComputer(computerId, command),
   loadComputerRecentDirs: (computerId) => window.thub.loadComputerRecentDirs(computerId),
   loadComputerClosedTabs: (computerId) => window.thub.loadComputerClosedTabs(computerId),
+  // Einfügen über die Zwischenablage eines entfernten Rechners und Vorschläge für Ordner auf ihm (Ticket 68).
+  pasteToComputer: (computerId, tabId, text) => window.thub.pasteToComputer(computerId, tabId, text),
+  loadComputerFolders: (computerId, path) => window.thub.loadComputerFolders(computerId, path),
   showsRemote: (remote) => window.thub.showsRemote(remote),
   onShowOwn: (listener) => window.thub.onShowOwn(listener),
   // Bild und Ausgabe eines entfernten Tabs (Ticket 66): Was das Fenster zeigt, entscheidet, was die Gast-Seite holt.
