@@ -54,6 +54,8 @@ export function startRemoteSides(
     elapsed,
     clipboard: ports.clipboard,
     folders: ports.folders,
+    // Ticket 71: Sparstufe ab 70 % des Tageslimits.
+    sparing: () => control.usage().sparing,
   });
   const guest = new GuestSide({
     sessions: machines,
@@ -63,6 +65,12 @@ export function startRemoteSides(
     elapsed,
     selfId: () => control.identityId(),
     clipboard: ports.clipboard,
+    // Ticket 71: Sparstufe für Mausbewegungen; das Tageslimit für Umschalter und Fläche.
+    sparing: () => control.usage().sparing,
+    dailyLimit: () => {
+      const status = control.view().status;
+      return status.kind === 'interrupted' && status.reason === 'dailyLimit' ? status.retryAt : null;
+    },
   });
   host.start();
   guest.start();

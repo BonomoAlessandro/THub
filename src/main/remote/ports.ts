@@ -39,6 +39,8 @@ export interface RelayEnd {
   reason: string;
   /** Nur wenn der Aufbau scheiterte (nie offen war): der ermittelte Grund. */
   failure?: RelayFailure;
+  /** Ticket 71: Der Port hat den Vermittler nach dem Grund gefragt; die Frage zählt wie eine Nachricht. */
+  asked?: boolean;
 }
 
 /** Was eine Verbindung meldet. Nach `closed` oder nach `close()` des Besitzers kommt nichts mehr. */

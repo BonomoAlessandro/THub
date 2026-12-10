@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HostSide, STATE_INTERVAL_MS, type SessionHub } from '../../src/main/remote/hostSide';
+import { HostSide, STATE_INTERVAL_MS, type SessionHub, type SessionMessage } from '../../src/main/remote/hostSide';
 import type { SessionListener } from '../../src/main/remote/machines';
 import { startWorkspace } from '../support/harness';
 
@@ -20,10 +20,13 @@ class FakeHub implements SessionHub {
     return () => (this.listener = null);
   }
 
-  sendSession(peer: string, _role: unknown, message: Uint8Array | Record<string, unknown>): boolean {
+  sendSession(peer: string, _role: unknown, message: SessionMessage | readonly SessionMessage[]): boolean {
     this.attempts++;
     if (!this.accepts) return false;
-    this.delivered.push({ peer, text: new TextDecoder().decode(message as Uint8Array) });
+    // Seit Ticket 71 trägt ein Paket auch mehrere Nachrichten.
+    for (const m of Array.isArray(message) ? message : [message]) {
+      this.delivered.push({ peer, text: new TextDecoder().decode(m as Uint8Array) });
+    }
     return true;
   }
 

@@ -83,3 +83,25 @@ export function jsonTextBytes(text: string): number {
 export function clipboardFits(text: string): boolean {
   return text.length > 0 && text.length <= MAX_CLIPBOARD_BYTES && jsonTextBytes(text) <= MAX_CLIPBOARD_BYTES;
 }
+
+// ---------- Mausbewegungen (Ticket 71) ----------
+
+/** Eine Mausmeldung im SGR-Format, wie xterm.js sie mit `?1006` bzw. `?1016` schickt: `ESC [ < Cb ; x ; y M`. */
+const SGR_MOUSE = /\x1b\[<(\d{1,4});\d{1,6};\d{1,6}M/y;
+
+/**
+ * Ob eine Eingabe nur aus Mausbewegungen ohne gedrückte Taste besteht (Ticket 71). Claude im Vollbild lässt sich jede
+ * Bewegung melden (`?1003h`); davon geht nur die letzte, höchstens alle 250 ms, ohne Quittung, und sie zählt beim Bündeln
+ * der Ausgabe nicht als Eingabe. In Cb heisst das: Bit 32 (Bewegung) und „keine Taste“ (3), dazu höchstens die Bits für
+ * Umschalt, Alt und Ctrl (4, 8, 16). Klicks, Loslassen (`m`), Ziehen (Bewegung mit Taste) und das Mausrad sind keine.
+ */
+export function isMouseMove(data: string): boolean {
+  if (data === '') return false;
+  SGR_MOUSE.lastIndex = 0;
+  while (SGR_MOUSE.lastIndex < data.length) {
+    const match = SGR_MOUSE.exec(data);
+    if (!match) return false;
+    if ((Number(match[1]) & ~(4 | 8 | 16)) !== 35) return false;
+  }
+  return true;
+}

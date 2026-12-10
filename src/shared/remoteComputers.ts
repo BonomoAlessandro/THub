@@ -56,6 +56,11 @@ export interface RemoteToast {
 /** Die Liste für den Umschalter, in der Reihenfolge der Liste „Diese Rechner kann ich steuern“. */
 export interface RemoteComputersView {
   computers: RemoteComputerEntry[];
+  /**
+   * Ticket 71: Das Tageslimit bei Cloudflare ist erreicht; `resumeAt` ist 00:00 UTC (ms seit 1970), ab dann versucht THub
+   * es wieder. Ohne Angabe gilt kein Limit.
+   */
+  limit?: { resumeAt: number };
 }
 
 /** Zählt die fertigen und die wartenden Tabs, auch die in Gruppen. */

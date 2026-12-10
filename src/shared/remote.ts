@@ -3,6 +3,7 @@
 // `IPC.remote*` in types.ts); ist die Fernsteuerung aus, liefert der Hauptprozess `null`, und es gibt keinen Bereich.
 
 import type { MachinesCommand, MachinesView } from './remoteMachines';
+import type { UsageView } from './remoteUsage';
 
 /** Warum die Verbindung gerade unterbrochen ist. */
 export type RemoteInterruption =
@@ -14,7 +15,10 @@ export type RemoteInterruption =
   | 'timeout'
   /** Der Vermittler oder etwas dazwischen meldet einen Fehler. */
   | 'error'
-  /** Das Tageslimit bei Cloudflare ist erreicht (Meldung und Wartezeit kommen mit Ticket 71). */
+  /**
+   * Das Tageslimit bei Cloudflare ist erreicht (Ticket 71): Der nächste Versuch (`retryAt`) ist um 00:00 UTC, vorher nur
+   * auf „Erneut versuchen“.
+   */
   | 'dailyLimit'
   /** Die Uhr dieses Rechners weicht zu weit ab, auch nach dem Einrechnen. */
   | 'clock'
@@ -52,6 +56,8 @@ export interface RemoteView {
   status: RemoteStatus;
   /** Ticket 64: Name, Freigabe, gekoppelte Rechner und das laufende Koppeln. */
   machines?: MachinesView;
+  /** Ticket 71: die Nachrichten des Tages, wie dieser Rechner sie kennt (gerundet), und ob THub sparsamer überträgt. */
+  usage?: UsageView;
 }
 
 /** Befehle aus dem Bereich „Fernsteuerung“. */
@@ -61,4 +67,6 @@ export type RemoteCommand =
    * alle Sitzungen und Kopplungen, und die Freigabe geht aus.
    */
   | { type: 'forgetRelay' }
+  /** Ticket 71: „Erneut versuchen“ nach dem Tageslimit: ein Versuch jetzt statt erst um 00:00 UTC. */
+  | { type: 'retryRelay' }
   | MachinesCommand;

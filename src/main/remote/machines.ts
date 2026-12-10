@@ -21,6 +21,10 @@
 // - Freigabe aus trennt alle Gäste, Entfernen einer Kopplung trennt diesen sofort, beides ohne Mitwirkung der anderen
 //   Seite. Einen neuen Namen bekommen verbundene Rechner sofort, andere mit der nächsten Sitzung.
 // - Lassen sich die Schlüssel nicht lesen, gelten alle Kopplungen als verloren (`lost`), und der Bereich erklärt das.
+// - Ticket 71: Ein Paket der Sitzung trägt eine oder mehrere Nachrichten (`sendSession` mit einer Liste); ab 512 Bytes
+//   gehen sie komprimiert (packing.ts), entpackt wird höchstens 16 MiB, und zu viel beendet die Sitzung wie ein Paket,
+//   das nicht passt. Die Zählung der Nachrichten (usage.ts) fährt höchstens alle 10 Sekunden in einem Paket an denselben
+//   Rechner mit, das ohnehin geht; eine gemeldete geht an die Fernsteuerung, nie an die Abonnenten.
 
 import type { RelaySetup } from './remoteControl';
 import type { RoomEvent, RoomRequest } from '../../relay/protocol';
@@ -37,7 +41,9 @@ import type { Identity } from './identity';
 import { exportX25519Private, generateX25519, importX25519, type X25519KeyPair } from './noise';
 import { FailedPairing, GuestPairing, HostPairing, type OwnPairingKeys, type PairedPeer, type Pairing } from './pairing';
 import { codeHash, newPairingCode, normalizeCode } from './pairingCrypto';
+import { packMessages, unpackMessages } from './packing';
 import type { RelayConnector, Secrets } from './ports';
+import { USAGE_REPORT_MS, type UsageReport } from './usage';
 import { parseRelayAddress, type RelayAddress } from './relayAddress';
 import type { RemoteFile, RemotePeerEntry } from './remoteSchema';
 import {
@@ -107,6 +113,15 @@ export interface MachinesHost {
   relayTimeOffset(): number;
   /** Richtet den Vermittler ein, den das Koppeln mitbrachte (wie Ticket 63); bei anderer Adresse vorher {@link Machines.relayGone}. */
   adoptRelay(setup: RelaySetup): Promise<boolean>;
+  /**
+   * Ticket 71: die Zählung der Nachrichten des Tages, wie sie in einem Paket mitfährt (usage.ts); ohne Angabe fährt keine
+   * mit.
+   */
+  usageReport?(): UsageReport | null;
+  /** Ticket 71: Eine Gegenseite hat ihre Zählung gemeldet (Daten von aussen). */
+  usageReceived?(report: unknown): void;
+  /** Ticket 71: Was Electron von der Verbindung noch nicht ans Netz gegeben hat (`bufferedAmount`); ohne Angabe 0. */
+  bufferedAmount?(): number;
 }
 
 export interface MachinesOptions {
@@ -164,6 +179,8 @@ export class Machines {
   private readonly listeners = new Set<SessionListener>();
   private readonly protocol: ProtocolInfo;
   private stopped = false;
+  /** Ticket 71: Wann und für welchen Tag die Zählung zuletzt in einer Sitzung mitfuhr, je Rolle und Rechner. */
+  private readonly usageSent = new Map<string, { at: number; day: string }>();
 
   constructor(
     private readonly host: MachinesHost,
@@ -369,11 +386,39 @@ export class Machines {
 
   // ---------- Sitzungen für spätere Tickets ----------
 
-  /** Schickt eine Nachricht über die bestehende Sitzung mit diesem Rechner; `false` ohne Sitzung. */
-  sendSession(peerId: string, role: SessionRole, message: Uint8Array | Record<string, unknown>): boolean {
+  /**
+   * Schickt eine oder mehrere Nachrichten in einem Paket über die bestehende Sitzung mit diesem Rechner; `false` ohne
+   * Sitzung oder wenn das Paket zu gross wäre. Ist die Zählung fällig, fährt sie mit (Ticket 71).
+   */
+  sendSession(
+    peerId: string,
+    role: SessionRole,
+    message: Uint8Array | Record<string, unknown> | readonly (Uint8Array | Record<string, unknown>)[],
+  ): boolean {
     const session = this.openSession(peerId, role);
     if (!session) return false;
-    return this.sendOn(peerId, session, message instanceof Uint8Array ? message : encodeJson(message));
+    const list = Array.isArray(message) ? message : [message];
+    if (list.length === 0) return true;
+    const bytes = list.map((m: Uint8Array | Record<string, unknown>) => (m instanceof Uint8Array ? m : encodeJson(m)));
+    const usage = this.usageDue(peerId, role);
+    if (usage) bytes.push(encodeJson({ type: 'usage', day: usage.day, counts: usage.counts }));
+    if (!this.sendOn(peerId, session, bytes)) return false;
+    if (usage) this.usageSent.set(`${role}:${peerId}`, { at: this.host.clock.now(), day: usage.day });
+    return true;
+  }
+
+  /** Ticket 71: Was Electron von der Verbindung noch nicht ans Netz gegeben hat; die Gastgeber-Seite hält Ausgabe ab 1 MiB zurück. */
+  backlog(): number {
+    return this.host.bufferedAmount?.() ?? 0;
+  }
+
+  /** Ticket 71: Die Zählung, wenn sie in einem Paket an diesen Rechner fällig ist; `null` sonst. */
+  private usageDue(peerId: string, role: SessionRole): UsageReport | null {
+    const report = this.host.usageReport?.() ?? null;
+    if (!report) return null;
+    const last = this.usageSent.get(`${role}:${peerId}`);
+    if (last && last.day === report.day && this.host.clock.now() - last.at < USAGE_REPORT_MS) return null;
+    return report;
   }
 
   subscribeSessions(listener: SessionListener): () => void {
@@ -811,6 +856,9 @@ export class Machines {
       } else if (msg?.type === 'bye') {
         this.hostSaidBye(from, link, msg.reason);
         return;
+      } else if (msg?.type === 'usage') {
+        // Ticket 71: die Zählung des Gastgebers; sie geht an die Fernsteuerung, nicht an die Abonnenten.
+        if (link.established) this.host.usageReceived?.(msg);
       } else if (link.established) {
         for (const l of this.listeners) l.message?.(from, 'guest', message);
       }
@@ -821,6 +869,8 @@ export class Machines {
   private welcomed(id: string, link: HostLink): void {
     if (link.established) return;
     link.established = true;
+    // Ticket 71: Eine neue Sitzung bekommt die Zählung mit dem ersten Paket.
+    this.usageSent.delete(`guest:${id}`);
     link.state = { kind: 'reachable' };
     link.retries = 0;
     link.timer?.();
@@ -978,7 +1028,7 @@ export class Machines {
     if (!pending || !sameBytes(pending.session.id, packet.sessionId)) return;
     let messages: Uint8Array[];
     try {
-      messages = pending.session.openPacket(packet);
+      messages = unpackMessages(pending.session.openPacket(packet));
     } catch {
       pending.timer();
       link.pending = null;
@@ -989,6 +1039,8 @@ export class Machines {
     link.pending = null;
     const replaced = link.session !== null;
     link.session = pending.session;
+    // Ticket 71: Eine neue Sitzung bekommt die Zählung mit dem ersten Paket.
+    this.usageSent.delete(`host:${from}`);
     if (replaced) for (const l of this.listeners) l.closed?.(from, 'host');
     this.touch('guests', from);
     this.sendOn(from, link.session, encodeJson({ type: 'welcome' }));
@@ -1009,6 +1061,9 @@ export class Machines {
         this.dropGuest(from, null);
         this.host.changed();
         return;
+      } else if (msg?.type === 'usage') {
+        // Ticket 71: die Zählung des Gasts; sie geht an die Fernsteuerung, nicht an die Abonnenten.
+        this.host.usageReceived?.(msg);
       } else {
         for (const l of this.listeners) l.message?.(from, 'host', message);
       }
@@ -1036,12 +1091,13 @@ export class Machines {
   // ---------- Gemeinsam ----------
 
   /**
-   * Entschlüsselt ein Paket der eigenen Sitzung. Passt es nicht (verändert, wiederholt, vertauscht, ausgelassen), endet
-   * die Sitzung; die Gegenseite erfährt es noch und baut, wenn sie Gast ist, neu auf.
+   * Entschlüsselt ein Paket der eigenen Sitzung und entpackt, was gepackt ist (Ticket 71). Passt es nicht (verändert,
+   * wiederholt, vertauscht, ausgelassen, entpackt zu gross oder kaputt), endet die Sitzung; die Gegenseite erfährt es noch
+   * und baut, wenn sie Gast ist, neu auf.
    */
   private readPacket(peer: string, role: SessionRole, session: Session, packet: ParsedPacket): Uint8Array[] | null {
     try {
-      return session.openPacket(packet);
+      return unpackMessages(session.openPacket(packet));
     } catch {
       this.host.log('Fernsteuerung: Ein Paket der Sitzung passte nicht; die Sitzung endet.');
       this.sendOn(peer, session, encodeJson({ type: 'bye', reason: 'invalid' }));
@@ -1063,9 +1119,11 @@ export class Machines {
     return link?.established ? link.session : null;
   }
 
-  private sendOn(peer: string, session: Session, message: Uint8Array): boolean {
+  /** Verschlüsselt Nachrichten in ein Paket, ab 512 Bytes komprimiert (Ticket 71), und schickt es. */
+  private sendOn(peer: string, session: Session, message: Uint8Array | readonly Uint8Array[]): boolean {
     try {
-      return this.host.sendPacket(peer, session.seal([message]));
+      const messages = message instanceof Uint8Array ? [message] : message;
+      return this.host.sendPacket(peer, session.seal(packMessages(messages)));
     } catch (err) {
       this.host.log(`Fernsteuerung: Nachricht nicht gesendet: ${err instanceof Error ? err.message : String(err)}`);
       return false;

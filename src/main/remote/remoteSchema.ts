@@ -6,6 +6,7 @@
 
 import { isId } from '../../relay/protocol';
 import { cleanMachineName } from '../../shared/remoteMachines';
+import { readUsageEntry, type UsageEntry } from './usage';
 
 /** Die Schema-Version, die THub schreibt. */
 export const REMOTE_FILE_VERSION = 1;
@@ -70,6 +71,11 @@ export interface RemoteFile {
   guests?: RemotePeerEntry[];
   /** Ticket 64: „Diese Rechner kann ich steuern“. */
   hosts?: RemotePeerEntry[];
+  /**
+   * Ticket 71: die Zählung der Nachrichten an den Vermittler für den laufenden Tag (UTC), höchstens einmal pro Minute
+   * geschrieben: eigene und zuletzt gemeldete der anderen Rechner.
+   */
+  usage?: UsageEntry;
 }
 
 export function emptyRemoteFile(): RemoteFile {
@@ -107,6 +113,9 @@ export function readRemoteFile(raw: unknown): RemoteFile {
   if (guests) file.guests = guests;
   const hosts = readPeers(raw.hosts);
   if (hosts) file.hosts = hosts;
+  // Ticket 71, ebenfalls ohne neue Schema-Version.
+  const usage = readUsageEntry(raw.usage);
+  if (usage) file.usage = usage;
   return file;
 }
 
