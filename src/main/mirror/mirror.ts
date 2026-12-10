@@ -48,7 +48,9 @@ export interface TabMirrorOptions extends MirrorOptions {
   colors(): TerminalColors;
 }
 
-type Request = { kind: 'image'; done: (image: TerminalImage) => void } | { kind: 'history'; done: (content: string) => void };
+type Request =
+  | { kind: 'image'; scrollback: number; done: (image: TerminalImage) => void }
+  | { kind: 'history'; done: (content: string) => void };
 type Entry = { kind: 'item'; item: ScreenItem; offset: number } | Request;
 
 /** Zahlen für Tests und Fehlersuche. */
@@ -176,9 +178,10 @@ export class TabMirror implements TerminalMirror {
   /**
    * Ein Bild, sobald alles bisher Angenommene verarbeitet ist. Der Rückruf kommt mitten in der Verarbeitung: Wer danach
    * Stücke über `onScreen` bekommt, bekommt genau die nach dem Bild.
+   * @param scrollback so viele Zeilen Scrollback höchstens (weniger, wenn ein ganzes Bild nicht durchging)
    */
-  requestImage(done: (image: TerminalImage) => void): void {
-    this.request({ kind: 'image', done });
+  requestImage(done: (image: TerminalImage) => void, scrollback = MIRROR_SCROLLBACK): void {
+    this.request({ kind: 'image', scrollback, done });
   }
 
   /** Wie `requestImage`, als Versprechen (für Tests). */
@@ -378,7 +381,7 @@ export class TabMirror implements TerminalMirror {
       cols: this.term.cols,
       rows: this.term.rows,
       seq: this.doneSeq,
-      data: serializeTerminal(this.term as unknown as ImageTerminal) + tail,
+      data: serializeTerminal(this.term as unknown as ImageTerminal, request.scrollback) + tail,
     });
   }
 

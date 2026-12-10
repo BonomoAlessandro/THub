@@ -399,6 +399,26 @@ describe('Was der Gast bekommt', () => {
     expectSame(l.ui.view(pending).term, l.guest);
   });
 
+  it('ein Bild, das nicht in ein Paket passt, kommt mit weniger Scrollback; der sichtbare Bereich stimmt', async () => {
+    const l = await live();
+    const id = newTab(l, 200, 20);
+    // Jede Zelle eine eigene RGB-Farbe: 1000 Zeilen davon sind als Nachricht grösser als ein Paket (4 MiB).
+    const rainbow = (i: number): string => Array.from({ length: 200 }, (_, x) => `${ESC}[38;2;${(x * 7 + i) % 256};${(x * 3) % 256};${i % 256}m#`).join('');
+    for (let i = 0; i < 1100; i += 50) {
+      l.home.workspace.terminal.output(id, Array.from({ length: 50 }, (_, k) => rainbow(i + k)).join('\r\n') + '\r\n');
+    }
+    await quiet(l.parts);
+    expect(l.guest.tabId).toBe(id);
+    expect(l.guest.term).not.toBeNull();
+    const mirror = l.home.workspace.mirrors.get(id)!.terminal;
+    expect(l.guest.term.buffer.normal.length).toBeLessThan(mirror.buffer.normal.length);
+    expect(terminalState(l.guest.term, 20).normal.lines).toEqual(terminalState(mirror, 20).normal.lines);
+    // Danach geht es mit der Ausgabe weiter wie sonst.
+    l.home.workspace.terminal.output(id, `${ESC}[0mweiter\r\n`);
+    await quiet(l.parts);
+    expect(terminalState(l.guest.term, 20).normal.lines).toEqual(terminalState(mirror, 20).normal.lines);
+  });
+
   it('Abbruch während der Ausgabe: Das letzte Bild bleibt stehen; nach dem Verbinden kommt ein neues', async () => {
     const l = await live();
     l.home.workspace.terminal.output(l.tab, 'vor dem Abbruch\r\n');

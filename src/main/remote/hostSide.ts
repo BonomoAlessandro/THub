@@ -30,9 +30,15 @@ export const STATE_INTERVAL_MS = 250;
 export const SCREEN_INTERVAL_MS = 250;
 /**
  * Sammelt sich für einen Gast mehr Ausgabe an, als in eine Nachricht passen soll, verwirft die Gastgeber-Seite sie und
- * schickt stattdessen ein neues Bild. Feiner regelt das Ticket 71 (Rückstau).
+ * schickt stattdessen ein neues Bild. Als JSON wird jedes Steuerzeichen sechs Zeichen lang; so bleibt eine Nachricht unter
+ * den 4 MiB eines Pakets. Feiner regelt das Ticket 71 (Rückstau, Komprimieren).
  */
-export const SCREEN_BACKLOG_CHARS = 1024 * 1024;
+export const SCREEN_BACKLOG_CHARS = 512 * 1024;
+/**
+ * Scrollback eines Bilds nach Fehlschlägen beim Senden: zuerst 1000 Zeilen, dann weniger, zuletzt nur der sichtbare Bereich.
+ * Ein sehr farbiges Bild aus 1000 Zeilen kann grösser sein als ein Paket (4 MiB).
+ */
+const IMAGE_SCROLLBACK_STEPS = [1000, 200, 0];
 
 /** Was die Gastgeber-Seite von den Sitzungen braucht (machines.ts). */
 export interface SessionHub {
@@ -56,6 +62,8 @@ interface Screen {
   mirror: TabMirror | null;
   /** Zählt die Bilder; ein Rückruf eines älteren zählt nicht mehr. */
   attempt: number;
+  /** Wie oft ein Bild oder Stücke nacheinander nicht gesendet werden konnten; das nächste Bild hat weniger Scrollback. */
+  failures: number;
   /** Das Bild ist gesendet; was danach verarbeitet wird, geht mit. */
   live: boolean;
   pending: ScreenItem[];
@@ -180,6 +188,7 @@ export class HostSide {
       stopItems: null,
       mirror: null,
       attempt: 0,
+      failures: 0,
       live: false,
       pending: [],
       pendingChars: 0,
@@ -225,15 +234,21 @@ export class HostSide {
       },
     });
     // Der Rückruf kommt mitten in der Verarbeitung: Alles danach Verarbeitete gehört nicht mehr ins Bild.
+    const scrollback = IMAGE_SCROLLBACK_STEPS[Math.min(screen.failures, IMAGE_SCROLLBACK_STEPS.length - 1)];
     mirror.requestImage((image: TerminalImage) => {
       if (this.screens.get(peer) !== screen || screen.attempt !== attempt) return;
-      if (this.sendScreen(peer, { type: 'image', tabId: screen.tabId, image })) screen.live = true;
-      else this.retryImage(peer, screen);
-    });
+      if (this.sendScreen(peer, { type: 'image', tabId: screen.tabId, image })) {
+        screen.live = true;
+        screen.failures = 0;
+      } else {
+        this.retryImage(peer, screen);
+      }
+    }, scrollback);
   }
 
   /** Das Bild liess sich nicht senden: nach 250 ms ein neues, bis die Sitzung es annimmt oder endet. */
   private retryImage(peer: string, screen: Screen): void {
+    screen.failures++;
     screen.timer?.();
     screen.timer = this.deps.clock.schedule(SCREEN_INTERVAL_MS, () => {
       screen.timer = null;
