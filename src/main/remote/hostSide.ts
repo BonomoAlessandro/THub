@@ -22,9 +22,14 @@
 //   schnellste Paket der letzten zehn Minuten, endet die Sitzung, und alles Weitere aus ihr verfällt.
 // - Die Rückfrage vor dem Schliessen und das Umbenennen einer neuen Gruppe gehen nur an den Gast, der den Befehl gab.
 // - Freigabe aus und Kopplung entfernt entziehen dem Gast die Steuerung; ein Abbruch nicht.
+// - Hinweise (Ticket 69): Die Hinweise, die der Kern einem Gast gibt, gehen als eigene Nachricht `toasts`, gleich nach dem
+//   ersten Stand und danach bei jeder Änderung, Feld für Feld übernommen (guestToasts.ts). Sein Fenster meldet der Gast mit
+//   `window` auch, ob es sichtbar ist und ob er „Hinweise im Fenster“ an hat. Wegklicken und Anhalten gehen ohne
+//   Steuerung, Öffnen mit; alles nur für Hinweise, die er bekommen hat. Die Kurzmeldung „Aufgabe erfasst“ bekommt nur der
+//   steuernde Gast, nur mit dem Titel.
 
 import { isResize, type ScreenItem, type TerminalImage } from '../../shared/terminalImage';
-import type { WorkspaceEvent } from '../../shared/types';
+import type { ToastSnapshot, WorkspaceEvent } from '../../shared/types';
 import type { TabMirror } from '../mirror/mirror';
 import type { MirrorHub } from '../mirror/mirrors';
 import type { CancelTimer, Clock } from '../workspace/ports';
@@ -32,6 +37,7 @@ import type { Workspace } from '../workspace/workspace';
 import { ACK_DELAY_MS, MAX_INPUT_CHARS, MAX_INPUT_PARTS, STALE_INPUT_MS, TransitWindow, validSentAt } from './freshness';
 import { guestTargets, readGuestCommand, type GuestCommandWorkspace } from './guestCommands';
 import { guestState } from './guestState';
+import { toastsForGuest } from './guestToasts';
 import type { SessionListener } from './machines';
 import { decodeJson, type SessionRole } from './session';
 
@@ -54,7 +60,8 @@ const IMAGE_SCROLLBACK_STEPS = [1000, 200, 0];
 /**
  * Die Nachrichten, die ein Gast schicken darf (Ticket 67), als Aufzählung: Alles andere bleibt ohne Wirkung.
  * - `watch`: der Tab, den er sichtbar zeigt (Bild anfordern, Ticket 66);
- * - `window`: ob sein Fenster im Vordergrund ist und diesen Rechner zeigt (für „angeschaut“);
+ * - `window`: ob sein Fenster im Vordergrund ist und diesen Rechner zeigt (für „angeschaut“), seit Ticket 69 auch, ob es
+ *   sichtbar ist und ob er „Hinweise im Fenster“ an hat (für Hinweise und ihren Countdown);
  * - `input`: Eingabe in einen Tab, in Stücken wie getippt, oder ein Teil einer grossen Eingabe;
  * - `cmd`: ein Befehl aus `GUEST_COMMANDS` (guestCommands.ts), auch übernehmen;
  * - `recentDirs`, `closedTabs`: zuletzt benutzte Ordner bzw. geschlossene Tabs abfragen.
@@ -85,6 +92,7 @@ export type HostWorkspace = Pick<Workspace, 'snapshot' | 'subscribe'> &
       | 'renameGuest'
       | 'disconnectGuest'
       | 'guestWindow'
+      | 'guestToasts'
       | 'revokeControl'
       | 'controller'
       | 'writeToTab'
@@ -129,6 +137,10 @@ interface GuestRecord {
   ackTimer: CancelTimer | null;
   /** Eine Eingabe in Teilen, die noch nicht vollständig ist. */
   parts: { tabId: string; id: number; count: number; pieces: string[]; chars: number } | null;
+  /** Ticket 69: Seine Hinweise, wie der Kern sie zuletzt gemeldet hat, und wann (Uhr für Dauern). */
+  toasts: { list: ToastSnapshot[]; at: number };
+  /** Was er davon bekommen hat, als Text; ohne Hinweise `[]`, wie zu Beginn jeder Sitzung. */
+  sentToasts: string;
 }
 
 /** Was ein Gast gerade zeigt und was er davon schon hat. */
@@ -209,12 +221,17 @@ export class HostSide {
       ack: null,
       ackTimer: null,
       parts: null,
+      toasts: { list: [], at: this.now() },
+      sentToasts: '[]',
     };
     this.guests.set(peer, record);
     this.deps.workspace.connectGuest?.({ id: peer, name: record.name }, (event) => this.kernelEvent(peer, event));
     const state = this.stateText();
-    if (this.sendState(peer, record, state)) record.lastState = state;
-    else this.retry();
+    if (this.sendState(peer, record, state)) {
+      record.lastState = state;
+      // Hinweise, die schon stehen, nach dem Stand: So kennt der Gast ihre Tabs schon (Ticket 69).
+      this.sendToasts(peer, record);
+    } else this.retry();
   }
 
   /** Die Sitzung ist weg. Freigabe aus oder Kopplung entfernt entziehen die Steuerung; ein Abbruch nicht. */
@@ -261,6 +278,10 @@ export class HostSide {
    * geht der neue Stand, damit der Gast die Tabs und Gruppen schon kennt, die es nennt.
    */
   private kernelEvent(peer: string, event: WorkspaceEvent): void {
+    if (event.type === 'toasts' || event.type === 'guestTaskCaptured') {
+      this.toastEvent(peer, event);
+      return;
+    }
     if (event.type !== 'askClose' && event.type !== 'groupCreated') return;
     this.timer?.();
     this.timer = null;
@@ -270,6 +291,45 @@ export class HostSide {
     } else if (event.type === 'groupCreated') {
       this.sendTo(peer, { type: 'event', event: { type: 'groupCreated', groupId: event.groupId } });
     }
+  }
+
+  // ---------- Hinweise (Ticket 69) ----------
+
+  /**
+   * Die Hinweise dieses Gasts haben sich geändert (der Kern meldet nur dann), oder Claude hat eine Aufgabe erfasst, während
+   * er steuert: Beides geht sofort hinaus, die Hinweise erst nach dem ersten Stand.
+   */
+  private toastEvent(peer: string, event: Extract<WorkspaceEvent, { type: 'toasts' | 'guestTaskCaptured' }>): void {
+    const record = this.guests.get(peer);
+    if (!record) return;
+    if (event.type === 'guestTaskCaptured') {
+      if (typeof event.title !== 'string') return;
+      this.sendTo(peer, { type: 'event', event: { type: 'captured', title: event.title } });
+      return;
+    }
+    record.toasts = { list: event.toasts, at: this.now() };
+    if (!this.sendToasts(peer, record)) this.retry();
+  }
+
+  /**
+   * Schickt dem Gast seine Hinweise, wenn sie anders sind als die, die er hat, und er den ersten Stand schon hat. Ein
+   * laufender Countdown geht mit der Restzeit beim Senden. Liefert, ob nichts mehr aussteht; sonst kommt ein neuer Versuch
+   * mit dem nächsten Versand des Stands.
+   */
+  private sendToasts(peer: string, record: GuestRecord): boolean {
+    if (record.lastState === null) return true;
+    const toasts = toastsForGuest(record.toasts.list, this.now() - record.toasts.at);
+    // Verglichen ohne die Restzeit, die ohnehin bei jedem Senden anders ist.
+    const key = JSON.stringify(toastsForGuest(record.toasts.list));
+    if (key === record.sentToasts) return true;
+    if (!this.sendTo(peer, { type: 'toasts', toasts })) return false;
+    record.sentToasts = key;
+    return true;
+  }
+
+  /** Die Kennungen der Hinweise, die der Gast bekommt: nur zu ihnen darf er etwas schicken. Der Kern prüft es noch einmal. */
+  private toastIds(record: GuestRecord): string[] {
+    return record.toasts.list.map((t) => t.id);
   }
 
   /** Der Stand kann sich geändert haben: Versand planen, frühestens 250 ms nach dem letzten. */
@@ -286,11 +346,14 @@ export class HostSide {
     let sent = false;
     let failed = false;
     for (const [peer, record] of this.guests) {
-      if (record.lastState === state) continue;
-      if (this.sendState(peer, record, state)) {
-        record.lastState = state;
-        sent = true;
-      } else failed = true;
+      if (record.lastState !== state) {
+        if (this.sendState(peer, record, state)) {
+          record.lastState = state;
+          sent = true;
+        } else failed = true;
+      }
+      // Hinweise, die nicht durchgingen oder auf den ersten Stand warteten (Ticket 69).
+      if (!this.sendToasts(peer, record)) failed = true;
     }
     if (sent) this.lastSent = this.now();
     if (failed) this.retry();
@@ -357,12 +420,16 @@ export class HostSide {
         if (typeof msg.foreground === 'boolean' && typeof msg.showsHost === 'boolean') {
           this.deps.workspace.guestWindow?.(peer, { foreground: msg.foreground, showsHost: msg.showsHost });
         }
+        // Ticket 69: ob sein Fenster sichtbar ist und ob er „Hinweise im Fenster“ an hat.
+        if (typeof msg.visible === 'boolean' && typeof msg.notifications === 'boolean') {
+          this.deps.workspace.guestToasts?.(peer, { notifications: msg.notifications, visible: msg.visible });
+        }
         return;
       case 'input':
         this.input(peer, record, msg);
         return;
       case 'cmd':
-        this.command(peer, msg.command);
+        this.command(peer, record, msg.command);
         return;
       case 'recentDirs':
       case 'closedTabs':
@@ -456,12 +523,12 @@ export class HostSide {
   }
 
   /** Ein Befehl aus der Aufzählung (`GUEST_COMMANDS`); einer, der die Steuerung braucht, nur vom steuernden Gast. */
-  private command(peer: string, raw: unknown): void {
+  private command(peer: string, record: GuestRecord, raw: unknown): void {
     const ws = this.deps.workspace;
     if (!hasCommands(ws)) return;
     const state = guestState(ws.snapshot());
     const closed = ws.closedTabs?.().map((t) => t.id) ?? [];
-    const command = readGuestCommand(raw, guestTargets(state, closed));
+    const command = readGuestCommand(raw, guestTargets(state, closed, this.toastIds(record)));
     if (!command) return;
     if (command.control) {
       const controller = ws.controller?.();
@@ -635,7 +702,9 @@ function affectsGuests(event: WorkspaceEvent): boolean {
     case 'settings':
       return true;
     case 'groupCreated':
+    // Hinweise gehen als eigene Nachricht (Ticket 69), eine erfasste Aufgabe als Ereignis an den steuernden Gast.
     case 'toasts':
+    case 'guestTaskCaptured':
     case 'tasks':
     case 'showTask':
     case 'taskCaptured':

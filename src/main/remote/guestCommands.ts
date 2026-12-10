@@ -11,8 +11,11 @@
 // - Ohne Steuerung: übernehmen und die Grösse der eigenen Ansicht melden („bereit“ und Grösse merkt sich der Kern für jede
 //   Seite; wirksam ist die der steuernden). Eingaben, Bild, Fenster und die Abfragen der zuletzt benutzten Ordner und der
 //   geschlossenen Tabs regelt die Gastgeber-Seite selbst (`GUEST_MESSAGES` in hostSide.ts).
-// - Befehle des Kerns, die hier fehlen (Aufgaben, Einstellungen, Konten verwalten, Schrift, Wachhalten, Hinweise, Verlauf,
-//   Stand des Spiegels, Fenster), bekommt ein Gast nie; Hinweise und Wachhalten kommen mit den Tickets 69 und 70.
+// - Befehle des Kerns, die hier fehlen (Aufgaben, Einstellungen, Konten verwalten, Schrift, Wachhalten, Verlauf, Stand des
+//   Spiegels, Fenster), bekommt ein Gast nie; Wachhalten kommt mit Ticket 70.
+// - Hinweise (Ticket 69): Wegklicken und Anhalten ohne Steuerung, Öffnen mit; jeder nur für einen Hinweis, den der Gast
+//   bekommt. Die Kennungen sind fortlaufend: Eine erratene Kennung einer Erinnerung bleibt so ohne Wirkung, und der Kern
+//   prüft es noch einmal.
 
 import type { Workspace } from '../workspace/workspace';
 import type { GuestState } from './guestState';
@@ -44,6 +47,9 @@ export type GuestCommandWorkspace = Pick<
   | 'viewReady'
   | 'resizeTab'
   | 'takeControl'
+  | 'openToast'
+  | 'dismissToast'
+  | 'holdToast'
 >;
 
 /** Was ein Gast sehen und nennen darf, zum Prüfen der Ziele. */
@@ -55,6 +61,8 @@ export interface GuestTargets {
   closed: ReadonlySet<string>;
   /** Die Konten, deren Namen er kennt. */
   accounts: ReadonlySet<string>;
+  /** Ticket 69: die Hinweise, die er bekommt. */
+  toasts: ReadonlySet<string>;
 }
 
 /** Ein erlaubter Befehl: ob er die Steuerung braucht, und wie er geprüft und ausgeführt wird. */
@@ -273,15 +281,52 @@ export const GUEST_COMMANDS: Readonly<Record<string, GuestCommandSpec>> = {
     control: false,
     read: () => (ws, side) => ws.takeControl(side),
   },
+  // Hinweise (Ticket 69): Öffnen zeigt den Tab und braucht deshalb die Steuerung; die Oberfläche übernimmt vorher.
+  openToast: {
+    control: true,
+    read: (raw, targets) => {
+      const toastId = toastOf(raw, targets);
+      return toastId === null ? null : (ws, side) => ws.openToast(toastId, side);
+    },
+  },
+  dismissToast: {
+    control: false,
+    read: (raw, targets) => {
+      const toastId = toastOf(raw, targets);
+      return toastId === null ? null : (ws, side) => ws.dismissToast(toastId, side);
+    },
+  },
+  holdToast: {
+    control: false,
+    read: (raw, targets) => {
+      const toastId = toastOf(raw, targets);
+      const hold = raw.hold;
+      if (toastId === null || typeof hold !== 'boolean') return null;
+      return (ws, side) => ws.holdToast(toastId, hold, side);
+    },
+  },
 };
 
-/** Die Ziele, die ein Gast nennen darf, aus seinem Stand und „Zuletzt geschlossen“. */
-export function guestTargets(state: GuestState, closedTabIds: readonly string[]): GuestTargets {
+/** Ein Hinweis, den der Gast bekommt (Ticket 69). */
+function toastOf(raw: Record<string, unknown>, targets: GuestTargets): string | null {
+  return text(raw.toastId, MAX_ID) && targets.toasts.has(raw.toastId) ? raw.toastId : null;
+}
+
+/**
+ * Die Ziele, die ein Gast nennen darf, aus seinem Stand, „Zuletzt geschlossen“ und, seit Ticket 69, den Hinweisen, die er
+ * bekommt.
+ */
+export function guestTargets(
+  state: GuestState,
+  closedTabIds: readonly string[],
+  toastIds: readonly string[] = [],
+): GuestTargets {
   return {
     tabs: new Set(state.tabs.map((t) => t.id)),
     groups: new Set(state.groups.map((g) => g.id)),
     closed: new Set(closedTabIds),
     accounts: new Set(state.accounts.map((a) => a.id)),
+    toasts: new Set(toastIds),
   };
 }
 

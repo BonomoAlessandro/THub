@@ -6,13 +6,20 @@ import { GUEST_MESSAGES, HostSide, type SessionHub } from '../../src/main/remote
 import type { SessionListener } from '../../src/main/remote/machines';
 import type { Workspace } from '../../src/main/workspace/workspace';
 import type { WorkspaceCommand } from '../../src/shared/types';
-import { startWorkspace, type TestWorkspace } from '../support/harness';
+import type { LocalApiServer } from '../../src/main/localApi';
+import { hookEvent, hookPayload, type HookSample } from '../support/apiClient';
+import { startWorkspace, TestWorkspace, type RunningApi } from '../support/harness';
 
 // Befehle eines Gasts (Ticket 67): Die Gastgeber-Seite schickt dem Kern nur, was in ihrer Aufzählung steht, und prüft
 // jeden Wert, auch das Ziel. Der Test schickt als Gast jeden Befehl, den der Kern kennt, mit und ohne Steuerung, mit
 // eigenen, fremden und erratenen Kennungen (Aufgaben-Tab, geschlossener Tab), und vergleicht mit der Aufzählung. Kommt
 // ein neuer Befehl dazu, scheitert er (beim Typecheck an `DECISIONS`, beim Lauf am Vergleich mit types.ts), bis jemand
 // entschieden hat.
+//
+// Seit Ticket 69 auch die Befehle zu Hinweisen: Wegklicken und Anhalten ohne Steuerung, Öffnen mit, jeder nur für einen
+// Hinweis, den der Gast bekommt. Erratene Kennungen der übrigen Arten (Hinweis des Aufgaben-Tabs, Erinnerung, gelöschte
+// Aufgabe, Hinweis zu den Konten) bewirken nichts. Die Szene mit Hinweisen hat Claude in B und im Aufgaben-Tab, ohne
+// Netz: Die lokale Schnittstelle ist nur nachgemacht, Starter und Hooks gehen direkt an den Kern.
 
 const HOME = 'C:\\Users\\anna';
 const WEB = 'C:\\kunde\\web';
@@ -62,9 +69,10 @@ const DECISIONS: Record<WorkspaceCommand['type'], Decision> = {
   mirrorState: 'nie',
   windowForeground: 'nie',
   windowVisible: 'nie',
-  openToast: 'nie',
-  dismissToast: 'nie',
-  holdToast: 'nie',
+  // Ticket 69: Öffnen zeigt den Tab und braucht die Steuerung, Wegklicken und Anhalten nicht; nur eigene Hinweise.
+  openToast: 'mitSteuerung',
+  dismissToast: 'ohneSteuerung',
+  holdToast: 'ohneSteuerung',
   updateSettings: 'nie',
   openTasks: 'nie',
   tasksViewChange: 'nie',
@@ -135,12 +143,65 @@ interface Scene {
   tasks: string;
   /** Ein geschlossener Tab. */
   closed: string;
+  /**
+   * Ticket 69, nur in der Szene mit Hinweisen: „fertig“ in B, den der Gast bekommt, und die Kennungen der übrigen
+   * Hinweise („fertig“ im Aufgaben-Tab, Erinnerung, gelöschte Aufgabe, Hinweis zu den Konten), die er nicht bekommt.
+   */
+  toasts: { own: string; foreign: string[] };
   send(message: Record<string, unknown>): void;
 }
 
-/** Die Leiste: A, B, die Gruppe G mit C und D, der Aufgaben-Tab; ein geschlossener Tab; der Gast ist verbunden. */
-function scene(): Scene {
-  const h = startWorkspace({ homeDir: HOME, directories: [WEB, API, DB] });
+/** Eine lokale Schnittstelle, die es nur für den Kern gibt: Starter und Hooks gehen in diesem Test direkt an ihn. */
+const FAKE_API: RunningApi = {
+  server: { connect: () => undefined } as unknown as LocalApiServer,
+  info: { url: 'http://127.0.0.1:9', token: 'token', hookFile: 'C:\\thub\\hooks.json', mcpConfig: 'C:\\thub\\mcp.json' },
+};
+
+/** Claude startet im Tab und wird fertig, wie über Starter und Hooks, aber direkt am Kern. */
+function claudeFinishes(h: TestWorkspace, tabId: string): void {
+  const sessionId = h.workspace.claudeLaunch({ tabId, case: 'new', cwd: WEB })?.sessionId;
+  for (const sample of ['SessionStart-startup', 'UserPromptSubmit', 'Stop'] satisfies HookSample[]) {
+    const payload = hookPayload(sample, { session_id: sessionId, cwd: WEB, last_assistant_message: 'Fertig.' });
+    h.workspace.claudeHook(tabId, hookEvent(sample), payload);
+  }
+}
+
+/** Ortszeit als Termin, wie Claude ihn angibt (JJJJ-MM-TTTHH:MM). */
+function localTermin(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * Die Hinweise der Szene (Ticket 69): eine Erinnerung, eine gelöschte Aufgabe, ein Hinweis zu den Konten, „fertig“ im
+ * Aufgaben-Tab und, zuletzt, „fertig“ in B. Liefert die Kennung von „fertig“ in B und die der übrigen.
+ */
+function makeToasts(h: TestWorkspace, b: string, tasks: string): Scene['toasts'] {
+  const termin = localTermin(h.clock.now() + 120_000);
+  h.workspace.claudeToolCall(undefined, 'aufgabe_erfassen', { titel: 'Erinnern', termine: [termin] });
+  h.workspace.claudeToolCall(undefined, 'aufgabe_erfassen', { titel: 'Löschen' });
+  h.clock.advance(180_000);
+  h.workspace.taskDelete(h.snapshot().tasks.tasks.find((t) => t.title === 'Löschen')!.id);
+  h.workspace.accountCreate('', false);
+  claudeFinishes(h, tasks);
+  claudeFinishes(h, b);
+  const toasts = h.snapshot().toasts;
+  const own = toasts.find((t) => t.kind === 'finished' && t.tabId === b);
+  if (!own) throw new Error(`Kein „fertig“ in B: ${JSON.stringify(toasts)}`);
+  const foreign = toasts.filter((t) => t !== own);
+  expect(foreign.map((t) => t.kind).sort()).toEqual(['accountNotice', 'finished', 'reminder', 'taskDeleted']);
+  return { own: own.id, foreign: foreign.map((t) => t.id) };
+}
+
+/**
+ * Die Leiste: A, B, die Gruppe G mit C und D, der Aufgaben-Tab; ein geschlossener Tab; der Gast ist verbunden. Mit
+ * `toasts` dazu die Hinweise aus `makeToasts`; der Gast hat „Hinweise im Fenster“ an, und sein Fenster ist sichtbar.
+ */
+function scene(options: { toasts?: boolean } = {}): Scene {
+  const h = options.toasts
+    ? new TestWorkspace({ homeDir: HOME, directories: [WEB, API, DB] }, FAKE_API)
+    : startWorkspace({ homeDir: HOME, directories: [WEB, API, DB] });
   const a = h.activeTab()!.id;
   const b = h.workspace.createTab({ cwd: WEB });
   const c = h.workspace.createTab({ cwd: API });
@@ -152,6 +213,7 @@ function scene(): Scene {
   const tasks = h.workspace.openTasks();
   h.workspace.activateTab(a);
   h.showAllViews();
+  const toasts = options.toasts ? makeToasts(h, b, tasks) : { own: '', foreign: [] };
   const calls: Scene['calls'] = [];
   const target = h.workspace;
   const spied = new Proxy(target, {
@@ -179,7 +241,8 @@ function scene(): Scene {
       'host',
       new TextEncoder().encode(JSON.stringify({ t: h.clock.now() - start, n: ++n, ...message })),
     );
-  return { h, hub, calls, a, b, c, d, group, tasks, closed, send };
+  if (options.toasts) send({ type: 'window', foreground: false, showsHost: false, visible: true, notifications: true });
+  return { h, hub, calls, a, b, c, d, group, tasks, closed, toasts, send };
 }
 
 /** Alles, was ein Befehl ändern könnte: Zustand, Gespeichertes, Terminal-Backend, Antworten an den Gast. */
@@ -210,6 +273,13 @@ interface Allowed {
   foreign(s: Scene): Record<string, unknown>[];
   /** Die Methode des Kerns, die er aufruft. */
   method: string;
+  /** Die Szene, in der er geprüft wird (Ticket 69: mit Hinweisen). */
+  scene?: { toasts?: boolean };
+}
+
+/** Fremde Hinweise (Ticket 69): die übrigen Arten der Szene, erratene und unbrauchbare Kennungen. */
+function foreignToasts(s: Scene): unknown[] {
+  return [...s.toasts.foreign, 'toast-999', ...GUESSED, 5, null, { id: s.toasts.own }];
 }
 
 const GUESSED = ['tab-999', 'ABC', '', 'x'.repeat(201)];
@@ -395,6 +465,28 @@ const ALLOWED: Record<string, Allowed> = {
     own: () => ({ type: 'takeControl' }),
     foreign: () => [],
   },
+  openToast: {
+    method: 'openToast',
+    scene: { toasts: true },
+    own: (s) => ({ type: 'openToast', toastId: s.toasts.own }),
+    foreign: (s) => foreignToasts(s).map((toastId) => ({ type: 'openToast', toastId })),
+  },
+  dismissToast: {
+    method: 'dismissToast',
+    scene: { toasts: true },
+    own: (s) => ({ type: 'dismissToast', toastId: s.toasts.own }),
+    foreign: (s) => foreignToasts(s).map((toastId) => ({ type: 'dismissToast', toastId })),
+  },
+  holdToast: {
+    method: 'holdToast',
+    scene: { toasts: true },
+    own: (s) => ({ type: 'holdToast', toastId: s.toasts.own, hold: true }),
+    foreign: (s) => [
+      ...foreignToasts(s).map((toastId) => ({ type: 'holdToast', toastId, hold: true })),
+      { type: 'holdToast', toastId: s.toasts.own, hold: 'ja' },
+      { type: 'holdToast', toastId: s.toasts.own },
+    ],
+  },
 };
 
 /** Ein Befehl, den ein Gast nie geben darf, mit allem, was ein Befehl nennen kann, aus eigenen Zielen. */
@@ -449,8 +541,9 @@ describe('Aufzählung der Befehle eines Gasts', () => {
     const allowed = ALLOWED[type];
     it(`${type}: wirkt nur mit Steuerung und eigenen Zielen`, () => {
       // Ohne Steuerung: nichts, auch mit eigenen Zielen.
-      let s = scene();
+      let s = scene(allowed.scene);
       allowed.prepare?.(s);
+      s.calls.length = 0;
       let before = fingerprint(s);
       s.send({ type: 'cmd', command: allowed.own(s) });
       expect(s.calls, 'ohne Steuerung').toEqual([]);
@@ -458,7 +551,7 @@ describe('Aufzählung der Befehle eines Gasts', () => {
 
       // Mit Steuerung und fremden, erratenen oder unbrauchbaren Werten: nichts.
       for (const command of allowed.foreign(s)) {
-        s = scene();
+        s = scene(allowed.scene);
         allowed.prepare?.(s);
         take(s);
         before = fingerprint(s);
@@ -468,7 +561,7 @@ describe('Aufzählung der Befehle eines Gasts', () => {
       }
 
       // Mit Steuerung und eigenen Zielen: genau dieser Aufruf, mit der Kennung des Gasts als Seite.
-      s = scene();
+      s = scene(allowed.scene);
       allowed.prepare?.(s);
       take(s);
       before = fingerprint(s);
@@ -498,6 +591,33 @@ describe('Aufzählung der Befehle eines Gasts', () => {
 
       for (const command of allowed.foreign(s)) {
         s = scene();
+        s.calls.length = 0;
+        const unchanged = fingerprint(s);
+        s.send({ type: 'cmd', command });
+        expect(s.calls, JSON.stringify(command)).toEqual([]);
+        expect(fingerprint(s), JSON.stringify(command)).toBe(unchanged);
+      }
+    });
+  }
+
+  for (const type of ['dismissToast', 'holdToast'] as const) {
+    it(`${type}: geht auch ohne Steuerung an den Kern, nur für Hinweise, die der Gast bekommt (Ticket 69)`, () => {
+      const allowed = ALLOWED[type];
+      for (const controls of [false, true]) {
+        const s = scene(allowed.scene);
+        if (controls) take(s);
+        s.calls.length = 0;
+        const before = fingerprint(s);
+        s.send({ type: 'cmd', command: allowed.own(s) });
+        expect(s.calls.map((c) => [c.method, c.args.at(-1)])).toEqual([[type, GUEST]]);
+        // Weggeklickt bzw. angehalten: Der Countdown von „fertig“ lief, weil das Fenster des Gasts sichtbar ist.
+        const toast = s.h.snapshot().toasts.find((t) => t.id === s.toasts.own);
+        if (type === 'dismissToast') expect(toast).toBeUndefined();
+        else expect(toast).toMatchObject({ kind: 'finished', countdown: { running: false } });
+        expect(fingerprint(s)).not.toBe(before);
+      }
+      for (const command of allowed.foreign(scene(allowed.scene))) {
+        const s = scene(allowed.scene);
         s.calls.length = 0;
         const unchanged = fingerprint(s);
         s.send({ type: 'cmd', command });

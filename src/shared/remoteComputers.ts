@@ -4,7 +4,7 @@
 // liefert der Hauptprozess `null`.
 
 import type { HostState } from './remoteMachines';
-import type { TabSnapshot } from './types';
+import type { TabSnapshot, ToastSnapshot } from './types';
 
 /** Wie viele Tabs eines Rechners fertig sind bzw. auf eine Antwort warten (aus ihrem Status). */
 export interface TabCounts {
@@ -25,6 +25,21 @@ export interface RemoteComputerEntry {
   counts: TabCounts;
   /** Dieser Rechner steuert ihn laut seinem letzten Stand (Ticket 67); ohne Angabe nicht. */
   controlling?: boolean;
+  /**
+   * Ticket 69: Seine Hinweise, die dieser Rechner bekommt, in der Reihenfolge ihres Erscheinens; nur, solange sein Stand
+   * aktuell ist. Ohne Angabe keine.
+   */
+  toasts?: RemoteToast[];
+}
+
+/**
+ * Ein Hinweis eines entfernten Rechners (Ticket 69), wie der Stapel ihn zeigt: der Hinweis, wie der Gastgeber ihn schickt,
+ * und Name und Gruppe seines Tabs aus dem Stand des Rechners. Ohne Tab der Fehler beim Wachhalten und der gescheiterte
+ * Wechsel eines Kontos.
+ */
+export interface RemoteToast {
+  toast: ToastSnapshot;
+  tab?: { name: string; group?: string };
 }
 
 /** Die Liste für den Umschalter, in der Reihenfolge der Liste „Diese Rechner kann ich steuern“. */

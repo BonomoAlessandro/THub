@@ -42,6 +42,7 @@ import type {
   TasksSnapshot,
   TasksView,
   ToastKind,
+  ToastSnapshot,
   UsageSnapshot,
   WorkspaceEvent,
   WorkspaceSnapshot,
@@ -119,7 +120,7 @@ import {
 import { TaskReminders } from './taskReminders';
 import { TaskCore, type PlacedTask, type TaskChange } from './tasks';
 import { callTaskTool, type ToolResult } from './taskTools';
-import { STATUS_TOASTS, ToastBoard } from './toasts';
+import { STATUS_TOASTS, ToastBoard, type ToastInfo } from './toasts';
 import { mergeLimits, nextTabUsage, readStatusLine } from './usage';
 import { placeWindow } from './windowPlacement';
 
@@ -260,9 +261,10 @@ export interface Workspace extends ClaudeReceiver {
   /**
    * Ein Gast meldet sich an (Ticket 61, später über die Fernsteuerung): Er ist ab jetzt eine Seite und bekommt über
    * `listener` die Ereignisse, die nicht nur einer anderen Seite gelten, und zwar sofort, auch die zum Terminal eines
-   * Tabs. Nie etwas zum Aufgaben-Tab oder zu den Aufgaben, keine gespeicherten Verläufe und bis Ticket 69 keine
-   * Hinweise; im Ereignis `tabs` fehlt der Aufgaben-Tab, und aktiv ist der gemeinsame Tab. Wirft `listener`, ist der
-   * Gast danach abgemeldet. Meldet er sich mit derselben Kennung wieder an, gelten der neue Name und Empfänger.
+   * Tabs. Nie etwas zum Aufgaben-Tab oder zu den Aufgaben und keine gespeicherten Verläufe; von den Hinweisen nur die, die
+   * ein Gast bekommt (Ticket 69, siehe `guestToasts`). Im Ereignis `tabs` fehlt der Aufgaben-Tab, und aktiv ist der
+   * gemeinsame Tab. Wirft `listener`, ist der Gast danach abgemeldet. Meldet er sich mit derselben Kennung wieder an,
+   * gelten der neue Name und Empfänger.
    * Anmelden übernimmt nie die Steuerung; steuerte der Gast vor dem Abmelden, steuert er weiter. Leere Kennungen, die
    * des eigenen Rechners (`LOCAL_SIDE`) und unbrauchbare Werte ändern nichts.
    */
@@ -284,6 +286,18 @@ export interface Workspace extends ClaudeReceiver {
    * pausierter Claude-Tab fort, und im Vordergrund gilt der Tab als angeschaut.
    */
   guestWindow(guestId: SideId, state: { foreground: boolean; showsHost: boolean }): void;
+  /**
+   * Hinweise beim Gast (Ticket 69): ob bei ihm „Hinweise im Fenster“ an ist und ob sein Fenster sichtbar ist, egal,
+   * welchen Rechner es zeigt; bis zur ersten Meldung nach dem Anmelden beides nicht.
+   * - Ein Gast bekommt „wartet“, „fertig“, API-Fehler und offene Punkte der Tabs, die er sieht, den Fehler beim
+   *   Wachhalten und den gescheiterten Wechsel des Kontos eines solchen Tabs; „wartet“, „fertig“ und den API-Fehler nur,
+   *   solange er „Hinweise im Fenster“ an hat. Nie Erinnerungen, Sammelhinweise, Hinweise zu Aufgaben, übrige Hinweise zu
+   *   Konten und nichts zum Aufgaben-Tab. Offene Punkte richten sich nach der Einstellung dieses Rechners.
+   * - Diese Hinweise entstehen, sobald eine verbundene Seite sie will, auch wenn der eigene Rechner sie ausgeschaltet
+   *   hat; jede Seite bekommt sie nach ihrer eigenen Einstellung. Will sie keine verbundene Seite mehr, verschwinden sie.
+   * - Der Countdown von „fertig“ läuft, solange das Fenster einer Seite sichtbar ist, die ihn zeigt.
+   */
+  guestToasts(guestId: SideId, view: { notifications: boolean; visible: boolean }): void;
   /**
    * „Übernehmen“: Der angemeldete Gast steuert ab jetzt. Jeder Tab, für den er eine Ansicht gemeldet hat, bekommt
    * sofort deren Grösse; ein Tab, der noch auf seinen Start wartet, startet damit. Zeigt er den gemeinsamen Tab, setzt
@@ -635,15 +649,22 @@ export interface Workspace extends ClaudeReceiver {
    * auch aus dem gespeicherten Zustand; „wartet“ und „fertig“ verschwinden wie bei jedem Anzeigen des Tabs. Bei einer
    * Erinnerung wie „Öffnen“ (`reminderAction`). Ein Hinweis, der nicht mehr steht, ändert nichts. Der Klick am eigenen
    * Rechner holt die Steuerung zurück, ausser bei einem Hinweis zum Aufgaben-Tab (Ticket 61).
+   *
+   * Von einem Gast (Ticket 69) zählt der Klick nur, wenn er steuert und den Hinweis bekommt, und nur bei einem Hinweis zu
+   * einem Tab; er zeigt den Tab, wie `activateTab` von ihm.
    */
-  openToast(toastId: string): void;
+  openToast(toastId: string, side?: SideId): void;
   /**
    * Nimmt einen Hinweis weg (× am Hinweis), ohne den Tab anzuzeigen; offene Punkte sind damit auch im gespeicherten
-   * Zustand weg, eine Erinnerung ist quittiert.
+   * Zustand weg, eine Erinnerung ist quittiert. Ein Gast (Ticket 69) braucht dafür keine Steuerung, aber nur Hinweise, die
+   * er bekommt, zählen: Die Kennungen sind fortlaufend, eine erratene einer anderen Art bewirkt nichts.
    */
-  dismissToast(toastId: string): void;
-  /** Die Maus steht auf dem Hinweis bzw. nicht mehr: Solange hält sein Countdown an. */
-  holdToast(toastId: string, hold: boolean): void;
+  dismissToast(toastId: string, side?: SideId): void;
+  /**
+   * Die Maus steht auf dem Hinweis bzw. nicht mehr: Solange hält sein Countdown an, auf welcher Seite auch immer
+   * (Ticket 69). Von einem Gast wie `dismissToast` nur für Hinweise, die er bekommt.
+   */
+  holdToast(toastId: string, hold: boolean, side?: SideId): void;
 
   /**
    * THub beendet sich selbst (etwa bei einer Windows-Abmeldung): Die Claude-Zuordnungen werden eingefroren
@@ -851,6 +872,12 @@ interface GuestSide {
   foreground: boolean;
   /** Sein Fenster zeigt diesen Rechner, also den gemeinsamen Tab (`guestWindow`). */
   showsHost: boolean;
+  /** Bei ihm ist „Hinweise im Fenster“ an (`guestToasts`, Ticket 69). */
+  notifications: boolean;
+  /** Sein Fenster ist sichtbar, egal, welchen Rechner es zeigt (`guestToasts`, Ticket 69): für den Countdown. */
+  visible: boolean;
+  /** Die Hinweise, die er zuletzt bekam, als Text; ein Ereignis `toasts` bekommt er nur, wenn sie anders sind. */
+  lastToasts: string;
 }
 
 /** Die Shell eines geschlossenen Tabs, solange sie noch auf die Prozess-Sonde wartet (siehe `endShells`). */
@@ -903,6 +930,13 @@ class WorkspaceCore implements Workspace {
   private quitHistory: { pending: Set<string>; finish: () => void } | null = null;
   /** Das Fenster des eigenen Rechners ist im Vordergrund; bis zur ersten Meldung des Renderers nicht. */
   private foreground = false;
+  /**
+   * Das Fenster des eigenen Rechners ist sichtbar (`windowVisible`); bis zur ersten Meldung des Renderers nicht. Davon
+   * hängen nur die Countdowns der Hinweise ab (Ticket 33).
+   */
+  private localVisible = false;
+  /** Die Kennungen der Hinweise, die der eigene Rechner zuletzt bekam (Ticket 69, `localToastIds`). */
+  private lastLocalToastIds = '';
   /** Die Seite, die steuert (Ticket 61); nur im Arbeitsspeicher, nach einem Neustart der eigene Rechner. */
   private controlling: SideId = LOCAL_SIDE;
   /** Die Gäste, die sich seit dem Start angemeldet haben, nach Kennung (Ticket 61). */
@@ -980,7 +1014,12 @@ class WorkspaceCore implements Workspace {
     private readonly managedMcpConfig: string | undefined,
   ) {
     if (shells.length === 0) throw new Error('Der Workspace-Kern braucht mindestens eine Shell.');
-    this.toasts = new ToastBoard(ports.clock, () => this.emit({ type: 'toasts', toasts: this.toasts.snapshot() }));
+    // Jede Seite bekommt die Hinweise, die sie zeigt (Ticket 69); ein Countdown läuft, solange eine davon sichtbar ist.
+    this.toasts = new ToastBoard(
+      ports.clock,
+      () => this.emitToasts(),
+      (toast) => this.toastRuns(toast),
+    );
     // Eine unlesbare Aufgaben-Datei liegt beiseite; THub beginnt mit leeren Aufgaben und sagt, wo sie liegt. Jede
     // Änderung, auch durch Claude, geht als ganzer Stand an die Oberfläche (Ticket 44).
     this.tasks = new TaskCore(ports.tasks, ports.clock, tasksFolder, () => this.tasksChanged());
@@ -1036,7 +1075,7 @@ class WorkspaceCore implements Workspace {
       shells: this.shells.map((s) => ({ id: s.id, name: s.name })),
       defaultShellId: this.defaultShell().id,
       homeDir: this.ports.system.homeDir(),
-      toasts: this.toasts.snapshot(),
+      toasts: this.toastsFor(LOCAL_SIDE),
       usage: this.usageSnapshot(),
       tasks: this.tasksSnapshot(),
       accountLogins: this.loginsSnapshot(),
@@ -1056,9 +1095,20 @@ class WorkspaceCore implements Workspace {
     if (this.stopping || typeof id !== 'string' || !id.trim() || id === LOCAL_SIDE || typeof name !== 'string') return;
     if (typeof listener !== 'function') return;
     const renamed = this.guests.has(id) && this.guests.get(id)?.name !== name;
-    this.guests.set(id, { name, listener, foreground: false, showsHost: false });
+    const guestSide: GuestSide = {
+      name,
+      listener,
+      foreground: false,
+      showsHost: false,
+      notifications: false,
+      visible: false,
+      lastToasts: '[]',
+    };
+    this.guests.set(id, guestSide);
     // Anmelden übernimmt nie; steuerte der Gast schon, steuert er weiter, nur sein Name kann neu sein.
     if (renamed && this.controlling === id) this.emit({ type: 'control', controller: this.controller() });
+    // Hinweise, die schon stehen, bekommt er gleich (Ticket 69).
+    this.emitGuestToasts(id, guestSide);
   }
 
   renameGuest(guestId: SideId, name: string): void {
@@ -1074,6 +1124,13 @@ class WorkspaceCore implements Workspace {
     guest.listener = undefined;
     guest.foreground = false;
     guest.showsHost = false;
+    // Seine Maus hält keinen Countdown mehr an, und sein Fenster zählt nicht mehr (Ticket 69). Was nur er sehen wollte,
+    // bleibt stehen: Nach dem Verbinden kommt es wieder.
+    guest.notifications = false;
+    guest.visible = false;
+    guest.lastToasts = '[]';
+    this.toasts.release(guestId);
+    this.toasts.refresh();
   }
 
   guestWindow(guestId: SideId, state: { foreground: boolean; showsHost: boolean }): void {
@@ -1086,6 +1143,20 @@ class WorkspaceCore implements Workspace {
     // Zeigt der steuernde Gast jetzt den gemeinsamen Tab, setzt ein pausierter Claude-Tab fort.
     const resumed = this.showCurrent();
     if (this.markShownTabSeen() || resumed) this.emitTabs();
+  }
+
+  guestToasts(guestId: SideId, view: { notifications: boolean; visible: boolean }): void {
+    const guest = this.guests.get(guestId);
+    if (this.stopping || !guest?.listener || typeof view?.notifications !== 'boolean') return;
+    if (typeof view.visible !== 'boolean') return;
+    if (guest.notifications === view.notifications && guest.visible === view.visible) return;
+    const switchedOff = guest.notifications && !view.notifications;
+    guest.notifications = view.notifications;
+    guest.visible = view.visible;
+    // Will keine verbundene Seite mehr „wartet“, „fertig“ und API-Fehler, verschwinden sie, wie lokal beim Ausschalten.
+    if (switchedOff) this.dropUnwantedStatusToasts();
+    this.toasts.refresh();
+    this.emitGuestToasts(guestId, guest);
   }
 
   takeControl(guestId: SideId): void {
@@ -1857,12 +1928,16 @@ class WorkspaceCore implements Workspace {
     runtime.accountSwitch = undefined;
     const accounts = this.accounts();
     const current = tab.claude ? this.linkAccount(tab.claude) : (this.chosenAccount(tab) ?? accounts.defaultId);
-    this.toasts.showAccountNotice({
-      kind: 'switchFailed',
-      account: accountName(accounts, pending.accountId),
-      current: accountName(accounts, current),
-      tab: tab.name,
-    });
+    // Ein Gast bekommt den Hinweis, wenn er den Tab sieht (Ticket 69); zum Aufgaben-Tab nie.
+    this.toasts.showAccountNotice(
+      {
+        kind: 'switchFailed',
+        account: accountName(accounts, pending.accountId),
+        current: accountName(accounts, current),
+        tab: tab.name,
+      },
+      !tab.special,
+    );
     this.emitTabs();
   }
 
@@ -3141,13 +3216,20 @@ class WorkspaceCore implements Workspace {
     if (JSON.stringify(next) === JSON.stringify(this.state.settings)) return;
     const reminderTimeChanged = next.reminderTime !== this.state.settings.reminderTime;
     const openAtLoginChanged = next.openAtLogin !== this.state.settings.openAtLogin;
+    const notificationsChanged = next.notifications !== this.state.settings.notifications;
     this.state.settings = next;
     // Offene Punkte ausgeschaltet: Auch die gespeicherten verschwinden; wieder eingeschaltet kommen nur neue.
     if (!next.openPoints) for (const tab of this.state.tabs) delete tab.openPoints;
     this.save();
     this.emit({ type: 'settings', settings: structuredClone(next), defaultShellId: this.defaultShell().id });
-    // Ausgeschaltet: Auch die Hinweise, die gerade stehen, verschwinden; jede Einstellung für ihre Arten.
-    if (!next.notifications) this.toasts.clear(STATUS_TOASTS);
+    // Ausgeschaltet: Auch die Hinweise, die gerade stehen, verschwinden; jede Einstellung für ihre Arten. „Wartet“,
+    // „fertig“ und der API-Fehler bleiben, solange ein verbundener Gast sie will (Ticket 69); der eigene Rechner zeigt sie
+    // dann nicht, und eingeschaltet wieder.
+    if (notificationsChanged) {
+      if (!next.notifications) this.dropUnwantedStatusToasts();
+      this.toasts.refresh();
+      if (this.localToastIds() !== this.lastLocalToastIds) this.emitToasts();
+    }
     if (!next.openPoints) this.toasts.clear(['openPoints']);
     this.reportKeepAwake();
     // Die Uhrzeit für Termine ohne Uhrzeit gehört zum Stand der Aufgaben (Ticket 44); mit ihr ändern sich die Zeitpunkte
@@ -3237,16 +3319,21 @@ class WorkspaceCore implements Workspace {
     if (this.stopping || typeof visible !== 'boolean') return;
     // Solange der Hauptprozess die Bremse für den Stand des Spiegels gelöst hat, meldet sich die Seite immer als sichtbar
     // (Ticket 66); danach meldet sie sich neu.
-    if (this.stateWindow) return;
-    this.toasts.setWindowVisible(visible);
+    if (this.stateWindow || visible === this.localVisible) return;
+    this.localVisible = visible;
+    this.toasts.refresh();
   }
 
   // ---------- Hinweise ----------
 
-  openToast(toastId: string): void {
+  openToast(toastId: string, side: SideId = LOCAL_SIDE): void {
     if (this.stopping || typeof toastId !== 'string') return;
     const toast = this.toasts.find(toastId);
     if (!toast) return;
+    if (side !== LOCAL_SIDE) {
+      this.guestOpensToast(toastId, toast, side);
+      return;
+    }
     // Eine Erinnerung öffnet die Aufgabe, ein Sammelhinweis die Übersicht (Ticket 47).
     if (this.reminders.owns(toastId)) {
       this.reminders.act(toastId, 'open');
@@ -3266,8 +3353,20 @@ class WorkspaceCore implements Workspace {
     this.activateTab(toast.tabId);
   }
 
-  dismissToast(toastId: string): void {
+  /**
+   * Ein Gast klickt auf einen Hinweis (Ticket 69): nur, wenn er steuert und den Hinweis bekommt, und nur zu einem Tab.
+   * Offene Punkte sind damit angeschaut; der Tab wird der gemeinsame, wie `activateTab` von ihm.
+   */
+  private guestOpensToast(toastId: string, toast: ToastInfo, side: SideId): void {
+    if (!this.controls(side) || !this.sideShows(side, toast) || toast.tabId === undefined) return;
+    if (toast.kind === 'openPoints') this.dismissToast(toastId, side);
+    this.activateTab(toast.tabId, side);
+  }
+
+  dismissToast(toastId: string, side: SideId = LOCAL_SIDE): void {
     if (this.stopping || typeof toastId !== 'string') return;
+    // Ein Gast nimmt nur Hinweise weg, die er bekommt (Ticket 69); eine erratene Kennung einer anderen Art bewirkt nichts.
+    if (side !== LOCAL_SIDE && !this.guestGetsToast(side, toastId)) return;
     // Schliessen quittiert eine Erinnerung (Ticket 47).
     if (this.reminders.owns(toastId)) {
       this.reminders.act(toastId, 'dismiss');
@@ -3281,18 +3380,19 @@ class WorkspaceCore implements Workspace {
     }
   }
 
-  holdToast(toastId: string, hold: boolean): void {
+  holdToast(toastId: string, hold: boolean, side: SideId = LOCAL_SIDE): void {
     if (this.stopping || typeof toastId !== 'string' || typeof hold !== 'boolean') return;
-    this.toasts.hold(toastId, hold);
+    if (side !== LOCAL_SIDE && !this.guestGetsToast(side, toastId)) return;
+    this.toasts.hold(toastId, hold, side);
   }
 
   /**
    * Hinweis für einen Tab, der gerade nicht sichtbar ist: Claude wartet dort auf dich bzw. ist fertig. Ein „wartet“-
    * oder „fertig“-Hinweis, den der Tab schon hat, verschwindet dafür. Ausgeschaltet in den Einstellungen gibt es keine;
-   * die Status-Symbole bleiben.
+   * die Status-Symbole bleiben. Seit Ticket 69 entsteht er, sobald eine verbundene Seite, die ihn zeigen würde, ihn will.
    */
   private notify(tabId: string, kind: Extract<ToastKind, 'waiting' | 'finished'>): void {
-    if (this.state.settings.notifications && !this.isVisible(tabId)) this.toasts.show(tabId, kind);
+    if (this.wantsStatusToast(tabId) && !this.isVisible(tabId)) this.toasts.show(tabId, kind);
   }
 
   /**
@@ -3304,7 +3404,7 @@ class WorkspaceCore implements Workspace {
       this.notify(tabId, 'finished');
       return;
     }
-    if (this.state.settings.notifications && !this.isVisible(tabId)) this.toasts.show(tabId, 'claudeError', failure);
+    if (this.wantsStatusToast(tabId) && !this.isVisible(tabId)) this.toasts.show(tabId, 'claudeError', failure);
   }
 
   /**
@@ -3355,6 +3455,119 @@ class WorkspaceCore implements Workspace {
       }
     }
     return changed;
+  }
+
+  // ---------- Hinweise für mehrere Seiten (Ticket 69) ----------
+
+  /**
+   * Ob die Seite diesen Hinweis zeigt: der eigene Rechner jeden, „wartet“, „fertig“ und den API-Fehler nur mit „Hinweise
+   * im Fenster“; ein verbundener Gast nur, was er bekommt (`guestToastKind`), die drei ebenso nur mit seiner Einstellung.
+   */
+  private sideShows(side: SideId, toast: ToastInfo): boolean {
+    const status = STATUS_TOASTS.includes(toast.kind);
+    if (side === LOCAL_SIDE) return !status || this.state.settings.notifications;
+    const guest = this.guests.get(side);
+    if (!guest?.listener || !this.guestToastKind(toast)) return false;
+    return !status || guest.notifications;
+  }
+
+  /**
+   * Ob ein Gast einen Hinweis dieser Art bekommt, als Aufzählung des Erlaubten: „wartet“, „fertig“, API-Fehler und offene
+   * Punkte eines Tabs, den er sieht (nie des Aufgaben-Tabs), der Fehler beim Wachhalten und der gescheiterte Wechsel des
+   * Kontos eines solchen Tabs. Jede Art steht hier ausdrücklich, damit eine neue entschieden werden muss.
+   */
+  private guestToastKind(toast: ToastInfo): boolean {
+    switch (toast.kind) {
+      case 'waiting':
+      case 'finished':
+      case 'claudeError':
+      case 'openPoints': {
+        const tab = toast.tabId === undefined ? undefined : this.findTab(toast.tabId);
+        return tab !== undefined && !tab.special;
+      }
+      case 'keepAwakeError':
+        return true;
+      case 'accountNotice':
+        return toast.guests === true;
+      case 'tasksLoadError':
+      case 'taskDeleted':
+      case 'reminder':
+      case 'reminderBatch':
+        return false;
+    }
+  }
+
+  /** Der Gast ist verbunden und bekommt den Hinweis mit dieser Kennung; eine erratene Kennung einer anderen Art nicht. */
+  private guestGetsToast(side: SideId, toastId: string): boolean {
+    const toast = this.toasts.find(toastId);
+    return toast !== undefined && this.sideShows(side, toast);
+  }
+
+  /** Der Countdown eines Hinweises läuft: Das Fenster einer Seite, die ihn zeigt, ist sichtbar. */
+  private toastRuns(toast: ToastInfo): boolean {
+    if (this.localVisible && this.sideShows(LOCAL_SIDE, toast)) return true;
+    for (const [id, guest] of this.guests) {
+      if (guest.visible && this.sideShows(id, toast)) return true;
+    }
+    return false;
+  }
+
+  /** Ein „wartet“, „fertig“ oder API-Fehler zu diesem Tab entsteht: Eine verbundene Seite, die ihn zeigte, will ihn. */
+  private wantsStatusToast(tabId: string): boolean {
+    const toast: ToastInfo = { kind: 'waiting', tabId };
+    if (this.sideShows(LOCAL_SIDE, toast)) return true;
+    return [...this.guests.keys()].some((id) => this.sideShows(id, toast));
+  }
+
+  /** „Wartet“, „fertig“ und API-Fehler, die keine verbundene Seite mehr zeigt, verschwinden. */
+  private dropUnwantedStatusToasts(): void {
+    const shown = (toast: ToastInfo) =>
+      this.sideShows(LOCAL_SIDE, toast) || [...this.guests.keys()].some((id) => this.sideShows(id, toast));
+    this.toasts.clearWhere((toast) => STATUS_TOASTS.includes(toast.kind) && !shown(toast));
+  }
+
+  /** Die Hinweise, die eine Seite zeigt, in der Reihenfolge ihres Erscheinens. */
+  private toastsFor(side: SideId): ToastSnapshot[] {
+    return this.toasts.snapshotFor((toast) => this.sideShows(side, toast));
+  }
+
+  /** Die Kennungen der Hinweise, die der eigene Rechner zeigt, um zu erkennen, ob ihm die Einstellung andere zeigt. */
+  private localToastIds(): string {
+    return this.toastsFor(LOCAL_SIDE)
+      .map((t) => t.id)
+      .join(' ');
+  }
+
+  /**
+   * Jede Seite bekommt die Hinweise, die sie zeigt: der eigene Rechner bei jeder Änderung, wie bisher, ein Gast nur, wenn
+   * sich seine ändern.
+   */
+  private emitToasts(): void {
+    const local = this.toastsFor(LOCAL_SIDE);
+    this.lastLocalToastIds = local.map((t) => t.id).join(' ');
+    this.emit({ type: 'toasts', toasts: local }, LOCAL_SIDE);
+    for (const [id, guest] of this.guests) this.emitGuestToasts(id, guest);
+  }
+
+  /** Ein Gast bekommt seine Hinweise, wenn sie anders sind als die, die er zuletzt bekam. */
+  private emitGuestToasts(id: SideId, guest: GuestSide): void {
+    if (!guest.listener) return;
+    const toasts = this.toastsFor(id);
+    const text = JSON.stringify(toasts);
+    if (text === guest.lastToasts) return;
+    guest.lastToasts = text;
+    this.emit({ type: 'toasts', toasts }, id);
+  }
+
+  /**
+   * Die Kurzmeldung „Aufgabe erfasst“ beim steuernden Gast: nur der Titel, und nur, wenn Claude in einem Tab erfasst hat,
+   * den er sieht. Am Aufgaben-Tab arbeitet immer der eigene Rechner. Andere Gäste bekommen nichts.
+   */
+  private captureForController(tabId: string | undefined, title: string): void {
+    const side = this.controlling;
+    const tab = tabId === undefined ? undefined : this.findTab(tabId);
+    if (side === LOCAL_SIDE || !this.connected(side) || !tab || tab.special) return;
+    this.emit({ type: 'guestTaskCaptured', title }, side);
   }
 
   // ---------- Claude ----------
@@ -3618,6 +3831,8 @@ class WorkspaceCore implements Workspace {
     });
     // Die Aufgabe steht in der Übersicht, auch wenn das Schreiben gleich scheitert; die Kurzmeldung sagt es.
     if (captured) this.emit({ type: 'taskCaptured', capture: taskCapture(captured) });
+    // Ticket 69: Der steuernde Gast bekommt nur den Titel.
+    if (captured) this.captureForController(tabId, captured.task.title);
     try {
       this.tasks.flush();
     } catch (err) {
@@ -4213,9 +4428,11 @@ class WorkspaceCore implements Workspace {
   /**
    * Was ein Gast von einem Ereignis bekommt (Ticket 61); `undefined`, wenn nichts. Nie etwas zum Aufgaben-Tab oder zu
    * den Aufgaben: Der Aufgaben-Tab gehört immer dem eigenen Rechner. Im Ereignis `tabs` fehlt er, und aktiv ist der
-   * gemeinsame Tab; im Verbrauch fehlt er auch (`usageForGuest`). Hinweise bekommen Gäste erst mit Ticket 69. Was ein
-   * Gast sonst nicht bekommt (etwa die Einstellungen), filtert die Gastgeber-Seite. Jede Art von Ereignis steht hier
-   * ausdrücklich, damit eine neue entschieden werden muss.
+   * gemeinsame Tab; im Verbrauch fehlt er auch (`usageForGuest`). Von den Hinweisen nur die Arten, die ein Gast bekommt
+   * (Ticket 69, `guestToastKind`; welche davon er zeigt, wählt `emitGuestToasts`), und von einer erfassten Aufgabe nur
+   * der Titel, den der Kern ohnehin nur an den steuernden Gast schickt. Was ein Gast sonst nicht bekommt (etwa die
+   * Einstellungen), filtert die Gastgeber-Seite. Jede Art von Ereignis steht hier ausdrücklich, damit eine neue
+   * entschieden werden muss.
    */
   private forGuest(event: WorkspaceEvent): WorkspaceEvent | undefined {
     const tasksId = this.tasksTab()?.id;
@@ -4223,8 +4440,17 @@ class WorkspaceCore implements Workspace {
       case 'tasks':
       case 'showTask':
       case 'taskCaptured':
-      case 'toasts':
         return undefined;
+      case 'toasts':
+        return {
+          type: 'toasts',
+          toasts: event.toasts.filter((t) => {
+            const info = this.toasts.find(t.id);
+            return info !== undefined && this.guestToastKind(info);
+          }),
+        };
+      case 'guestTaskCaptured':
+        return event;
       case 'restoreHistory':
       case 'notice':
       case 'output':
