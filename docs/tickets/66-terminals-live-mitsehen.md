@@ -1,6 +1,6 @@
 # 66 – Terminals eines entfernten Rechners live mitsehen
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: 65
 Herkunft: Spezifikation „Fernsteuerung zwischen Rechnern“ vom 2026-12-07.
 Spezifikation: [fernsteuerung.md](../specs/fernsteuerung.md), User Stories 50, 60, 61, 65, 71 und 73; Abschnitte „Spiegel und Bild“, „Übertragung und Limit“ (Bündeln), „Oberfläche“ (Zuschauen), „Verbindung“ (im Hintergrund)
