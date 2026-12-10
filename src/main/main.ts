@@ -23,13 +23,14 @@ import { IPC, type DirectoryPurpose, type WorkspaceCommand } from '../shared/typ
 import { createAutostart } from './autostart';
 import { createClaudeAccounts } from './claudeAccounts';
 import { dataFolders, takeOverLegacyData, type DataFolders } from './dataFolder';
-import { createEnergy } from './energy';
+import { createEnergy, testPowerFromEnv } from './energy';
 import { checkExecutionPolicy, type ExecutionPolicyCheck } from './executionPolicy';
 import { writeHookFiles } from './hookFile';
 import { LocalApiServer } from './localApi';
 import { openTabFolder } from './openFolder';
 import { openWebLink } from './openLink';
 import { PtyManager } from './ptyManager';
+import { QuitGuard } from './quitQuestion';
 import { createRelayConnector, type ElectronWebSocketClass } from './relayConnection';
 import { startRelaySetup } from './relaySetupMain';
 import { MirrorHub } from './mirror/mirrors';
@@ -51,7 +52,7 @@ import { createNotifications, setAppId } from './notifications';
 import { hostSystem, systemClock } from './system';
 import { devMenu } from './devMenu';
 import type { LocalApiInfo } from './workspace/claude';
-import type { ShellInfo } from './workspace/ports';
+import type { Energy, ShellInfo } from './workspace/ports';
 import { frontForOwn } from './ownWindow';
 import { createThemeSource, followTheme, followThemeSetting, showRemoteChrome, windowChrome, type ThemeSource } from './theme';
 import { createWorkspace, LOCAL_SIDE, type Workspace } from './workspace/workspace';
@@ -94,6 +95,8 @@ let localApi: LocalApiServer | null = null;
 let shutdown: 'running' | 'stopping' | 'done' = 'running';
 /** Das geltende Design; der Spiegel nennt seine Terminal-Farben, wenn ein Programm danach fragt (Ticket 66). */
 let themeSource: ThemeSource | null = null;
+/** Rückfrage beim Schliessen, solange die Freigabe an ist (Ticket 70); entsteht mit dem Fenster. */
+let quitGuard: QuitGuard | null = null;
 
 // Nur eine Instanz: Ein zweiter Start gibt hier sofort auf, bevor er Zustand lädt, Shells oder die lokale
 // Schnittstelle startet oder Dateien (Zustand, Hook-Datei) schreibt. Die laufende Instanz bekommt dafür
@@ -133,6 +136,15 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
   // Die Spiegel der Terminals (Ticket 66): nur mit Fernsteuerung, und auch dann erst mit der Freigabe. `@xterm/headless`
   // lädt erst der erste.
   const mirrors = REMOTE ? new MirrorHub({ colors: () => TERMINAL_COLORS[themeSource?.current() ?? 'dark'] }) : undefined;
+  // Port Energie (Tickets 62 und 70): Einschlafen und Aufwachen für die Verbindung, Netzteil und Eingaben nach dem
+  // Aufwachen für das Wachhalten durch die Freigabe; nur mit Fernsteuerung. Im Testmodus steht das Netzteil fest
+  // (`THUB_TEST_POWER`), und echte Werte liest THub dort nie.
+  const energy = REMOTE
+    ? createEnergy(powerMonitor, {
+        ...(TEST_HIDDEN ? { testPower: testPowerFromEnv(process.env) } : { readings: powerMonitor }),
+        now: () => performance.now(),
+      })
+    : undefined;
   workspace = createWorkspace(
     {
       // Die Integrationsdateien liegen im Paket ausserhalb des asar-Archivs (extraResources). Den claude-Ersatz
@@ -175,6 +187,7 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
         testMode: TEST_HIDDEN,
       }),
       mirrors,
+      energy,
     },
     {
       shells,
@@ -201,7 +214,7 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
 
   registerIpc(workspace);
   // Fernsteuerung (Ticket 62): erst nach `ready`, weil `net.WebSocket` und die Session vorher werfen.
-  remote = REMOTE ? startRemote() : null;
+  remote = REMOTE && energy ? startRemote(energy) : null;
   // Gastgeber- und Gast-Seite (Ticket 65): Tabs dieses Rechners für Gäste, Tabs der Rechner, die dieser steuern kann.
   sides = remote ? startSides(workspace, remote, mirrors) : null;
   relaySetup = remote
@@ -226,7 +239,7 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
  * Aufwachen über `powerMonitor`, `fernsteuerung.json` im Datenordner. Im Testmodus und im Entwicklungsstart gilt ein
  * Vermittler aus `THUB_TEST_RELAY` und `THUB_TEST_RELAY_KEY` als eingerichtet. Ohne Vermittler entsteht keine Datei.
  */
-function startRemote(): RemoteControl {
+function startRemote(energy: Energy): RemoteControl {
   const localAllowed = localRelayAllowed({ testMode: TEST_HIDDEN, packaged: app.isPackaged });
   const control = createRemoteControl({
     connector: createRelayConnector({
@@ -237,7 +250,7 @@ function startRemote(): RemoteControl {
     clock: systemClock,
     storage: new RemoteFileStore(path.join(app.getPath('userData'), REMOTE_FILE_NAME)),
     secrets: createSecrets(safeStorage),
-    energy: createEnergy(powerMonitor),
+    energy,
     allowLocalRelay: localAllowed,
     // Ticket 64: Vorgabe für den Namen dieses Rechners und die Version im ersten Austausch einer Sitzung.
     hostName: os.hostname(),
@@ -632,6 +645,9 @@ function registerIpc(ws: Workspace): void {
   // Version für die Versionszeile im Einstellungsdialog (Ticket 30).
   ipcMain.handle(IPC.appInfo, () => ({ version: app.getVersion(), packaged: app.isPackaged }));
 
+  // Antwort auf die Rückfrage beim Schliessen eines freigegebenen Rechners (Ticket 70); ohne offene Frage ohne Wirkung.
+  ipcMain.on(IPC.windowAnswerQuit, (_e, quit: unknown) => quitGuard?.answer(quit));
+
   // Im Testmodus eine eigene Zwischenablage im Speicher: Prüfungen von „Pfad kopieren“ oder Kopieren im Terminal
   // dürfen die echte Zwischenablage des Nutzers weder lesen noch überschreiben.
   let testClipboard = '';
@@ -720,21 +736,36 @@ function createWindow(ws: Workspace, theme: ThemeSource): void {
 /**
  * Beenden über das Fenster (`×`, Alt+F4, Taskleiste): Das Schliessen wird abgefangen und läuft als
  * geordnetes Beenden (onBeforeQuit), solange der Renderer noch lebt und dem Kern den Verlauf liefern
- * kann. Erst danach schliesst sich das Fenster wirklich.
+ * kann. Erst danach schliesst sich das Fenster wirklich. Ist die Freigabe an, fragt THub vorher (Ticket 70).
  * Bei einer Windows-Abmeldung oder einem Neustart schreibt der Kern sofort, ohne auf den Renderer zu warten.
  */
 function handleWindowEnd(win: BrowserWindow, ws: Workspace): void {
+  // Ticket 70: Ist die Freigabe an, fragt THub erst nach (quitQuestion.ts); sonst und nach „THub schliessen“ wie bisher.
+  const guard = new QuitGuard({
+    sharing: () => remote?.fullView().machines?.sharing === true,
+    controller: () => {
+      const controller = ws.controller();
+      return controller.side === 'guest' ? controller.name : null;
+    },
+    front: bringWindowToFront,
+    save: () => ws.saveNow(),
+    ask: (question) => {
+      if (TEST_HIDDEN) console.log('Testmodus: Rückfrage beim Schliessen; Zustand und Verlauf sind gesichert.');
+      sendToRenderer(IPC.windowAskQuit, question);
+    },
+    quit: () => closeWindowNow(win),
+  });
+  quitGuard = guard;
   win.on('close', (event) => {
     if (shutdown === 'done') return;
     event.preventDefault();
-    // Das Fenster verschwindet sofort wie bisher. Versteckt darf der Renderer nicht gebremst werden,
-    // sonst käme seine Antwort mit dem Verlauf womöglich erst nach dem Zeitlimit.
-    win.webContents.setBackgroundThrottling(false);
-    win.hide();
-    app.quit();
+    if (shutdown === 'running') guard.close();
+    else closeWindowNow(win);
   });
 
   const onSessionEnd = (): void => {
+    // Bei Abmeldung, Neustart und Herunterfahren fragt THub nie nach (Ticket 70).
+    guard.sessionEnd();
     try {
       ws.sessionEnding();
     } catch (err) {
@@ -743,4 +774,16 @@ function handleWindowEnd(win: BrowserWindow, ws: Workspace): void {
   };
   win.on('query-session-end', onSessionEnd);
   win.on('session-end', onSessionEnd);
+}
+
+/**
+ * Das Fenster verschwindet sofort, und THub endet geordnet (onBeforeQuit). Versteckt darf der Renderer nicht gebremst
+ * werden, sonst käme seine Antwort mit dem Verlauf womöglich erst nach dem Zeitlimit.
+ */
+function closeWindowNow(win: BrowserWindow): void {
+  if (!win.isDestroyed()) {
+    win.webContents.setBackgroundThrottling(false);
+    win.hide();
+  }
+  app.quit();
 }

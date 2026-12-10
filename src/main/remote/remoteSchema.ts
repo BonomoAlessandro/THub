@@ -59,6 +59,11 @@ export interface RemoteFile {
   name?: string;
   /** Ticket 64: „Dieser Rechner darf gesteuert werden“; fehlt, solange sie nie an war. */
   sharing?: boolean;
+  /**
+   * Ticket 70: „Rechner wach halten, solange die Freigabe an ist“ (Notebooks nur am Netzteil); fehlt, solange sie nie
+   * ausgeschaltet war, und gilt dann als an.
+   */
+  keepAwake?: boolean;
   /** Ticket 64: Schlüssel für die Sitzungen, erzeugt beim ersten Gebrauch. */
   sessionKey?: RemoteSessionKeyEntry;
   /** Ticket 64: „Dürfen diesen Rechner steuern“. */
@@ -92,6 +97,8 @@ export function readRemoteFile(raw: unknown): RemoteFile {
   const name = cleanMachineName(raw.name);
   if (name) file.name = name;
   if (typeof raw.sharing === 'boolean') file.sharing = raw.sharing;
+  // Ticket 70, ebenfalls ohne neue Schema-Version.
+  if (typeof raw.keepAwake === 'boolean') file.keepAwake = raw.keepAwake;
   const sessionKey = raw.sessionKey;
   if (isRecord(sessionKey) && isRawKey(sessionKey.publicKey) && nonEmpty(sessionKey.privateKey)) {
     file.sessionKey = { publicKey: sessionKey.publicKey, privateKey: sessionKey.privateKey };

@@ -92,6 +92,11 @@ export interface MachinesView {
   name: string;
   /** „Dieser Rechner darf gesteuert werden“. */
   sharing: boolean;
+  /**
+   * Ticket 70: „Rechner wach halten, solange die Freigabe an ist“ (Notebooks nur am Netzteil); ohne Angabe an, wie die
+   * Vorgabe.
+   */
+  keepAwake?: boolean;
   /** Die Schlüssel liessen sich nicht lesen; die Kopplungen gelten als verloren. */
   lost: boolean;
   /** „Dürfen diesen Rechner steuern“. */
@@ -105,6 +110,8 @@ export interface MachinesView {
 export type MachinesCommand =
   | { type: 'setMachineName'; name: string }
   | { type: 'setSharing'; on: boolean }
+  /** Ticket 70: „Rechner wach halten, solange die Freigabe an ist“. */
+  | { type: 'setSharingKeepAwake'; on: boolean }
   /** „Rechner koppeln“: öffnet einen Raum und zeigt den Code. */
   | { type: 'startPairing' }
   /** „Mit Code koppeln“; `switchRelay` bestätigt den Wechsel auf eine andere Adresse. */

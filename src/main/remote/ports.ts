@@ -80,16 +80,9 @@ export interface Secrets {
 
 // ---------- Energie ----------
 
-/** Einschlafen und Aufwachen des Rechners. */
-export interface EnergyListener {
-  suspend(): void;
-  resume(): void;
-}
-
-/** Port Energie (vorerst nur Einschlafen und Aufwachen; Netzteil und Eingaben kommen mit Ticket 70). */
-export interface Energy {
-  subscribe(listener: EnergyListener): () => void;
-}
+// Port Energie: Einschlafen und Aufwachen für die Verbindung; seit Ticket 70 steht er bei den Ports des Kerns, der damit
+// auch Netzteil und Eingaben nach dem Aufwachen liest (Wachhalten durch die Freigabe).
+export type { Energy, EnergyListener, PowerSource } from '../workspace/ports';
 
 // ---------- Fernsteuerungs-Speicher ----------
 

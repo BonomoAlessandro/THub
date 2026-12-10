@@ -12,6 +12,15 @@ export interface TabCounts {
   waiting: number;
 }
 
+/**
+ * Das Wachhalten eines Gastgebers, wie ein Gast es sieht (Ticket 70), für den Eintrag „Wach halten“ im Umschalter:
+ * - `awake`: Er wird wach gehalten, von Hand oder durch die Freigabe; Ausschalten setzt es aus.
+ * - `paused`: Ein Gast hat es ausgesetzt; Einschalten setzt es fort.
+ * - `idle`: Auch ohne Aussetzen hielte ihn nichts wach: auf Akku (`battery`), dort ausgeschaltet (`off`) oder nach einem
+ *   Fehler beim Wachhalten (`failed`). Einschalten geht dann nicht.
+ */
+export type HostKeepAwake = { kind: 'awake' } | { kind: 'paused' } | { kind: 'idle'; why: 'battery' | 'off' | 'failed' };
+
 /** Ein Rechner aus „Diese Rechner kann ich steuern“. */
 export interface RemoteComputerEntry {
   /** Kennung des Rechners beim Vermittler. */
@@ -25,6 +34,8 @@ export interface RemoteComputerEntry {
   counts: TabCounts;
   /** Dieser Rechner steuert ihn laut seinem letzten Stand (Ticket 67); ohne Angabe nicht. */
   controlling?: boolean;
+  /** Sein Wachhalten (Ticket 70), nur aus einem aktuellen Stand; ohne Angabe gibt es keinen Eintrag „Wach halten“. */
+  awake?: HostKeepAwake;
 }
 
 /** Die Liste für den Umschalter, in der Reihenfolge der Liste „Diese Rechner kann ich steuern“. */

@@ -574,7 +574,8 @@ export class TestMachine {
     api: RunningApi | null = null,
   ) {
     this.strand = new Strand(net, name);
-    this.workspace = new TestWorkspace({ clock: net.clock }, api);
+    // Seit Ticket 70 mit demselben Port Energie wie die Fernsteuerung, wie in main.ts.
+    this.workspace = new TestWorkspace({ clock: net.clock, energy: this.energy }, api);
   }
 
   private connector(): RelayConnector {

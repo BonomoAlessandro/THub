@@ -236,6 +236,8 @@ export class GuestSide {
         const live = host.state.kind === 'reachable' && record?.open === true && record.fresh && record.state !== null;
         const controller = record?.state?.controller;
         const controlling = self !== null && controller?.side === 'guest' && controller.guestId === self;
+        // Ticket 70: Wachhalten nur aus einem aktuellen Stand; ohne ihn gibt es keinen Eintrag „Wach halten“.
+        const awake = live ? record?.state?.awake : undefined;
         return {
           id: host.id,
           name: host.name,
@@ -243,6 +245,7 @@ export class GuestSide {
           live,
           counts: live && record?.state ? tabCounts(record.state.tabs) : NO_COUNTS,
           ...(controlling ? { controlling: true } : {}),
+          ...(awake ? { awake } : {}),
         };
       }),
     };

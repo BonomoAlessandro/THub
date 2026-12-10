@@ -633,6 +633,8 @@ function affectsGuests(event: WorkspaceEvent): boolean {
     case 'accountLogins':
     // Standard-Shell und Namen der Konten stehen in den Einstellungen.
     case 'settings':
+    // Ob und warum der Rechner wach gehalten wird (Ticket 70).
+    case 'keepAwake':
       return true;
     case 'groupCreated':
     case 'toasts':

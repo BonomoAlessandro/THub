@@ -65,6 +65,7 @@ import {
 import { CwdReportScanner } from './cwdReport';
 import { folderName, rememberDir, uniqueName, type NamingContext } from './folders';
 import { entryBoundary, groupDisplay } from './groups';
+import { higherLevel, KeepAwakeReasons, type KeepAwakeReason } from './keepAwakeReasons';
 import { findOpenPoints, openPointsContext } from './openPoints';
 import {
   KeepAwakeError,
@@ -593,6 +594,28 @@ export interface Workspace extends ClaudeReceiver {
    */
   mirrorState(tabId: string, seq: number, image: unknown, side?: SideId): void;
 
+  // ---------- Wachhalten durch die Freigabe und Schliessen (Ticket 70) ----------
+
+  /**
+   * Freigabe an oder aus und ihre Einstellung „Rechner wach halten, solange die Freigabe an ist“: Sind beide an und hängt
+   * der Rechner am Netzteil oder hat keinen Akku (Port Energie), hält der Kern ihn mindestens auf „nur Rechner“ wach.
+   * Geht die Freigabe aus, endet ein Aussetzen.
+   */
+  sharingKeepAwake(state: { sharing: boolean; keepAwake: boolean }): void;
+  /**
+   * „Wach halten“ eines Gasts (Ticket 70): `pause` setzt das Wachhalten aus beiden Gründen aus, sonst geht es weiter.
+   * Nur von einem verbundenen Gast, auch ohne Steuerung, und nur im Arbeitsspeicher: Die Einstellungen bleiben. Das
+   * Aussetzen endet auch, wenn nach dem nächsten Aufwachen jemand den Rechner benutzt, jemand am Rechner die Steuerung
+   * zurückholt oder das Wachhalten von Hand einschaltet, die Freigabe ausgeht, und mit THub.
+   */
+  pauseKeepAwake(pause: boolean, side?: SideId): void;
+  /**
+   * Sichert Zustand und Verlauf sofort, ohne einzufrieren (Ticket 70): wenn die Rückfrage beim Schliessen erscheint, weil
+   * der Installer THub danach womöglich hart beendet. Den Verlauf liefern die Spiegel, die alles haben, sonst die Ansicht
+   * des eigenen Rechners wie bei der regelmässigen Sicherung. Danach läuft alles weiter.
+   */
+  saveNow(): void;
+
   updateSettings(patch: Partial<Settings>): void;
   /**
    * Schriftgrösse um `step` Schritte (ganze Zahl) grösser oder kleiner, vom aktuellen Stand aus;
@@ -945,6 +968,12 @@ class WorkspaceCore implements Workspace {
   private readonly toasts: ToastBoard;
   /** Die zuletzt an den Port Wachhalten gemeldete Stufe; `null` vor der ersten Meldung beim Start. */
   private keepAwakeLevel: KeepAwakeLevel | null = null;
+  /** Ticket 70: Wachhalten von Hand und durch die Freigabe, Aussetzen durch einen Gast. */
+  private readonly keepAwakeReasons: KeepAwakeReasons;
+  /** Welcher Grund die gemeldete Stufe hält; ein Fehler beim Senken gehört ihm. */
+  private keepAwakeBy: KeepAwakeReason = 'hand';
+  /** Der zuletzt gemeldete Stand des Wachhaltens als Text (Ereignis `keepAwake`). */
+  private keepAwakeShown = '';
   /** Der Aufgaben-Kern (Ticket 42): Listen und Aufgaben, eigene Datei `aufgaben.json`. */
   private readonly tasks: TaskCore;
   /** Seine Erinnerungen (Ticket 47): Uhr, Hinweise und Windows-Benachrichtigungen. */
@@ -999,6 +1028,14 @@ class WorkspaceCore implements Workspace {
     const active = this.state.activeTabId === null ? undefined : this.findTab(this.state.activeTabId);
     this.localTasks = active?.special === 'tasks';
     this.sharedTabId = this.localTasks ? (this.state.sharedActiveTabId ?? null) : this.state.activeTabId;
+    // Ticket 70: Wachhalten von Hand und durch die Freigabe; diese ist beim Start aus, bis die Fernsteuerung sie meldet.
+    this.keepAwakeReasons = new KeepAwakeReasons({
+      clock: ports.clock,
+      energy: ports.energy,
+      hand: () => (this.state.settings.keepAwake ? this.state.settings.keepAwakeMode : 'off'),
+      changed: () => this.keepAwakeChanged(),
+    });
+    this.keepAwakeShown = JSON.stringify(this.keepAwakeReasons.state());
     // Ein eingeschaltetes Wachhalten läuft nach einem Neustart von selbst wieder, mit derselben Stufe.
     this.reportKeepAwake();
     // „Mit Windows starten“: Die Einstellung gilt; geschrieben wird nur, wenn der Eintrag abweicht (Ticket 48).
@@ -1040,6 +1077,7 @@ class WorkspaceCore implements Workspace {
       usage: this.usageSnapshot(),
       tasks: this.tasksSnapshot(),
       accountLogins: this.loginsSnapshot(),
+      keepAwake: this.keepAwakeReasons.state(),
     };
   }
 
@@ -1094,6 +1132,8 @@ class WorkspaceCore implements Workspace {
   }
 
   reclaimControl(): void {
+    // Ticket 70: Wer am Rechner selbst die Steuerung zurückholt, beendet ein Aussetzen des Wachhaltens.
+    if (!this.stopping && this.controlling !== LOCAL_SIDE && this.keepAwakeReasons.endPauseHere()) this.keepAwakeChanged();
     this.setController(LOCAL_SIDE);
   }
 
@@ -3141,10 +3181,14 @@ class WorkspaceCore implements Workspace {
     if (JSON.stringify(next) === JSON.stringify(this.state.settings)) return;
     const reminderTimeChanged = next.reminderTime !== this.state.settings.reminderTime;
     const openAtLoginChanged = next.openAtLogin !== this.state.settings.openAtLogin;
+    const keepAwakeTurnedOn = next.keepAwake && !this.state.settings.keepAwake;
     this.state.settings = next;
     // Offene Punkte ausgeschaltet: Auch die gespeicherten verschwinden; wieder eingeschaltet kommen nur neue.
     if (!next.openPoints) for (const tab of this.state.tabs) delete tab.openPoints;
     this.save();
+    // Ticket 70: Von Hand eingeschaltet endet ein Aussetzen; der Stand des Wachhaltens kommt vor den Einstellungen.
+    if (keepAwakeTurnedOn) this.keepAwakeReasons.endPauseHere();
+    this.emitKeepAwake();
     this.emit({ type: 'settings', settings: structuredClone(next), defaultShellId: this.defaultShell().id });
     // Ausgeschaltet: Auch die Hinweise, die gerade stehen, verschwinden; jede Einstellung für ihre Arten.
     if (!next.notifications) this.toasts.clear(STATUS_TOASTS);
@@ -3160,22 +3204,30 @@ class WorkspaceCore implements Workspace {
   }
 
   /**
-   * Meldet dem Port Wachhalten die Stufe, die nach den Einstellungen gilt, aber nur, wenn sie sich geändert hat: beim
-   * Start einmal, danach bei jeder Änderung von an/aus oder (eingeschaltet) der Stufe. Beenden und Einfrieren melden
-   * nichts; Windows gibt die Anforderung mit dem Prozess frei, und die Einstellung bleibt für den nächsten Start.
+   * Meldet dem Port Wachhalten die wirksame Stufe, aber nur, wenn sie sich geändert hat: beim Start einmal, danach bei
+   * jeder Änderung von an/aus oder (eingeschaltet) der Stufe. Seit Ticket 70 die höhere aus der eigenen Wahl und der
+   * Freigabe (`KeepAwakeReasons`); bleibt beim Wechsel des Grunds dieselbe Stufe, meldet der Kern nichts, und es entsteht
+   * keine Lücke. Beenden und Einfrieren melden nichts; Windows gibt die Anforderung mit dem Prozess frei, und die
+   * Einstellung bleibt für den nächsten Start.
    */
   private reportKeepAwake(): void {
-    const { keepAwake, keepAwakeMode } = this.state.settings;
-    const level: KeepAwakeLevel = keepAwake ? keepAwakeMode : 'off';
-    if (level === this.keepAwakeLevel) return;
+    const level = this.keepAwakeReasons.level();
+    const holder = this.keepAwakeReasons.owner(level);
+    if (level === this.keepAwakeLevel) {
+      this.keepAwakeBy = holder;
+      return;
+    }
+    // Ein Fehler gehört beim Erhöhen dem Grund der neuen Stufe, beim Senken dem, der die alte hielt.
+    const by = higherLevel(level, this.keepAwakeLevel ?? 'off') ? holder : this.keepAwakeBy;
     this.keepAwakeLevel = level;
+    this.keepAwakeBy = holder;
     let done: Promise<void>;
     try {
       done = this.ports.keepAwake.set(level);
     } catch (err) {
       done = Promise.reject(err);
     }
-    done.catch((err: unknown) => this.keepAwakeFailed(level, err));
+    done.catch((err: unknown) => this.keepAwakeFailed(level, err, by));
   }
 
   /**
@@ -3183,15 +3235,19 @@ class WorkspaceCore implements Workspace {
    * wird ausgeschaltet und gespeichert, die Stufe bleibt. Scheiterte nur das Aufheben, bleibt die Einstellung, wie
    * gewählt. In beiden Fällen erscheint der Fehler-Hinweis, unabhängig von „Hinweise im Fenster“. Ein Fehler für eine
    * Stufe, die inzwischen nicht mehr gewünscht ist, ändert nichts.
+   *
+   * Ticket 70: Gehörte die Stufe der Freigabe, bleiben Freigabe und Einstellungen, und der Hinweis sagt es; die Freigabe
+   * versucht es erst beim nächsten Wechsel ihres Grunds wieder. Nach einem gescheiterten Setzen von Hand ebenso.
    */
-  private keepAwakeFailed(level: KeepAwakeLevel, err: unknown): void {
+  private keepAwakeFailed(level: KeepAwakeLevel, err: unknown, by: KeepAwakeReason = 'hand'): void {
     console.error(`Rechner wach halten (${level}):`, err);
     if (this.stopping || level !== this.keepAwakeLevel) return;
     const known = err instanceof KeepAwakeError ? err : undefined;
     const phase = known?.phase ?? (level === 'off' ? 'clear' : 'set');
     if (phase === 'set') {
       this.keepAwakeLevel = 'off';
-      if (this.state.settings.keepAwake) {
+      this.keepAwakeReasons.setFailed();
+      if (by === 'hand' && this.state.settings.keepAwake) {
         this.state.settings = { ...this.state.settings, keepAwake: false };
         this.save();
         this.emit({ type: 'settings', settings: structuredClone(this.state.settings), defaultShellId: this.defaultShell().id });
@@ -3201,7 +3257,49 @@ class WorkspaceCore implements Workspace {
       action: phase === 'set' ? 'on' : 'off',
       reason: known?.reason ?? 'other',
       ...(known?.code !== undefined ? { code: known.code } : {}),
+      ...(by === 'sharing' ? { sharing: true as const } : {}),
     });
+    this.emitKeepAwake();
+  }
+
+  // ---------- Wachhalten durch die Freigabe (Ticket 70) ----------
+
+  sharingKeepAwake(state: { sharing: boolean; keepAwake: boolean }): void {
+    if (this.stopping || typeof state?.sharing !== 'boolean' || typeof state.keepAwake !== 'boolean') return;
+    this.keepAwakeReasons.sharingChanged(state.sharing, state.keepAwake);
+  }
+
+  pauseKeepAwake(pause: boolean, side: SideId = LOCAL_SIDE): void {
+    const guest = side === LOCAL_SIDE ? undefined : this.guests.get(side);
+    // Daten von aussen: nur ein Wahrheitswert, nur von einem verbundenen Gast; die Einstellungen ändert es nie.
+    if (this.stopping || typeof pause !== 'boolean' || !guest?.listener) return;
+    if (pause) this.keepAwakeReasons.pause(guest.name);
+    else this.keepAwakeReasons.unpause();
+  }
+
+  saveNow(): void {
+    if (this.stopping || this.frozen) return;
+    // Wie die regelmässige Sicherung, nur sofort; die Spiegel liefern auch bei einer gebremsten Oberfläche.
+    this.requestHistory(this.changedTabIds());
+    this.saveWindowNow();
+    this.ports.storage.flush();
+    this.tasks.flush();
+  }
+
+  /** Der Grund oder seine Lage hat sich geändert: die wirksame Stufe melden, den Stand an die Oberfläche. */
+  private keepAwakeChanged(): void {
+    if (this.stopping) return;
+    this.reportKeepAwake();
+    this.emitKeepAwake();
+  }
+
+  /** Schickt den Stand des Wachhaltens, wenn er sich geändert hat. */
+  private emitKeepAwake(): void {
+    const state = this.keepAwakeReasons.state();
+    const key = JSON.stringify(state);
+    if (key === this.keepAwakeShown) return;
+    this.keepAwakeShown = key;
+    this.emit({ type: 'keepAwake', state });
   }
 
   stepFontSize(step: number): void {
@@ -4011,6 +4109,8 @@ class WorkspaceCore implements Workspace {
       }
       // Unquittierte Erinnerungen kommen beim nächsten Start wieder; ihre Windows-Benachrichtigungen gehen jetzt.
       this.reminders.stop();
+      // Ticket 70: Ein Aussetzen endet mit THub; der Port Energie meldet nichts mehr.
+      this.keepAwakeReasons.stop();
       this.toasts.clear();
       // Sofort einfrieren: Ab jetzt ändern Meldungen von Starter und Claude die Zuordnungen nicht mehr.
       this.frozen = true;
@@ -4235,6 +4335,9 @@ class WorkspaceCore implements Workspace {
       // Gast setzt (Ticket 67); ein Gast bekommt sie mit der Ausgabe aus dem Spiegel.
       case 'mirror':
       case 'resize':
+        return undefined;
+      // Das Wachhalten (Ticket 70) bekommt ein Gast mit dem Stand der Gastgeber-Seite, nur Stand und Grund.
+      case 'keepAwake':
         return undefined;
       case 'tabs':
         return { ...event, tabs: event.tabs.filter((t) => !t.special), activeTabId: event.sharedActiveTabId };

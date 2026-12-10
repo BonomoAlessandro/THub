@@ -71,7 +71,8 @@ describe('Stand für einen Gast', () => {
       { id: 'k1', name: 'Arbeit' },
     ]);
     expect(Object.keys(state).sort()).toEqual(
-      ['accountLogins', 'accounts', 'activeTabId', 'controller', 'defaultShellId', 'groups', 'shells', 'tabs', 'usage'].sort(),
+      // Seit Ticket 70 dazu, ob und warum der Rechner wach gehalten wird (`awake`).
+      ['accountLogins', 'accounts', 'activeTabId', 'awake', 'controller', 'defaultShellId', 'groups', 'shells', 'tabs', 'usage'].sort(),
     );
     expect(JSON.stringify(state)).not.toContain('geheim');
   });

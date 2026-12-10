@@ -57,6 +57,8 @@ const DECISIONS: Record<WorkspaceCommand['type'], Decision> = {
   viewReady: 'ohneSteuerung',
   resizeTab: 'ohneSteuerung',
   takeControl: 'ohneSteuerung',
+  // Ticket 70: Wachhalten aussetzen und fortsetzen, nur im Arbeitsspeicher des Gastgebers.
+  pauseKeepAwake: 'ohneSteuerung',
   writeToTab: 'eingabe',
   saveHistory: 'nie',
   mirrorState: 'nie',
@@ -395,6 +397,16 @@ const ALLOWED: Record<string, Allowed> = {
     own: () => ({ type: 'takeControl' }),
     foreign: () => [],
   },
+  // Ticket 70
+  pauseKeepAwake: {
+    method: 'pauseKeepAwake',
+    own: () => ({ type: 'pauseKeepAwake', pause: true }),
+    foreign: () => [
+      { type: 'pauseKeepAwake', pause: 'ja' },
+      { type: 'pauseKeepAwake', pause: 1 },
+      { type: 'pauseKeepAwake' },
+    ],
+  },
 };
 
 /** Ein Befehl, den ein Gast nie geben darf, mit allem, was ein Befehl nennen kann, aus eigenen Zielen. */
@@ -512,6 +524,31 @@ describe('Aufzählung der Befehle eines Gasts', () => {
     s.send({ type: 'cmd', command: { type: 'takeControl' } });
     expect(s.calls.map((c) => c.method)).toEqual(['takeControl']);
     expect(s.h.workspace.controller()).toMatchObject({ side: 'guest', guestId: GUEST });
+  });
+
+  // Ticket 70: Aussetzen und Fortsetzen sind Daten von aussen; sie wirken nur im Arbeitsspeicher.
+  it('pauseKeepAwake geht ohne Steuerung, nur mit einem Wahrheitswert, und ändert nie die Einstellungen', () => {
+    const s = scene();
+    s.h.workspace.updateSettings({ keepAwake: true });
+    const stored = JSON.stringify(s.h.storedState());
+    s.calls.length = 0;
+    s.send({ type: 'cmd', command: { type: 'pauseKeepAwake', pause: true } });
+    expect(s.calls.map((c) => [c.method, ...c.args])).toEqual([['pauseKeepAwake', true, GUEST]]);
+    expect(s.h.snapshot().keepAwake).toEqual({ level: 'off', sharing: 'off', pausedBy: GUEST });
+    expect(s.h.keepAwake.levels.at(-1)).toBe('off');
+    s.send({ type: 'cmd', command: { type: 'pauseKeepAwake', pause: false } });
+    expect(s.h.snapshot().keepAwake).toEqual({ level: 'system', sharing: 'off', pausedBy: null });
+    expect(s.h.snapshot().settings.keepAwake).toBe(true);
+    expect(JSON.stringify(s.h.storedState())).toBe(stored);
+
+    for (const command of ALLOWED.pauseKeepAwake.foreign(s)) {
+      const t = scene();
+      t.calls.length = 0;
+      const before = fingerprint(t);
+      t.send({ type: 'cmd', command });
+      expect(t.calls, JSON.stringify(command)).toEqual([]);
+      expect(fingerprint(t), JSON.stringify(command)).toBe(before);
+    }
   });
 
   for (const [type, decision] of Object.entries(DECISIONS)) {
