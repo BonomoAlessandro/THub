@@ -627,6 +627,35 @@ describe('Aufzählung der Befehle eines Gasts', () => {
     });
   }
 
+  it('holdToast: Loslassen auch für einen Hinweis, den der Gast nicht bekommt, löst aber nur sein eigenes Anhalten', () => {
+    const s = scene({ toasts: true });
+    // Zuhause hält „fertig“ in B an; das Loslassen des Gasts ändert daran nichts, auch nicht mit erratenen Kennungen.
+    s.h.workspace.holdToast(s.toasts.own, true);
+    s.calls.length = 0;
+    const before = fingerprint(s);
+    for (const toastId of [s.toasts.own, ...s.toasts.foreign, 'toast-999']) {
+      s.send({ type: 'cmd', command: { type: 'holdToast', toastId, hold: false } });
+    }
+    expect(s.calls.every((c) => c.method === 'holdToast')).toBe(true);
+    expect(fingerprint(s)).toBe(before);
+    expect(s.h.snapshot().toasts.find((t) => t.id === s.toasts.own)).toMatchObject({ countdown: { running: false } });
+  });
+
+  it('Wegklicken und Anhalten dürfen zu spät kommen, Öffnen nicht (Ticket 69)', () => {
+    const late = (s: Scene, command: Record<string, unknown>) =>
+      s.hub.listener?.message?.(GUEST, 'host', new TextEncoder().encode(JSON.stringify({ type: 'cmd', n: 99, command })));
+    let s = scene({ toasts: true });
+    late(s, { type: 'holdToast', toastId: s.toasts.own, hold: true });
+    late(s, { type: 'dismissToast', toastId: s.toasts.own });
+    expect(s.hub.ended).toEqual([]);
+    expect(s.h.snapshot().toasts.map((t) => t.id)).not.toContain(s.toasts.own);
+    s = scene({ toasts: true });
+    take(s);
+    late(s, { type: 'openToast', toastId: s.toasts.own });
+    expect(s.hub.ended).toEqual([GUEST]);
+    expect(s.h.snapshot().sharedActiveTabId).toBe(s.a);
+  });
+
   it('takeControl geht ohne Steuerung', () => {
     const s = scene();
     s.send({ type: 'cmd', command: { type: 'takeControl' } });

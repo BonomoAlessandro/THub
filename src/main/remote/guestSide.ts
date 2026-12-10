@@ -572,7 +572,10 @@ export class GuestSide {
     const event = raw as Record<string, unknown>;
     // Claude hat beim Gastgeber eine Aufgabe erfasst, während dieser Rechner steuert (Ticket 69): nur der Titel.
     if (event.type === 'captured') {
-      if (typeof event.title === 'string' && event.title !== '' && event.title.length <= MAX_TEXT) {
+      // Nur, solange dieser Rechner den Gastgeber laut seinem Stand steuert.
+      const self = this.deps.selfId?.() ?? null;
+      const controlling = self !== null && state.controller.side === 'guest' && state.controller.guestId === self;
+      if (controlling && typeof event.title === 'string' && event.title !== '' && event.title.length <= MAX_TEXT) {
         this.emit(peer, { type: 'guestTaskCaptured', title: event.title });
       }
       return;

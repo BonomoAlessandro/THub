@@ -2,7 +2,7 @@ import { createElement, isValidElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { RemoteToast } from '../../src/shared/remoteComputers';
-import type { TabSnapshot, THubApi, ToastSnapshot, WorkspaceCommand } from '../../src/shared/types';
+import type { TabSnapshot, TaskCapture, THubApi, ToastSnapshot, WorkspaceCommand } from '../../src/shared/types';
 import { fakeComputer } from '../support/fakeComputer';
 
 // Hinweise von allen Rechnern in der Oberfläche (Ticket 69), als Markup ohne Fenster: ein Hinweis mit dem Namen des
@@ -20,7 +20,9 @@ vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
 const { Toasts, RemoteToastCard, UnreachableCard, mergeToasts } = await import('../../src/renderer/toasts/Toasts');
 const { stackToasts, remoteTabName, unreachableText } = await import('../../src/renderer/toasts/remoteToasts');
 const { RemoteCapturedCard, TaskCapturedNotes } = await import('../../src/renderer/toasts/TaskCapturedNotes');
-const { addRemoteCaptured, TASK_CAPTURED_MS } = await import('../../src/renderer/toasts/taskCaptured');
+const { addCaptured, addRemoteCaptured, capturedStack, TASK_CAPTURED_MS } = await import(
+  '../../src/renderer/toasts/taskCaptured'
+);
 
 const OWN = fakeComputer('own');
 const HOME = fakeComputer('zuhause', { remote: true });
@@ -168,6 +170,25 @@ describe('Kurzmeldung „Aufgabe erfasst“ eines entfernten Rechners', () => {
     expect(html).not.toContain('role="button"');
     expect(html).not.toContain('task-dot');
     expect(html).toContain('class="t-progress"');
+  });
+
+  it('„+N weitere Aufgaben erfasst“ zählt nur eigene: Die Zeile öffnet die eigene Übersicht', () => {
+    const local = (id: string): TaskCapture => ({
+      taskId: id,
+      title: id,
+      list: { name: 'THub', color: 'blue' },
+      listCreated: false,
+      termine: [],
+      frist: null,
+    });
+    // Die neueste zuerst: drei eigene stehen als Karten, die entfernte darunter zählt nicht mit.
+    let notes = addRemoteCaptured([], 'remote-1', 'Zuhause', 'Entfernt', 0, true);
+    for (const id of ['a1', 'a2', 'a3']) notes = addCaptured(notes, local(id), 0, true);
+    expect(capturedStack(notes).more).toBe(0);
+    // Umgekehrt: drei entfernte als Karten, die eigene darunter zählt.
+    let mixed = addCaptured([], local('a1'), 0, true);
+    for (const key of ['remote-1', 'remote-2', 'remote-3']) mixed = addRemoteCaptured(mixed, key, 'Zuhause', key, 0, true);
+    expect(capturedStack(mixed).more).toBe(1);
   });
 
   it('im Stapel neben eigenen; sie gehört zu keiner eigenen Aufgabe und bleibt stehen', () => {

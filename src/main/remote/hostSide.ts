@@ -304,6 +304,10 @@ export class HostSide {
     if (!record) return;
     if (event.type === 'guestTaskCaptured') {
       if (typeof event.title !== 'string') return;
+      // Vorher der neue Stand: Der Gast zeigt sie nur, wenn er laut seinem Stand steuert.
+      this.timer?.();
+      this.timer = null;
+      this.flush();
       this.sendTo(peer, { type: 'event', event: { type: 'captured', title: event.title } });
       return;
     }
@@ -723,14 +727,15 @@ function affectsGuests(event: WorkspaceEvent): boolean {
 
 /**
  * Ob eine Nachricht etwas an den Tabs ändern kann und deshalb nie zu alt sein darf: Eingaben und Befehle ausser der Grösse
- * der eigenen Ansicht, auch übernehmen.
+ * der eigenen Ansicht und, seit Ticket 69, ausser Wegklicken und Anhalten eines Hinweises; auch übernehmen.
  */
 function actsOnTabs(msg: Record<string, unknown>): boolean {
   if (msg.type === 'input') return true;
   if (msg.type !== 'cmd') return false;
   const command = msg.command;
   const type = typeof command === 'object' && command !== null ? (command as Record<string, unknown>).type : undefined;
-  return type !== 'viewReady' && type !== 'resizeTab';
+  // Wegklicken und Anhalten eines Hinweises (Ticket 69) ändern weder Tabs noch Terminals; Öffnen zeigt einen Tab und zählt.
+  return type !== 'viewReady' && type !== 'resizeTab' && type !== 'dismissToast' && type !== 'holdToast';
 }
 
 /** Ein Teil einer grossen Eingabe: Kennung, Stelle, Zahl der Teile; `null`, wenn etwas nicht passt. */

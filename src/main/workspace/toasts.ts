@@ -278,11 +278,15 @@ export class ToastBoard {
     this.update(toast);
   }
 
-  /** Eine Seite ist weg (Ticket 69, Abbruch): Ihre Maus hält keinen Countdown mehr an. */
-  release(side: string): void {
+  /**
+   * Eine Seite ist weg (Ticket 69, Abbruch): Ihre Maus hält keinen Countdown mehr an. Mit `pick` nur bei den Hinweisen,
+   * die `pick` nimmt, etwa denen, die sie nicht mehr zeigt: Deren Karte verschwand ohne `mouseleave`.
+   */
+  release(side: string, pick: (toast: ToastInfo) => boolean = () => true): void {
     let changed = false;
     for (const toast of this.toasts) {
-      if (!toast.countdown?.held.delete(side)) continue;
+      if (!toast.countdown?.held.has(side) || !pick(infoOf(toast))) continue;
+      toast.countdown.held.delete(side);
       changed = this.update(toast, false) || changed;
     }
     if (changed) this.changed();

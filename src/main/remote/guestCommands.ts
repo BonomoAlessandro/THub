@@ -299,8 +299,9 @@ export const GUEST_COMMANDS: Readonly<Record<string, GuestCommandSpec>> = {
   holdToast: {
     control: false,
     read: (raw, targets) => {
-      const toastId = toastOf(raw, targets);
       const hold = raw.hold;
+      // Loslassen auch für einen Hinweis, den er nicht mehr bekommt: Es löst nur, was er selbst anhält (der Kern prüft).
+      const toastId = hold === false && text(raw.toastId, MAX_ID) ? raw.toastId : toastOf(raw, targets);
       if (toastId === null || typeof hold !== 'boolean') return null;
       return (ws, side) => ws.holdToast(toastId, hold, side);
     },

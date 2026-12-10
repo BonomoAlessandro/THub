@@ -562,6 +562,26 @@ describe('Countdown von „fertig“', () => {
     expect(hostToasts(s)).toEqual([]);
   });
 
+  it('zeigt eine Seite den Hinweis nicht mehr, hält ihre Maus ihn nicht mehr an (Nacharbeit nach dem Review)', async () => {
+    for (const side of ['Zuhause', 'Notebook'] as const) {
+      const s = await scene();
+      const toast = await finishedB(s);
+      if (side === 'Notebook') s.notebook.send({ type: 'holdToast', toastId: toast.id, hold: true });
+      else s.home.workspace.workspace.holdToast(toast.id, true);
+      await s.net.settle();
+      expect(hostToast(s, 'finished'), side).toMatchObject({ countdown: { running: false } });
+      // „Hinweise im Fenster“ aus: Die Karte verschwindet ohne `mouseleave`; die andere Seite zeigt ihn weiter.
+      if (side === 'Notebook') s.notebook.notifications(false);
+      else s.home.workspace.workspace.updateSettings({ notifications: false });
+      await s.net.settle();
+      // Wie ihn die Seite sieht, die ihn weiter zeigt.
+      const still = () => (side === 'Notebook' ? hostToasts(s) : s.notebook.toasts());
+      expect(still()[0], side).toMatchObject({ id: toast.id, countdown: { running: true } });
+      await s.net.advance(6 * SECOND);
+      expect(still(), side).toEqual([]);
+    }
+  });
+
   it('dieselbe Restzeit auf beiden Seiten, auch wenn die Uhr des Gasts anders geht', async () => {
     for (const offset of [-HOUR, 2 * HOUR]) {
       const s = await scene({ notebook: { driftPpm: 100 } });
@@ -611,6 +631,31 @@ describe('Abbruch und Verbinden', () => {
     await s.net.advance(30 * SECOND);
     expect(s.notebook.live()).toBe(true);
     expect(s.notebook.kinds()).toEqual(['waiting']);
+  });
+});
+
+describe('Abbruch eines Gasts, der als einziger Hinweise will', () => {
+  it('seine „wartet“ und „fertig“ verschwinden, wie beim Ausschalten, und kommen nach dem Verbinden nicht wieder', async () => {
+    const s = await scene();
+    s.home.workspace.workspace.updateSettings({ notifications: false });
+    await s.net.settle();
+    await s.claudeB.answer('Fertig.');
+    await s.net.settle();
+    expect(s.notebook.kinds()).toEqual(['finished']);
+    expect(s.home.workspace.workspace.snapshot().toasts).toEqual([]);
+
+    s.notebook.me.strand.mute();
+    s.notebook.me.strand.cut();
+    await s.net.settle();
+    expect(s.notebook.live()).toBe(false);
+    // Kein verborgener Hinweis bleibt auf der Tafel: Zuhause wieder an zeigt keinen.
+    s.home.workspace.workspace.updateSettings({ notifications: true });
+    expect(s.home.workspace.workspace.snapshot().toasts).toEqual([]);
+    s.home.workspace.workspace.updateSettings({ notifications: false });
+    s.notebook.me.strand.unmute();
+    await s.net.advance(30 * SECOND);
+    expect(s.notebook.live()).toBe(true);
+    expect(s.notebook.toasts()).toEqual([]);
   });
 });
 

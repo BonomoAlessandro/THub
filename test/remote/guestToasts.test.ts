@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { GuestSide } from '../../src/main/remote/guestSide';
 import { readGuestToasts, remoteToasts, toastsForGuest } from '../../src/main/remote/guestToasts';
-import type { GuestState } from '../../src/main/remote/guestState';
-import type { TabSnapshot, ToastSnapshot } from '../../src/shared/types';
+import { guestState, type GuestState } from '../../src/main/remote/guestState';
+import type { SessionListener } from '../../src/main/remote/machines';
+import type { Controller, TabSnapshot, ToastSnapshot } from '../../src/shared/types';
+import { FakeClock } from '../support/fakes';
+import { startWorkspace } from '../support/harness';
 
 // Hinweise beim Gast (Ticket 69), rein: was der Gastgeber Feld für Feld übernimmt (Aufzählung des Erlaubten), wie die
 // Gast-Seite liest (Daten von aussen) und wie sie jeden Hinweis mit Tab und Gruppe nennt.
@@ -57,6 +61,61 @@ describe('Gastgeber: was ein Gast bekommt', () => {
       held,
     ]);
     expect(toastsForGuest([running], 9000)[0]).toMatchObject({ countdown: { remainingMs: 0 } });
+  });
+});
+
+describe('Gastgeber: freie Texte gekürzt (Nacharbeit nach dem Review)', () => {
+  it('Claudes Text, offene Punkte und Namen so lang, wie der Gast sie liest; der Hinweis kommt an', () => {
+    const long = 'x'.repeat(20_000);
+    const sent = toastsForGuest([
+      { id: 'c', tabId: 'a', kind: 'claudeError', error: { kind: 'other', message: long } },
+      { id: 'p', tabId: 'a', kind: 'openPoints', points: Array.from({ length: 60 }, () => long) },
+      { id: 'n', kind: 'accountNotice', notice: { kind: 'switchFailed', account: long, current: long, tab: `${'y'.repeat(8191)}😀` } },
+    ]);
+    const read = readGuestToasts(JSON.parse(JSON.stringify(sent)));
+    expect(read?.map((t) => t.id)).toEqual(['c', 'p', 'n']);
+    expect(read?.[0]).toMatchObject({ error: { message: 'x'.repeat(8192) } });
+    expect(read?.[1]).toMatchObject({ points: Array.from({ length: 50 }, () => 'x'.repeat(8192)) });
+    // Kein halbes Surrogat-Paar am Ende.
+    expect(read?.[2]).toMatchObject({ notice: { account: 'x'.repeat(8192), tab: 'y'.repeat(8191) } });
+  });
+});
+
+describe('Gast: Kurzmeldung nur, solange er steuert (Nacharbeit nach dem Review)', () => {
+  it('ein `captured` eines Gastgebers, den er laut Stand nicht steuert, zeigt er nicht', () => {
+    let listener: SessionListener | null = null;
+    const guest = new GuestSide({
+      sessions: {
+        subscribeSessions: (l) => {
+          listener = l;
+          return () => undefined;
+        },
+        sendSession: () => true,
+      },
+      hosts: () => [{ id: 'zuhause', name: 'Zuhause', pairedAt: 0, lastConnectedAt: null, state: { kind: 'reachable' } }],
+      subscribeHosts: () => () => undefined,
+      clock: new FakeClock(),
+      selfId: () => 'ich',
+    });
+    guest.start();
+    const titles: string[] = [];
+    guest.subscribe({ event: (_id, e) => (e.type === 'guestTaskCaptured' ? titles.push(e.title) : undefined) });
+    const l = listener as SessionListener | null;
+    l?.opened?.('zuhause', 'guest');
+    const snapshot = startWorkspace().snapshot();
+    const send = (msg: Record<string, unknown>) =>
+      l?.message?.('zuhause', 'guest', new TextEncoder().encode(JSON.stringify(msg)));
+    const state = (controller: Controller) => send({ type: 'state', state: guestState({ ...snapshot, controller }) });
+    const captured = (title: string) => send({ type: 'event', event: { type: 'captured', title } });
+
+    state({ side: 'local' });
+    captured('Zuhause steuert');
+    state({ side: 'guest', guestId: 'jemand', name: 'Büro' });
+    captured('Büro steuert');
+    state({ side: 'guest', guestId: 'ich', name: 'Notebook' });
+    captured('Ich steuere');
+    expect(titles).toEqual(['Ich steuere']);
+    guest.stop();
   });
 });
 

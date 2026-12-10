@@ -662,7 +662,8 @@ export interface Workspace extends ClaudeReceiver {
   dismissToast(toastId: string, side?: SideId): void;
   /**
    * Die Maus steht auf dem Hinweis bzw. nicht mehr: Solange hält sein Countdown an, auf welcher Seite auch immer
-   * (Ticket 69). Von einem Gast wie `dismissToast` nur für Hinweise, die er bekommt.
+   * (Ticket 69). Von einem Gast anhalten wie `dismissToast` nur für Hinweise, die er bekommt; loslassen immer, was er
+   * selbst anhält. Zeigt eine Seite einen Hinweis nicht mehr (Einstellung aus, Abbruch), hält sie ihn auch nicht mehr an.
    */
   holdToast(toastId: string, hold: boolean, side?: SideId): void;
 
@@ -1124,12 +1125,14 @@ class WorkspaceCore implements Workspace {
     guest.listener = undefined;
     guest.foreground = false;
     guest.showsHost = false;
-    // Seine Maus hält keinen Countdown mehr an, und sein Fenster zählt nicht mehr (Ticket 69). Was nur er sehen wollte,
-    // bleibt stehen: Nach dem Verbinden kommt es wieder.
+    // Seine Maus hält keinen Countdown mehr an, und sein Fenster zählt nicht mehr (Ticket 69). „Wartet“, „fertig“ und
+    // API-Fehler, die keine verbundene Seite mehr zeigt, verschwinden wie beim Ausschalten; was eine andere noch zeigt,
+    // bekommt er nach dem Verbinden wieder.
     guest.notifications = false;
     guest.visible = false;
     guest.lastToasts = '[]';
     this.toasts.release(guestId);
+    this.dropUnwantedStatusToasts();
     this.toasts.refresh();
   }
 
@@ -1154,7 +1157,11 @@ class WorkspaceCore implements Workspace {
     guest.notifications = view.notifications;
     guest.visible = view.visible;
     // Will keine verbundene Seite mehr „wartet“, „fertig“ und API-Fehler, verschwinden sie, wie lokal beim Ausschalten.
-    if (switchedOff) this.dropUnwantedStatusToasts();
+    // Was er nicht mehr zeigt, hält er auch nicht mehr an.
+    if (switchedOff) {
+      this.dropUnwantedStatusToasts();
+      this.toasts.release(guestId, (toast) => !this.sideShows(guestId, toast));
+    }
     this.toasts.refresh();
     this.emitGuestToasts(guestId, guest);
   }
@@ -3226,7 +3233,11 @@ class WorkspaceCore implements Workspace {
     // „fertig“ und der API-Fehler bleiben, solange ein verbundener Gast sie will (Ticket 69); der eigene Rechner zeigt sie
     // dann nicht, und eingeschaltet wieder.
     if (notificationsChanged) {
-      if (!next.notifications) this.dropUnwantedStatusToasts();
+      if (!next.notifications) {
+        this.dropUnwantedStatusToasts();
+        // Die Karte unter der Maus verschwand ohne `mouseleave`: Was der eigene Rechner nicht mehr zeigt, hält er nicht an.
+        this.toasts.release(LOCAL_SIDE, (toast) => !this.sideShows(LOCAL_SIDE, toast));
+      }
       this.toasts.refresh();
       if (this.localToastIds() !== this.lastLocalToastIds) this.emitToasts();
     }
@@ -3382,7 +3393,9 @@ class WorkspaceCore implements Workspace {
 
   holdToast(toastId: string, hold: boolean, side: SideId = LOCAL_SIDE): void {
     if (this.stopping || typeof toastId !== 'string' || typeof hold !== 'boolean') return;
-    if (side !== LOCAL_SIDE && !this.guestGetsToast(side, toastId)) return;
+    // Loslassen geht immer: Es löst nur, was diese Seite selbst anhält, auch wenn sie den Hinweis inzwischen nicht mehr
+    // bekommt. Sonst stünde der Countdown bis zu ihrem Abbruch still.
+    if (side !== LOCAL_SIDE && hold && !this.guestGetsToast(side, toastId)) return;
     this.toasts.hold(toastId, hold, side);
   }
 

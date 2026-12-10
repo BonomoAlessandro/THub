@@ -148,7 +148,9 @@ export function capturedStack(notes: CapturedNotes): { cards: CapturedNote[]; mo
   const shown = new Set(active.slice(0, TASK_CAPTURED_SHOWN));
   return {
     cards: notes.filter((n) => n.leaving || shown.has(n)),
-    more: Math.max(0, active.length - TASK_CAPTURED_SHOWN),
+    // Kurzmeldungen eines entfernten Rechners (Ticket 69) zählen nicht mit: Ihre Aufgaben stehen nicht in der eigenen
+    // Übersicht, die ein Klick auf die Zeile öffnet.
+    more: active.filter((n) => !shown.has(n) && n.from === undefined).length,
   };
 }
 

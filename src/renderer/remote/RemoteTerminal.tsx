@@ -193,11 +193,14 @@ class RemoteTerminalView {
   }
 
   private clear(): void {
+    const shown = this.term ? this.tabId : null;
     this.screen?.dispose();
     this.screen = null;
     this.term?.dispose();
     this.term = null;
     this.tabId = null;
+    // Ticket 69: Die Eingabe dieses Terminals gibt es nicht mehr; die Hinweise weichen ihr nicht länger aus.
+    if (shown !== null) notifyTerminalChange(this.computer, shown);
   }
 
   /** Eine Eingabe der Ansicht (Tasten, Maus, Fokus, Einfügen): nur, wenn dieser Rechner steuert. */

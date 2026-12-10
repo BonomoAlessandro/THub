@@ -81,3 +81,19 @@ In Ticket 72: einen Auftrag zuhause starten, auf dem Notebook lokal weiterarbeit
   - Kurzmeldung: `aufgabe_erfassen` an Zuhause aus diesem Tab, während das Notebook steuert: beim Notebook „Aufgabe erfasst auf Zuhause – Installer testen“ ohne Knopf und ohne Liste, bei Zuhause die gewohnte mit der Liste. Keine Windows-Benachrichtigung in der Ausgabe beider Apps.
   - Bildschirmfotos hell und dunkel (Notebook mit dem Hinweis von Zuhause, Zuhause mit seinem Hinweis, das Notebook nach dem Klick, die Kurzmeldung); keine Pfade mit Benutzernamen (Ordner `C:\`), nicht eingecheckt.
 - **Offen:** Die Lage über der Eingabe eines entfernten Terminals ist gebaut (`terminalGeometry`), aber weder automatisch noch über CDP gemessen; sie gehört in die Abnahme von Hand in Ticket 72. Ebenso das Aussehen des gemischten Stapels mit echten Rechnern.
+
+### Nacharbeit nach dem Review (2026-12-10)
+
+Das Review (`/code-review`, Stufe high) fand sieben Befunde; alle sind berechtigt und eingearbeitet. Jeder neue Test scheitert, wenn man die Korrektur zurücknimmt (geprüft für die Befunde 1 bis 6).
+
+1. **Anhalten blieb hängen:** Ein Loslassen vom Gast wurde abgewiesen, sobald der Hinweis nicht mehr in seiner Liste stand, und die Karte des eigenen Rechners verschwand beim Ausschalten von „Hinweise im Fenster“ ohne `mouseleave`; der Countdown stand dann überall still. Jetzt geht das Loslassen immer (Kern und `GUEST_COMMANDS`; es löst nur, was diese Seite selbst anhält), und eine Seite, die Hinweise ausschaltet, hält die, die sie nicht mehr zeigt, nicht mehr an (`ToastBoard.release` mit Auswahl, in `guestToasts` und `updateSettings`). Tests: `remoteToasts.test.ts` (Maus auf dem Hinweis, dann aus, auf beiden Seiten), `guestCommands.test.ts` (Loslassen mit fremden Kennungen ändert nichts).
+2. **Spätes Anhalten beendete die Sitzung:** `actsOnTabs` nimmt `holdToast` und `dismissToast` aus; sie ändern weder Tabs noch Terminals. `openToast` zeigt einen Tab und zählt weiter. Test in `guestCommands.test.ts`.
+3. **Langer Fehlertext verlor den Hinweis:** `toastsForGuest` kürzt Claudes Text, offene Punkte (höchstens 50) und die Namen beim gescheiterten Kontowechsel auf 8192 Zeichen, ohne halbes Surrogat-Paar. Test in `guestToasts.test.ts`.
+4. **Verborgene Hinweise nach einem Abbruch:** `disconnectGuest` nimmt jetzt wie das Ausschalten „wartet“, „fertig“ und API-Fehler weg, die keine verbundene Seite mehr zeigt. Das ersetzt die Entscheidung oben („Abbruch“): Nach dem Verbinden kommen die, die eine andere Seite noch zeigt. Test in `remoteToasts.test.ts`.
+5. **„+N weitere Aufgaben erfasst“** zählt Kurzmeldungen eines entfernten Rechners nicht mehr mit; der Klick öffnet die eigene Übersicht, in der sie nicht stehen. Test in `renderer/remoteToasts.test.ts`.
+6. **Kurzmeldung ohne Steuerung:** Die Gast-Seite zeigt `captured` nur, wenn sie laut dem Stand des Gastgebers steuert; die Gastgeber-Seite schickt dafür vorher den neuen Stand (wie bei Rückfrage und neuer Gruppe). Test mit nachgemachter Sitzung in `guestToasts.test.ts`.
+7. **Stapel wich einer verschwundenen Eingabe aus:** `RemoteTerminal` meldet `notifyTerminalChange`, wenn es ein Terminal abbaut (neues leeres Bild, Ende der Ansicht). Ohne Test (braucht ein Fenster).
+
+Dazu heisst der Test aus Ticket 61 jetzt „nie ein Ereignis zum Aufgaben-Tab oder zu Aufgaben, auch keinen Hinweis des Aufgaben-Tabs“; sein Inhalt ist unverändert.
+
+Danach grün: Typecheck, `npm test` (140 Dateien, 3318 Tests; ein Lauf scheiterte unter Last einmal an der Zeitgrenze von `mirrorPackage.test.ts`, einzeln und im nächsten ganzen Lauf grün), `npm run test:relay` (38) und `npm run build`.

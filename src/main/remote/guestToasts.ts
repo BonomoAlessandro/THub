@@ -50,6 +50,13 @@ export function toastsForGuest(toasts: readonly ToastSnapshot[], elapsedMs = 0):
   return out;
 }
 
+/** Ein freier Text, höchstens so lang, wie der Gast ihn liest; ein halbes Surrogat-Paar am Ende fällt weg. */
+function clip(value: string): string {
+  if (value.length <= MAX_TEXT) return value;
+  const cut = value.slice(0, MAX_TEXT);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
 function copyToast(toast: ToastSnapshot, elapsedMs: number): ToastSnapshot | null {
   const { id } = toast;
   switch (toast.kind) {
@@ -60,11 +67,14 @@ function copyToast(toast: ToastSnapshot, elapsedMs: number): ToastSnapshot | nul
       const remaining = running ? Math.max(0, remainingMs - Math.max(0, elapsedMs)) : remainingMs;
       return { id, kind: 'finished', tabId: toast.tabId, countdown: { totalMs, remainingMs: remaining, running } };
     }
-    case 'claudeError':
+    // Freie Texte (Claudes Text, offene Punkte, Namen) kürzt schon der Gastgeber auf das, was der Gast liest; sonst
+    // verwürfe der Gast den ganzen Hinweis.
+    case 'claudeError': {
       const { kind, message } = toast.error;
-      return { id, kind: 'claudeError', tabId: toast.tabId, error: { kind, message } };
+      return { id, kind: 'claudeError', tabId: toast.tabId, error: { kind, message: clip(message) } };
+    }
     case 'openPoints':
-      return { id, kind: 'openPoints', tabId: toast.tabId, points: [...toast.points] };
+      return { id, kind: 'openPoints', tabId: toast.tabId, points: toast.points.slice(0, MAX_POINTS).map(clip) };
     case 'keepAwakeError': {
       const { action, reason, code } = toast.failure;
       return { id, kind: 'keepAwakeError', failure: { action, reason, ...(code !== undefined ? { code } : {}) } };
@@ -74,7 +84,11 @@ function copyToast(toast: ToastSnapshot, elapsedMs: number): ToastSnapshot | nul
       const notice = toast.notice;
       if (notice.kind !== 'switchFailed') return null;
       const { account, current, tab } = notice;
-      return { id, kind: 'accountNotice', notice: { kind: 'switchFailed', account, current, tab } };
+      return {
+        id,
+        kind: 'accountNotice',
+        notice: { kind: 'switchFailed', account: clip(account), current: clip(current), tab: clip(tab) },
+      };
     }
     case 'tasksLoadError':
     case 'taskDeleted':
