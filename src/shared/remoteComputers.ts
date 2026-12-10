@@ -23,6 +23,8 @@ export interface RemoteComputerEntry {
   live: boolean;
   /** Aus seinem aktuellen Stand; ohne aktuellen Stand null. */
   counts: TabCounts;
+  /** Dieser Rechner steuert ihn laut seinem letzten Stand (Ticket 67); ohne Angabe nicht. */
+  controlling?: boolean;
 }
 
 /** Die Liste für den Umschalter, in der Reihenfolge der Liste „Diese Rechner kann ich steuern“. */

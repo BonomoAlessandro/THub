@@ -12,7 +12,16 @@
 //   minimiertem oder verdecktem Fenster und wenn er einen anderen Rechner zeigt (dann meldet er keinen Tab), bekommt er
 //   nichts. Die Kennung des Aufgaben-Tabs oder eines unbekannten Tabs bleibt ohne Antwort. Hat der Tab keinen Spiegel
 //   (pausiert, Shell lief noch nicht), bekommt er „kein Bild“ und ein Bild, sobald es einen gibt.
-// - Sonst nur ansehen: Befehle eines Gasts nimmt die Gastgeber-Seite noch keine an (Ticket 67).
+// - Steuern (Ticket 67): Jeder verbundene Gast ist eine Seite am Kern (`connectGuest`); seine Befehle gehen mit seiner
+//   Kennung an den Kern, der entscheidet, was zählt. Was ein Gast schicken darf, steht als Aufzählung in
+//   `GUEST_MESSAGES` (unten) und `GUEST_COMMANDS` (guestCommands.ts); jeder Wert wird wie Daten von aussen geprüft, auch das
+//   Ziel. Eingaben gehen Stück für Stück an den Kern, wie lokale; eine Eingabe in Teilen (über 64 KB) erst, wenn sie
+//   vollständig da ist.
+// - Quittungen und alte Eingaben (freshness.ts): Jede Nachricht mit Nummer bestätigt die Gastgeber-Seite mit der nächsten
+//   Nachricht an den Gast, sonst nach höchstens 1 Sekunde. War eine Eingabe mehr als 5 Sekunden länger unterwegs als das
+//   schnellste Paket der letzten zehn Minuten, endet die Sitzung, und alles Weitere aus ihr verfällt.
+// - Die Rückfrage vor dem Schliessen und das Umbenennen einer neuen Gruppe gehen nur an den Gast, der den Befehl gab.
+// - Freigabe aus und Kopplung entfernt entziehen dem Gast die Steuerung; ein Abbruch nicht.
 
 import { isResize, type ScreenItem, type TerminalImage } from '../../shared/terminalImage';
 import type { WorkspaceEvent } from '../../shared/types';
@@ -20,6 +29,8 @@ import type { TabMirror } from '../mirror/mirror';
 import type { MirrorHub } from '../mirror/mirrors';
 import type { CancelTimer, Clock } from '../workspace/ports';
 import type { Workspace } from '../workspace/workspace';
+import { ACK_DELAY_MS, STALE_INPUT_MS, TransitWindow, validSentAt } from './freshness';
+import { guestTargets, readGuestCommand, type GuestCommandWorkspace } from './guestCommands';
 import { guestState } from './guestState';
 import type { SessionListener } from './machines';
 import { decodeJson, type SessionRole } from './session';
@@ -40,18 +51,81 @@ export const SCREEN_BACKLOG_CHARS = 512 * 1024;
  */
 const IMAGE_SCROLLBACK_STEPS = [1000, 200, 0];
 
+/**
+ * Die Nachrichten, die ein Gast schicken darf (Ticket 67), als Aufzählung: Alles andere bleibt ohne Wirkung.
+ * - `watch`: der Tab, den er sichtbar zeigt (Bild anfordern, Ticket 66);
+ * - `window`: ob sein Fenster im Vordergrund ist und diesen Rechner zeigt (für „angeschaut“);
+ * - `input`: Eingabe in einen Tab, in Stücken wie getippt, oder ein Teil einer grossen Eingabe;
+ * - `cmd`: ein Befehl aus `GUEST_COMMANDS` (guestCommands.ts), auch übernehmen;
+ * - `recentDirs`, `closedTabs`: zuletzt benutzte Ordner bzw. geschlossene Tabs abfragen.
+ */
+export const GUEST_MESSAGES: readonly string[] = ['watch', 'window', 'input', 'cmd', 'recentDirs', 'closedTabs'];
+
+/** Höchstens so viele Stücke hat eine Nachricht `input`, höchstens so lang ist ein Stück. */
+const MAX_INPUT_PIECES = 1000;
+const MAX_PIECE_CHARS = 64 * 1024;
+/** Eine Eingabe in Teilen ist höchstens so lang (Zeichen) und hat höchstens so viele Teile. */
+const MAX_PARTS_CHARS = 16 * 1024 * 1024;
+const MAX_PARTS = 1024;
+
 /** Was die Gastgeber-Seite von den Sitzungen braucht (machines.ts). */
 export interface SessionHub {
   subscribeSessions(listener: SessionListener): () => void;
   sendSession(peerId: string, role: SessionRole, message: Uint8Array | Record<string, unknown>): boolean;
+  /** Beendet die Sitzung eines Gasts mit diesem Grund (Ticket 67: eine Eingabe war zu alt). */
+  endGuestSession?(peerId: string, reason: string): void;
 }
 
+/**
+ * Was die Gastgeber-Seite vom Kern braucht. Die Teile fürs Steuern (Ticket 67) sind freiwillig: Ohne sie bleiben Befehle
+ * ohne Wirkung, und die Seite taugt nur zum Ansehen.
+ */
+export type HostWorkspace = Pick<Workspace, 'snapshot' | 'subscribe'> &
+  Partial<
+    Pick<
+      Workspace,
+      | 'connectGuest'
+      | 'disconnectGuest'
+      | 'guestWindow'
+      | 'revokeControl'
+      | 'controller'
+      | 'writeToTab'
+      | 'recentDirs'
+      | 'closedTabs'
+    > &
+      GuestCommandWorkspace
+  >;
+
 export interface HostSideDeps {
-  workspace: Pick<Workspace, 'snapshot' | 'subscribe'>;
+  workspace: HostWorkspace;
   sessions: SessionHub;
   clock: Clock;
   /** Die Spiegel der Terminals (Ticket 66); ohne sie bekommt ein Gast kein Bild. */
   mirrors?: Pick<MirrorHub, 'watch'>;
+  /**
+   * Ob dieser Gast steuern darf: Die Freigabe ist an, und er steht in „Dürfen diesen Rechner steuern“ (Ticket 67). Ohne
+   * Angabe jeder verbundene.
+   */
+  allowed?(peer: string): boolean;
+  /** Der Name eines Gasts, unter dem ihn die anderen Seiten sehen; ohne Angabe seine Kennung. */
+  guestName?(peer: string): string;
+  /** Meldet, wenn sich Freigabe, Liste oder Namen geändert haben könnten. */
+  subscribeGuests?(listener: () => void): () => void;
+}
+
+/** Was die Gastgeber-Seite über einen verbundenen Gast weiss, je Sitzung neu. */
+interface GuestRecord {
+  /** Der Stand, den er zuletzt bekommen hat, als Text; `null` noch keiner. */
+  lastState: string | null;
+  /** Der Name, unter dem er am Kern angemeldet ist. */
+  name: string;
+  /** Laufzeiten seiner Nachrichten (alte Eingaben). */
+  transit: TransitWindow;
+  /** Die höchste Nummer, die er noch bestätigt bekommen soll; `null` keine. */
+  ack: number | null;
+  ackTimer: CancelTimer | null;
+  /** Eine Eingabe in Teilen, die noch nicht vollständig ist. */
+  parts: { tabId: string; id: number; count: number; pieces: string[]; chars: number } | null;
 }
 
 /** Was ein Gast gerade zeigt und was er davon schon hat. */
@@ -73,8 +147,8 @@ interface Screen {
 }
 
 export class HostSide {
-  /** Die verbundenen Gäste und was jeder zuletzt bekommen hat (die Nachricht als Text; `null` noch nichts). */
-  private readonly guests = new Map<string, string | null>();
+  /** Die verbundenen Gäste. */
+  private readonly guests = new Map<string, GuestRecord>();
   /** Was jeder Gast gerade zeigt (Ticket 66). */
   private readonly screens = new Map<string, Screen>();
   private timer: CancelTimer | null = null;
@@ -90,12 +164,9 @@ export class HostSide {
           if (role === 'host') this.opened(peer);
         },
         closed: (peer, role) => {
-          if (role !== 'host') return;
-          this.guests.delete(peer);
-          this.stopScreen(peer);
+          if (role === 'host') this.closed(peer);
         },
-        // Nachrichten eines Gasts: welchen Tab er zeigt (Ticket 66). Befehle zu Tabs nimmt die Gastgeber-Seite noch
-        // keine an (Ticket 67).
+        // Nachrichten eines Gasts (`GUEST_MESSAGES`).
         message: (peer, role, bytes) => {
           if (role === 'host') this.guestMessage(peer, bytes);
         },
@@ -106,6 +177,7 @@ export class HostSide {
         if (affectsGuests(event)) this.changed();
       }),
     );
+    if (this.deps.subscribeGuests) this.stops.push(this.deps.subscribeGuests(() => this.guestsChanged()));
   }
 
   stop(): void {
@@ -113,16 +185,81 @@ export class HostSide {
     this.timer?.();
     this.timer = null;
     for (const peer of [...this.screens.keys()]) this.stopScreen(peer);
-    this.guests.clear();
+    for (const peer of [...this.guests.keys()]) this.forget(peer);
   }
 
-  /** Eine Sitzung steht: Der Gast bekommt sofort den ganzen Stand. */
+  /**
+   * Eine Sitzung steht: Der Gast ist eine Seite am Kern und bekommt sofort den ganzen Stand. Ein Wiederverbinden übernimmt
+   * nie; steuerte er vorher, steuert er weiter.
+   */
   private opened(peer: string): void {
-    const message = this.message();
-    if (this.send(peer, message)) this.guests.set(peer, message);
-    else {
-      this.guests.set(peer, null);
-      this.retry();
+    this.forget(peer);
+    const record: GuestRecord = {
+      lastState: null,
+      name: this.nameOf(peer),
+      transit: new TransitWindow(),
+      ack: null,
+      ackTimer: null,
+      parts: null,
+    };
+    this.guests.set(peer, record);
+    this.deps.workspace.connectGuest?.({ id: peer, name: record.name }, (event) => this.kernelEvent(peer, event));
+    const state = this.stateText();
+    if (this.sendState(peer, record, state)) record.lastState = state;
+    else this.retry();
+  }
+
+  /** Die Sitzung ist weg. Freigabe aus oder Kopplung entfernt entziehen die Steuerung; ein Abbruch nicht. */
+  private closed(peer: string): void {
+    this.forget(peer);
+    this.stopScreen(peer);
+    this.checkControl();
+  }
+
+  /** Vergisst einen Gast: Er ist keine Seite mehr am Kern, eine angefangene Eingabe in Teilen verfällt. */
+  private forget(peer: string): void {
+    const record = this.guests.get(peer);
+    if (!record) return;
+    record.ackTimer?.();
+    this.guests.delete(peer);
+    this.deps.workspace.disconnectGuest?.(peer);
+  }
+
+  /** Freigabe, Liste oder Namen haben sich vielleicht geändert. */
+  private guestsChanged(): void {
+    this.checkControl();
+    for (const [peer, record] of this.guests) {
+      const name = this.nameOf(peer);
+      if (name === record.name) continue;
+      record.name = name;
+      this.deps.workspace.connectGuest?.({ id: peer, name }, (event) => this.kernelEvent(peer, event));
+    }
+  }
+
+  /** Steuert ein Gast, der nicht mehr darf (Freigabe aus, Kopplung entfernt), steuert wieder der eigene Rechner. */
+  private checkControl(): void {
+    const controller = this.deps.workspace.controller?.();
+    if (controller?.side !== 'guest' || !this.deps.allowed) return;
+    if (!this.deps.allowed(controller.guestId)) this.deps.workspace.revokeControl?.(controller.guestId);
+  }
+
+  private nameOf(peer: string): string {
+    return this.deps.guestName?.(peer) ?? peer;
+  }
+
+  /**
+   * Ein Ereignis des Kerns an diesen Gast: Rückfrage und neue Gruppe kommen nur zu ihm, wenn er den Befehl gab. Vorher
+   * geht der neue Stand, damit der Gast die Tabs und Gruppen schon kennt, die es nennt.
+   */
+  private kernelEvent(peer: string, event: WorkspaceEvent): void {
+    if (event.type !== 'askClose' && event.type !== 'groupCreated') return;
+    this.timer?.();
+    this.timer = null;
+    this.flush();
+    if (event.type === 'askClose') {
+      this.sendTo(peer, { type: 'event', event: { type: 'askClose', tabIds: event.tabIds, busy: event.busy } });
+    } else if (event.type === 'groupCreated') {
+      this.sendTo(peer, { type: 'event', event: { type: 'groupCreated', groupId: event.groupId } });
     }
   }
 
@@ -136,13 +273,13 @@ export class HostSide {
   private flush(): void {
     this.timer = null;
     if (this.guests.size === 0) return;
-    const message = this.message();
+    const state = this.stateText();
     let sent = false;
     let failed = false;
-    for (const [peer, last] of this.guests) {
-      if (last === message) continue;
-      if (this.send(peer, message)) {
-        this.guests.set(peer, message);
+    for (const [peer, record] of this.guests) {
+      if (record.lastState === state) continue;
+      if (this.sendState(peer, record, state)) {
+        record.lastState = state;
         sent = true;
       } else failed = true;
     }
@@ -156,27 +293,187 @@ export class HostSide {
     this.timer = this.deps.clock.schedule(STATE_INTERVAL_MS, () => this.flush());
   }
 
-  /** Der Stand als Nachricht, wie ein Gast ihn bekommt. */
-  private message(): string {
-    return JSON.stringify({ type: 'state', state: guestState(this.deps.workspace.snapshot()) });
+  /** Der Stand als Text, wie ein Gast ihn bekommt. */
+  private stateText(): string {
+    return JSON.stringify(guestState(this.deps.workspace.snapshot()));
   }
 
-  /** Ob die Sitzung die Nachricht angenommen hat. */
-  private send(peer: string, message: string): boolean {
-    return this.deps.sessions.sendSession(peer, 'host', new TextEncoder().encode(message));
+  /** Schickt den Stand, mit der Quittung, falls eine aussteht; ob die Sitzung ihn angenommen hat. */
+  private sendState(peer: string, record: GuestRecord, state: string): boolean {
+    const ack = record.ack;
+    const text = ack === null ? `{"type":"state","state":${state}}` : `{"type":"state","state":${state},"ack":${ack}}`;
+    if (!this.deps.sessions.sendSession(peer, 'host', new TextEncoder().encode(text))) return false;
+    if (ack !== null) this.acked(record);
+    return true;
+  }
+
+  /**
+   * Schickt einem Gast eine Nachricht, mit der Quittung für alles, was er bis dahin geschickt hat. Liefert, ob die Sitzung
+   * sie angenommen hat.
+   */
+  private sendTo(peer: string, message: Record<string, unknown>): boolean {
+    const record = this.guests.get(peer);
+    const ack = record?.ack ?? null;
+    const body = ack === null ? message : { ...message, ack };
+    if (!this.deps.sessions.sendSession(peer, 'host', new TextEncoder().encode(JSON.stringify(body)))) return false;
+    if (record && ack !== null) this.acked(record);
+    return true;
+  }
+
+  // ---------- Nachrichten eines Gasts (Ticket 67) ----------
+
+  /** Eine Nachricht eines verbundenen Gasts; nur, was in `GUEST_MESSAGES` steht, hat eine Wirkung. */
+  private guestMessage(peer: string, bytes: Uint8Array): void {
+    const record = this.guests.get(peer);
+    if (!record) return;
+    const msg = decodeJson(bytes);
+    const type = msg?.type;
+    if (!msg || typeof type !== 'string' || !GUEST_MESSAGES.includes(type)) return;
+    // Jede Nachricht mit Zeit zählt für das schnellste Paket. Eine Eingabe, die zu lange unterwegs war oder keine
+    // brauchbare Zeit nennt, beendet die Sitzung, bevor sie wirkt.
+    const lateness = validSentAt(msg.t) ? record.transit.observe(msg.t, this.deps.clock.now()) : null;
+    if (actsOnTabs(msg) && (lateness === null || lateness > STALE_INPUT_MS)) {
+      this.endSession(peer);
+      return;
+    }
+    this.noteAck(peer, record, msg.n);
+    switch (type) {
+      case 'watch': {
+        const tabId = msg.tabId;
+        if (tabId !== null && (typeof tabId !== 'string' || tabId.length > 200)) return;
+        this.watch(peer, tabId);
+        return;
+      }
+      case 'window':
+        if (typeof msg.foreground === 'boolean' && typeof msg.showsHost === 'boolean') {
+          this.deps.workspace.guestWindow?.(peer, { foreground: msg.foreground, showsHost: msg.showsHost });
+        }
+        return;
+      case 'input':
+        this.input(peer, record, msg);
+        return;
+      case 'cmd':
+        this.command(peer, msg.command);
+        return;
+      case 'recentDirs':
+      case 'closedTabs':
+        this.query(peer, type, msg.id);
+        return;
+    }
+  }
+
+  /** Eine Eingabe war zu alt: Die Sitzung endet, alles Weitere aus ihr verfällt und wird nie bestätigt. */
+  private endSession(peer: string): void {
+    this.forget(peer);
+    this.stopScreen(peer);
+    this.deps.sessions.endGuestSession?.(peer, 'stale');
+  }
+
+  /** Merkt sich die Nummer einer Nachricht zum Bestätigen: mit der nächsten Nachricht, spätestens nach 1 Sekunde. */
+  private noteAck(peer: string, record: GuestRecord, n: unknown): void {
+    if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 1) return;
+    record.ack = Math.max(record.ack ?? 0, n);
+    if (record.ackTimer) return;
+    record.ackTimer = this.deps.clock.schedule(ACK_DELAY_MS, () => {
+      record.ackTimer = null;
+      if (this.guests.get(peer) === record && record.ack !== null) this.sendTo(peer, { type: 'ack' });
+    });
+  }
+
+  private acked(record: GuestRecord): void {
+    record.ack = null;
+    record.ackTimer?.();
+    record.ackTimer = null;
+  }
+
+  /**
+   * Eine Eingabe in einen Tab des Gasts. Stücke gehen einzeln an den Kern, wie lokale, damit der Claude-Status aus jeder
+   * Taste folgt. Eine Eingabe in Teilen gibt die Gastgeber-Seite erst weiter, wenn sie vollständig ist, und bestätigt
+   * jeden Teil davor sofort: Erst dann schickt der Gast den nächsten.
+   */
+  private input(peer: string, record: GuestRecord, msg: Record<string, unknown>): void {
+    const ws = this.deps.workspace;
+    const tabId = msg.tabId;
+    const data = msg.data;
+    if (!ws.writeToTab || typeof tabId !== 'string' || !this.visibleTab(tabId)) return;
+    if (!Array.isArray(data) || data.length === 0 || data.length > MAX_INPUT_PIECES) return;
+    if (!data.every((piece) => typeof piece === 'string' && piece.length <= MAX_PIECE_CHARS)) return;
+    const pieces = data as string[];
+    if (msg.part === undefined) {
+      for (const piece of pieces) ws.writeToTab(tabId, piece, peer);
+      return;
+    }
+    const part = readPart(msg.part);
+    if (!part || pieces.length !== 1) {
+      record.parts = null;
+      return;
+    }
+    if (part.index === 0) record.parts = { tabId, id: part.id, count: part.count, pieces: [], chars: 0 };
+    const parts = record.parts;
+    // Nur der nächste Teil derselben Eingabe zählt; alles andere verwirft die angefangene.
+    const next =
+      parts !== null &&
+      parts.id === part.id &&
+      parts.tabId === tabId &&
+      parts.count === part.count &&
+      parts.pieces.length === part.index;
+    if (!next || parts.chars + pieces[0].length > MAX_PARTS_CHARS) {
+      record.parts = null;
+      return;
+    }
+    parts.pieces.push(pieces[0]);
+    parts.chars += pieces[0].length;
+    if (parts.pieces.length < parts.count) {
+      this.sendTo(peer, { type: 'ack' });
+      return;
+    }
+    record.parts = null;
+    ws.writeToTab(tabId, parts.pieces.join(''), peer);
+  }
+
+  /** Ein Befehl aus der Aufzählung (`GUEST_COMMANDS`); einer, der die Steuerung braucht, nur vom steuernden Gast. */
+  private command(peer: string, raw: unknown): void {
+    const ws = this.deps.workspace;
+    if (!hasCommands(ws)) return;
+    const state = guestState(ws.snapshot());
+    const closed = ws.closedTabs?.().map((t) => t.id) ?? [];
+    const command = readGuestCommand(raw, guestTargets(state, closed));
+    if (!command) return;
+    if (command.control) {
+      const controller = ws.controller?.();
+      if (controller?.side !== 'guest' || controller.guestId !== peer) return;
+    }
+    command.run(ws, peer);
+  }
+
+  /** Zuletzt benutzte Ordner oder geschlossene Tabs; geht ohne Steuerung. */
+  private query(peer: string, type: 'recentDirs' | 'closedTabs', id: unknown): void {
+    if (typeof id !== 'number' || !Number.isSafeInteger(id)) return;
+    const ws = this.deps.workspace;
+    if (type === 'recentDirs') {
+      const recentDirs = (ws.recentDirs?.() ?? []).map(({ path, name }) => ({ path, name }));
+      this.sendTo(peer, { type: 'reply', id, recentDirs });
+      return;
+    }
+    const closedTabs = (ws.closedTabs?.() ?? []).map((tab) => ({
+      id: tab.id,
+      name: tab.name,
+      kind: tab.kind,
+      shellName: tab.shellName,
+      cwd: tab.cwd,
+      closedAt: tab.closedAt,
+      ...(tab.groupName !== undefined ? { groupName: tab.groupName } : {}),
+    }));
+    this.sendTo(peer, { type: 'reply', id, closedTabs });
+  }
+
+  /** Ob ein Gast diesen Tab bekommt: offen, nie der Aufgaben-Tab. */
+  private visibleTab(tabId: string): boolean {
+    const tab = this.deps.workspace.snapshot().tabs.find((t) => t.id === tabId);
+    return tab !== undefined && !tab.special;
   }
 
   // ---------- Terminals (Ticket 66) ----------
-
-  /** Eine Nachricht eines verbundenen Gasts; nur, was hier steht, hat eine Wirkung. */
-  private guestMessage(peer: string, bytes: Uint8Array): void {
-    if (!this.guests.has(peer)) return;
-    const msg = decodeJson(bytes);
-    if (msg?.type !== 'watch') return;
-    const tabId = msg.tabId;
-    if (tabId !== null && (typeof tabId !== 'string' || tabId.length > 200)) return;
-    this.watch(peer, tabId);
-  }
 
   /** Der Gast zeigt diesen Tab (`null`: keinen): Jede Meldung ergibt ein neues Bild, auch für denselben Tab. */
   private watch(peer: string, tabId: string | null): void {
@@ -203,8 +500,7 @@ export class HostSide {
 
   /** Ob ein Gast diesen Tab zu sehen bekommt: einen offenen, nie den Aufgaben-Tab. */
   private watchable(tabId: string): boolean {
-    const tab = this.deps.workspace.snapshot().tabs.find((t) => t.id === tabId);
-    return tab !== undefined && !tab.special;
+    return this.visibleTab(tabId);
   }
 
   /** Der Spiegel des gezeigten Tabs ist da, neu (nach einem Überlauf) oder weg: neues Bild bzw. „kein Bild“. */
@@ -288,7 +584,7 @@ export class HostSide {
   }
 
   private sendScreen(peer: string, message: Record<string, unknown>): boolean {
-    return this.deps.sessions.sendSession(peer, 'host', new TextEncoder().encode(JSON.stringify(message)));
+    return this.sendTo(peer, message);
   }
 
   private stopScreen(peer: string): void {
@@ -327,6 +623,34 @@ function affectsGuests(event: WorkspaceEvent): boolean {
     case 'mirror':
     case 'requestHistory':
     case 'askClose':
+    case 'resize':
       return false;
   }
+}
+
+/**
+ * Ob eine Nachricht etwas an den Tabs ändern kann und deshalb nie zu alt sein darf: Eingaben und Befehle ausser der Grösse
+ * der eigenen Ansicht, auch übernehmen.
+ */
+function actsOnTabs(msg: Record<string, unknown>): boolean {
+  if (msg.type === 'input') return true;
+  if (msg.type !== 'cmd') return false;
+  const command = msg.command;
+  const type = typeof command === 'object' && command !== null ? (command as Record<string, unknown>).type : undefined;
+  return type !== 'viewReady' && type !== 'resizeTab';
+}
+
+/** Ein Teil einer grossen Eingabe: Kennung, Stelle, Zahl der Teile; `null`, wenn etwas nicht passt. */
+function readPart(raw: unknown): { id: number; index: number; count: number } | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { id, index, count } = raw as Record<string, unknown>;
+  if (typeof id !== 'number' || !Number.isSafeInteger(id)) return null;
+  if (typeof count !== 'number' || !Number.isInteger(count) || count < 2 || count > MAX_PARTS) return null;
+  if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= count) return null;
+  return { id, index, count };
+}
+
+/** Ob der Kern alle Befehle hat, die ein Gast geben darf; ein Kern nur zum Ansehen hat sie nicht. */
+function hasCommands(ws: HostWorkspace): ws is HostWorkspace & GuestCommandWorkspace {
+  return typeof ws.createTab === 'function' && typeof ws.takeControl === 'function';
 }

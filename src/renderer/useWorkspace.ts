@@ -313,3 +313,20 @@ export function usePageVisible(): boolean {
   }, []);
   return visible;
 }
+
+/** Ob das Fenster im Vordergrund ist (den Fokus hat), für einen entfernten Rechner (Ticket 67). */
+export function useWindowFocus(): boolean {
+  const [focused, setFocused] = useState(() => document.hasFocus());
+  useEffect(() => {
+    const onFocus = () => setFocused(true);
+    const onBlur = () => setFocused(false);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('blur', onBlur);
+    setFocused(document.hasFocus());
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+  return focused;
+}

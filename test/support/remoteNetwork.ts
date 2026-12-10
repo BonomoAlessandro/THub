@@ -9,6 +9,9 @@
 //   (`delay`), stauen (`jam`/`release`) und ohne Schliessen verstummen lassen (`mute`/`unmute`) lässt. Auf einer
 //   verstummten Strecke kommt auch kein neuer Aufbau zustande; der Port gibt nach 20 Sekunden auf wie der echte.
 // - Ein Neustart ist eine neue Fernsteuerung (und ein neuer Kern) auf demselben Speicher und denselben Geheimnissen.
+// - Seit Ticket 67 lässt sich eine Richtung auf eine Bandbreite begrenzen (`bandwidth`): Was gesendet wird, braucht
+//   seine Zeit und wartet hinter dem, was vorher ging. Die Seiten eines Rechners können eine Uhr bekommen, die gegenüber
+//   der gemeinsamen schneller oder langsamer geht (`driftPpm`).
 //
 // Die Tickets 65 bis 71 bauen darauf: `machine.control.machines()` bietet die Sitzungen für Gastgeber- und Gast-Seite.
 // Seit Ticket 65 laufen beide Seiten an jedem Rechner mit, angeschlossen wie in main.ts (`machine.sides`).
@@ -33,6 +36,7 @@ import { RoomRules, type JoinerInfo, type Room, type RoomHost } from '../../src/
 import { isLive, RelayRules, type ConnectionInfo, type RelayHost } from '../../src/relay/rules';
 import type { RemoteView } from '../../src/shared/remote';
 import type { HostEntryView, GuestEntryView, MachinesCommand, MachinesView, PairingView } from '../../src/shared/remoteMachines';
+import type { Clock } from '../../src/main/workspace/ports';
 import { FakeEnergy, FakeSecrets, MemoryRemoteStorage } from '../remote/remoteFakes';
 import { FakeClock } from './fakes';
 import { startTestApi, TestWorkspace, type RunningApi } from './harness';
@@ -59,29 +63,47 @@ const syncCrypto: RelayCrypto = {
 type Direction = 'up' | 'down';
 type Which = Direction | 'both';
 
-/** Eine Richtung einer Strecke: Verzögerung, gestaut oder verstummt. */
+/** Eine Richtung einer Strecke: Verzögerung, Bandbreite, gestaut oder verstummt. */
 class Lane {
   delayMs = 0;
+  /** Bits pro Sekunde; 0 heisst unbegrenzt (Ticket 67). */
+  bitsPerSecond = 0;
   mode: 'ok' | 'jammed' | 'muted' = 'ok';
-  private queue: (() => void)[] = [];
+  private queue: { fn: () => void; bytes: number }[] = [];
+  /** Bis wann die Leitung mit dem beschäftigt ist, was schon unterwegs ist. */
+  private busyUntil = 0;
 
   constructor(private readonly clock: FakeClock) {}
 
-  /** Liefert etwas über diese Richtung; verstummt geht es verloren, gestaut wartet es auf `release`. */
-  deliver(fn: () => void): void {
+  /**
+   * Liefert etwas über diese Richtung; verstummt geht es verloren, gestaut wartet es auf `release`. Mit Bandbreite
+   * braucht es `bytes` entsprechend Zeit, hinter allem, was vorher ging.
+   */
+  deliver(fn: () => void, bytes = 0): void {
     if (this.mode === 'muted') return;
     if (this.mode === 'jammed') {
-      this.queue.push(fn);
+      this.queue.push({ fn, bytes });
       return;
     }
-    this.clock.schedule(this.delayMs, fn);
+    this.send(fn, bytes);
   }
 
   release(): void {
     if (this.mode === 'jammed') this.mode = 'ok';
     const queued = this.queue;
     this.queue = [];
-    for (const fn of queued) this.clock.schedule(this.delayMs, fn);
+    for (const { fn, bytes } of queued) this.send(fn, bytes);
+  }
+
+  private send(fn: () => void, bytes: number): void {
+    if (this.bitsPerSecond <= 0) {
+      this.clock.schedule(this.delayMs, fn);
+      return;
+    }
+    const now = this.clock.now();
+    const start = Math.max(now, this.busyUntil);
+    this.busyUntil = start + (bytes * 8 * 1000) / this.bitsPerSecond;
+    this.clock.schedule(this.busyUntil - now + this.delayMs, fn);
   }
 
   /** Was gestaut wartet. */
@@ -117,6 +139,11 @@ export class Strand {
   /** Jede Lieferung braucht so lange. */
   delay(ms: number, which: Which = 'both'): void {
     for (const lane of this.lanes(which)) lane.delayMs = ms;
+  }
+
+  /** Begrenzt die Bandbreite (Bits pro Sekunde; 0 unbegrenzt), Ticket 67. */
+  bandwidth(bitsPerSecond: number, which: Which = 'both'): void {
+    for (const lane of this.lanes(which)) lane.bitsPerSecond = bitsPerSecond;
   }
 
   /** Staut alles, bis `release`; danach kommt es in seiner Reihenfolge. */
@@ -171,7 +198,7 @@ export class Connection {
       send: (data) => {
         if (this.done || !this.opened) return;
         const bytes = typeof data === 'string' ? data : new Uint8Array(data);
-        this.strand.up.deliver(() => this.net.relay.fromClient(this, bytes));
+        this.strand.up.deliver(() => this.net.relay.fromClient(this, bytes), bytes.length);
       },
       bufferedAmount: () => 0,
       close: () => {
@@ -406,7 +433,7 @@ export class MemoryRelay {
   }
 
   private toClient(socket: RelaySocket, data: string | Uint8Array): void {
-    socket.connection.strand.down.deliver(() => socket.connection.message(data));
+    socket.connection.strand.down.deliver(() => socket.connection.message(data), data.length);
   }
 
   private host(): RelayHost<RelaySocket> {
@@ -513,6 +540,11 @@ export interface TestMachineOptions {
    * und Aufgaben.
    */
   api?: boolean;
+  /**
+   * Ticket 67: Die Uhr der Gastgeber- und Gast-Seite geht gegenüber der gemeinsamen um so viele Millionstel schneller
+   * (positiv) oder langsamer, etwa für Sendezeiten von Eingaben. Zeitgeber laufen mit der gemeinsamen Uhr.
+   */
+  driftPpm?: number;
 }
 
 /** Ein Rechner: Workspace-Kern mit nachgemachten Ports und echte Fernsteuerung, über seine Strecke am Vermittler. */
@@ -563,9 +595,21 @@ export class TestMachine {
     const control = this.control;
     control.subscribe(() => this.views.push(control.fullView()));
     // Seit Ticket 66 mit den echten Spiegeln des Kerns, wie in main.ts.
-    this.sides = startRemoteSides(this.workspace.workspace, control, this.net.clock, this.workspace.mirrors);
+    this.sides = startRemoteSides(this.workspace.workspace, control, this.sidesClock(), this.workspace.mirrors);
     await control.start(this.options.relay ? { address: this.net.address, accessKey: this.net.accessKey } : null);
     await this.net.settle();
+  }
+
+  /** Die Uhr der Seiten: die gemeinsame oder, mit `driftPpm`, eine, die schneller oder langsamer geht. */
+  private sidesClock(): Clock {
+    const ppm = this.options.driftPpm ?? 0;
+    if (ppm === 0) return this.net.clock;
+    const clock = this.net.clock;
+    const base = clock.now();
+    return {
+      now: () => base + (clock.now() - base) * (1 + ppm / 1e6),
+      schedule: (ms, callback) => clock.schedule(ms, callback),
+    };
   }
 
   /** Ein Neustart von THub: geordnet beendet, dann neu auf demselben Speicher; optional mit anderen Angaben. */

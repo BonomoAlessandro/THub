@@ -556,8 +556,12 @@ export interface Workspace extends ClaudeReceiver {
    * Meldung der steuernden. Die Ansicht des eigenen Rechners bekommt mit „bereit“, was der Kern für sie zurückgehalten
    * hat (Verlauf, Hinweise, Ausgabe, Ende der Shell; höchstens 2 MB, darüber fallen die ältesten Ausgaben ganz weg,
    * und an ihrer Stelle stehen ein leerer Bereich und ein Hinweis; den Verlauf behält der Kern immer).
+   *
+   * Mit `follows` (Ticket 67) folgt die Ansicht des eigenen Rechners den Grössen eines steuernden Gasts: Sie bekommt jede
+   * Grösse, die ein Gast setzt, als Ereignis `resize` an ihrer Stelle in der Ausgabe, und beim „bereit“, wenn sie nicht
+   * steuert, die geltende. Eine Ansicht ohne `follows` bekommt keines.
    */
-  viewReady(tabId: string, cols: number, rows: number, side?: SideId): void;
+  viewReady(tabId: string, cols: number, rows: number, side?: SideId, options?: { follows?: boolean }): void;
   /** Die Ansicht hat eine neue Grösse; vor ihrem „bereit“ zählt nur die dort gemeldete. */
   resizeTab(tabId: string, cols: number, rows: number, side?: SideId): void;
   writeToTab(tabId: string, data: string, side?: SideId): void;
@@ -678,7 +682,10 @@ interface TerminalSize {
  * Die Ereignisse zum Terminal eines Tabs, die der eigene Rechner erst mit seiner Ansicht bekommt (Ticket 61), seit
  * Ticket 66 auch der Neustart und der Wechsel, wer Anfragen beantwortet.
  */
-type TerminalEvent = Extract<WorkspaceEvent, { type: 'restoreHistory' | 'notice' | 'output' | 'exit' | 'restart' | 'mirror' }>;
+type TerminalEvent = Extract<
+  WorkspaceEvent,
+  { type: 'restoreHistory' | 'notice' | 'output' | 'exit' | 'restart' | 'mirror' | 'resize' }
+>;
 
 /**
  * Was der Kern für den eigenen Rechner zu einem Tab zurückhält (Ticket 61), in der Reihenfolge, und wie viel es ist.
@@ -705,6 +712,11 @@ interface TabRuntime {
   size?: TerminalSize;
   /** Was der eigene Rechner zu diesem Tab noch nicht bekommen hat, weil seine Ansicht nicht bereit ist (Ticket 61). */
   heldForLocal?: HeldForLocal;
+  /**
+   * Die Ansicht des eigenen Rechners folgt den Grössen eines steuernden Gasts (`follows` bei „bereit“, Ticket 67): Sie
+   * bekommt das Ereignis `resize`.
+   */
+  localFollows?: boolean;
   /** Kennzeichen des laufenden Prozesses, damit Meldungen früherer Prozesse ins Leere gehen. */
   run?: object;
   pid?: number;
@@ -1100,12 +1112,12 @@ class WorkspaceCore implements Workspace {
       if (!runtime || !view) continue;
       if (runtime.process === 'pending') {
         if (runtime.paused) continue;
-        this.setSize(runtime, view);
+        this.setSize(tab.id, runtime, view, side);
         this.startPending(tab, runtime);
         continue;
       }
       if (runtime.size?.cols === view.cols && runtime.size.rows === view.rows) continue;
-      this.setSize(runtime, view);
+      this.setSize(tab.id, runtime, view, side);
       if (runtime.process === 'running') this.ports.terminal.resize(tab.id, view.cols, view.rows);
     }
     this.showCurrent();
@@ -2425,21 +2437,34 @@ class WorkspaceCore implements Workspace {
 
   // ---------- Ansichten und Shells ----------
 
-  viewReady(tabId: string, cols: number, rows: number, side: SideId = LOCAL_SIDE): void {
+  viewReady(
+    tabId: string,
+    cols: number,
+    rows: number,
+    side: SideId = LOCAL_SIDE,
+    options: { follows?: boolean } = {},
+  ): void {
     const tab = this.findTab(tabId);
     const runtime = this.runtimes.get(tabId);
     if (this.stopping || !tab || !runtime || !isValidSize(cols, rows) || !this.seesTab(side, tab)) return;
     // Gemerkt für jede Seite, auch die zuschauende: Die Oberfläche meldet „bereit“ nur einmal (Ticket 61).
     runtime.views.set(side, { cols, rows });
+    if (side === LOCAL_SIDE) runtime.localFollows = options?.follows === true;
     // Was der eigene Rechner zu diesem Tab noch nicht bekommen hat, kommt jetzt, in der richtigen Reihenfolge.
     if (side === LOCAL_SIDE) this.releaseHeldForLocal(tabId, runtime, rows);
+    // Steuert ein Gast, zeigt eine folgende Ansicht des eigenen Rechners seine Grösse, etwa nach einem Neuladen der
+    // Oberfläche (Ticket 67).
+    const effective = runtime.size;
+    if (side === LOCAL_SIDE && runtime.localFollows && effective && this.controllerOf(tab) !== LOCAL_SIDE) {
+      this.deliverLocal({ type: 'resize', tabId, cols: effective.cols, rows: effective.rows });
+    }
     // Hat der Spiegel des Tabs schon eine Ansicht des eigenen Rechners (nach einem Neuladen der Oberfläche), bekommt die
     // neue Ansicht wieder gesagt, dass sie nicht antwortet (Ticket 66).
     if (side === LOCAL_SIDE && runtime.mirror) {
       this.emit({ type: 'mirror', tabId, on: true, seq: runtime.seq }, LOCAL_SIDE);
     }
     if (side !== this.controllerOf(tab)) return;
-    this.setSize(runtime, { cols, rows });
+    this.setSize(tabId, runtime, { cols, rows }, side);
     // Ein pausierter Claude-Tab startet erst, wenn er angezeigt wird (`showTab`).
     if (runtime.paused) return;
     if (runtime.process === 'pending') this.startPending(tab, runtime);
@@ -2455,18 +2480,24 @@ class WorkspaceCore implements Workspace {
     runtime.views.set(side, { cols, rows });
     // Es gilt die Grösse der steuernden Seite; die der anderen gilt erst, wenn sie übernehmen (Ticket 61).
     if (side !== this.controllerOf(tab)) return;
-    this.setSize(runtime, { cols, rows });
+    this.setSize(tabId, runtime, { cols, rows }, side);
     if (runtime.process === 'running') this.ports.terminal.resize(tabId, cols, rows);
   }
 
   /**
    * Die Grösse, in der die Shell läuft, ändert sich. Eine neue Grösse ist Teil des Bilds und bekommt ihre Nummer in der
-   * Ausgabe (Ticket 66): Der Spiegel ändert seine erst, wenn er alles davor verarbeitet hat.
+   * Ausgabe (Ticket 66): Der Spiegel ändert seine erst, wenn er alles davor verarbeitet hat. Kommt sie von einem Gast,
+   * bekommt sie die Ansicht des eigenen Rechners an derselben Stelle (Ticket 67), wenn sie folgt; seine eigene hat sie
+   * schon.
+   * @param by die Seite, deren Grösse jetzt gilt
    */
-  private setSize(runtime: TabRuntime, size: TerminalSize): void {
+  private setSize(tabId: string, runtime: TabRuntime, size: TerminalSize, by: SideId): void {
     const changed = runtime.size?.cols !== size.cols || runtime.size?.rows !== size.rows;
     runtime.size = { cols: size.cols, rows: size.rows };
-    if (changed) this.streamItem(runtime, { kind: 'resize', cols: size.cols, rows: size.rows });
+    if (!changed) return;
+    const item: TerminalStreamItem = { kind: 'resize', cols: size.cols, rows: size.rows };
+    if (by === LOCAL_SIDE) this.streamItem(runtime, item);
+    else this.terminalEvent(runtime, { type: 'resize', tabId, cols: size.cols, rows: size.rows }, item, LOCAL_SIDE);
   }
 
   writeToTab(tabId: string, data: string, side: SideId = LOCAL_SIDE): void {
@@ -2710,9 +2741,10 @@ class WorkspaceCore implements Workspace {
     if (!tab || !runtime?.paused) return false;
     runtime.paused = false;
     // Kennt der Kern die Ansicht der steuernden Seite schon, startet die Shell sofort, sonst mit deren „Ansicht bereit“.
-    const view = runtime.views.get(this.controllerOf(tab));
+    const controller = this.controllerOf(tab);
+    const view = runtime.views.get(controller);
     if (view && runtime.process === 'pending') {
-      this.setSize(runtime, view);
+      this.setSize(tab.id, runtime, view, controller);
       this.startShell(tab, runtime, true);
     }
     return true;
@@ -4151,6 +4183,8 @@ class WorkspaceCore implements Workspace {
     const held = runtime.heldForLocal;
     runtime.heldForLocal = undefined;
     for (const event of held?.events ?? []) {
+      // Grössen eines Gasts nur an eine Ansicht, die ihm folgt (Ticket 67).
+      if (event.type === 'resize' && !runtime.localFollows) continue;
       if (event.type !== 'gap') {
         this.deliverLocal(event);
         continue;
@@ -4181,8 +4215,10 @@ class WorkspaceCore implements Workspace {
       case 'exit':
       case 'restart':
         return event.tabId === tasksId ? undefined : event;
-      // Wer Anfragen beantwortet, betrifft nur die Ansichten des eigenen Rechners (Ticket 66).
+      // Wer Anfragen beantwortet, betrifft nur die Ansichten des eigenen Rechners (Ticket 66), ebenso die Grösse, die ein
+      // Gast setzt (Ticket 67); ein Gast bekommt sie mit der Ausgabe aus dem Spiegel.
       case 'mirror':
+      case 'resize':
         return undefined;
       case 'tabs':
         return { ...event, tabs: event.tabs.filter((t) => !t.special), activeTabId: event.sharedActiveTabId };
@@ -4295,7 +4331,8 @@ class WorkspaceCore implements Workspace {
     if (to === undefined || to === LOCAL_SIDE) {
       const runtime = isTerminalEvent(event) ? this.runtimes.get(event.tabId) : undefined;
       if (runtime && isTerminalEvent(event) && !runtime.views.has(LOCAL_SIDE)) this.holdForLocal(runtime, event);
-      else this.deliverLocal(event);
+      // Eine Grösse eines Gasts bekommt nur eine Ansicht, die ihm folgt (Ticket 67).
+      else if (event.type !== 'resize' || runtime?.localFollows) this.deliverLocal(event);
     }
     if (to === LOCAL_SIDE) return;
     const receivers = [...this.guests].filter(([id, guest]) => guest.listener && (to === undefined || to === id));
@@ -4365,6 +4402,7 @@ function isTerminalEvent(event: WorkspaceEvent): event is TerminalEvent {
     case 'exit':
     case 'restart':
     case 'mirror':
+    case 'resize':
       return true;
     default:
       return false;
@@ -4391,6 +4429,7 @@ function heldSize(event: TerminalEvent): number {
     case 'exit':
     case 'restart':
     case 'mirror':
+    case 'resize':
       return 0;
   }
 }

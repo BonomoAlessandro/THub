@@ -54,7 +54,7 @@ import type { LocalApiInfo } from './workspace/claude';
 import type { ShellInfo } from './workspace/ports';
 import { frontForOwn } from './ownWindow';
 import { createThemeSource, followTheme, followThemeSetting, showRemoteChrome, windowChrome, type ThemeSource } from './theme';
-import { createWorkspace, type Workspace } from './workspace/workspace';
+import { createWorkspace, LOCAL_SIDE, type Workspace } from './workspace/workspace';
 
 // Datenordner %APPDATA%\THub, unpaketiert (npm start) %APPDATA%\THub-dev, damit die Entwicklung die
 // installierte App nie berührt. Muss vor dem ersten Zugriff auf userData und vor dem ready-Ereignis
@@ -276,8 +276,18 @@ function registerRemoteIpc(): void {
     sides && typeof computerId === 'string' ? sides.guest.snapshot(computerId) : emptyComputerSnapshot(),
   );
   // Welchen entfernten Rechner das Fenster sichtbar zeigt (Ticket 66): Nur dessen angezeigter Tab bekommt Bild und Ausgabe.
-  ipcMain.on(IPC.computersWatch, (_e, computerId: unknown, visible: unknown) =>
-    sides?.guest.setShown(typeof computerId === 'string' ? computerId : null, visible === true),
+  ipcMain.on(IPC.computersWatch, (_e, computerId: unknown, visible: unknown, foreground: unknown) =>
+    sides?.guest.setShown(typeof computerId === 'string' ? computerId : null, visible === true, foreground === true),
+  );
+  // Befehle und Abfragen an einen entfernten Rechner (Ticket 67); die Gast-Seite prüft, der Gastgeber entscheidet.
+  ipcMain.on(IPC.computerCommand, (_e, computerId: unknown, command: WorkspaceCommand) => {
+    if (typeof computerId === 'string') sides?.guest.command(computerId, command);
+  });
+  ipcMain.handle(IPC.computerRecentDirs, (_e, computerId: unknown) =>
+    sides && typeof computerId === 'string' ? sides.guest.recentDirs(computerId) : [],
+  );
+  ipcMain.handle(IPC.computerClosedTabs, (_e, computerId: unknown) =>
+    sides && typeof computerId === 'string' ? sides.guest.closedTabs(computerId) : [],
   );
 }
 
@@ -449,7 +459,8 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
       ws.reopenClosedTab(typeof command.tabId === 'string' ? command.tabId : undefined);
       return;
     case 'viewReady':
-      ws.viewReady(command.tabId, command.cols, command.rows);
+      // Die Ansichten der Oberfläche folgen der Grösse eines steuernden Gasts (Ticket 67).
+      ws.viewReady(command.tabId, command.cols, command.rows, LOCAL_SIDE, { follows: command.follows === true });
       return;
     case 'resizeTab':
       ws.resizeTab(command.tabId, command.cols, command.rows);
@@ -559,6 +570,10 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
     // Konto eines Claude-Tabs wechseln (Ticket 54); der Kern übergeht unbrauchbare Werte.
     case 'accountSwitch':
       ws.accountSwitch(command.tabId, command.accountId);
+      return;
+    // „Steuerung zurückholen“ am eigenen Rechner (Ticket 67).
+    case 'takeControl':
+      ws.reclaimControl();
       return;
   }
 }

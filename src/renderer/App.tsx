@@ -41,7 +41,7 @@ import { UsageBar } from './usage/UsageBar';
 import { usageBarTab } from './usage/accountBar';
 import { focusTerminal } from './terminal/terminalViews';
 import { useMinuteClock } from './useMinuteClock';
-import { useComputerView, usePageVisible, useWindowReports, useWorkspace } from './useWorkspace';
+import { useComputerView, usePageVisible, useWindowFocus, useWindowReports, useWorkspace } from './useWorkspace';
 
 /** Was die Tab-Oberfläche vom angezeigten Rechner braucht; der eigene liefert dazu Einstellungen, Aufgaben und Hinweise. */
 type ShownView = Pick<
@@ -155,11 +155,16 @@ export function App() {
   useWindowReports(ownComputer, shownRemote === null);
   // Welchen entfernten Rechner das Fenster sichtbar zeigt (Ticket 66): Nur dessen aktiver Tab bekommt Bild und Ausgabe,
   // minimiert, verdeckt oder beim eigenen Rechner keiner.
+  // Seit Ticket 67 dazu, ob das Fenster im Vordergrund ist: Daraus folgt beim Gastgeber „angeschaut“.
   const pageVisible = usePageVisible();
-  useEffect(() => ownApi.watchRemote(shownRemote, pageVisible), [shownRemote, pageVisible]);
+  const focused = useWindowFocus();
+  useEffect(() => ownApi.watchRemote(shownRemote, pageVisible, focused), [shownRemote, pageVisible, focused]);
   // Nach einer gelösten Bremse (Stand für den Spiegel) galten die Meldungen nicht; jetzt noch einmal, auch ohne Wechsel.
   useEffect(
-    () => ownApi.onReportVisible(() => ownApi.watchRemote(shownRemote, document.visibilityState === 'visible')),
+    () =>
+      ownApi.onReportVisible(() =>
+        ownApi.watchRemote(shownRemote, document.visibilityState === 'visible', document.hasFocus()),
+      ),
     [shownRemote],
   );
 
