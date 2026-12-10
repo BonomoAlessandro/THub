@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FONT_SIZE, type Computer, type ComputerSnapshot } from '../../shared/types';
+import { ControlBar } from './ControlBar';
+import type { ControlBarContent } from './controlText';
 import { RemoteTerminal } from './RemoteTerminal';
 import { BACK_LABEL, type RemoteShown } from './switcher';
 
@@ -19,6 +21,11 @@ interface RemoteAreaProps {
   fontSize?: number;
   /** „Zu diesem Rechner zurück“: wieder den eigenen Rechner zeigen. */
   onBack(): void;
+  /** Dieser Rechner steuert den angezeigten (Ticket 67): Tasten, Maus und Grösse gehen an ihn. */
+  controlling?: boolean;
+  /** Steuert ein anderer, der Balken „Zuhause steuert“ mit „Steuerung übernehmen“ (Ticket 67). */
+  bar?: ControlBarContent | null;
+  onTake?(): void;
 }
 
 /** Zu welchem Tab das zuletzt gekommene Bild gehört und ob es eines gibt. */
@@ -35,14 +42,36 @@ interface ImageOf {
  * freigegeben oder gekoppelt, steht das da, mit „Zu diesem Rechner zurück“. Die Fläche des eigenen Rechners liegt
  * verdeckt daneben.
  */
-export function RemoteArea({ computer, name, view, shown, fontSize = FONT_SIZE.default, onBack }: RemoteAreaProps) {
+export function RemoteArea({
+  computer,
+  name,
+  view,
+  shown,
+  fontSize = FONT_SIZE.default,
+  onBack,
+  controlling = false,
+  bar = null,
+  onTake,
+}: RemoteAreaProps) {
   const active = view?.tabs.find((t) => t.id === view.activeTabId);
   const [image, setImage] = useState<ImageOf | null>(null);
   const imageOfActive = active !== undefined && image?.tabId === active.id ? image : null;
   const showsTerminal = imageOfActive?.has === true;
-  const className = ['terminal-area', 'remote-area', shown.kind !== 'live' && 'stale', showsTerminal && 'live-terminal']
+  // Der Balken beim Zuschauen; ist die Verbindung unterbrochen, steht dort die Meldung, und er fehlt.
+  const showsBar = bar !== null && shown.kind === 'live';
+  const className = [
+    'terminal-area',
+    'remote-area',
+    shown.kind !== 'live' && 'stale',
+    showsTerminal && 'live-terminal',
+    showsBar && 'watching',
+  ]
     .filter(Boolean)
     .join(' ');
+  const activeTab = useMemo(
+    () => (active ? { id: active.id, shellId: active.shellId, exited: active.process === 'exited' } : null),
+    [active?.id, active?.shellId, active?.process],
+  );
   let placeholder: string | null = null;
   if (view && view.tabs.length === 0) placeholder = `Auf ${name} ist kein Terminal offen.`;
   else if (active?.paused && !showsTerminal) placeholder = `„${active.name}“ ist pausiert.`;
@@ -51,8 +80,15 @@ export function RemoteArea({ computer, name, view, shown, fontSize = FONT_SIZE.d
   return (
     <main className={className} data-state={shown.kind}>
       <div className="terminal-card">
+        {showsBar && <ControlBar content={bar} onClick={() => onTake?.()} />}
         {computer && (
-          <RemoteTerminal computer={computer} fontSize={fontSize} onImage={(tabId, has) => setImage({ tabId, has })} />
+          <RemoteTerminal
+            computer={computer}
+            fontSize={fontSize}
+            onImage={(tabId, has) => setImage({ tabId, has })}
+            controlling={controlling && shown.kind === 'live'}
+            active={activeTab}
+          />
         )}
         {(placeholder !== null || shown.kind !== 'live') && (
           <div className="remote-center">

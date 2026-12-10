@@ -2,15 +2,17 @@
 // Kern, Kopieren und Einfügen ans Terminal; was die Oberfläche selbst zeigt (Umbenennen, Palette), meldet sie über
 // `UiActions`. Befehle zu Tabs gehen an den Rechner, dessen Tabs gezeigt werden, und bekommen ihn hineingereicht
 // (Ticket 60); Schriftgrösse, Aufgaben, Wachhalten, Standardordner und Version gehören immer zum eigenen Rechner.
-// Die Tabs eines entfernten Rechners lassen sich in Ticket 65 nur ansehen (`UiActions.viewOnly`).
+// Beim Zuschauen (Ticket 67: die Tabs eines Rechners, den ein anderer steuert) lassen sich die Tabs nur ansehen
+// (`UiActions.viewOnly`); ein Versuch lässt den Balken aufleuchten.
 
 import type { ListColor } from '../shared/tasks';
 import { FONT_SIZE, type Computer, type KeepAwakeMode, type TaskEdit, type WorkspaceSnapshot } from '../shared/types';
 import { ownApi, ownComputer } from './ownComputer';
 import type { ShortcutAction } from './shortcuts';
 import { versionLabel } from './version';
+import { notifyDenied } from './remote/controlText';
 import { runningShellId } from './terminal/clipboardKeys';
-import { focusTerminal, terminalViews } from './terminal/terminalViews';
+import { focusTerminal, terminalHandle } from './terminal/terminalViews';
 
 /** Was die Oberfläche selbst anzeigt; der Rest geht an den Kern. */
 export interface UiActions {
@@ -22,15 +24,23 @@ export interface UiActions {
   startRename(tabId: string): void;
   openPalette(): void;
   /**
-   * Die Tabs lassen sich nur ansehen (Ticket 65: die eines entfernten Rechners): Kürzel, die Tabs ändern, tun nichts;
-   * was den eigenen Rechner betrifft, geht.
+   * Die Tabs lassen sich nur ansehen (Ticket 65; seit Ticket 67 beim Zuschauen): Kürzel, die Tabs ändern, tun nichts und
+   * lassen den Balken aufleuchten; was den eigenen Rechner betrifft, geht.
    */
   viewOnly?: boolean;
+  /**
+   * Beim Zuschauen am eigenen Rechner (Ticket 67) gehen die Kürzel zum Wechseln des Tabs trotzdem an den Kern: Er lässt
+   * damit den Aufgaben-Tab erreichen und verlassen (Ticket 61) und übergeht den Rest.
+   */
+  navigates?: boolean;
   /** Zum eigenen Rechner zurückschalten, etwa vor „Aufgaben öffnen“ (Ticket 65). */
   showOwn?(): void;
   /** `Ctrl+Shift+R`: Rechner wechseln (Ticket 65). */
   switchComputer?(): void;
 }
+
+/** Kürzel, die nur den angezeigten Tab wechseln. */
+const NAVIGATES: ReadonlySet<ShortcutAction['type']> = new Set(['nextTab', 'previousTab', 'tabAt']);
 
 /** Was ein Kürzel tut, das Tabs ändert, auch das Einfügen ins Programm; nur ansehen geht ohne sie. */
 const CHANGES_TABS: ReadonlySet<ShortcutAction['type']> = new Set([
@@ -53,7 +63,10 @@ export function worksViewOnly(action: ShortcutAction): boolean {
 export function runShortcut(action: ShortcutAction, ui: UiActions): void {
   const { computer } = ui;
   const activeId = ui.activeTabId;
-  if (ui.viewOnly && !worksViewOnly(action)) return;
+  if (ui.viewOnly && !worksViewOnly(action) && !(ui.navigates && NAVIGATES.has(action.type))) {
+    notifyDenied();
+    return;
+  }
   switch (action.type) {
     case 'newTab':
       newTab(computer);
@@ -66,10 +79,10 @@ export function runShortcut(action: ShortcutAction, ui: UiActions): void {
       computer.send({ type: 'reopenClosedTab' });
       return;
     case 'copy':
-      if (activeId) void terminalViews(computer).get(activeId)?.copySelection();
+      void terminalHandle(computer, activeId)?.copySelection();
       return;
     case 'paste':
-      if (activeId) void terminalViews(computer).get(activeId)?.paste();
+      void terminalHandle(computer, activeId)?.paste();
       return;
     case 'nextTab':
       computer.send({ type: 'activateRelativeTab', offset: 1 });
@@ -119,7 +132,7 @@ export function takesSharedKey(
 ): boolean {
   if (action.type !== 'copy' && action.type !== 'paste') return false;
   const tab = workspace.tabs.find((t) => t.id === workspace.activeTabId);
-  const terminal = tab && terminalViews(computer).get(tab.id);
+  const terminal = tab && terminalHandle(computer, tab.id);
   if (!terminal) return false;
   const shellId = runningShellId(tab, workspace.shells, workspace.defaultShellId);
   return terminal.clipboardKey(action.type, shellId) !== 'program';

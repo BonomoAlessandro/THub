@@ -201,8 +201,8 @@ export function AccountSwitcher({
 
   const openMenu = (anchor: HTMLElement, byKeyboard: boolean) => {
     tooltip.hide();
-    // Der Anmeldestand wird beim Öffnen neu geholt.
-    computer.send({ type: 'accountsRefresh' });
+    // Der Anmeldestand wird beim Öffnen neu geholt; die Konten eines entfernten Rechners holt dieser selbst (Ticket 67).
+    if (!computer.remote) computer.send({ type: 'accountsRefresh' });
     setMenu({ anchor, byKeyboard });
   };
   const closeMenu = () => {
@@ -215,7 +215,9 @@ export function AccountSwitcher({
     focusTerminal(computer, tab.id);
   };
 
-  const entries: MenuEntry[] = accountMenuItems(accounts, accountId, logins).map((item): MenuEntry => {
+  // Die Konten eines entfernten Rechners verwaltet man dort (Ticket 67): ohne „Konten verwalten …“.
+  const items = accountMenuItems(accounts, accountId, logins, { manage: !computer.remote });
+  const entries: MenuEntry[] = items.map((item): MenuEntry => {
     switch (item.kind) {
       case 'separator':
         return { kind: 'separator' };
