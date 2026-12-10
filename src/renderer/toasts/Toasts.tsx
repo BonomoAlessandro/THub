@@ -144,7 +144,13 @@ export function Toasts({
           }
           if (toast.kind === 'reminderBatch') {
             return (
-              <ReminderBatchToastCard key={item.key} computer={computer} toast={toast} leaving={leaving} onLeft={left} />
+              <ReminderBatchToastCard
+                key={item.key}
+                computer={computer}
+                toast={toast}
+                leaving={leaving}
+                onLeft={left}
+              />
             );
           }
           const tab = tabs.find((t) => t.id === toast.tabId);
@@ -181,7 +187,7 @@ export function Toasts({
 /** Keine entfernten Rechner. */
 const NO_REMOTE: readonly RemoteToastSource[] = [];
 
-interface ShownToast {
+export interface ShownToast {
   item: StackToast;
   /** Der Kern hat ihn weggenommen; er gleitet gerade hinaus. */
   leaving: boolean;
@@ -210,7 +216,7 @@ function useShownToasts(items: StackToast[]): [ShownToast[], (key: string) => vo
  * Countdown), weggenommene gleiten an ihrem Platz hinaus, neue kommen hinten dazu, von welchem Rechner auch immer. Ein
  * weggenommener Hinweis, dessen Tab gerade einen neuen bekommt, verschwindet sofort, wie im Prototyp.
  */
-function mergeToasts(shown: ShownToast[], next: StackToast[]): ShownToast[] {
+export function mergeToasts(shown: ShownToast[], next: StackToast[]): ShownToast[] {
   const known = new Set(shown.map((s) => s.item.key));
   const added = next.filter((item) => !known.has(item.key));
   const replacedTabs = new Set(added.map((item) => item.tabKey));
@@ -515,7 +521,7 @@ function ToastCard({ computer, toast, tabName, active, leaving, onLeft }: ToastC
  * bzw. vor dem Titel. Seine Befehle gehen an diesen Rechner; ein Klick, der den Tab zeigen soll, schaltet um und übernimmt
  * (App.tsx). Hinweise ohne Tab schliesst ein Klick nur.
  */
-function RemoteToastCard({
+export function RemoteToastCard({
   computer,
   item,
   active,
