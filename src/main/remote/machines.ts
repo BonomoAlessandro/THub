@@ -377,6 +377,31 @@ export class Machines {
     return () => this.listeners.delete(listener);
   }
 
+  /**
+   * Der Gastgeber beendet die Sitzung eines Gasts (Ticket 67: eine Eingabe war zu alt). Der Gast erfährt es mit `bye` und
+   * baut sofort neu auf; was aus der alten Sitzung noch ankommt, gehört zu keiner mehr und bleibt ohne Wirkung.
+   */
+  endGuestSession(peerId: string, reason: string): void {
+    if (!this.guestLinks.get(peerId)?.session) return;
+    this.host.log(`Fernsteuerung: Sitzung mit ${this.guestEntry(peerId)?.name ?? peerId.slice(0, 8)} beendet (${reason}).`);
+    this.dropGuest(peerId, reason);
+    this.host.changed();
+  }
+
+  /**
+   * Der Gast hält seine Sitzung zu einem Gastgeber für unterbrochen (Ticket 67: etwas ist unbestätigt, und 5 Sekunden kam
+   * nichts): Sie endet, und er baut sofort eine neue auf, danach mit den üblichen Abständen.
+   */
+  restartHostSession(peerId: string): void {
+    const link = this.hostLinks.get(peerId);
+    if (!link?.session) return;
+    this.host.log(`Fernsteuerung: Verbindung mit ${this.hostEntry(peerId)?.name ?? peerId.slice(0, 8)} unterbrochen.`);
+    this.dropHost(peerId, UNREACHABLE);
+    link.retries = 0;
+    this.connectHost(peerId);
+    this.host.changed();
+  }
+
   /** Was die Gegenseite einer bestehenden Sitzung im ersten Austausch nannte. */
   peerInfo(peerId: string, role: SessionRole): PeerInfo | null {
     if (!this.openSession(peerId, role)) return null;
@@ -795,7 +820,12 @@ export class Machines {
   private hostSaidBye(id: string, link: HostLink, reason: unknown): void {
     if (reason === 'notShared') this.dropHost(id, { kind: 'notShared' }, null, true);
     else if (reason === 'removed') this.dropHost(id, { kind: 'notPaired' }, null, true);
-    else {
+    else if (reason === 'stale') {
+      // Eine Eingabe war zu alt (Ticket 67): sofort eine neue Sitzung, danach mit den üblichen Abständen.
+      this.dropHost(id, UNREACHABLE);
+      link.retries = 0;
+      this.connectHost(id);
+    } else {
       this.dropHost(id, UNREACHABLE);
       // Etwa ein Paket, das beim Gastgeber nicht passte: neu aufbauen, mit den üblichen Abständen.
       if (this.present.has(id)) this.retryHost(id, link);

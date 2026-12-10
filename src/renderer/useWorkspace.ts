@@ -5,6 +5,7 @@ import type {
   BusyTab,
   Computer,
   ComputerSnapshot,
+  Controller,
   GroupSnapshot,
   Settings,
   ShellOption,
@@ -40,6 +41,8 @@ export interface WorkspaceView {
   tasks: TasksSnapshot;
   /** Der Anmeldestand der Claude-Konten (Ticket 53), nach Kennung. */
   accountLogins: Record<string, AccountLogin>;
+  /** Wer die Tabs dieses Rechners steuert (Ticket 67): der Rechner selbst oder ein Gast. */
+  controller: Controller;
 }
 
 /** Eine offene Rückfrage des Kerns vor dem Schliessen: diese Tabs schliessen, in `busy` läuft noch etwas. */
@@ -156,6 +159,9 @@ export function useWorkspace(
         case 'askClose':
           setCloseQuestion({ tabIds: event.tabIds, busy: event.busy });
           return;
+        case 'control':
+          setView((current) => current && { ...current, controller: event.controller });
+          return;
       }
     });
 
@@ -176,6 +182,7 @@ export function useWorkspace(
         usage: snapshot.usage,
         tasks: snapshot.tasks,
         accountLogins: snapshot.accountLogins,
+        controller: snapshot.controller,
       });
     });
 
@@ -217,14 +224,25 @@ export function useWorkspace(
   return { view, renameTab, renameGroup, changeTasksView, closeQuestion, answerCloseQuestion };
 }
 
+/** Was ein entfernter Rechner nur dem Gast meldet, der den Befehl gab (Ticket 67). */
+export interface ComputerViewEvents {
+  /** Über „Neue Gruppe“ ist diese Gruppe entstanden; sie geht ins Umbenennen. */
+  onGroupCreated?(groupId: string): void;
+  /** Rückfrage vor dem Schliessen: In diesen Tabs läuft noch etwas. */
+  onAskClose?(question: CloseQuestion): void;
+}
+
 /**
  * Hält die Anzeige mit einem entfernten Rechner im Gleichstand (Ticket 65): zuerst der Schnappschuss, danach jeder neue
  * Stand, der den bisherigen ganz ersetzt. Ereignisse zum Terminal eines Tabs gehen wie beim eigenen Rechner an die
  * Ansichten dieses Rechners. Ohne Rechner und solange der Schnappschuss nicht da ist `null`; wechselt der Rechner,
- * verwirft der Hook den alten Stand noch während des Zeichnens.
+ * verwirft der Hook den alten Stand noch während des Zeichnens. Seit Ticket 67 kommen die Rückfrage vor dem Schliessen
+ * und eine neue Gruppe über `events`.
  */
-export function useComputerView(computer: Computer | null): ComputerSnapshot | null {
+export function useComputerView(computer: Computer | null, events: ComputerViewEvents = {}): ComputerSnapshot | null {
   const [view, setView] = useState<ComputerSnapshot | null>(null);
+  const eventsRef = useRef(events);
+  eventsRef.current = events;
   const id = computer?.id ?? null;
   const [viewOf, setViewOf] = useState(id);
   if (viewOf !== id) {
@@ -241,6 +259,8 @@ export function useComputerView(computer: Computer | null): ComputerSnapshot | n
       if (!loaded) return;
       if (deliverToTerminals(computer, event)) return;
       if (event.type === 'snapshot') setView(event.snapshot);
+      else if (event.type === 'groupCreated') eventsRef.current.onGroupCreated?.(event.groupId);
+      else if (event.type === 'askClose') eventsRef.current.onAskClose?.({ tabIds: event.tabIds, busy: event.busy });
     });
     void computer.loadSnapshot().then((snapshot) => {
       if (disposed) return;
@@ -312,4 +332,21 @@ export function usePageVisible(): boolean {
     };
   }, []);
   return visible;
+}
+
+/** Ob das Fenster im Vordergrund ist (den Fokus hat), für einen entfernten Rechner (Ticket 67). */
+export function useWindowFocus(): boolean {
+  const [focused, setFocused] = useState(() => document.hasFocus());
+  useEffect(() => {
+    const onFocus = () => setFocused(true);
+    const onBlur = () => setFocused(false);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('blur', onBlur);
+    setFocused(document.hasFocus());
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+  return focused;
 }

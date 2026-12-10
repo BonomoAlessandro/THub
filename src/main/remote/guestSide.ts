@@ -10,25 +10,59 @@
 //   (`watch`), bei jedem Wechsel des Tabs und nach jedem neuen Aufbau der Sitzung wieder; sonst „keinen“. Bild und
 //   Ausgabe gehen als Ereignisse `image` und `stream` an die Oberfläche, nur für den gemeldeten Tab und ohne Lücke: Fehlt
 //   eine Nummer, meldet sie den Tab noch einmal und bekommt ein neues Bild.
-// - Befehle nimmt sie noch keine an (Ticket 67).
+// - Steuern (Ticket 67): Befehle der Oberfläche gehen über die Sitzung (`command`), Eingaben als Stücke, eine grosse in
+//   Teilen zu höchstens 64 KB, von denen sie den nächsten erst schickt, wenn der vorige bestätigt ist. Ohne Sitzung gehen
+//   sie nirgends hin und werden nie nachgeschickt. Dazu meldet sie, ob das Fenster im Vordergrund ist und diesen Rechner
+//   zeigt (`window`), und fragt zuletzt benutzte Ordner und geschlossene Tabs ab.
+// - Quittungen (freshness.ts): Jede Nachricht nennt ihre Sendezeit seit Beginn der Sitzung; Eingaben, Befehle und
+//   Bildanforderungen haben eine Nummer, die der Gastgeber bestätigt. Ist etwas unbestätigt und kommt 5 Sekunden lang
+//   keine Nachricht, gilt die Sitzung als unterbrochen: Was wartet, verfällt, und die Fernsteuerung baut eine neue auf.
 
 import { NO_COUNTS, tabCounts, type RemoteComputersView } from '../../shared/remoteComputers';
 import type { HostEntryView } from '../../shared/remoteMachines';
 import { readScreenItems, readTerminalImage, type ScreenItem } from '../../shared/terminalImage';
-import type { ComputerEvent, ComputerSnapshot } from '../../shared/types';
+import type {
+  BusyReason,
+  BusyTab,
+  ClosedTabInfo,
+  ComputerEvent,
+  ComputerSnapshot,
+  RecentDir,
+  WorkspaceCommand,
+} from '../../shared/types';
+import type { CancelTimer, Clock } from '../workspace/ports';
+import { inputFits, silenceDeadline, splitInput } from './freshness';
+import { GUEST_COMMANDS } from './guestCommands';
 import { computerSnapshot, emptyComputerSnapshot, readGuestState, type GuestState } from './guestState';
 import type { SessionListener } from './machines';
 import { decodeJson, type SessionRole } from './session';
+
+/** So lange wartet eine Abfrage beim Gastgeber auf ihre Antwort; danach gilt sie als leer. */
+export const QUERY_TIMEOUT_MS = 5000;
+/** Höchstens so viele Einträge nimmt die Gast-Seite aus einer Antwort. */
+const MAX_REPLY_ENTRIES = 100;
+const MAX_TEXT = 8192;
 
 export interface GuestSideDeps {
   sessions: {
     subscribeSessions(listener: SessionListener): () => void;
     sendSession(peerId: string, role: SessionRole, message: Uint8Array | Record<string, unknown>): boolean;
+    /** Die Sitzung zu einem Gastgeber gilt als unterbrochen: Sie endet, und eine neue entsteht (Ticket 67). */
+    restartHostSession?(peerId: string): void;
   };
   /** Die Rechner aus „Diese Rechner kann ich steuern“ mit ihrem Zustand. */
   hosts(): readonly HostEntryView[];
   /** Meldet, wenn sich die Ansicht der Fernsteuerung (und damit vielleicht die Liste) geändert hat. */
   subscribeHosts(listener: () => void): () => void;
+  /** Die Uhr für Zeitgeber (Fristen, Abfragen); Dauern misst `elapsed` (Ticket 67). */
+  clock: Clock;
+  /**
+   * Millisekunden einer monotonen Uhr für Sendezeiten und die Frist bis „unterbrochen“; im Betrieb `performance.now()`,
+   * damit eine korrigierte Wanduhr nichts davon verschiebt. Ohne Angabe `clock.now()`.
+   */
+  elapsed?(): number;
+  /** Die eigene Kennung beim Vermittler; daran erkennt sie, ob dieser Rechner einen Gastgeber steuert. */
+  selfId?(): string | null;
 }
 
 /** Was die Oberfläche von der Gast-Seite bekommt. */
@@ -37,6 +71,15 @@ export interface GuestSideListener {
   computers?(view: RemoteComputersView): void;
   /** Ein Ereignis eines entfernten Rechners. */
   event?(computerId: string, event: ComputerEvent): void;
+}
+
+/** Eine Nachricht an den Gastgeber, die gesendet werden soll. */
+interface Outgoing {
+  body: Record<string, unknown>;
+  /** Sie bekommt eine Nummer, die der Gastgeber bestätigt: Eingaben, Befehle, Bildanforderungen. */
+  numbered: boolean;
+  /** Ein Teil einer grossen Eingabe, nicht der letzte: Das Nächste geht erst nach seiner Quittung. */
+  gate: boolean;
 }
 
 /** Was die Gast-Seite über einen Gastgeber weiss. */
@@ -53,6 +96,22 @@ interface HostRecord {
   watching: string | null;
   /** Nummer der letzten Ausgabe, die die Oberfläche für diesen Tab hat; `null`, solange kein Bild kam. */
   seq: number | null;
+  // ---------- Sitzung (Ticket 67), je Sitzung neu ----------
+  /** Beginn der Sitzung nach der eigenen Uhr; Sendezeiten zählen ab hier. */
+  startedAt: number;
+  /** Die letzte vergebene Nummer. */
+  lastN: number;
+  /** Gesendet und noch nicht bestätigt, älteste zuerst: Nummer und Sendezeit. */
+  unacked: { n: number; at: number }[];
+  /** Wann zuletzt eine gültige Nachricht des Gastgebers kam. */
+  lastReceived: number;
+  silenceTimer: CancelTimer | null;
+  /** Wartet auf die Quittung dieses Teils einer grossen Eingabe; `null` nicht. */
+  gateN: number | null;
+  /** Was hinter einem Teil einer grossen Eingabe wartet. */
+  queue: Outgoing[];
+  /** Zuletzt gemeldetes Fenster; `null`, seit die Sitzung steht noch keines. */
+  window: string | null;
 }
 
 export class GuestSide {
@@ -60,12 +119,30 @@ export class GuestSide {
   private readonly listeners = new Set<GuestSideListener>();
   private readonly stops: (() => void)[] = [];
   private lastList = '';
-  /** Welchen Rechner das Fenster zeigt und ob es sichtbar ist (Ticket 66). */
-  private shown: { computerId: string | null; visible: boolean } = { computerId: null, visible: false };
+  /** Welchen Rechner das Fenster zeigt, ob es sichtbar und im Vordergrund ist (Tickets 66 und 67). */
+  private shown: { computerId: string | null; visible: boolean; foreground: boolean } = {
+    computerId: null,
+    visible: false,
+    foreground: false,
+  };
   /** Die Bremse der Oberfläche ist gelöst (`pauseVisibility`): Ihre Meldungen zur Sichtbarkeit gelten so lange nicht. */
   private visibilityPaused = false;
+  /** Abfragen, die auf ihre Antwort warten. */
+  private readonly queries = new Map<number, { peer: string; done: (value: unknown) => void; timer: CancelTimer }>();
+  private lastQuery = 0;
+  private lastInputId = 0;
+  /**
+   * Dieser Rechner möchte den angezeigten Gastgeber übernehmen, aber die Sitzung war beim Umschalten noch nicht da
+   * (Ticket 67): Sobald sie steht und der Stand da ist, geht `takeControl`, solange das Fenster ihn noch zeigt.
+   */
+  private pendingTake: string | null = null;
 
   constructor(private readonly deps: GuestSideDeps) {}
+
+  /** Jetzt, nach der Uhr für Dauern. */
+  private now(): number {
+    return this.deps.elapsed?.() ?? this.deps.clock.now();
+  }
 
   start(): void {
     this.stops.push(
@@ -73,11 +150,15 @@ export class GuestSide {
         opened: (peer, role) => {
           if (role !== 'guest') return;
           const record = this.record(peer);
+          this.resetSession(record);
           record.open = true;
           record.fresh = false;
+          record.startedAt = this.now();
+          record.lastReceived = record.startedAt;
           // Eine neue Sitzung kennt den gemeldeten Tab nicht: neu melden, sobald der Stand da ist.
           record.watching = null;
           record.seq = null;
+          this.updateWindow(peer);
           this.updateWatch(peer);
           this.listChanged();
         },
@@ -85,6 +166,8 @@ export class GuestSide {
           if (role !== 'guest') return;
           const record = this.records.get(peer);
           if (!record) return;
+          this.resetSession(record);
+          this.endQueries(peer);
           record.open = false;
           record.fresh = false;
           record.watching = null;
@@ -102,6 +185,8 @@ export class GuestSide {
 
   stop(): void {
     for (const stop of this.stops.splice(0)) stop();
+    for (const record of this.records.values()) this.resetSession(record);
+    for (const peer of new Set([...this.queries.values()].map((q) => q.peer))) this.endQueries(peer);
     this.listeners.clear();
   }
 
@@ -111,15 +196,26 @@ export class GuestSide {
   }
 
   /**
-   * Welchen Rechner das Fenster zeigt (`null`: den eigenen) und ob es sichtbar ist (Ticket 66). Nur der gezeigte
-   * Rechner bekommt bei sichtbarem Fenster seinen aktiven Tab gemeldet; alle anderen „keinen“.
+   * Welchen Rechner das Fenster zeigt (`null`: den eigenen), ob es sichtbar ist (Ticket 66) und ob es im Vordergrund ist
+   * (Ticket 67). Nur der gezeigte Rechner bekommt bei sichtbarem Fenster seinen aktiven Tab gemeldet; alle anderen
+   * „keinen“. Jeder erfährt, ob das Fenster ihn zeigt und im Vordergrund ist.
    */
-  setShown(computerId: string | null, visible: boolean): void {
+  setShown(computerId: string | null, visible: boolean, foreground = false): void {
     // Solange die Bremse gelöst ist, meldet sich auch ein minimiertes Fenster als sichtbar; dann gilt die bisherige
     // Sichtbarkeit, und danach meldet die Oberfläche neu.
     const shownVisible = this.visibilityPaused ? this.shown.visible : visible === true;
-    this.shown = { computerId: typeof computerId === 'string' ? computerId : null, visible: shownVisible };
-    for (const peer of this.records.keys()) this.updateWatch(peer);
+    this.shown = {
+      computerId: typeof computerId === 'string' ? computerId : null,
+      visible: shownVisible,
+      foreground: foreground === true,
+    };
+    // Wer inzwischen einen anderen Rechner zeigt, will den bisherigen nicht mehr übernehmen.
+    if (this.pendingTake !== null && this.pendingTake !== this.shown.computerId) this.pendingTake = null;
+    for (const peer of this.records.keys()) {
+      this.updateWindow(peer);
+      this.updateWatch(peer);
+    }
+    if (this.pendingTake !== null) this.takeWhenReady(this.pendingTake);
   }
 
   /**
@@ -133,16 +229,20 @@ export class GuestSide {
 
   /** Die Liste für den Umschalter. */
   computers(): RemoteComputersView {
+    const self = this.deps.selfId?.() ?? null;
     return {
       computers: this.deps.hosts().map((host) => {
         const record = this.records.get(host.id);
         const live = host.state.kind === 'reachable' && record?.open === true && record.fresh && record.state !== null;
+        const controller = record?.state?.controller;
+        const controlling = self !== null && controller?.side === 'guest' && controller.guestId === self;
         return {
           id: host.id,
           name: host.name,
           state: host.state,
           live,
           counts: live && record?.state ? tabCounts(record.state.tabs) : NO_COUNTS,
+          ...(controlling ? { controlling: true } : {}),
         };
       }),
     };
@@ -154,22 +254,247 @@ export class GuestSide {
     return state ? computerSnapshot(state) : emptyComputerSnapshot();
   }
 
+  // ---------- Befehle und Abfragen (Ticket 67) ----------
+
+  /**
+   * Ein Befehl der Oberfläche an einen Gastgeber. Eingaben gehen als Stücke, eine grosse in Teilen; die übrigen Befehle
+   * nur, wenn der Gastgeber sie von einem Gast annimmt (`GUEST_COMMANDS`). Ohne aktuelle Sitzung geht nichts, und nichts
+   * wird später nachgeschickt.
+   */
+  command(computerId: string, command: WorkspaceCommand): void {
+    const record = this.records.get(computerId);
+    if (typeof command !== 'object' || command === null) return;
+    if (command.type === 'takeControl' && !(record?.open && record.fresh)) {
+      // Umgeschaltet, bevor die Sitzung stand: nachholen, sobald sie steht, nicht bei einem späteren Wiederverbinden.
+      this.pendingTake = computerId;
+      return;
+    }
+    if (command.type === 'takeControl' && this.pendingTake === computerId) this.pendingTake = null;
+    if (!record?.open || !record.fresh) return;
+    if (command.type === 'writeToTab') {
+      if (typeof command.tabId !== 'string' || typeof command.data !== 'string' || command.data === '') return;
+      this.sendInput(computerId, record, command.tabId, command.data);
+      return;
+    }
+    if (typeof command.type !== 'string' || !Object.hasOwn(GUEST_COMMANDS, command.type)) return;
+    this.enqueue(computerId, record, { body: { type: 'cmd', command }, numbered: true, gate: false });
+  }
+
+  /**
+   * Mehrere Stücke Eingabe in einer Nachricht; der Gastgeber gibt sie einzeln an den Kern. So bündelt ab Ticket 71 die
+   * Übertragung, was innerhalb weniger Millisekunden getippt wird.
+   */
+  input(computerId: string, tabId: string, pieces: readonly string[]): void {
+    const record = this.records.get(computerId);
+    if (!record?.open || !record.fresh || pieces.length === 0) return;
+    if (pieces.some((piece) => typeof piece !== 'string' || piece === '' || splitInput(piece).length > 1)) return;
+    this.enqueue(computerId, record, { body: { type: 'input', tabId, data: [...pieces] }, numbered: true, gate: false });
+  }
+
+  /** Die zuletzt benutzten Ordner eines Gastgebers; ohne Sitzung oder Antwort keine. */
+  recentDirs(computerId: string): Promise<RecentDir[]> {
+    return this.query(computerId, 'recentDirs').then((reply) => readRecentDirs(reply));
+  }
+
+  /** Die zuletzt geschlossenen Tabs eines Gastgebers; ohne Sitzung oder Antwort keine. */
+  closedTabs(computerId: string): Promise<ClosedTabInfo[]> {
+    return this.query(computerId, 'closedTabs').then((reply) => readClosedTabs(reply));
+  }
+
+  private query(peer: string, type: 'recentDirs' | 'closedTabs'): Promise<unknown> {
+    const record = this.records.get(peer);
+    if (!record?.open) return Promise.resolve(null);
+    const id = ++this.lastQuery;
+    return new Promise((resolve) => {
+      const timer = this.deps.clock.schedule(QUERY_TIMEOUT_MS, () => {
+        this.queries.delete(id);
+        resolve(null);
+      });
+      this.queries.set(id, { peer, done: resolve, timer });
+      this.enqueue(peer, record, { body: { type, id }, numbered: false, gate: false });
+    });
+  }
+
+  /** Antworten, die nicht mehr kommen (die Sitzung ist weg), gelten als leer. */
+  private endQueries(peer: string): void {
+    for (const [id, query] of this.queries) {
+      if (query.peer !== peer) continue;
+      this.queries.delete(id);
+      query.timer();
+      query.done(null);
+    }
+  }
+
+  /**
+   * Eine Wunschübernahme nachholen: Die Sitzung steht, der Stand ist da, und das Fenster zeigt den Gastgeber noch.
+   */
+  private takeWhenReady(peer: string): void {
+    const record = this.records.get(peer);
+    if (this.pendingTake !== peer || !record?.open || !record.fresh || this.shown.computerId !== peer) return;
+    this.pendingTake = null;
+    this.enqueue(peer, record, { body: { type: 'cmd', command: { type: 'takeControl' } }, numbered: true, gate: false });
+  }
+
+  /**
+   * Eine Eingabe: als ein Stück oder, über 64 KB, in Teilen, von denen jeder auf die Quittung des vorigen wartet. Was der
+   * Gastgeber abwiese (mehr als `MAX_INPUT_PARTS` Teile oder `MAX_INPUT_CHARS` Zeichen), geht gar nicht erst; die
+   * Oberfläche sagt es vorher.
+   */
+  private sendInput(peer: string, record: HostRecord, tabId: string, data: string): void {
+    if (!inputFits(data)) return;
+    const parts = splitInput(data);
+    if (parts.length <= 1) {
+      this.enqueue(peer, record, { body: { type: 'input', tabId, data: [data] }, numbered: true, gate: false });
+      return;
+    }
+    const id = ++this.lastInputId;
+    parts.forEach((piece, index) => {
+      const body = { type: 'input', tabId, data: [piece], part: { id, index, count: parts.length } };
+      this.enqueue(peer, record, { body, numbered: true, gate: index < parts.length - 1 });
+    });
+  }
+
+  /** Sendet sofort oder, wenn ein Teil einer grossen Eingabe auf seine Quittung wartet, danach. */
+  private enqueue(peer: string, record: HostRecord, outgoing: Outgoing): void {
+    if (record.gateN !== null || record.queue.length > 0) {
+      record.queue.push(outgoing);
+      return;
+    }
+    this.transmit(peer, record, outgoing);
+  }
+
+  /** Sendet, was wartet, bis wieder ein Teil auf seine Quittung wartet. */
+  private flushQueue(peer: string, record: HostRecord): void {
+    while (record.gateN === null && record.queue.length > 0) this.transmit(peer, record, record.queue.shift()!);
+  }
+
+  /** Eine Nachricht geht jetzt los: mit ihrer Sendezeit seit Beginn der Sitzung und, wenn bestätigt wird, ihrer Nummer. */
+  private transmit(peer: string, record: HostRecord, outgoing: Outgoing): void {
+    const now = this.now();
+    const body: Record<string, unknown> = { ...outgoing.body, t: Math.max(0, now - record.startedAt) };
+    if (outgoing.numbered) {
+      const n = ++record.lastN;
+      body.n = n;
+      record.unacked.push({ n, at: now });
+      if (outgoing.gate) record.gateN = n;
+      this.armSilence(peer, record);
+    }
+    this.deps.sessions.sendSession(peer, 'guest', body);
+  }
+
+  /**
+   * Ist etwas unbestätigt, prüft sie zur Frist, ob seither eine Nachricht kam; sonst gilt die Sitzung als unterbrochen.
+   */
+  private armSilence(peer: string, record: HostRecord): void {
+    record.silenceTimer?.();
+    record.silenceTimer = null;
+    const deadline = silenceDeadline(record.lastReceived, record.unacked[0]?.at ?? null);
+    if (deadline === null) return;
+    record.silenceTimer = this.deps.clock.schedule(Math.max(0, deadline - this.now()), () => {
+      record.silenceTimer = null;
+      if (this.records.get(peer) !== record || !record.open) return;
+      const due = silenceDeadline(record.lastReceived, record.unacked[0]?.at ?? null);
+      if (due === null) return;
+      if (this.now() < due) this.armSilence(peer, record);
+      else this.interrupted(peer, record);
+    });
+  }
+
+  /**
+   * Die Sitzung gilt als unterbrochen: Was wartet und was unterwegs war, verfällt und wird nie nachgeschickt; die
+   * Fernsteuerung baut eine neue Sitzung auf.
+   */
+  private interrupted(peer: string, record: HostRecord): void {
+    this.resetSession(record);
+    this.endQueries(peer);
+    this.deps.sessions.restartHostSession?.(peer);
+  }
+
+  /** Vergisst alles, was zur Sitzung gehört: Wartendes, Unbestätigtes, Fristen. */
+  private resetSession(record: HostRecord): void {
+    record.silenceTimer?.();
+    record.silenceTimer = null;
+    record.unacked = [];
+    record.queue = [];
+    record.gateN = null;
+    record.lastN = 0;
+    record.window = null;
+  }
+
+  /** Verwirft, was von einer grossen Eingabe noch wartet; ohne Kennung alle. */
+  private dropParts(record: HostRecord, id: unknown): void {
+    record.queue = record.queue.filter((outgoing) => {
+      const part = outgoing.body.part as { id?: unknown } | undefined;
+      return part === undefined || (typeof id === 'number' && part.id !== id);
+    });
+    record.gateN = null;
+  }
+
+  /** Eine Nachricht des Gastgebers kam: Sie bestätigt, was er mit `ack` nennt. */
+  private received(peer: string, record: HostRecord, ack: unknown): void {
+    record.lastReceived = this.now();
+    if (typeof ack === 'number' && Number.isSafeInteger(ack) && ack <= record.lastN) {
+      record.unacked = record.unacked.filter((u) => u.n > ack);
+      if (record.gateN !== null && ack >= record.gateN) record.gateN = null;
+    }
+    this.armSilence(peer, record);
+    this.flushQueue(peer, record);
+  }
+
+  // ---------- Fenster (Ticket 67) ----------
+
+  /** Meldet einem Gastgeber, ob das Fenster ihn zeigt und im Vordergrund ist, wenn sich das geändert hat. */
+  private updateWindow(peer: string): void {
+    const record = this.records.get(peer);
+    if (!record?.open) return;
+    const showsHost = this.shown.computerId === peer;
+    const window = { foreground: showsHost && this.shown.foreground, showsHost };
+    const key = JSON.stringify(window);
+    if (key === record.window) return;
+    record.window = key;
+    this.enqueue(peer, record, { body: { type: 'window', ...window }, numbered: false, gate: false });
+  }
+
+  // ---------- Stand, Bild, Ausgabe ----------
+
   private record(peer: string): HostRecord {
     let record = this.records.get(peer);
     if (!record) {
-      record = { state: null, key: '', open: false, fresh: false, watching: null, seq: null };
+      record = {
+        state: null,
+        key: '',
+        open: false,
+        fresh: false,
+        watching: null,
+        seq: null,
+        startedAt: 0,
+        lastN: 0,
+        unacked: [],
+        lastReceived: 0,
+        silenceTimer: null,
+        gateN: null,
+        queue: [],
+        window: null,
+      };
       this.records.set(peer, record);
     }
     return record;
   }
 
-  /** Eine Nachricht des Gastgebers: ein Stand, ein Bild oder Ausgabe; nur Brauchbares zählt. */
+  /** Eine Nachricht des Gastgebers: Stand, Bild, Ausgabe, Ereignis, Antwort oder Quittung; nur Brauchbares zählt. */
   private message(peer: string, bytes: Uint8Array): void {
     if (!this.deps.hosts().some((h) => h.id === peer)) return;
     const msg = decodeJson(bytes);
-    if (msg?.type === 'image') this.image(peer, msg);
-    else if (msg?.type === 'stream') this.stream(peer, msg);
-    else if (msg?.type === 'state') this.state(peer, msg.state);
+    if (!msg) return;
+    const record = this.records.get(peer);
+    // Der Gastgeber weist eine grosse Eingabe ab: Ihr Rest verfällt, bevor die Quittung den nächsten Teil losschickt.
+    if (record?.open && msg.type === 'refused') this.dropParts(record, msg.part);
+    if (record?.open) this.received(peer, record, msg.ack);
+    if (msg.type === 'image') this.image(peer, msg);
+    else if (msg.type === 'stream') this.stream(peer, msg);
+    else if (msg.type === 'state') this.state(peer, msg.state);
+    else if (msg.type === 'event') this.hostEvent(peer, msg.event);
+    else if (msg.type === 'reply') this.reply(peer, msg);
   }
 
   private state(peer: string, value: unknown): void {
@@ -177,6 +502,7 @@ export class GuestSide {
     if (!state) return;
     const record = this.record(peer);
     record.fresh = record.open;
+    if (this.pendingTake === peer) this.takeWhenReady(peer);
     const key = JSON.stringify(state);
     if (key !== record.key) {
       record.state = state;
@@ -187,6 +513,42 @@ export class GuestSide {
     this.updateWatch(peer);
     // Aktuell geworden oder neue Zählung: Die Liste meldet sich nur, wenn sich an ihr etwas ändert.
     this.listChanged();
+  }
+
+  /**
+   * Ein Ereignis, das nur dieser Gast bekommt, weil er den Befehl gab (Ticket 67): die Rückfrage vor dem Schliessen und
+   * eine neue Gruppe zum Umbenennen. Es nennt nur Tabs und Gruppen seines Stands.
+   */
+  private hostEvent(peer: string, raw: unknown): void {
+    const state = this.records.get(peer)?.state;
+    if (!state || typeof raw !== 'object' || raw === null) return;
+    const event = raw as Record<string, unknown>;
+    if (event.type === 'groupCreated') {
+      if (typeof event.groupId === 'string' && state.groups.some((g) => g.id === event.groupId)) {
+        this.emit(peer, { type: 'groupCreated', groupId: event.groupId });
+      }
+      return;
+    }
+    if (event.type !== 'askClose' || !Array.isArray(event.tabIds) || !Array.isArray(event.busy)) return;
+    const known = new Set(state.tabs.map((t) => t.id));
+    const tabIds = event.tabIds.filter((id): id is string => typeof id === 'string' && known.has(id));
+    if (tabIds.length === 0 || tabIds.length !== event.tabIds.length) return;
+    const busy: BusyTab[] = [];
+    for (const entry of event.busy.slice(0, MAX_REPLY_ENTRIES)) {
+      const tab = readBusy(entry);
+      if (tab && known.has(tab.id)) busy.push(tab);
+    }
+    this.emit(peer, { type: 'askClose', tabIds, busy });
+  }
+
+  private reply(peer: string, msg: Record<string, unknown>): void {
+    const id = msg.id;
+    if (typeof id !== 'number') return;
+    const query = this.queries.get(id);
+    if (!query || query.peer !== peer) return;
+    this.queries.delete(id);
+    query.timer();
+    query.done(msg);
   }
 
   /** Ein Bild des gemeldeten Tabs; eines zu einem anderen Tab ist überholt. */
@@ -227,16 +589,23 @@ export class GuestSide {
     this.sendWatch(peer, record, tabId);
   }
 
+  /** Meldet einen Tab (eine Bildanforderung, mit Quittung) oder keinen. */
   private sendWatch(peer: string, record: HostRecord, tabId: string | null): void {
     record.watching = tabId;
     record.seq = null;
-    this.deps.sessions.sendSession(peer, 'guest', { type: 'watch', tabId });
+    this.enqueue(peer, record, { body: { type: 'watch', tabId }, numbered: tabId !== null, gate: false });
   }
 
   /** Ein Rechner ist nicht mehr in der Liste: Sein Stand verschwindet. */
   private hostsChanged(): void {
     const ids = new Set(this.deps.hosts().map((h) => h.id));
-    for (const id of [...this.records.keys()]) if (!ids.has(id)) this.records.delete(id);
+    for (const [id, record] of [...this.records]) {
+      if (ids.has(id)) continue;
+      if (this.pendingTake === id) this.pendingTake = null;
+      this.resetSession(record);
+      this.endQueries(id);
+      this.records.delete(id);
+    }
     this.listChanged();
   }
 
@@ -252,4 +621,46 @@ export class GuestSide {
     this.lastList = key;
     for (const listener of this.listeners) listener.computers?.(view);
   }
+}
+
+// ---------- Antworten lesen, wie Daten von aussen ----------
+
+function shortText(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= MAX_TEXT;
+}
+
+function readRecentDirs(reply: unknown): RecentDir[] {
+  const list = (reply as { recentDirs?: unknown } | null)?.recentDirs;
+  if (!Array.isArray(list)) return [];
+  const out: RecentDir[] = [];
+  for (const entry of list.slice(0, MAX_REPLY_ENTRIES)) {
+    const { path, name } = (entry ?? {}) as Record<string, unknown>;
+    if (shortText(path) && path !== '' && shortText(name)) out.push({ path, name });
+  }
+  return out;
+}
+
+function readClosedTabs(reply: unknown): ClosedTabInfo[] {
+  const list = (reply as { closedTabs?: unknown } | null)?.closedTabs;
+  if (!Array.isArray(list)) return [];
+  const out: ClosedTabInfo[] = [];
+  for (const entry of list.slice(0, MAX_REPLY_ENTRIES)) {
+    const raw = (entry ?? {}) as Record<string, unknown>;
+    const { id, name, kind, shellName, cwd, closedAt, groupName } = raw;
+    if (!shortText(id) || id === '' || !shortText(name) || !shortText(shellName) || !shortText(cwd)) continue;
+    if ((kind !== 'terminal' && kind !== 'claude') || typeof closedAt !== 'number' || !Number.isFinite(closedAt)) continue;
+    const info: ClosedTabInfo = { id, name, kind, shellName, cwd, closedAt };
+    if (shortText(groupName)) info.groupName = groupName;
+    out.push(info);
+  }
+  return out;
+}
+
+const BUSY_REASONS: readonly BusyReason[] = ['waiting', 'working', 'processes'];
+
+function readBusy(raw: unknown): BusyTab | null {
+  const { id, name, reason, resumes } = (raw ?? {}) as Record<string, unknown>;
+  if (!shortText(id) || !shortText(name) || typeof resumes !== 'boolean') return null;
+  if (!BUSY_REASONS.includes(reason as BusyReason)) return null;
+  return { id, name, reason: reason as BusyReason, resumes };
 }

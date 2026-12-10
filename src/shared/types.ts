@@ -704,6 +704,13 @@ export type WorkspaceEvent =
    */
   | { type: 'mirror'; tabId: string; on: boolean; seq: number; wantState?: boolean }
   /**
+   * Die Shell eines Tabs hat jetzt diese Grösse, weil ein Gast steuert (Ticket 67): Er hat sie gemeldet, oder er hat eben
+   * übernommen. Nur an den eigenen Rechner und nur an eine Ansicht, die mit `follows` bereit gemeldet hat; sie ändert
+   * ihre Grösse genau an dieser Stelle der Ausgabe, nachdem sie alles davor verarbeitet hat. Ändert der steuernde eigene
+   * Rechner die Grösse selbst, kommt nichts: Seine Ansicht hat sie schon.
+   */
+  | { type: 'resize'; tabId: string; cols: number; rows: number }
+  /**
    * Der Kern möchte den aktuellen Verlauf dieser Tabs; der Renderer antwortet je Tab mit `saveHistory`. Kommt auch
    * für einen Tab, der gleich geschlossen wird, noch vor dem Ereignis `tabs` ohne ihn. Nur an den eigenen Rechner und
    * nur für Tabs, für die er eine Ansicht hat (Ticket 61).
@@ -783,8 +790,12 @@ export type WorkspaceCommand =
   | { type: 'closeTabs'; tabIds: string[] }
   /** Den zuletzt geschlossenen Tab (Ctrl+Shift+Z) oder, mit `tabId`, genau diesen wieder öffnen. */
   | { type: 'reopenClosedTab'; tabId?: string }
-  /** Die Ansicht des Tabs ist bereit; erst danach erteilt der Kern den Startauftrag. */
-  | { type: 'viewReady'; tabId: string; cols: number; rows: number }
+  /**
+   * Die Ansicht des Tabs ist bereit; erst danach erteilt der Kern den Startauftrag. Mit `follows` (Ticket 67) ändert sie
+   * ihre Grösse, solange ein Gast steuert, erst mit dem Ereignis `resize` des Kerns und meldet mit `resizeTab` weiter die
+   * Grösse, die in ihre Fläche passt.
+   */
+  | { type: 'viewReady'; tabId: string; cols: number; rows: number; follows?: boolean }
   | { type: 'resizeTab'; tabId: string; cols: number; rows: number }
   | { type: 'writeToTab'; tabId: string; data: string }
   /** Beendete Shell neu starten (beliebige Taste im Terminal). */
@@ -885,6 +896,11 @@ export type WorkspaceCommand =
    */
   | { type: 'accountSwitch'; tabId: string; accountId: string }
   /**
+   * Die Seite, die den Befehl gibt, übernimmt die Steuerung (Ticket 67): am eigenen Rechner „Steuerung zurückholen“, an
+   * einem entfernten Rechner „Steuerung übernehmen“ und das Umschalten auf ihn.
+   */
+  | { type: 'takeControl' }
+  /**
    * Schriftgrösse einen Schritt grösser (1) oder kleiner (-1). Der Kern rechnet vom eigenen Stand aus,
    * damit bei schnellen Schritten (Mausrad, gehaltene Taste) keiner verloren geht.
    */
@@ -981,15 +997,25 @@ export interface OwnComputerApi {
   onComputersChange(listener: (view: RemoteComputersView) => void): Unsubscribe;
   /** Der letzte Stand eines entfernten Rechners; ohne Stand ein leerer (keine Tabs). */
   loadComputerSnapshot(computerId: string): Promise<ComputerSnapshot>;
+  /**
+   * Ein Befehl an einen entfernten Rechner (Ticket 67): Die Gast-Seite schickt ihn über die Sitzung, Eingaben als Stücke,
+   * ohne Sitzung nirgends hin. Was zählt, entscheidet der Gastgeber.
+   */
+  sendComputer(computerId: string, command: WorkspaceCommand): void;
+  /** Die zuletzt benutzten Ordner eines entfernten Rechners (Ticket 67); ohne Antwort keine. */
+  loadComputerRecentDirs(computerId: string): Promise<RecentDir[]>;
+  /** Die zuletzt geschlossenen Tabs eines entfernten Rechners (Ticket 67); ohne Antwort keine. */
+  loadComputerClosedTabs(computerId: string): Promise<ClosedTabInfo[]>;
   /** Ereignisse aller entfernten Rechner, mit der Kennung des Rechners. */
   onComputerEvent(listener: (computerId: string, event: ComputerEvent) => void): Unsubscribe;
   /** Das Fenster zeigt einen entfernten Rechner bzw. wieder den eigenen: Farbe der nativen Fensterknöpfe (Ticket 65). */
   showsRemote(remote: boolean): void;
   /**
    * Welchen entfernten Rechner das Fenster zeigt (`null`: den eigenen) und ob es sichtbar ist (Ticket 66). Nur dann bekommt
-   * die Ansicht seines angezeigten Tabs Bild und Ausgabe; minimiert, verdeckt oder bei einem anderen Rechner nichts.
+   * die Ansicht seines angezeigten Tabs Bild und Ausgabe; minimiert, verdeckt oder bei einem anderen Rechner nichts. Seit
+   * Ticket 67 dazu, ob das Fenster im Vordergrund ist: Daraus folgt beim Gastgeber „angeschaut“.
    */
-  watchRemote(computerId: string | null, visible: boolean): void;
+  watchRemote(computerId: string | null, visible: boolean, foreground: boolean): void;
   /**
    * Der Hauptprozess hat die Bremse der Oberfläche wieder gesetzt (Ticket 66): Die Oberfläche meldet ihre Sichtbarkeit
    * neu, denn solange sie gelöst war, meldete sie sich immer als sichtbar.
@@ -1040,5 +1066,8 @@ export const IPC = {
   windowShowsRemote: 'window:shows-remote',
   windowShowOwn: 'window:show-own',
   computersWatch: 'computers:watch',
+  computerCommand: 'computer:command',
+  computerRecentDirs: 'computer:recent-dirs',
+  computerClosedTabs: 'computer:closed-tabs',
   windowReportVisible: 'window:report-visible',
 } as const;

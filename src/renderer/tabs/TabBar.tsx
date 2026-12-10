@@ -8,6 +8,7 @@ import { tasksButtonTooltip, type TasksDue } from '../tasks/tasksOverview';
 import { ChevronIcon, GearIcon, PlusIcon } from '../icons';
 import { Menu, type MenuPoint } from '../popup/Menu';
 import { ComputerSwitcher, type SwitcherProps } from '../remote/ComputerSwitcher';
+import { notifyDenied } from '../remote/controlText';
 import { SharingButton, sharingTooltip, type SharingIndicator } from '../remote/SharingButton';
 import { shortcutHint } from '../shortcuts';
 import { focusTerminal } from '../terminal/terminalViews';
@@ -76,10 +77,16 @@ interface TabBarProps {
    */
   switcher?: Omit<SwitcherProps, 'onHover'> | null;
   /**
-   * Die Tabs lassen sich nur ansehen (Ticket 65: die eines entfernten Rechners): nicht wählen, verschieben, umbenennen
-   * oder schliessen, kein neuer Tab; das Rechtsklick-Menü hat nur „Pfad kopieren“.
+   * Die Tabs lassen sich nur ansehen (Ticket 65; seit Ticket 67 beim Zuschauen): nicht wählen, verschieben, umbenennen
+   * oder schliessen, kein neuer Tab; das Rechtsklick-Menü hat nur „Pfad kopieren“. Ein Versuch lässt den Balken
+   * aufleuchten.
    */
   viewOnly?: boolean;
+  /**
+   * Beim Zuschauen am eigenen Rechner (Ticket 67): welche Tabs sich trotzdem wählen lassen, nämlich der Aufgaben-Tab und,
+   * während er angezeigt ist, jeder andere (zurück zum gemeinsamen Tab).
+   */
+  canActivate?(tabId: string): boolean;
   /** Der Stand ist nicht aktuell (Verbindung unterbrochen, Ticket 65): Die Tabs stehen blass da. */
   faded?: boolean;
 }
@@ -148,6 +155,7 @@ export function TabBar({
   onOpenRemoteSettings,
   switcher = null,
   viewOnly = false,
+  canActivate,
   faded = false,
 }: TabBarProps) {
   const stripRef = useRef<HTMLDivElement>(null);
@@ -329,6 +337,9 @@ export function TabBar({
     .join(' ');
   /** Nur ansehen: Was einen Tab ändern würde, tut nichts. */
   const ignore = () => undefined;
+  /** Nur ansehen: Ein Versuch, etwas zu ändern, lässt den Balken aufleuchten (Ticket 67). */
+  const denied = () => notifyDenied();
+  const activates = (tabId: string) => !viewOnly || canActivate?.(tabId) === true;
   const tip = tooltip.state;
   const tipTab = tip?.kind === 'tab' ? tabs.find((t) => t.id === tip.tabId) : undefined;
   const tipGroup = tip?.kind === 'group' ? groups.find((g) => g.id === tip.groupId) : undefined;
@@ -344,13 +355,13 @@ export function TabBar({
       renaming={renaming?.kind === 'tab' && renaming.id === tab.id}
       dragging={tab.id === draggingId}
       onActivate={() => {
-        if (viewOnly) return;
+        if (!activates(tab.id)) return denied();
         if (tab.id === activeTabId) focusTerminal(computer, tab.id);
         else computer.send({ type: 'activateTab', tabId: tab.id });
       }}
-      onClose={() => !viewOnly && computer.send({ type: 'requestClose', tabIds: [tab.id] })}
+      onClose={() => (viewOnly ? denied() : computer.send({ type: 'requestClose', tabIds: [tab.id] }))}
       closable={!viewOnly}
-      onStartRename={() => !viewOnly && onStartRename({ kind: 'tab', id: tab.id })}
+      onStartRename={() => (viewOnly ? denied() : onStartRename({ kind: 'tab', id: tab.id }))}
       onFinishRename={(name) => onFinishRename({ kind: 'tab', id: tab.id }, name)}
       onHover={(el) =>
         el && !renaming && !anyTabMenu && !draggingId
@@ -387,12 +398,12 @@ export function TabBar({
         listOpen={groupList?.groupId === group.id}
         // Ein Klick zeigt den gewählten Tab an; ist die Gruppe schon aktiv, öffnet er die Liste.
         onClick={(el) => {
-          if (viewOnly) return;
+          if (viewOnly && (active || !activates(selected.id))) return denied();
           if (active) toggleGroupList(group.id, el, false);
           else computer.send({ type: 'activateTab', tabId: selected.id });
         }}
-        onToggleList={(el, viaKeyboard) => !viewOnly && toggleGroupList(group.id, el, viaKeyboard)}
-        onStartRename={() => !viewOnly && startRenameGroup(group.id)}
+        onToggleList={(el, viaKeyboard) => (viewOnly ? denied() : toggleGroupList(group.id, el, viaKeyboard))}
+        onStartRename={() => (viewOnly ? denied() : startRenameGroup(group.id))}
         onFinishRename={(name) => onFinishRename(target, name)}
         onHover={(el) =>
           el && !renaming && !anyTabMenu && !draggingId
@@ -400,7 +411,7 @@ export function TabBar({
             : hideTooltip()
         }
         onPointerDown={(e) => (viewOnly ? ignore() : drag.startDrag(e, { kind: 'group', id: group.id }))}
-        onContextMenu={(x, y) => !viewOnly && openGroupMenu(group.id, { x, y })}
+        onContextMenu={(x, y) => (viewOnly ? denied() : openGroupMenu(group.id, { x, y }))}
       />
     );
   };

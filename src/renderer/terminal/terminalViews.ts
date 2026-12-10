@@ -1,4 +1,5 @@
 import type { Computer, ComputerEvent } from '../../shared/types';
+import type { ClipboardKeyAction } from './clipboardKeys';
 import type { TerminalView } from './TerminalView';
 
 /** Die offenen Terminal-Ansichten je Rechner, nach Tab-Kennung; ein Rechner ohne Ansicht steht nicht darin. */
@@ -43,9 +44,46 @@ export function allTerminalViews(): TerminalView[] {
   return [...viewsByComputer.values()].flatMap((views) => [...views.values()]);
 }
 
+/**
+ * Was Tastenkürzel und Menüs vom Terminal eines Tabs brauchen: kopieren, einfügen, entscheiden, wem `Ctrl+C` und
+ * `Ctrl+V` gehören, Fokus. Die Ansicht eines eigenen Tabs erfüllt es, ebenso die eines entfernten (Ticket 67).
+ */
+export interface TerminalHandle {
+  copySelection(): unknown;
+  paste(): unknown;
+  clipboardKey(key: 'copy' | 'paste', shellId: string | undefined): ClipboardKeyAction;
+  focus(): void;
+}
+
+/** Die Ansicht des angezeigten Tabs je entferntem Rechner (Ticket 67); ein entfernter Rechner hat höchstens eine. */
+const remoteTerminals = new Map<string, { tabId: string | null; handle: TerminalHandle }>();
+
+/** Trägt die Ansicht eines entfernten Rechners ein; liefert, wie man sie wieder austrägt. */
+export function addRemoteTerminal(
+  computer: Pick<Computer, 'id'>,
+  entry: { tabId: string | null; handle: TerminalHandle },
+): () => void {
+  remoteTerminals.set(computer.id, entry);
+  return () => {
+    if (remoteTerminals.get(computer.id) === entry) remoteTerminals.delete(computer.id);
+  };
+}
+
+/**
+ * Das Terminal eines Tabs dieses Rechners: beim eigenen seine Ansicht, beim entfernten die Ansicht, wenn sie gerade
+ * diesen Tab zeigt.
+ */
+export function terminalHandle(computer: Pick<Computer, 'id'>, tabId: string | null): TerminalHandle | undefined {
+  if (!tabId) return undefined;
+  const own = terminalViews(computer).get(tabId);
+  if (own) return own;
+  const remote = remoteTerminals.get(computer.id);
+  return remote && remote.tabId === tabId ? remote.handle : undefined;
+}
+
 /** Gibt dem Terminal eines Tabs dieses Rechners den Fokus. */
 export function focusTerminal(computer: Pick<Computer, 'id'>, tabId: string | null): void {
-  if (tabId) terminalViews(computer).get(tabId)?.focus();
+  terminalHandle(computer, tabId)?.focus();
 }
 
 /**
@@ -76,6 +114,14 @@ export function deliverToTerminals(computer: Computer, event: ComputerEvent): bo
     case 'mirror':
       views.get(event.tabId)?.mirror(event.on, event.seq, event.wantState === true);
       return true;
+    // Die Grösse eines steuernden Gasts, an ihrer Stelle in der Ausgabe (Ticket 67).
+    case 'resize':
+      views.get(event.tabId)?.resizeFromKernel(event.cols, event.rows);
+      return true;
+    // Wer steuert, gilt für die Ansichten sofort, vor allem, was danach kommt; die Oberfläche bekommt es auch.
+    case 'control':
+      for (const view of views.values()) view.setFollowing(event.controller.side !== 'local');
+      return false;
     case 'requestHistory':
       for (const tabId of event.tabIds) {
         void views

@@ -64,6 +64,10 @@ export class XtermView {
       case 'restart':
         this.put(startArea(this.term.rows));
         return;
+      // Steuert ein Gast, ändert eine folgende Ansicht ihre Grösse an dieser Stelle der Ausgabe (Ticket 67).
+      case 'resize':
+        this.term.write('', () => this.term.resize(event.cols, event.rows));
+        return;
       case 'mirror': {
         const tail = this.tail.tail();
         this.term.write('', () => {
@@ -83,6 +87,14 @@ export class XtermView {
   /** Neue Grösse der Ansicht, wie `onResize` der Oberfläche: sofort und an den Kern. */
   resize(cols: number, rows: number): void {
     this.term.resize(cols, rows);
+    this.renderer.workspace.resizeTab(this.tabId, cols, rows);
+  }
+
+  /**
+   * Die Fläche hat eine neue Grösse, während ein Gast steuert (Ticket 67): Die Ansicht meldet nur, was hineinpasst, und
+   * behält ihre Grösse, bis der Kern eine neue schickt.
+   */
+  report(cols: number, rows: number): void {
     this.renderer.workspace.resizeTab(this.tabId, cols, rows);
   }
 
@@ -122,14 +134,18 @@ export class XtermRenderer {
     this.stop = workspace.subscribe((event) => this.handle(event));
   }
 
-  /** Die Ansicht eines Tabs entsteht und meldet „bereit“, wie `TerminalPane`. */
-  show(tabId: string, cols = 80, rows = 24): XtermView {
+  /**
+   * Die Ansicht eines Tabs entsteht und meldet „bereit“, wie `TerminalPane`. Mit `follows` folgt sie der Grösse eines
+   * steuernden Gasts (Ticket 67).
+   */
+  show(tabId: string, cols = 80, rows = 24, options: { follows?: boolean } = {}): XtermView {
     let view = this.views.get(tabId);
     if (!view) {
       view = new XtermView(this, tabId, cols, rows);
       this.views.set(tabId, view);
     }
-    this.workspace.viewReady(tabId, cols, rows);
+    if (options.follows) this.workspace.viewReady(tabId, cols, rows, undefined, { follows: true });
+    else this.workspace.viewReady(tabId, cols, rows);
     return view;
   }
 

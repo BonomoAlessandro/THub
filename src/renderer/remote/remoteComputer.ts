@@ -1,7 +1,7 @@
 // Ein entfernter Rechner als Quelle der Tabs (Ticket 65): die Schnittstelle eines Rechners (Ticket 60), erfüllt von der
-// Gast-Seite im eigenen Hauptprozess. Sie bringt Schnappschuss und jeden neuen Stand; Befehle nimmt sie noch keine an
-// (Ticket 67), zuletzt benutzte Ordner und geschlossene Tabs kennt sie noch nicht. Liest `window.thub` erst beim Aufruf
-// (über `ownApi`), wie der eigene Rechner.
+// Gast-Seite im eigenen Hauptprozess. Sie bringt Schnappschuss und jeden neuen Stand; seit Ticket 67 nimmt sie Befehle an
+// und liefert zuletzt benutzte Ordner und geschlossene Tabs. Was davon zählt, entscheidet der Gastgeber. Liest
+// `window.thub` erst beim Aufruf (über `ownApi`), wie der eigene Rechner.
 
 import type { Computer } from '../../shared/types';
 import { ownApi } from '../ownComputer';
@@ -17,9 +17,8 @@ export function remoteComputer(id: string, name: string): Computer {
       ownApi.onComputerEvent((computerId, event) => {
         if (computerId === id) listener(event);
       }),
-    // Nur ansehen: Ein Befehl zu einem Tab des entfernten Rechners geht nirgends hin.
-    send: () => undefined,
-    loadRecentDirs: async () => [],
-    loadClosedTabs: async () => [],
+    send: (command) => ownApi.sendComputer(id, command),
+    loadRecentDirs: () => ownApi.loadComputerRecentDirs(id),
+    loadClosedTabs: () => ownApi.loadComputerClosedTabs(id),
   };
 }

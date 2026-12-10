@@ -4,6 +4,8 @@ import type { Timeline } from '../../shared/timeline';
 import { TASKS_CLAUDE_WIDTH, type Computer, type TabSnapshot, type TasksView } from '../../shared/types';
 import type { TaskActions } from '../commands';
 import { PanelOpenIcon } from '../icons';
+import { ControlBar } from '../remote/ControlBar';
+import type { ControlBarContent } from '../remote/controlText';
 import { TasksPanel } from '../tasks/TasksPanel';
 import { TasksSplitter } from '../tasks/TasksSplitter';
 import type { TasksOverview } from '../tasks/useTasksOverview';
@@ -54,6 +56,11 @@ interface TerminalAreaProps {
    * passen sie sich an.
    */
   hidden?: boolean;
+  /**
+   * Ein Gast steuert diesen Rechner (Ticket 67): der Balken über dem Terminal („Wird von Notebook gesteuert“), nie im
+   * Aufgaben-Tab. Die Ansichten folgen seiner Grösse und schicken nichts ans Programm, ausser der des Aufgaben-Tabs.
+   */
+  watched?: { bar: ControlBarContent; onReclaim(): void } | null;
 }
 
 /**
@@ -66,7 +73,7 @@ interface TerminalAreaProps {
  * einem eigenen Teilbaum baute React die Ansicht neu auf, und ihr Inhalt ginge verloren. Ändert sich so die Breite der
  * Karte, passt sich die Ansicht über den Grössenbeobachter des Stapels an.
  */
-export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks, hidden = false }: TerminalAreaProps) {
+export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks, hidden = false, watched = null }: TerminalAreaProps) {
   const areaRef = useRef<HTMLElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(activeTabId);
@@ -138,7 +145,9 @@ export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks, hid
           }}
         />
       )}
-      <div className="terminal-card">
+      <div className={watched && !tasks ? 'terminal-card watched' : 'terminal-card'}>
+        {/* Zuschauen (Ticket 67): Der Aufgaben-Tab gehört immer dem eigenen Rechner und hat keinen Balken. */}
+        {watched && !tasks && <ControlBar content={watched.bar} onClick={watched.onReclaim} />}
         <div className="terminal-stack" ref={stackRef}>
           {tabs
             .filter((tab) => !tab.paused)
@@ -150,6 +159,8 @@ export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks, hid
                 active={tab.id === activeTabId}
                 exited={tab.process === 'exited'}
                 fontSize={fontSize}
+                pinned={tab.special !== undefined}
+                following={watched !== null}
               />
             ))}
         </div>
@@ -183,20 +194,27 @@ interface TerminalPaneProps {
   active: boolean;
   exited: boolean;
   fontSize: number;
+  /** Die Ansicht gehört immer dem eigenen Rechner (der Aufgaben-Tab). */
+  pinned: boolean;
+  /** Ein Gast steuert (Ticket 67): Die Ansicht folgt seiner Grösse. */
+  following: boolean;
 }
 
-function TerminalPane({ computer, tabId, active, exited, fontSize }: TerminalPaneProps) {
+function TerminalPane({ computer, tabId, active, exited, fontSize, pinned, following }: TerminalPaneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<TerminalView | null>(null);
   const fontSizeRef = useRef(fontSize);
   fontSizeRef.current = fontSize;
+  const followingRef = useRef(following);
+  followingRef.current = following;
 
   // Die Ansicht entsteht mit dem Tab und meldet sofort „bereit“; erst dann startet der Kern die Shell,
   // gleich in der Grösse, die zur eingestellten Schrift passt.
   useLayoutEffect(() => {
-    const view = new TerminalView(computer, tabId, hostRef.current!, fontSizeRef.current);
+    const view = new TerminalView(computer, tabId, hostRef.current!, fontSizeRef.current, pinned);
     viewRef.current = view;
     addTerminalView(computer, tabId, view);
+    view.setFollowing(followingRef.current);
     view.reportReady();
     return () => {
       removeTerminalView(computer, tabId);
@@ -208,6 +226,11 @@ function TerminalPane({ computer, tabId, active, exited, fontSize }: TerminalPan
   useLayoutEffect(() => {
     viewRef.current?.setExited(exited);
   }, [exited]);
+
+  // Wer steuert (Ticket 67); die Ereignisse des Kerns melden es den Ansichten auch selbst, vor allem, was danach kommt.
+  useLayoutEffect(() => {
+    viewRef.current?.setFollowing(following);
+  }, [following]);
 
   useLayoutEffect(() => {
     if (active) viewRef.current?.show();

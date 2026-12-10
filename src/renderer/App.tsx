@@ -9,6 +9,7 @@ import { WheelSteps } from './fontSize';
 import { ownApi, ownComputer } from './ownComputer';
 import { Palette } from './palette/Palette';
 import type { SwitcherProps } from './remote/ComputerSwitcher';
+import { ownControlBar, remoteControlBar } from './remote/controlText';
 import { RemoteArea } from './remote/RemoteArea';
 import { remoteComputer } from './remote/remoteComputer';
 import { sharingIndicator } from './remote/SharingButton';
@@ -31,6 +32,7 @@ import { SettingsDialog } from './settings/SettingsDialog';
 import { FIRST_SETTINGS_SECTION, type SettingsSectionId } from './settings/settingsSections';
 import { resolveShortcut, resolveWheel, type ShortcutAction } from './shortcuts';
 import { CloseDialog } from './tabs/CloseDialog';
+import type { CloseQuestion } from './useWorkspace';
 import { TabBar, type RenameTarget } from './tabs/TabBar';
 import { tasksDue } from './tasks/tasksOverview';
 import { useTasksOverview } from './tasks/useTasksOverview';
@@ -41,7 +43,7 @@ import { UsageBar } from './usage/UsageBar';
 import { usageBarTab } from './usage/accountBar';
 import { focusTerminal } from './terminal/terminalViews';
 import { useMinuteClock } from './useMinuteClock';
-import { useComputerView, usePageVisible, useWindowReports, useWorkspace } from './useWorkspace';
+import { useComputerView, usePageVisible, useWindowFocus, useWindowReports, useWorkspace } from './useWorkspace';
 
 /** Was die Tab-Oberfläche vom angezeigten Rechner braucht; der eigene liefert dazu Einstellungen, Aufgaben und Hinweise. */
 type ShownView = Pick<
@@ -69,9 +71,14 @@ const NO_TABS: ShownView = {
  *
  * Fernsteuerung (Ticket 65): Ganz links in der Titelleiste wählt der Umschalter, welchen Rechner das Fenster zeigt; THub
  * startet immer mit dem eigenen. Die Terminal-Fläche des eigenen Rechners bleibt beim Umschalten bestehen und wird nur
- * verdeckt; ein entfernter hat eine eigene Fläche. Seine Tabs lassen sich nur ansehen. Rechts in der Titelleiste,
- * Einstellungen, Aufgaben, Hinweise, Design und Schriftgrösse gehören immer zum eigenen Rechner; Aufgaben-Knopf,
- * `Ctrl+Shift+A`, „Öffnen“ an einer Erinnerung und ein Klick auf einen eigenen Hinweis schalten zu ihm zurück.
+ * verdeckt; ein entfernter hat eine eigene Fläche. Rechts in der Titelleiste, Einstellungen, Aufgaben, Hinweise, Design
+ * und Schriftgrösse gehören immer zum eigenen Rechner; Aufgaben-Knopf, `Ctrl+Shift+A`, „Öffnen“ an einer Erinnerung und
+ * ein Klick auf einen eigenen Hinweis schalten zu ihm zurück.
+ *
+ * Steuern (Ticket 67): Umschalten auf einen entfernten Rechner übernimmt die Steuerung; zurück zum eigenen behält sie.
+ * Wer nicht steuert, schaut zu: Ein Balken über dem Terminal nennt, wer steuert, mit „Steuerung zurückholen“ bzw.
+ * „Steuerung übernehmen“, und was Tabs ändert, geht nicht. Aufgaben, Einstellungen und Wachhalten des eigenen Rechners
+ * bleiben bedienbar, auch der Aufgaben-Tab samt seinem Claude.
  */
 export function App() {
   /** Was gerade umbenannt wird: ein Tab oder eine Gruppe (Ticket 36). */
@@ -115,25 +122,41 @@ export function App() {
     () => (shownRemote ? remoteComputer(shownRemote, names.current.get(shownRemote) ?? '') : null),
     [shownRemote],
   );
-  const remoteView = useComputerView(remoteComputerShown);
+  // Die Rückfrage vor dem Schliessen beim entfernten Rechner bekommt nur, wer steuert (Ticket 67).
+  const [remoteQuestion, setRemoteQuestion] = useState<CloseQuestion | null>(null);
+  const remoteView = useComputerView(remoteComputerShown, {
+    onGroupCreated: (groupId) => setRenaming({ kind: 'group', id: groupId }),
+    onAskClose: setRemoteQuestion,
+  });
   /** Der Rechner, dessen Tabs das Fenster zeigt. */
   const computer: Computer = remoteComputerShown ?? ownComputer;
-  // Die Tabs eines entfernten Rechners lassen sich in diesem Ticket nur ansehen.
-  const viewOnly = computer.remote;
+  // Wer steuert (Ticket 67): Dieser Rechner den angezeigten entfernten, bzw. ein Gast diesen.
+  const controlling = shownEntry?.controlling === true;
+  const ownController = ownView?.controller ?? { side: 'local' as const };
+  const ownWatched = ownController.side === 'guest';
+  const ownTasksShown = ownView?.tabs.find((t) => t.id === ownView.activeTabId)?.special === 'tasks';
+  // Beim Zuschauen lassen sich die Tabs nur ansehen: einen entfernten Rechner, den dieser nicht steuert, und den eigenen,
+  // während ein Gast steuert.
+  const viewOnly = computer.remote ? !controlling : ownWatched;
   const shown: ShownView | null = remoteComputerShown ? (remoteView ?? NO_TABS) : ownView;
   const remoteState = shownRemote ? remoteShown(shownEntry, remoteName) : null;
 
-  const shownRef = useRef({ computer, view: shown });
-  shownRef.current = { computer, view: shown };
+  const shownRef = useRef({ computer, view: shown, viewOnly });
+  shownRef.current = { computer, view: shown, viewOnly };
   const computersRef = useRef(computers);
   computersRef.current = computers;
 
-  /** Zeigt diesen Rechner; schliesst dabei das Menü des Umschalters und ein offenes Umbenennen. */
+  /**
+   * Zeigt diesen Rechner; schliesst dabei das Menü des Umschalters, ein offenes Umbenennen und eine offene Rückfrage. Ein
+   * entfernter Rechner wird dabei übernommen (Ticket 67); zurück zum eigenen behält die Steuerung.
+   */
   const switchTo = useCallback((id: string) => {
     setSwitcherMenu(null);
     if (shownRef.current.computer.id === id) return;
     setRenaming(null);
+    setRemoteQuestion(null);
     setShownId(id);
+    if (id !== ownComputer.id) ownApi.sendComputer(id, { type: 'takeControl' });
   }, []);
   const showOwn = useCallback(() => switchTo(ownComputer.id), [switchTo]);
   showOwnRef.current = showOwn;
@@ -155,11 +178,16 @@ export function App() {
   useWindowReports(ownComputer, shownRemote === null);
   // Welchen entfernten Rechner das Fenster sichtbar zeigt (Ticket 66): Nur dessen aktiver Tab bekommt Bild und Ausgabe,
   // minimiert, verdeckt oder beim eigenen Rechner keiner.
+  // Seit Ticket 67 dazu, ob das Fenster im Vordergrund ist: Daraus folgt beim Gastgeber „angeschaut“.
   const pageVisible = usePageVisible();
-  useEffect(() => ownApi.watchRemote(shownRemote, pageVisible), [shownRemote, pageVisible]);
+  const focused = useWindowFocus();
+  useEffect(() => ownApi.watchRemote(shownRemote, pageVisible, focused), [shownRemote, pageVisible, focused]);
   // Nach einer gelösten Bremse (Stand für den Spiegel) galten die Meldungen nicht; jetzt noch einmal, auch ohne Wechsel.
   useEffect(
-    () => ownApi.onReportVisible(() => ownApi.watchRemote(shownRemote, document.visibilityState === 'visible')),
+    () =>
+      ownApi.onReportVisible(() =>
+        ownApi.watchRemote(shownRemote, document.visibilityState === 'visible', document.hasFocus()),
+      ),
     [shownRemote],
   );
 
@@ -167,8 +195,8 @@ export function App() {
 
   // Der Aufgaben-Tab heisst fest „Aufgaben“ (Ticket 44): F2, Doppelklick, Menü und Palette benennen ihn nicht um.
   const startRename = useCallback((target: RenameTarget) => {
-    const { computer: current, view } = shownRef.current;
-    if (current.remote) return;
+    const { view, viewOnly: watching } = shownRef.current;
+    if (watching) return;
     if (target.kind === 'tab' && view?.tabs.find((t) => t.id === target.id)?.special) return;
     setRenaming(target);
   }, []);
@@ -192,8 +220,16 @@ export function App() {
   const finishRename = useCallback(
     (target: RenameTarget, name: string | null) => {
       setRenaming(null);
-      if (name !== null && target.kind === 'tab') renameTab(target.id, name);
-      if (name !== null && target.kind === 'group') renameGroup(target.id, name);
+      const current = shownRef.current.computer;
+      const trimmed = name?.trim() ?? '';
+      if (current.remote) {
+        // Beim entfernten Rechner (Ticket 67) zeigt der nächste Stand den neuen Namen.
+        if (trimmed && target.kind === 'tab') current.send({ type: 'renameTab', tabId: target.id, name: trimmed });
+        if (trimmed && target.kind === 'group') current.send({ type: 'renameGroup', groupId: target.id, name: trimmed });
+      } else {
+        if (name !== null && target.kind === 'tab') renameTab(target.id, name);
+        if (name !== null && target.kind === 'group') renameGroup(target.id, name);
+      }
       // Danach geht der Fokus zurück ins Terminal.
       focusShown();
     },
@@ -223,14 +259,21 @@ export function App() {
   }, [focusShown]);
 
   // Nach der Rückfrage geht der Fokus ins Terminal: beim Abbrechen in das des aktiven Tabs, beim Schliessen in das des
-  // Nachbarn, sobald der Kern ihn aktiv meldet.
+  // Nachbarn, sobald der Kern ihn aktiv meldet. Die Rückfrage eines entfernten Rechners beantwortet er (Ticket 67).
+  const shownQuestion = computer.remote ? remoteQuestion : closeQuestion;
   const answerClose = useCallback(
     (confirmed: boolean) => {
-      if (!closeQuestion) return;
-      answerCloseQuestion(closeQuestion, confirmed);
+      const current = shownRef.current.computer;
+      if (current.remote) {
+        if (remoteQuestion && confirmed) current.send({ type: 'closeTabs', tabIds: remoteQuestion.tabIds });
+        setRemoteQuestion(null);
+      } else {
+        if (!closeQuestion) return;
+        answerCloseQuestion(closeQuestion, confirmed);
+      }
       focusShown();
     },
-    [closeQuestion, answerCloseQuestion, focusShown],
+    [closeQuestion, remoteQuestion, answerCloseQuestion, focusShown],
   );
 
   // Führt ein Tastenkürzel aus; was die Oberfläche selbst zeigt (Umbenennen, Palette, Umschalter), regelt sie hier.
@@ -243,7 +286,9 @@ export function App() {
         // F2 benennt den aktiven Tab um, auch in einer Gruppe.
         startRename: startRenameTab,
         openPalette: () => setPaletteOpen(true),
-        viewOnly: current.remote,
+        viewOnly: shownRef.current.viewOnly,
+        // Zuschauend erreicht und verlässt der eigene Rechner seinen Aufgaben-Tab auch mit den Kürzeln (Ticket 61).
+        navigates: !current.remote,
         showOwn,
         switchComputer,
       });
@@ -375,8 +420,13 @@ export function App() {
   // seine Grösse an (TerminalArea).
   const barTab = usageBarTab(shown.tabs, shown.activeTabId);
   // Im Aufgaben-Tab (Ticket 44) steht links die Übersicht, rechts das Terminal mit Claude; nur beim eigenen Rechner.
-  const ownActiveTab = ownView.tabs.find((t) => t.id === ownView.activeTabId);
-  const tasksActive = ownActiveTab?.special === 'tasks';
+  const tasksActive = ownTasksShown;
+  // Zuschauen (Ticket 67): Am eigenen Rechner lassen sich der Aufgaben-Tab und, während er angezeigt ist, jeder andere
+  // wählen (zurück zum gemeinsamen Tab); der Aufgaben-Tab bleibt samt seinem Claude bedienbar.
+  const ownTasksId = ownView.tabs.find((t) => t.special === 'tasks')?.id;
+  const canActivate = computer.remote ? undefined : (tabId: string) => tabId === ownTasksId || tasksActive;
+  const ownBar = ownControlBar(ownController);
+  const remoteBar = remoteView && remoteState ? remoteControlBar(remoteView.controller, remoteName, controlling) : null;
 
   const own = ownEntry(ownComputer.id, ownComputer.name, ownCounts);
   const switcher: Omit<SwitcherProps, 'onHover'> | null = showsSwitcher(computers)
@@ -422,6 +472,7 @@ export function App() {
         onOpenRemoteSettings={openRemoteSettings}
         switcher={switcher}
         viewOnly={viewOnly}
+        canActivate={canActivate}
         faded={remoteState !== null && remoteState.kind !== 'live'}
       />
       <TerminalArea
@@ -431,6 +482,7 @@ export function App() {
         activeTabId={ownView.activeTabId}
         fontSize={ownView.settings.fontSize}
         hidden={shownRemote !== null}
+        watched={ownBar ? { bar: ownBar, onReclaim: () => ownComputer.send({ type: 'takeControl' }) } : null}
         tasks={
           tasksActive
             ? {
@@ -457,6 +509,9 @@ export function App() {
           view={remoteView}
           shown={remoteState}
           onBack={showOwn}
+          controlling={controlling}
+          bar={remoteBar}
+          onTake={() => remoteComputerShown.send({ type: 'takeControl' })}
         />
       )}
       {barTab && (
@@ -469,7 +524,7 @@ export function App() {
           accounts={shown.settings.claudeAccounts}
           logins={shown.accountLogins}
           onManageAccounts={manageAccounts}
-          viewOnly={viewOnly}
+          viewOnly={viewOnly && barTab.special === undefined}
         />
       )}
       <Toasts
@@ -504,7 +559,7 @@ export function App() {
         />
       )}
       {paletteOpen && <Palette context={paletteContext} onClose={closePalette} />}
-      {closeQuestion && <CloseDialog question={closeQuestion} onAnswer={answerClose} />}
+      {shownQuestion && <CloseDialog question={shownQuestion} onAnswer={answerClose} />}
     </>
   );
 }

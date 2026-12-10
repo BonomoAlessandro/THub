@@ -69,12 +69,15 @@ export const MANAGE_ACCOUNTS_LABEL = 'Konten verwalten …';
 
 /**
  * Die Auswahl, die ein Klick auf den Kontonamen öffnet: alle Konten (das heutige zuerst, das aktuelle mit Haken), darunter
- * die E-Mail-Adresse bzw. „nicht angemeldet“, wie Claude es meldet; ein Trenner; „Konten verwalten …“.
+ * die E-Mail-Adresse bzw. „nicht angemeldet“, wie Claude es meldet; ein Trenner; „Konten verwalten …“. Bei einem
+ * entfernten Rechner (Ticket 67) ohne den Trenner und „Konten verwalten …“ (`manage` falsch): Seine Konten verwaltet man
+ * dort.
  */
 export function accountMenuItems(
   accounts: ClaudeAccountSettings,
   currentId: string,
   logins: Record<string, AccountLogin>,
+  options: { manage?: boolean } = {},
 ): AccountMenuItem[] {
   const items: AccountMenuItem[] = accountEntries(accounts).map((entry) => {
     const login = logins[entry.id];
@@ -83,6 +86,7 @@ export function accountMenuItems(
     if (sub) item.sub = sub;
     return item;
   });
+  if (options.manage === false) return items;
   return [...items, { kind: 'separator' }, { kind: 'manage', label: MANAGE_ACCOUNTS_LABEL }];
 }
 

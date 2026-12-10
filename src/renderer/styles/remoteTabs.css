@@ -156,3 +156,73 @@
   box-shadow: var(--shadow-lg);
   color: var(--text);
 }
+
+/* ---------- Zuschauen (Ticket 67) ---------- */
+/*
+ * Der Balken über dem Terminal: „Wird von Notebook gesteuert“ am eigenen Rechner, „Zuhause steuert“ bei einem entfernten,
+ * jeweils mit dem Knopf. Er liegt oben in der Karte; das Terminal rückt darunter. Ein Versuch, beim Zuschauen etwas zu
+ * ändern, lässt ihn kurz aufleuchten.
+ */
+.control-bar {
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 34px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--menu-bg);
+  color: var(--text);
+}
+.control-bar-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.control-bar .btn {
+  flex: none;
+  height: 26px;
+}
+.control-bar.flash {
+  animation: control-bar-flash 700ms ease-out;
+}
+@keyframes control-bar-flash {
+  0%,
+  30% {
+    border-color: var(--st-waiting);
+    box-shadow: 0 0 0 2px var(--st-waiting);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+.terminal-card.watched {
+  padding-top: 48px;
+}
+.remote-area.watching .remote-terminal {
+  top: 48px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .control-bar.flash {
+    animation: none;
+    border-color: var(--st-waiting);
+  }
+}
+/* Misst, was mit der eigenen Schrift in die Fläche passt (Ticket 67): dieselbe Fläche wie die Ansicht, nie sichtbar. */
+.remote-sizer {
+  position: absolute;
+  inset: 12px 6px 6px 16px;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.remote-area.watching .remote-sizer {
+  top: 48px;
+}

@@ -215,6 +215,7 @@ THub wird zu einem modernen Terminal-Fenster mit Tabs, das Claude-Code-Sessions 
 - **Vertrag zwischen Renderer und Kern:**
   - Der Kern erteilt die Startaufträge, nicht der Renderer.
   - Ein Startauftrag wird erst ausgeführt, wenn der Renderer die Ansicht des Tabs als bereit gemeldet hat. Verdeckte Ansichten melden ihre beste bekannte Grösse und passen sie beim Anzeigen an. So geht keine Ausgabe verloren, und ein wiederhergestellter Verlauf steht immer vor der ersten Shell-Ausgabe.
+  - Mit der Fernsteuerung (Ticket 67, [Spezifikation](fernsteuerung.md), „Steuerung im Workspace-Kern“) zählt „bereit“ samt Grösse von der Seite, die steuert, auch von einem Gast; der Kern merkt sich die Meldung jeder Seite. Solange ein Gast steuert, folgt die Ansicht des eigenen Rechners seiner Grösse und meldet weiter nur, was in ihre eigene Fläche passt.
   - Pausierte Claude-Tabs bekommen ihre Ansicht erst beim ersten Anzeigen.
 - **Entwicklung getrennt von der installierten App:** Unpaketiert (`npm start`, `npm run dev`) verwendet THub einen eigenen Datenordner („THub-dev“) und damit eine eigene Zustandsdatei, eigene Hook-Datei und eigene Einzelinstanz-Sperre. Die Tests starten die App nicht und arbeiten in eigenen Temp-Ordnern.
 - Die bestehenden Module (Zustandsspeicher mit entprelltem, atomarem Schreiben; Shell-Verwaltung mit geordnetem Beenden) bleiben erhalten und werden zum Speicher bzw. Terminal-Backend erweitert.
@@ -579,7 +580,7 @@ Dazu kommt das Merkmal „fertig, noch nicht angeschaut“. Ein Tab mit Claude-Z
 
 **Countdown, solange das Fenster sichtbar ist (Ticket 33, vom Nutzer am 2026-11-23 entschieden):**
 - Der Countdown von „fertig“ läuft, solange das Fenster sichtbar ist und die Maus nicht auf der Karte steht; der Fokus spielt dafür keine Rolle mehr. Nicht sichtbar heisst: minimiert, versteckt, von anderen Fenstern ganz verdeckt oder Bildschirm gesperrt. Bis zur ersten Meldung gilt das Fenster als nicht sichtbar.
-- Ob ein Tab als angeschaut gilt und ob ein Hinweis überhaupt erscheint, hängt weiter am Vordergrund.
+- Ob ein Tab als angeschaut gilt und ob ein Hinweis überhaupt erscheint, hängt weiter am Vordergrund. Mit der Fernsteuerung (Tickets 61 und 67, [Spezifikation](fernsteuerung.md), „Hinweise“ → „Angeschaut“) zählt der Vordergrund der Seite, die steuert: Steuert ein Gast, gilt ein Tab als angeschaut, wenn dessen Fenster im Vordergrund ist und diesen Rechner zeigt, nicht wenn ihn der zuschauende eigene Rechner zeigt.
 - Bekannte Grenze: Ein nur teilweise verdecktes Fenster gilt als sichtbar, auch wenn gerade die Hinweise verdeckt sind.
 
 **Präzisierungen aus der Umsetzung (Ticket 33):**

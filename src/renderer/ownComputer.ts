@@ -49,9 +49,13 @@ export const ownApi: OwnComputerApi = {
   onComputersChange: (listener) => window.thub.onComputersChange(listener),
   loadComputerSnapshot: (computerId) => window.thub.loadComputerSnapshot(computerId),
   onComputerEvent: (listener) => window.thub.onComputerEvent(listener),
+  // Befehle und Abfragen an einen entfernten Rechner (Ticket 67) gehen über die Gast-Seite im eigenen Hauptprozess.
+  sendComputer: (computerId, command) => window.thub.sendComputer(computerId, command),
+  loadComputerRecentDirs: (computerId) => window.thub.loadComputerRecentDirs(computerId),
+  loadComputerClosedTabs: (computerId) => window.thub.loadComputerClosedTabs(computerId),
   showsRemote: (remote) => window.thub.showsRemote(remote),
   onShowOwn: (listener) => window.thub.onShowOwn(listener),
   // Bild und Ausgabe eines entfernten Tabs (Ticket 66): Was das Fenster zeigt, entscheidet, was die Gast-Seite holt.
-  watchRemote: (computerId, visible) => window.thub.watchRemote(computerId, visible),
+  watchRemote: (computerId, visible, foreground) => window.thub.watchRemote(computerId, visible, foreground),
   onReportVisible: (listener) => window.thub.onReportVisible(listener),
 };
