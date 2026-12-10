@@ -532,6 +532,7 @@ Dazu kommt das Merkmal „fertig, noch nicht angeschaut“. Ein Tab mit Claude-Z
 - Der Fehler-Hinweis (`claudeError`, Ticket 49) erscheint statt „fertig“, wenn die Antwort mit einem API-Fehler endete, rot markiert wie der Fehler beim Wachhalten und ohne Countdown. Er verschwindet wie „wartet“ beim Anzeigen des Tabs oder wenn Claude dort wieder arbeitet, ausserdem mit `×` und mit dem Tab.
 - Hinweise nehmen dem Terminal nie den Fokus.
 - Sind Hinweise in den Einstellungen abgeschaltet, löst der Kern keine aus. Die Status-Symbole bleiben.
+- Mit der Fernsteuerung (Ticket 69, [Spezifikation](fernsteuerung.md), „Hinweise“) zeigen auch die verbundenen Rechner die Hinweise eines Rechners, mit seinem Namen vor dem Tab, im selben Stapel wie die eigenen. Der Kern löst „wartet“, „fertig“ und den API-Fehler aus, sobald eine verbundene Seite sie will, und jede Seite zeigt sie nach ihrer eigenen Einstellung; abgeschaltet heisst also nur noch „auf diesem Rechner nicht“. Wegklicken, Anschauen und Ablaufen gelten für alle Seiten; der Countdown läuft, solange eine Seite, die den Hinweis zeigt, sichtbar ist, und hält an, solange auf irgendeiner die Maus auf ihm steht. Die Lage über der Eingabe richtet sich nach dem gerade gezeigten Terminal, auch dem eines entfernten Rechners.
 
 **Präzisierungen aus der Umsetzung (Ticket 14):**
 - Ein „wartet“-Hinweis entsteht nur beim Wechsel in „wartet auf dich“; die verspätete Benachrichtigung zur selben Rückfrage löst keinen neuen aus. Wurde der Tab angezeigt und wartet Claude weiter, kommt beim Wegwechseln kein neuer.
