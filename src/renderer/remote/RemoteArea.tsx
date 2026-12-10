@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FONT_SIZE, type Computer, type ComputerSnapshot } from '../../shared/types';
+import { ownApi } from '../ownComputer';
+import { runningShellId } from '../terminal/clipboardKeys';
 import { ControlBar } from './ControlBar';
 import { pasteTooLargeText, type ControlBarContent } from './controlText';
+import { COPY_ADDRESS_LABEL, onHostLinkText } from './remoteMouse';
 import { RemoteTerminal } from './RemoteTerminal';
 import { BACK_LABEL, type RemoteShown } from './switcher';
 
@@ -62,6 +65,8 @@ export function RemoteArea({
     const timer = setTimeout(() => setRefused(0), 4000);
     return () => clearTimeout(timer);
   }, [refused]);
+  // Ein Link auf den Gastgeber selbst (Ticket 68): ein Hinweis mit „Adresse kopieren“ statt des Browsers.
+  const [hostLink, setHostLink] = useState<string | null>(null);
   const imageOfActive = active !== undefined && image?.tabId === active.id ? image : null;
   const showsTerminal = imageOfActive?.has === true;
   // Der Balken beim Zuschauen; ist die Verbindung unterbrochen, steht dort die Meldung, und er fehlt.
@@ -75,9 +80,11 @@ export function RemoteArea({
   ]
     .filter(Boolean)
     .join(' ');
+  // Die Shell, mit der der Tab beim Gastgeber läuft (für `Ctrl+V`, Ticket 68): seine, wenn es sie dort gibt.
+  const shellId = active && view ? runningShellId(active, view.shells, view.defaultShellId) : undefined;
   const activeTab = useMemo(
-    () => (active ? { id: active.id, shellId: active.shellId, exited: active.process === 'exited' } : null),
-    [active?.id, active?.shellId, active?.process],
+    () => (active && shellId !== undefined ? { id: active.id, shellId, exited: active.process === 'exited' } : null),
+    [active?.id, shellId, active?.process],
   );
   let placeholder: string | null = null;
   if (view && view.tabs.length === 0) placeholder = `Auf ${name} ist kein Terminal offen.`;
@@ -96,6 +103,18 @@ export function RemoteArea({
             controlling={controlling && shown.kind === 'live'}
             active={activeTab}
             onPasteRefused={() => setRefused((n) => n + 1)}
+            onHostLink={setHostLink}
+          />
+        )}
+        {hostLink !== null && shown.kind === 'live' && (
+          <HostLinkNotice
+            hostName={name}
+            url={hostLink}
+            onCopy={() => {
+              void ownApi.writeClipboard(hostLink);
+              setHostLink(null);
+            }}
+            onClose={() => setHostLink(null)}
           />
         )}
         {(placeholder !== null || shown.kind !== 'live' || refused > 0) && (
@@ -124,5 +143,36 @@ export function RemoteArea({
         )}
       </div>
     </main>
+  );
+}
+
+/**
+ * Ein Link auf den Gastgeber selbst (Ticket 68, `localhost` und Ähnliches): Die Seite liefe dort und ist von hier aus
+ * nicht erreichbar. Statt des Browsers steht das über dem Terminal, mit „Adresse kopieren“ und „Schliessen“.
+ */
+export function HostLinkNotice({
+  hostName,
+  url,
+  onCopy,
+  onClose,
+}: {
+  hostName: string;
+  url: string;
+  onCopy(): void;
+  onClose(): void;
+}) {
+  return (
+    <div className="remote-link-notice" role="status">
+      <p>{onHostLinkText(hostName)}</p>
+      <p className="remote-link-url">{url}</p>
+      <div className="remote-link-actions">
+        <button type="button" className="btn" onClick={onClose}>
+          Schliessen
+        </button>
+        <button type="button" className="btn primary" onClick={onCopy}>
+          {COPY_ADDRESS_LABEL}
+        </button>
+      </div>
+    </div>
   );
 }

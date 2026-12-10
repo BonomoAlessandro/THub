@@ -16,8 +16,12 @@
 //
 // Die Tickets 65 bis 71 bauen darauf: `machine.control.machines()` bietet die Sitzungen für Gastgeber- und Gast-Seite.
 // Seit Ticket 65 laufen beide Seiten an jedem Rechner mit, angeschlossen wie in main.ts (`machine.sides`).
+// Seit Ticket 68 hat jeder Rechner eine Zwischenablage im Speicher unter dem echten Port (`clipboardMemory`, `clipboard`)
+// und Ordner für die Vorschläge (`folderTree`).
 
 import * as crypto from 'node:crypto';
+import { MemoryClipboard, WatchedClipboard } from '../../src/main/clipboard';
+import { FolderSuggester, type FolderEntry, type FolderFs } from '../../src/main/remote/folderSuggestions';
 import { createRemoteControl, type RemoteControl } from '../../src/main/remote/remoteControl';
 import { startRemoteSides, type RemoteSides } from '../../src/main/remote/remoteSides';
 import type { ProtocolInfo } from '../../src/main/remote/machines';
@@ -37,7 +41,7 @@ import { RoomRules, type JoinerInfo, type Room, type RoomHost } from '../../src/
 import { isLive, RelayRules, type ConnectionInfo, type RelayHost } from '../../src/relay/rules';
 import type { RemoteView } from '../../src/shared/remote';
 import type { HostEntryView, GuestEntryView, MachinesCommand, MachinesView, PairingView } from '../../src/shared/remoteMachines';
-import type { Clock } from '../../src/main/workspace/ports';
+import type { Clock, ShellInfo } from '../../src/main/workspace/ports';
 import { FakeEnergy, FakeSecrets, MemoryRemoteStorage } from '../remote/remoteFakes';
 import { FakeClock } from './fakes';
 import { startTestApi, TestWorkspace, type RunningApi } from './harness';
@@ -546,6 +550,8 @@ export interface TestMachineOptions {
    * gemeinsamen um so viele Millionstel schneller (positiv) oder langsamer. Zeitgeber laufen mit der gemeinsamen Uhr.
    */
   driftPpm?: number;
+  /** Ticket 68: die Shells dieses Rechners; ohne Angabe die des Gerüsts (PowerShell 7, Windows PowerShell, cmd). */
+  shells?: ShellInfo[];
 }
 
 /** Ein Rechner: Workspace-Kern mit nachgemachten Ports und echte Fernsteuerung, über seine Strecke am Vermittler. */
@@ -566,6 +572,14 @@ export class TestMachine {
    * jederzeit änderbar. Zeitgeber und die monotone Uhr berührt es nicht.
    */
   wallOffset = 0;
+  /**
+   * Ticket 68: die Zwischenablage dieses Rechners (wie im Testmodus der App im Speicher; `put` spielt ein anderes
+   * Programm) und darüber der echte Port mit der gemeinsamen Uhr. Sie überdauert einen Neustart, wie die von Windows.
+   */
+  readonly clipboardMemory = new MemoryClipboard(undefined, () => undefined);
+  readonly clipboard: WatchedClipboard;
+  /** Ticket 68: Ordner dieses Rechners für die Vorschläge: Ordner in Kleinbuchstaben mit `\` am Ende → Einträge. */
+  readonly folderTree: Record<string, FolderEntry[]> = {};
 
   constructor(
     private readonly net: TestNetwork,
@@ -574,7 +588,22 @@ export class TestMachine {
     api: RunningApi | null = null,
   ) {
     this.strand = new Strand(net, name);
-    this.workspace = new TestWorkspace({ clock: net.clock }, api);
+    this.workspace = new TestWorkspace({ clock: net.clock, shells: options.shells }, api);
+    this.clipboard = new WatchedClipboard(this.clipboardMemory, () => Promise.resolve(this.clipboardMemory), net.clock);
+  }
+
+  /** Ticket 68: das Dateisystem für die Vorschläge, aus `folderTree`. */
+  private folderFs(): FolderFs {
+    return {
+      list: (dir) => {
+        const entries = this.folderTree[dir.toLowerCase()];
+        return entries ? Promise.resolve(entries) : Promise.reject(new Error('ENOENT'));
+      },
+      isDirectory: (dir) => {
+        const key = dir.toLowerCase();
+        return Promise.resolve(key in this.folderTree || `${key}\\` in this.folderTree);
+      },
+    };
   }
 
   private connector(): RelayConnector {
@@ -607,6 +636,8 @@ export class TestMachine {
       this.wallClock(),
       this.workspace.mirrors,
       this.elapsed(),
+      // Ticket 68: Zwischenablage und Vorschläge für Ordner, wie in main.ts.
+      { clipboard: this.clipboard, folders: new FolderSuggester(this.folderFs(), this.net.clock) },
     );
     await control.start(this.options.relay ? { address: this.net.address, accessKey: this.net.accessKey } : null);
     await this.net.settle();

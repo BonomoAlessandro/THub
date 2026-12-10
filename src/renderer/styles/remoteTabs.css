@@ -226,3 +226,67 @@
 .remote-area.watching .remote-sizer {
   top: 48px;
 }
+
+/* ---------- Links und Ordner (Ticket 68) ---------- */
+/* Ein Link auf den Gastgeber selbst: der Hinweis oben über dem Terminal, mit „Adresse kopieren“. */
+.remote-link-notice {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(520px, calc(100% - 48px));
+  padding: 12px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--menu-bg);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+}
+.remote-link-notice p {
+  margin: 0;
+}
+.remote-link-notice .remote-link-url {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.remote-link-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* „Ordner auf Zuhause“: das Feld mit den Vorschlägen darunter. */
+.remote-input.folder-field-input {
+  width: 100%;
+  font-family: var(--font-mono);
+}
+.folder-field-list {
+  max-height: 240px;
+  margin: 6px 0 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.folder-field-list li {
+  padding: 4px 10px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.folder-field-list li[aria-selected='true'] {
+  background: var(--hover-strong);
+}
+.folder-field-message {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
