@@ -2,7 +2,8 @@
 // mit eigener Schema-Version ab 1. Gelesen wird tolerant: Unbrauchbare Teile fallen weg, unbekannte Felder werden
 // übergangen. Geheimnisse (Zugangsschlüssel, privater Schlüssel) stehen darin nur über den Port Geheimnisse
 // verschlüsselt. Ticket 64 ergänzt, ohne neue Schema-Version (eine ältere THub übergeht die Felder): Name dieses
-// Rechners, Freigabe, das Schlüsselpaar der Sitzungen und die beiden Listen der Kopplungen. Lädt nie Electron.
+// Rechners, Freigabe, das Schlüsselpaar der Sitzungen und die beiden Listen der Kopplungen; Ticket 71 die Zählung der
+// Nachrichten des Tages. Lädt nie Electron.
 
 import { isId } from '../../relay/protocol';
 import { cleanMachineName } from '../../shared/remoteMachines';
