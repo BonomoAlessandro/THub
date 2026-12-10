@@ -1,6 +1,6 @@
 # 68 – Zwischenablage, Ordner und Links beim entfernten Rechner
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: 67
 Herkunft: Spezifikation „Fernsteuerung zwischen Rechnern“ vom 2026-12-07.
 Spezifikation: [fernsteuerung.md](../specs/fernsteuerung.md), User Stories 55 bis 58 und 66 bis 69; Abschnitte „Zwischenablage“, „Was der Gast bekommt und darf“ (Ordner vorschlagen), „Oberfläche“ (Neuer Tab in einem Ordner, Links)

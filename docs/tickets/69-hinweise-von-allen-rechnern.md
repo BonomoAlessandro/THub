@@ -1,6 +1,6 @@
 # 69 – Hinweise von allen Rechnern
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: 67
 Herkunft: Spezifikation „Fernsteuerung zwischen Rechnern“ vom 2026-12-07.
 Spezifikation: [fernsteuerung.md](../specs/fernsteuerung.md), User Stories 46 und 78 bis 82; Abschnitte „Hinweise“, „Was der Gast bekommt und darf“ (Aufgabe erfasst)

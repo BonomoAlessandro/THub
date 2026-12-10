@@ -1,6 +1,6 @@
 # 70 – Freigegebenen Rechner wach halten, einschlafen lassen, Rückfrage beim Schliessen
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: 67
 Herkunft: Spezifikation „Fernsteuerung zwischen Rechnern“ vom 2026-12-07. Wunsch des Nutzers in der Befragung: Der freigegebene Rechner bleibt automatisch wach, aber vom steuernden Rechner aus lässt er sich einschlafen lassen.
 Spezifikation: [fernsteuerung.md](../specs/fernsteuerung.md), User Stories 83 bis 88; Abschnitte „Wachhalten“, „Schliessen“, „Oberfläche“ (Umschalter)
