@@ -22,7 +22,7 @@ vi.stubGlobal('window', { thub: {} });
 const { remoteClick, remoteLink, pasteRoute, onHostLinkText, COPY_ADDRESS_LABEL } = await import(
   '../../src/renderer/remote/remoteMouse'
 );
-const { answered, fieldKey, fieldMessage, openField, typed, onFolderFieldRequest } = await import(
+const { answered, fieldKey, fieldMessage, FolderOpening, openField, typed, onFolderFieldRequest } = await import(
   '../../src/renderer/remote/remoteFolder'
 );
 const { FolderFieldView } = await import('../../src/renderer/remote/FolderField');
@@ -187,6 +187,46 @@ describe('Feld „Ordner auf Zuhause“', () => {
     expect(result.field.missing).toBe(true);
     expect(fieldMessage(typed(field, '~\\projekte'), 'Zuhause')).toContain('nur ein ganzer Pfad');
     expect(fieldKey(typed(field, '%TEMP%'), 'Enter').field.missing).toBe(true);
+  });
+
+  it('öffnet genau einen Tab, auch bei zweimal Enter während der Frage, und nach Escape keinen (Nacharbeit nach dem Review)', async () => {
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
+    let answer: (result: { folders: string[]; exists: boolean | null }) => void = () => undefined;
+    const check = vi.fn(
+      () => new Promise<{ folders: string[]; exists: boolean | null }>((resolve) => (answer = resolve)),
+    );
+    const create = vi.fn();
+    const missing = vi.fn();
+
+    let opening = new FolderOpening(create, check, missing);
+    opening.open('C:\\x', false);
+    opening.open('C:\\x', false);
+    answer({ folders: [], exists: true });
+    await flush();
+    opening.open('C:\\x', false);
+    opening.open('C:\\y', true);
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls).toEqual([['C:\\x']]);
+
+    // Escape während der Frage: kein Tab, keine Meldung.
+    create.mockClear();
+    opening = new FolderOpening(create, check, missing);
+    opening.open('C:\\z', false);
+    opening.close();
+    answer({ folders: [], exists: true });
+    await flush();
+    opening.open('C:\\z', true);
+    expect(create).not.toHaveBeenCalled();
+
+    // Gibt es ihn nicht, steht es da, und ein neuer Versuch fragt wieder.
+    opening = new FolderOpening(create, check, missing);
+    opening.open('C:\\fehlt', false);
+    answer({ folders: [], exists: false });
+    await flush();
+    expect(missing.mock.calls).toEqual([['C:\\fehlt']]);
+    opening.open('C:\\fehlt', false);
+    expect(check).toHaveBeenCalledTimes(4);
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('als Markup: Titel, Feld, Vorschläge mit dem gewählten, Meldung', () => {

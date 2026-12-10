@@ -5,9 +5,11 @@
 // - Nur Ordner, nie Dateien; eine Verknüpfung (auch eine Junction) nur, wenn sie auf einen Ordner zeigt.
 // - Zeitgrenze von 2 Sekunden: Ein langsames oder hängendes Netzlaufwerk darf nichts blockieren. Danach kommt die Antwort
 //   ohne Vorschläge. Was das Dateisystem noch tut, lässt sich nicht abbrechen; es läuft im Hintergrund zu Ende.
-// - Höchstens eine Suche zur Zeit: Jede belegt Threads von Node, und ein hängendes Netzlaufwerk hielte sie fest. Was
-//   kommt, während eine läuft, wartet auf sie; ist dabei seine eigene Zeitgrenze um, bleibt es ohne Vorschläge, ohne das
-//   Dateisystem noch zu fragen.
+// - Je Laufwerk bzw. Server höchstens eine Suche zur Zeit: Jede belegt Threads von Node, und ein hängendes Netzlaufwerk
+//   hielte sie fest. Was kommt, während eine läuft, wartet auf sie; ist dabei seine eigene Zeitgrenze um, bleibt es ohne
+//   Vorschläge, ohne das Dateisystem noch zu fragen. Hat eine Suche dort ihre Zeitgrenze überschritten und läuft noch, gilt
+//   das Laufwerk als hängend: Weitere Fragen dorthin bekommen sofort keine Vorschläge, bis sie endet; andere Laufwerke
+//   und Server gehen weiter (Nacharbeit nach dem Review).
 // - `%VARIABLE%` und `~` löst sie nicht auf (`folderQuery`).
 
 import * as fs from 'node:fs';
@@ -52,10 +54,24 @@ export const nodeFolderFs: FolderFs = {
 
 const NOTHING: FolderSuggestions = { folders: [], exists: null };
 
-/** Sucht Vorschläge zu angefangenen Pfaden; nie mehr als eine Suche zur Zeit. */
+/** Das Laufwerk (`c:`) bzw. der Server (`\\nas`) eines Ordners, ohne Unterschied von Gross- und Kleinschreibung. */
+function rootOf(dir: string): string {
+  const share = /^\\\\[^\\]+/.exec(dir);
+  return (share ? share[0] : dir.slice(0, 2)).toLowerCase();
+}
+
+/** Die jüngste Suche je Laufwerk bzw. Server. */
+interface Running {
+  /** Erfüllt sich, wenn sie und alles davor fertig ist. */
+  done: Promise<unknown>;
+  /** Ihre Zeitgrenze ist um, und sie läuft noch: Dieses Laufwerk hängt. */
+  stuck: boolean;
+}
+
+/** Sucht Vorschläge zu angefangenen Pfaden; je Laufwerk bzw. Server nie mehr als eine Suche zur Zeit. */
 export class FolderSuggester {
-  /** Die laufende Suche; die nächste wartet auf sie. */
-  private running: Promise<unknown> = Promise.resolve();
+  /** Die jüngste Suche je Laufwerk bzw. Server; die nächste dort wartet auf sie. */
+  private readonly running = new Map<string, Running>();
 
   constructor(
     private readonly fs: FolderFs,
@@ -64,15 +80,25 @@ export class FolderSuggester {
 
   /** Vorschläge zu einem angefangenen Pfad; weist nie zurück. Kein absoluter Pfad: keine Vorschläge, „gibt es nicht“. */
   suggest(input: string): Promise<FolderSuggestions> {
-    if (!folderQuery(input)) return Promise.resolve({ folders: [], exists: false });
+    const query = folderQuery(input);
+    if (!query) return Promise.resolve({ folders: [], exists: false });
+    const root = rootOf(query.dir);
+    const previous = this.running.get(root);
+    // Ein hängendes Laufwerk: nicht noch einmal fragen und nicht warten.
+    if (previous?.stuck) return Promise.resolve(NOTHING);
     let expired = false;
     return new Promise<FolderSuggestions>((resolve) => {
+      const search = (previous?.done ?? Promise.resolve()).then(() => (expired ? NOTHING : this.search(input)));
+      const entry: Running = { done: search.catch(() => undefined), stuck: false };
+      this.running.set(root, entry);
+      void entry.done.then(() => {
+        if (this.running.get(root) === entry) this.running.delete(root);
+      });
       const cancel = this.clock.schedule(FOLDER_TIMEOUT_MS, () => {
         expired = true;
+        entry.stuck = true;
         resolve(NOTHING);
       });
-      const search = this.running.then(() => (expired ? NOTHING : this.search(input)));
-      this.running = search.catch(() => undefined);
       search.then(
         (result) => {
           cancel();

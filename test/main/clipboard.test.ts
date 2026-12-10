@@ -28,6 +28,14 @@ class FakeWindows implements ClipboardWindows, ClipboardText {
   busy = 0;
   /** Beim nächsten Lesen legt ein anderes Programm schon wieder etwas ab. */
   changeWhileReading: string | null = null;
+  /** Lesen und Schreiben warten, bis der Test sie freigibt (`release`). */
+  hold = false;
+  readonly held: (() => void)[] = [];
+
+  /** Gibt das älteste wartende Lesen oder Schreiben frei. */
+  release(): void {
+    this.held.shift()?.();
+  }
 
   put(text: string, formats: Record<string, number | null> = {}): void {
     this.text = text;
@@ -56,6 +64,7 @@ class FakeWindows implements ClipboardWindows, ClipboardText {
 
   readText(): Promise<string> {
     this.calls.read++;
+    if (this.hold) return new Promise((resolve) => this.held.push(() => resolve(this.text)));
     const text = this.text;
     if (this.changeWhileReading !== null) {
       this.put(this.changeWhileReading);
@@ -66,6 +75,14 @@ class FakeWindows implements ClipboardWindows, ClipboardText {
 
   writeText(text: string): Promise<void> {
     this.calls.write++;
+    if (this.hold) {
+      return new Promise((resolve) =>
+        this.held.push(() => {
+          this.put(text);
+          resolve();
+        }),
+      );
+    }
     this.put(text);
     return Promise.resolve();
   }
@@ -216,6 +233,67 @@ describe('Port Zwischenablage mit nachgemachtem Windows', () => {
     expect(second).toEqual([]);
     windows.put('für beide');
     await tick();
+    expect(second).toEqual(['für beide']);
+  });
+
+  // Nacharbeit nach dem Review.
+  it('zwei eigene Schreibvorgänge kurz nacheinander: beide gelten als eigen', async () => {
+    const { windows, port, seen, tick, watch } = setup();
+    await watch();
+    windows.hold = true;
+    const first = port.writeText('eins');
+    const second = port.writeText('zwei');
+    await flush();
+    // Das zweite beginnt erst nach dem ersten.
+    expect(windows.held).toHaveLength(1);
+    windows.release();
+    await first;
+    await tick();
+    await flush();
+    windows.release();
+    await second;
+    await tick(2);
+    expect(seen).toEqual([]);
+  });
+
+  it('nach einer fremden Änderung (auch vertraulich oder leer) kommt derselbe Text wieder an, wenn ihn jemand kopiert', async () => {
+    const { windows, port, seen, tick, watch } = setup();
+    await watch();
+    await port.writeText('eingefügt');
+    await tick();
+    windows.put('Passwort', { [CLOUD_FORMAT]: 0 });
+    await tick();
+    windows.put('eingefügt');
+    await tick();
+    await port.writeText('noch einmal');
+    await tick();
+    windows.put('');
+    await tick();
+    windows.put('noch einmal');
+    await tick();
+    expect(seen).toEqual(['eingefügt', 'noch einmal']);
+  });
+
+  it('ein Beobachter, der während einer laufenden Abfrage dazukommt, bekommt nicht, was vor ihm da war', async () => {
+    const { windows, port, seen, clock, watch, tick } = setup();
+    await watch();
+    windows.put('eins');
+    windows.hold = true;
+    clock.advance(CLIPBOARD_POLL_MS);
+    await flush();
+    // Während die Abfrage liest, kommt Neues, und erst dann der zweite Beobachter.
+    windows.put('vor dem zweiten');
+    const second: string[] = [];
+    port.watch((text) => second.push(text));
+    windows.hold = false;
+    windows.release();
+    await flush();
+    await tick();
+    expect(seen).toEqual(['vor dem zweiten']);
+    expect(second).toEqual([]);
+    windows.put('für beide');
+    clock.advance(CLIPBOARD_POLL_MS);
+    await flush();
     expect(second).toEqual(['für beide']);
   });
 

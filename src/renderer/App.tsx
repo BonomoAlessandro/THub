@@ -137,6 +137,11 @@ export function App() {
   const computer: Computer = remoteComputerShown ?? ownComputer;
   // Wer steuert (Ticket 67): Dieser Rechner den angezeigten entfernten, bzw. ein Gast diesen.
   const controlling = shownEntry?.controlling === true;
+  // Verliert dieser Rechner die Steuerung, schliesst sich das Feld „Ordner auf …“ und kommt beim Übernehmen nicht von
+  // selbst wieder (Nacharbeit nach dem Review).
+  useEffect(() => {
+    if (!controlling) setFolderFieldFor(null);
+  }, [controlling]);
   const ownController = ownView?.controller ?? { side: 'local' as const };
   const ownWatched = ownController.side === 'guest';
   const ownTasksShown = ownView?.tabs.find((t) => t.id === ownView.activeTabId)?.special === 'tasks';

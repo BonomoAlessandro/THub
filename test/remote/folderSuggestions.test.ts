@@ -23,6 +23,8 @@ class FakeFolders implements FolderFs {
   readonly listed: string[] = [];
   readonly checked: string[] = [];
   readonly hanging = new Set<string>();
+  /** Gibt die hängenden Ordner frei: Sie scheitern endlich (wie ein Netzlaufwerk nach dem Abbruch von SMB). */
+  readonly stuck: (() => void)[] = [];
   /** Verknüpfungen und wohin sie zeigen. */
   readonly links = new Map<string, 'dir' | 'file'>();
 
@@ -30,7 +32,7 @@ class FakeFolders implements FolderFs {
 
   list(dir: string): Promise<FolderEntry[]> {
     this.listed.push(dir);
-    if (this.hanging.has(dir)) return new Promise(() => undefined);
+    if (this.hanging.has(dir)) return new Promise((_resolve, reject) => this.stuck.push(() => reject(new Error('ETIMEDOUT'))));
     const entries = this.tree[dir.toLowerCase()];
     return entries ? Promise.resolve(entries) : Promise.reject(new Error('ENOENT'));
   }
@@ -56,6 +58,8 @@ describe('angefangener Pfad', () => {
     expect(folderQuery('C:/Users/an')).toEqual({ dir: 'C:\\Users\\', prefix: 'an' });
     expect(folderQuery('\\\\nas\\daten\\pro')).toEqual({ dir: '\\\\nas\\daten\\', prefix: 'pro' });
     expect(folderQuery('\\\\nas\\daten\\')).toEqual({ dir: '\\\\nas\\daten\\', prefix: '' });
+    // Die Wurzel einer Freigabe auch ohne `\` am Ende (Nacharbeit nach dem Review).
+    expect(folderQuery('\\\\nas\\daten')).toEqual({ dir: '\\\\nas\\daten\\', prefix: '' });
   });
 
   it('kein Ergebnis für relative Pfade, `~`, `%VARIABLE%`, Geräte, unvollständige Freigaben und ungültige Zeichen', () => {
@@ -69,7 +73,6 @@ describe('angefangener Pfad', () => {
       '\\\\?\\C:\\x',
       '\\\\.\\pipe\\x',
       '\\\\nas',
-      '\\\\nas\\daten',
       '\\x',
       'C:\\a*b',
       'C:\\a?',
@@ -89,6 +92,7 @@ describe('angefangener Pfad', () => {
     expect(folderOfInput('C:\\Users\\anna\\')).toBe('C:\\Users\\anna');
     expect(folderOfInput(' C:\\Users\\anna ')).toBe('C:\\Users\\anna');
     expect(folderOfInput('\\\\nas\\daten\\')).toBe('\\\\nas\\daten\\');
+    expect(folderOfInput('\\\\nas\\daten')).toBe('\\\\nas\\daten\\');
     expect(folderOfInput('\\\\nas\\daten\\pro\\')).toBe('\\\\nas\\daten\\pro');
     expect(folderOfInput('~\\x')).toBeNull();
   });
@@ -149,13 +153,15 @@ describe('Vorschläge mit nachgemachtem Dateisystem', () => {
     expect((await suggester.suggest('C:\\x\\')).folders).toEqual(['echt', 'zuOrdner']);
   });
 
-  it('Zeitgrenze von 2 Sekunden: ein hängendes Netzlaufwerk blockiert nichts, und eine Suche nach der anderen', async () => {
-    const { suggester, folders, clock } = setup({ 'c:\\': [dir('Windows')] });
+  it('Zeitgrenze von 2 Sekunden: ein hängendes Netzlaufwerk blockiert nichts; je Laufwerk eine Suche nach der anderen', async () => {
+    const { suggester, folders, clock } = setup({ 'c:\\': [dir('Windows')], '\\\\langsam\\daten\\': [dir('a')] });
     folders.hanging.add('\\\\langsam\\daten\\');
     let first: unknown = 'offen';
     void suggester.suggest('\\\\langsam\\daten\\').then((r) => (first = r));
-    let second: unknown = 'offen';
-    void suggester.suggest('C:\\W').then((r) => (second = r));
+    // Derselbe Server wartet auf die laufende Suche, ein anderes Laufwerk nicht (Nacharbeit nach dem Review).
+    let same: unknown = 'offen';
+    void suggester.suggest('\\\\LANGSAM\\daten\\x').then((r) => (same = r));
+    expect(await suggester.suggest('C:\\W')).toEqual({ folders: ['Windows'], exists: false });
     await flush();
     expect(first).toBe('offen');
     clock.advance(FOLDER_TIMEOUT_MS - 1);
@@ -163,10 +169,19 @@ describe('Vorschläge mit nachgemachtem Dateisystem', () => {
     expect(first).toBe('offen');
     clock.advance(1);
     await flush();
-    // Ohne Vorschläge, und ob es den Ordner gibt, bleibt offen; die zweite Suche hat das Dateisystem nie gefragt.
+    // Ohne Vorschläge, und ob es den Ordner gibt, bleibt offen; die zweite Suche dort hat das Dateisystem nie gefragt.
     expect(first).toEqual({ folders: [], exists: null });
-    expect(second).toEqual({ folders: [], exists: null });
-    expect(folders.listed).toEqual(['\\\\langsam\\daten\\']);
+    expect(same).toEqual({ folders: [], exists: null });
+    // Solange der Server hängt, kommt jede weitere Frage dorthin sofort ohne Vorschläge zurück.
+    expect(await suggester.suggest('\\\\langsam\\daten\\y')).toEqual({ folders: [], exists: null });
+    expect(await suggester.suggest('C:\\')).toEqual({ folders: ['Windows'], exists: true });
+    expect(folders.listed).toEqual(['\\\\langsam\\daten\\', 'C:\\', 'C:\\']);
+    // Gibt das Netzlaufwerk endlich auf, wird wieder gefragt.
+    folders.hanging.clear();
+    folders.stuck.shift()?.();
+    await flush();
+    await flush();
+    expect(await suggester.suggest('\\\\langsam\\daten\\')).toEqual({ folders: ['a'], exists: true });
   });
 });
 

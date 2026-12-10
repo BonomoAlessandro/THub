@@ -21,14 +21,16 @@ const INVALID = /[\u0000-\u001f<>"|?*]/;
 /**
  * Teilt einen angefangenen Pfad in den Ordner, in dem gesucht wird, und den Anfang des gesuchten Namens: aus
  * `C:\Users\an` wird `C:\Users\` und `an`. Nur absolute Pfade unter Windows, mit `\` oder `/`: ein Laufwerk (`C:\…`, `C:`
- * allein gilt als `C:\`) oder eine Freigabe (`\\Server\Freigabe\…`). `%VARIABLE%`, `~` und relative Pfade löst THub nicht
- * auf, ebenso wenig Geräte (`\\?\`, `\\.\`): kein Ergebnis.
+ * allein gilt als `C:\`) oder eine Freigabe (`\\Server\Freigabe\…`, die Wurzel auch ohne `\` am Ende). `%VARIABLE%`, `~`
+ * und relative Pfade löst THub nicht auf, ebenso wenig Geräte (`\\?\`, `\\.\`): kein Ergebnis.
  * @returns `null` für alles, was kein solcher Pfad ist
  */
 export function folderQuery(input: string): { dir: string; prefix: string } | null {
   if (typeof input !== 'string' || input.length > MAX_FOLDER_INPUT || INVALID.test(input)) return null;
   const path = input.replaceAll('/', '\\');
   if (/^[a-zA-Z]:$/.test(path)) return { dir: `${path}\\`, prefix: '' };
+  // Die Wurzel einer Freigabe auch ohne `\` am Ende (Freigaben selbst lassen sich nicht auflisten).
+  if (/^\\\\[^\\.?][^\\]*\\[^\\]+$/.test(path)) return { dir: `${path}\\`, prefix: '' };
   const drive = /^[a-zA-Z]:\\/.test(path);
   const share = /^\\\\[^\\.?][^\\]*\\[^\\]+\\/.test(path);
   if (!drive && !share) return null;

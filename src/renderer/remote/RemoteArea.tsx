@@ -67,6 +67,9 @@ export function RemoteArea({
   }, [refused]);
   // Ein Link auf den Gastgeber selbst (Ticket 68): ein Hinweis mit „Adresse kopieren“ statt des Browsers.
   const [hostLink, setHostLink] = useState<string | null>(null);
+  // Ein anderer Tab oder eine unterbrochene Verbindung nimmt ihn weg; er kommt danach nicht wieder (Nacharbeit nach dem
+  // Review).
+  useEffect(() => setHostLink(null), [active?.id, shown.kind]);
   const imageOfActive = active !== undefined && image?.tabId === active.id ? image : null;
   const showsTerminal = imageOfActive?.has === true;
   // Der Balken beim Zuschauen; ist die Verbindung unterbrochen, steht dort die Meldung, und er fehlt.

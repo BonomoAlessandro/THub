@@ -119,6 +119,50 @@ export function fieldMessage(field: FolderField, hostName: string): string | nul
   return null;
 }
 
+/**
+ * Das Öffnen des Tabs aus dem Feld (Nacharbeit nach dem Review): genau ein Tab, auch bei zweimal Enter oder „Öffnen“,
+ * während noch gefragt wird, ob es den Ordner gibt; nach dem Schliessen des Felds (Escape, Abbrechen) keiner mehr.
+ */
+export class FolderOpening {
+  private checking = false;
+  private done = false;
+
+  constructor(
+    /** Öffnet den Tab und schliesst das Feld. */
+    private readonly create: (folder: string) => void,
+    /** Fragt den Gastgeber, ob es den Ordner gibt. */
+    private readonly check: (folder: string) => Promise<FolderSuggestions | null>,
+    /** Es gibt ihn nicht: Das steht unter dem Feld. */
+    private readonly missing: (folder: string) => void,
+  ) {}
+
+  /** Öffnet den Ordner; steht nicht fest, dass es ihn gibt (`known`), fragt es vorher. Läuft schon eine Frage: nichts. */
+  open(folder: string, known: boolean): void {
+    if (this.done || this.checking) return;
+    if (known) {
+      this.finish(folder);
+      return;
+    }
+    this.checking = true;
+    void this.check(folder).then((result) => {
+      this.checking = false;
+      if (this.done) return;
+      if (result?.exists === false) this.missing(folder);
+      else this.finish(folder);
+    });
+  }
+
+  /** Das Feld ist zu: Eine Antwort, die noch kommt, öffnet nichts mehr. */
+  close(): void {
+    this.done = true;
+  }
+
+  private finish(folder: string): void {
+    this.done = true;
+    this.create(folder);
+  }
+}
+
 // ---------- Öffnen aus Menü und Palette ----------
 
 type FieldListener = (computer: Computer) => void;

@@ -67,7 +67,11 @@ function confidential(windows: ClipboardWindows): boolean | 'busy' {
 export class WatchedClipboard implements ClipboardPort {
   private windows: ClipboardWindows | null = null;
   private loading: Promise<void> | null = null;
-  private readonly listeners = new Set<(text: string) => void>();
+  /**
+   * Die Beobachter mit der Änderungsnummer bei ihrem Beginn (`null`, solange Windows noch lädt): Was sie schon vorfand,
+   * bekommt ein Beobachter nie, auch wenn eine Abfrage dafür schon lief.
+   */
+  private readonly listeners = new Map<(text: string) => void, number | null>();
   private timer: CancelTimer | null = null;
   /** Die laufende Abfrage; eine zweite beginnt erst danach. */
   private ticking: Promise<void> | null = null;
@@ -75,8 +79,10 @@ export class WatchedClipboard implements ClipboardPort {
   private seen = 0;
   /** Die Änderungsnummer nach dem eigenen Schreiben; `null`, solange Windows nicht geladen ist. */
   private ownSequence: number | null = null;
-  /** Der zuletzt selbst geschriebene Text, bis ein anderer kommt. */
+  /** Der zuletzt selbst geschriebene Text, bis zur nächsten fremden Änderung. */
   private ownText: string | null = null;
+  /** Eigenes Schreiben läuft nacheinander: So gehört jede Änderungsnummer zu genau einem eigenen Text. */
+  private writing: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly text: ClipboardText,
@@ -89,7 +95,13 @@ export class WatchedClipboard implements ClipboardPort {
     return this.text.readText();
   }
 
-  async writeText(text: string): Promise<void> {
+  writeText(text: string): Promise<void> {
+    const run = this.writing.then(() => this.writeNow(text));
+    this.writing = run.catch(() => undefined);
+    return run;
+  }
+
+  private async writeNow(text: string): Promise<void> {
     this.ownText = text;
     await this.text.writeText(text);
     if (!this.windows) return;
@@ -101,15 +113,24 @@ export class WatchedClipboard implements ClipboardPort {
   }
 
   watch(listener: (text: string) => void): () => void {
-    // Was vor diesem Beobachter kam, gehört nur den bisherigen.
-    if (this.listeners.size > 0) this.poll();
-    this.listeners.add(listener);
+    // Was vor diesem Beobachter kam, bekommt er nie: Er merkt sich die jetzige Nummer.
+    this.listeners.set(listener, this.windows && this.listeners.size > 0 ? this.currentSequence() : null);
     if (this.listeners.size === 1) this.begin();
     return () => {
       if (!this.listeners.delete(listener) || this.listeners.size > 0) return;
       this.timer?.();
       this.timer = null;
     };
+  }
+
+  /** Die jetzige Änderungsnummer; `null`, wenn sie sich nicht lesen lässt. */
+  private currentSequence(): number | null {
+    try {
+      return this.windows!.sequenceNumber();
+    } catch (err) {
+      this.logError('Zwischenablage: Änderungsnummer nicht lesbar:', err);
+      return null;
+    }
   }
 
   /** Erster Beobachter: Windows laden, den jetzigen Inhalt als gesehen merken, dann regelmässig fragen. */
@@ -132,12 +153,10 @@ export class WatchedClipboard implements ClipboardPort {
   }
 
   private baseline(): void {
-    try {
-      this.seen = this.windows!.sequenceNumber();
-    } catch (err) {
-      this.logError('Zwischenablage: Änderungsnummer nicht lesbar:', err);
-      return;
-    }
+    const sequence = this.currentSequence();
+    if (sequence === null) return;
+    this.seen = sequence;
+    for (const [listener, start] of this.listeners) if (start === null) this.listeners.set(listener, sequence);
     this.schedule();
   }
 
@@ -153,21 +172,22 @@ export class WatchedClipboard implements ClipboardPort {
     });
   }
 
-  /** Fragt ab, ausser es läuft schon eine Abfrage; gemeldet wird an die jetzigen Beobachter. */
+  /** Fragt ab, ausser es läuft schon eine Abfrage. */
   private poll(): void {
     if (this.ticking) return;
-    this.ticking = this.tick([...this.listeners]).finally(() => {
+    this.ticking = this.tick().finally(() => {
       this.ticking = null;
     });
   }
 
   /** Eine Abfrage: Hat sich die Nummer geändert, und ist es weder Eigenes noch Vertrauliches, kommt der Text. */
-  private async tick(listeners: ((text: string) => void)[]): Promise<void> {
+  private async tick(): Promise<void> {
     const windows = this.windows;
     if (!windows) return;
     let text: string;
+    let sequence: number;
     try {
-      const sequence = windows.sequenceNumber();
+      sequence = windows.sequenceNumber();
       if (sequence === this.seen) return;
       if (sequence === this.ownSequence) {
         this.seen = sequence;
@@ -178,6 +198,7 @@ export class WatchedClipboard implements ClipboardPort {
       if (marked === 'busy') return;
       if (marked) {
         this.seen = sequence;
+        this.ownText = null;
         return;
       }
       text = await this.text.readText();
@@ -188,10 +209,14 @@ export class WatchedClipboard implements ClipboardPort {
       this.logError('Zwischenablage: Abfrage gescheitert:', err);
       return;
     }
-    if (!text) return;
-    if (text === this.ownText) return;
+    // Jede fremde Änderung beendet das Erkennen am Text: Nur dieselbe gleich danach (ein Verlauf der Zwischenablage legt
+    // sie noch einmal ab) gilt noch als eigen; kopiert jemand den Text später wieder, kommt er an.
+    const own = this.ownText;
     this.ownText = null;
-    for (const listener of listeners) if (this.listeners.has(listener)) listener(text);
+    if (!text || text === own) return;
+    for (const [listener, start] of [...this.listeners]) {
+      if (start !== sequence && this.listeners.has(listener)) listener(text);
+    }
   }
 }
 

@@ -409,7 +409,10 @@ export class HostSide {
         this.input(peer, record, msg);
         return;
       case 'cmd':
-        this.command(peer, msg.command);
+        // Läuft eine Einfügung über die Zwischenablage, wartet ein Befehl zu den Tabs dahinter (Ticket 68): So gilt die
+        // Reihenfolge des Gasts auch für `^V` und die Tasten danach.
+        if (record.held && actsOnTabs(msg)) record.held.push(() => this.command(peer, msg.command));
+        else this.command(peer, msg.command);
         return;
       case 'recentDirs':
       case 'closedTabs':

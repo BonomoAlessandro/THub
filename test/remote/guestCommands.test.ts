@@ -723,6 +723,24 @@ describe('Zwischenablage und Ordner eines Gasts (Ticket 68)', () => {
     expect(s.h.terminal.writes).toHaveLength(1);
   });
 
+  it('Befehle zu Tabs warten hinter einer Einfügung über die Zwischenablage, wie Tasten (Nacharbeit nach dem Review)', async () => {
+    const { s } = portScene();
+    take(s);
+    s.send({ type: 'paste', tabId: s.b, data: ['eingefügt'] });
+    s.send({ type: 'cmd', command: { type: 'renameTab', tabId: s.b, name: 'Danach' } });
+    s.send({ type: 'input', tabId: s.b, data: ['x'] });
+    // Die eigene Grösse wartet nicht; sie ändert an den Tabs nichts.
+    s.send({ type: 'cmd', command: { type: 'resizeTab', tabId: s.b, cols: 90, rows: 30 } });
+    expect(s.calls.map((c) => c.method)).toEqual(['resizeTab']);
+    await flush();
+    expect(s.calls.map((c) => [c.method, c.args[1]])).toEqual([
+      ['resizeTab', 90],
+      ['writeToTab', '\x16'],
+      ['renameTab', 'Danach'],
+      ['writeToTab', 'x'],
+    ]);
+  });
+
   it('folders: nur mit Steuerung; ohne Steuerung keine Vorschläge und keine Frage ans Dateisystem', async () => {
     const { s, suggest, replies } = portScene();
     s.send({ type: 'folders', id: 1, path: 'C:\\kunde\\' });

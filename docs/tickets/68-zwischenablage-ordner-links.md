@@ -81,3 +81,19 @@ In Ticket 72: mehrzeiliger Text in einer echten PowerShell, `/copy` in Claude, e
   - Beim eigenen Rechner des Notebooks wie bisher: `Ctrl+V` in cmd, `Ctrl` + Klick auf `http://localhost:3000/` öffnet (Testmodus-Zeile) ohne Hinweis, „Ordner wählen …“ öffnet den Ordner-Dialog des Testmodus.
   - „Ordner wählen …“ beim entfernten Rechner: „Ordner auf Zuhause“ mit `C:\`; `C:\gibtsnicht-thub68` ergibt „Diesen Ordner gibt es auf Zuhause nicht.“, Enter öffnet nichts; `C:\win` schlägt „Windows“ vor, `Tab` ergibt `C:\Windows\`, `sys` „System, System32, SystemApps, SystemResources, SystemTemp, SysWOW64“, Pfeil nach unten bis System32 und Enter öffnet bei Zuhause einen Tab in `C:\Windows\System32`. Keine Fehler in den Ausgaben.
   - Bildschirmfotos (Hinweis über dem Vollbildprogramm, Feld mit Vorschlägen) zeigen keine Pfade mit Benutzernamen, sind aber nicht eingecheckt.
+
+### Nacharbeit nach dem Review (2026-12-10)
+
+Das Review (`/code-review`, Stufe high) fand neun Befunde; alle sind berechtigt und eingearbeitet. Die neuen Tests scheitern mit dem Stand davor (geprüft für die Befunde 4, 5, 6 und 8; bei 7 bliebe die Frage an ein anderes Laufwerk hängen).
+
+1. **Zweimal Enter im Feld „Ordner auf …“** öffnete zwei Tabs, Escape während der Frage, ob es den Ordner gibt, trotzdem einen. Jetzt öffnet `FolderOpening` (`remote/remoteFolder.ts`) genau einen; solange die Frage läuft, zählen weitere Versuche nicht, und nach dem Schliessen öffnet eine späte Antwort nichts mehr. Test in `test/renderer/remoteClipboard.test.ts`.
+2. **Wurzel einer Freigabe ohne `\` am Ende** (`\\Server\Freigabe`) gilt jetzt als Ordner, in `folderQuery` und `folderOfInput`. Tests in `test/remote/folderSuggestions.test.ts`.
+3. **Steuerung verloren bei offenem Feld:** `App.tsx` vergisst das Feld, sobald dieser Rechner nicht mehr steuert; beim Übernehmen kommt es nicht von selbst wieder. Ohne Test (braucht ein Fenster).
+4. **Zwei eigene Schreibvorgänge kurz nacheinander:** Der Port schreibt jetzt nacheinander, und jeder gilt an seiner Änderungsnummer als eigen. Test in `test/main/clipboard.test.ts`.
+5. **Derselbe Text nach einer fremden Änderung:** Das Erkennen am Text endet mit jeder fremden Änderung, auch vertraulichem, leerem oder nicht als Text vorhandenem Inhalt; nur dieselbe Ablage gleich danach gilt noch als eigen. Test in `test/main/clipboard.test.ts`.
+6. **Befehle überholten `^V`:** Während einer Einfügung über die Zwischenablage warten jetzt auch die Befehle desselben Gasts zu Tabs (`cmd` ausser der Grösse der eigenen Ansicht) in `record.held`. Test in `test/remote/guestCommands.test.ts`.
+7. **Hängende Suche hielt alle Vorschläge auf:** Gesucht wird je Laufwerk bzw. Server nacheinander. Hat eine Suche ihre Zeitgrenze überschritten und läuft noch, bekommen weitere Fragen dorthin sofort keine Vorschläge, bis sie endet; andere Laufwerke und Server gehen weiter. Test in `test/remote/folderSuggestions.test.ts` (auch, dass es danach wieder geht).
+8. **Neuer Beobachter während einer Abfrage:** Jeder Beobachter merkt sich die Änderungsnummer bei seinem Beginn und bekommt nie, was er vorfand. Test in `test/main/clipboard.test.ts`.
+9. **Hinweis zu `localhost` blieb stehen:** `RemoteArea` nimmt ihn bei einem anderen Tab und beim Unterbruch weg. Ohne Test (braucht ein Fenster).
+
+Danach grün: Typecheck, `npm test` (141 Dateien, 3325 Tests; im ganzen Lauf scheiterte einmal `mirrorPackage.test.ts` mit Zeitüberschreitung unter Last neben anderen Agenten, allein wiederholt grün), `npm run test:relay` (38) und `npm run build`. Die Shell-Tests und die Prüfung über CDP sind nicht neu gelaufen: Am Weg in die Shell ändert die Nacharbeit nur die Reihenfolge von Befehlen hinter `^V`.

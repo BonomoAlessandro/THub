@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { folderQuery } from '../../shared/folderInput';
+import { folderOfInput, folderQuery } from '../../shared/folderInput';
 import type { Computer } from '../../shared/types';
 import { Dialog } from '../popup/Dialog';
 import {
@@ -8,6 +8,7 @@ import {
   fieldKey,
   fieldMessage,
   folderFieldTitle,
+  FolderOpening,
   openField,
   typed,
   type FolderField,
@@ -104,29 +105,32 @@ export function FolderFieldDialog({ computer, cwd, onClose }: FolderFieldDialogP
     return () => clearTimeout(timer);
   }, [field.value, suggest]);
 
-  /** Öffnet den Tab; steht nicht fest, dass es den Ordner gibt, fragt es vorher noch einmal. */
-  const open = (folder: string, known: boolean): void => {
-    const create = () => {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  // Öffnet den Tab genau einmal; steht nicht fest, dass es den Ordner gibt, fragt es vorher noch einmal. Nach dem
+  // Schliessen öffnet eine späte Antwort nichts mehr (Nacharbeit nach dem Review).
+  const opening = useRef<FolderOpening | null>(null);
+  opening.current ??= new FolderOpening(
+    (folder) => {
       computer.send({ type: 'createTab', cwd: folder });
-      onClose();
-    };
-    if (known || !suggest) {
-      create();
-      return;
-    }
-    const value = field.value;
-    void suggest(folder).then((result) => {
-      if (result?.exists === false) setField((current) => (current.value === value ? { ...current, missing: true } : current));
-      else create();
-    });
+      closeRef.current();
+    },
+    (folder) => computer.suggestFolders?.(folder) ?? Promise.resolve(null),
+    (folder) =>
+      setField((current) => (folderOfInput(current.value) === folder ? { ...current, missing: true } : current)),
+  );
+  useEffect(() => () => opening.current?.close(), []);
+  const cancel = (): void => {
+    opening.current?.close();
+    closeRef.current();
   };
 
   const run = (key: string, shift: boolean): boolean => {
     const result = fieldKey(field, key, shift);
     // Nur, was die Taste ändert: Ein Buchstabe ändert das Feld erst über `onChange`.
     if (result.field !== field) setField(result.field);
-    if (result.cancel) onClose();
-    if (result.open) open(result.open.folder, result.open.known);
+    if (result.cancel) cancel();
+    if (result.open) opening.current?.open(result.open.folder, result.open.known);
     return result.handled;
   };
 
@@ -145,7 +149,7 @@ export function FolderFieldDialog({ computer, cwd, onClose }: FolderFieldDialogP
         setField(picked.field);
       }}
       onOpen={() => run('Enter', false)}
-      onCancel={onClose}
+      onCancel={cancel}
     />
   );
 }
