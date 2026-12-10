@@ -96,12 +96,29 @@
   align-items: center;
   justify-content: center;
 }
-/* Platzhalter und Meldung untereinander in der Mitte der Fläche. */
+/* Platzhalter und Meldung untereinander in der Mitte der Fläche, über der Ansicht. */
 .remote-center {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 18px;
+}
+/* Die Ansicht des aktiven Tabs (Ticket 66): füllt die Karte wie der Stapel der eigenen Terminals und steht oben links;
+ * passt sie nicht, verkleinert sie ihre Schrift (RemoteTerminal.tsx). Sichtbar nur mit dem Bild des aktiven Tabs. */
+.remote-terminal {
+  position: absolute;
+  inset: 12px 6px 6px 16px;
+  overflow: hidden;
+  visibility: hidden;
+}
+.remote-area.live-terminal .remote-terminal {
+  visibility: visible;
+}
+/* Unterbrochen: Das letzte Bild bleibt blass stehen, bis nach dem Verbinden ein neues kommt. */
+.remote-area.stale .remote-terminal {
+  opacity: 0.4;
 }
 .remote-placeholder {
   max-width: 440px;

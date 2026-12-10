@@ -41,7 +41,7 @@ import { UsageBar } from './usage/UsageBar';
 import { usageBarTab } from './usage/accountBar';
 import { focusTerminal } from './terminal/terminalViews';
 import { useMinuteClock } from './useMinuteClock';
-import { useComputerView, useWindowReports, useWorkspace } from './useWorkspace';
+import { useComputerView, usePageVisible, useWindowReports, useWorkspace } from './useWorkspace';
 
 /** Was die Tab-Oberfläche vom angezeigten Rechner braucht; der eigene liefert dazu Einstellungen, Aufgaben und Hinweise. */
 type ShownView = Pick<
@@ -153,6 +153,15 @@ export function App() {
   // Vordergrund und Sichtbarkeit meldet die Oberfläche dem eigenen Rechner; zeigt sie einen anderen, gilt für den eigenen
   // Kern kein Tab als angeschaut.
   useWindowReports(ownComputer, shownRemote === null);
+  // Welchen entfernten Rechner das Fenster sichtbar zeigt (Ticket 66): Nur dessen aktiver Tab bekommt Bild und Ausgabe,
+  // minimiert, verdeckt oder beim eigenen Rechner keiner.
+  const pageVisible = usePageVisible();
+  useEffect(() => ownApi.watchRemote(shownRemote, pageVisible), [shownRemote, pageVisible]);
+  // Nach einer gelösten Bremse (Stand für den Spiegel) galten die Meldungen nicht; jetzt noch einmal, auch ohne Wechsel.
+  useEffect(
+    () => ownApi.onReportVisible(() => ownApi.watchRemote(shownRemote, document.visibilityState === 'visible')),
+    [shownRemote],
+  );
 
   // ---------- Bedienung ----------
 
@@ -442,6 +451,8 @@ export function App() {
       {remoteComputerShown && remoteState && (
         <RemoteArea
           key={`${remoteComputerShown.id}:remote`}
+          computer={remoteComputerShown}
+          fontSize={ownView.settings.fontSize}
           name={remoteName}
           view={remoteView}
           shown={remoteState}

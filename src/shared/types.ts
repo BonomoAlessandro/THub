@@ -8,6 +8,7 @@ import type { RelaySetupCommand, RelaySetupView } from './relaySetup';
 import type { RemoteCommand, RemoteView } from './remote';
 import type { RemoteComputersView } from './remoteComputers';
 import type { ListColor, Task, TaskList } from './tasks';
+import type { ScreenItem, TerminalImage } from './terminalImage';
 
 export type Theme = 'system' | 'light' | 'dark';
 
@@ -691,6 +692,18 @@ export type WorkspaceEvent =
    */
   | { type: 'restoreHistory'; tabId: string; content: string; savedAt: number }
   /**
+   * Die beendete Shell eines Tabs startet neu (Ticket 66, vorher schrieb die Oberfläche das selbst): Die Ansicht bereitet
+   * den sichtbaren Bereich vor (`startArea`), vor der ersten Ausgabe der neuen Shell.
+   */
+  | { type: 'restart'; tabId: string }
+  /**
+   * Ab dieser Stelle der Ausgabe beantwortet der Spiegel die Anfragen von Programmen (`on`), bzw. wieder die Ansicht
+   * (Ticket 66). Die Ansicht unterdrückt ihre Antworten ab hier bzw. antwortet wieder; Anfragen davor beantwortet die
+   * andere Stelle. Mit `wantState` liefert sie dem Kern genau hier ihren Stand für den Spiegel (`mirrorState`). `seq` ist
+   * die Nummer der letzten Ausgabe davor. Nur an den eigenen Rechner.
+   */
+  | { type: 'mirror'; tabId: string; on: boolean; seq: number; wantState?: boolean }
+  /**
    * Der Kern möchte den aktuellen Verlauf dieser Tabs; der Renderer antwortet je Tab mit `saveHistory`. Kommt auch
    * für einen Tab, der gleich geschlossen wird, noch vor dem Ereignis `tabs` ohne ihn. Nur an den eigenen Rechner und
    * nur für Tabs, für die er eine Ansicht hat (Ticket 61).
@@ -707,7 +720,16 @@ export type WorkspaceEvent =
  * Ein Ereignis eines Rechners an die Oberfläche (Ticket 65): eines des Kerns oder, beim entfernten Rechner, sein ganzer
  * neuer Stand. Der ersetzt den bisherigen vollständig, auch nach einem Abbruch.
  */
-export type ComputerEvent = WorkspaceEvent | { type: 'snapshot'; snapshot: ComputerSnapshot };
+export type ComputerEvent =
+  | WorkspaceEvent
+  | { type: 'snapshot'; snapshot: ComputerSnapshot }
+  /**
+   * Ein neues Bild des Tabs, den das Fenster beim entfernten Rechner zeigt (Ticket 66); die Ansicht baut sich daraus neu
+   * auf. `null`: Der Tab hat kein Bild (pausiert oder seine Shell lief noch nicht).
+   */
+  | { type: 'image'; tabId: string; image: TerminalImage | null }
+  /** Ausgabe und Grössen dieses Tabs nach dem Bild, mit fortlaufender Nummer (Ticket 66). */
+  | { type: 'stream'; tabId: string; items: ScreenItem[] };
 
 /** Befehle vom Renderer an den Kern. */
 export type WorkspaceCommand =
@@ -769,6 +791,11 @@ export type WorkspaceCommand =
   | { type: 'restartTab'; tabId: string }
   /** Antwort auf `requestHistory`: der serialisierte Inhalt des Terminals eines Tabs. */
   | { type: 'saveHistory'; tabId: string; content: string }
+  /**
+   * Antwort auf das Ereignis `mirror` mit `wantState` (Ticket 66): der Stand des Terminals genau an dieser Stelle, als Bild
+   * mit der Nummer `seq` des Ereignisses. Daraus beginnt der Spiegel.
+   */
+  | { type: 'mirrorState'; tabId: string; seq: number; image: TerminalImage }
   /**
    * Das Fenster ist im Vordergrund (hat den Fokus) bzw. nicht mehr. Gemeldet beim Laden und bei jedem
    * Wechsel; der aktive Tab gilt nur im Vordergrund als angeschaut.
@@ -959,6 +986,16 @@ export interface OwnComputerApi {
   /** Das Fenster zeigt einen entfernten Rechner bzw. wieder den eigenen: Farbe der nativen Fensterknöpfe (Ticket 65). */
   showsRemote(remote: boolean): void;
   /**
+   * Welchen entfernten Rechner das Fenster zeigt (`null`: den eigenen) und ob es sichtbar ist (Ticket 66). Nur dann bekommt
+   * die Ansicht seines angezeigten Tabs Bild und Ausgabe; minimiert, verdeckt oder bei einem anderen Rechner nichts.
+   */
+  watchRemote(computerId: string | null, visible: boolean): void;
+  /**
+   * Der Hauptprozess hat die Bremse der Oberfläche wieder gesetzt (Ticket 66): Die Oberfläche meldet ihre Sichtbarkeit
+   * neu, denn solange sie gelöst war, meldete sie sich immer als sichtbar.
+   */
+  onReportVisible(listener: () => void): Unsubscribe;
+  /**
    * Der Hauptprozess holt das Fenster für etwas des eigenen Rechners nach vorne, etwa nach einem Klick auf eine
    * Windows-Benachrichtigung: Die Oberfläche zeigt wieder den eigenen Rechner (Ticket 65).
    */
@@ -1002,4 +1039,6 @@ export const IPC = {
   computerEvent: 'computer:event',
   windowShowsRemote: 'window:shows-remote',
   windowShowOwn: 'window:show-own',
+  computersWatch: 'computers:watch',
+  windowReportVisible: 'window:report-visible',
 } as const;
