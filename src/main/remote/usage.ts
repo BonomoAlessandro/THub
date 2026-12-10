@@ -9,9 +9,9 @@
 //   anderen); so erfahren auch zwei Gäste desselben Gastgebers voneinander. Pro Rechner gilt die grösste gemeldete
 //   Zahl, denn innerhalb eines Tages wächst sie nur. Die Summe aller bekannten gilt als Verbrauch.
 // - Ab 70 % des Limits gilt die Sparstufe; um 00:00 UTC beginnt die Zählung neu, und die Sparstufe endet.
-// - Gespeichert in `fernsteuerung.json` höchstens einmal pro Minute, frühestens eine Minute nach dem Start, auch beim
-//   Beenden nicht öfter. Nach einem Neustart zählt der Tag weiter, wenn es noch derselbe ist; es fehlen höchstens die
-//   Nachrichten der letzten Minute davor.
+// - Gespeichert in `fernsteuerung.json` höchstens einmal pro Minute, frühestens eine Minute nach dem Start, und beim
+//   geordneten Beenden, was seither dazukam. Nach einem Neustart zählt der Tag weiter, wenn es noch derselbe ist; nur nach
+//   einem harten Ende fehlen höchstens die Nachrichten der letzten Minute.
 // - Was die Gegenseite meldet, ist Daten von aussen: nur Kennungen, ganze Zahlen in einem sinnvollen Bereich, höchstens
 //   32 Rechner, nur für den laufenden Tag.
 
@@ -76,6 +76,8 @@ export class MessageCounter {
   private dayTimer: CancelTimer | null = null;
   private lastShown: string;
   private stopped = false;
+  /** Seit dem letzten Speichern hat sich etwas geändert. */
+  private dirty = false;
 
   constructor(private readonly deps: MessageCounterDeps) {
     this.day = utcDay(deps.clock.now());
@@ -103,13 +105,19 @@ export class MessageCounter {
     if (this.hasCounts()) this.armDay();
   }
 
-  /** Beim Beenden: die Zeitgeber anhalten. Gespeichert wird nicht noch einmal, sonst öfter als einmal pro Minute. */
-  stop(): void {
+  /**
+   * Beim Beenden: die Zeitgeber anhalten. Liefert, was seit dem letzten Speichern dazukam und in die Datei gehört; `null`,
+   * wenn nichts (Nacharbeit nach dem Review: so fehlt nach einem geordneten Neustart nichts).
+   */
+  stop(): UsageEntry | null {
     this.stopped = true;
     this.dayTimer?.();
     this.dayTimer = null;
     this.saveTimer?.();
     this.saveTimer = null;
+    if (!this.dirty) return null;
+    this.dirty = false;
+    return this.entry();
   }
 
   /** Eine (oder mehrere) eigene Nachrichten an den Vermittler. */
@@ -202,11 +210,13 @@ export class MessageCounter {
   /** Etwas hat sich geändert: speichern (höchstens einmal pro Minute) und, wenn sich die Anzeige ändert, melden. */
   private touched(): void {
     if (!this.stopped) {
+      this.dirty = true;
       if (!this.saveTimer) {
         const delay = Math.max(0, this.lastSaveAt + USAGE_SAVE_MS - this.deps.clock.now());
         this.saveTimer = this.deps.clock.schedule(delay, () => {
           this.saveTimer = null;
           this.lastSaveAt = this.deps.clock.now();
+          this.dirty = false;
           this.deps.save(this.entry());
         });
       }

@@ -37,7 +37,7 @@
 //     oder 5 Sekunden, sonst mit dem nächsten Paket, das ohnehin geht.
 
 import { MAX_FOLDER_SUGGESTIONS, type FolderSuggestions } from '../../shared/folderInput';
-import { clipboardFits, isMouseMove, jsonTextBytes } from '../../shared/remoteInput';
+import { clipboardFits, isMouseMove, jsonTextBytes, MAX_INPUT_PIECES } from '../../shared/remoteInput';
 import { NO_COUNTS, tabCounts, type RemoteComputersView } from '../../shared/remoteComputers';
 import type { HostEntryView } from '../../shared/remoteMachines';
 import { readScreenItems, readTerminalImage, type ScreenItem } from '../../shared/terminalImage';
@@ -378,7 +378,7 @@ export class GuestSide {
    */
   input(computerId: string, tabId: string, pieces: readonly string[]): void {
     const record = this.records.get(computerId);
-    if (!record?.open || !record.fresh || pieces.length === 0) return;
+    if (!record?.open || !record.fresh || pieces.length === 0 || pieces.length > MAX_INPUT_PIECES) return;
     if (pieces.some((piece) => typeof piece !== 'string' || piece === '' || splitInput(piece).length > 1)) return;
     this.enqueue(computerId, record, { body: { type: 'input', tabId, data: [...pieces] }, numbered: true, gate: false });
   }
@@ -537,26 +537,39 @@ export class GuestSide {
   /**
    * Eine Eingabe (ein Stück wie getippt): Sie geht sofort, wenn seit dem letzten Versand von Eingaben 15 ms vergangen sind,
    * sonst mit allem, was bis dahin dazukommt, nach Ablauf der 15 ms. Eine wartende Mausbewegung in denselben Tab geht davor
-   * im selben Bündel; das Bündel gilt für einen Tab und bleibt unter 64 KB.
+   * im selben Bündel; das Bündel gilt für einen Tab, bleibt unter 64 KB und hat höchstens `MAX_INPUT_PIECES` Stücke
+   * (mehr nähme der Gastgeber nicht an).
    */
   private bundleInput(peer: string, record: HostRecord, tabId: string, data: string): void {
     const bytes = jsonTextBytes(data);
-    if (record.bundle && (record.bundle.tabId !== tabId || record.bundle.bytes + bytes > INPUT_PART_BYTES)) {
-      this.send(peer, record, this.takePending(record));
-    }
+    const mouse = record.mouse;
+    const mouseHere = mouse !== null && mouse.tabId === tabId;
+    const added = { bytes: bytes + (mouseHere ? jsonTextBytes(mouse.data) : 0), pieces: mouseHere ? 2 : 1 };
+    const pending = record.bundle;
+    // Erst geht, was wartet, in seiner Reihenfolge (Bündel, dann Bewegung): ein Bündel in einen anderen Tab, eines, das
+    // sonst zu gross würde, und eine Bewegung in einen anderen Tab. Sonst überholte sie die Tasten davor (Nacharbeit nach
+    // dem Review).
+    const flush =
+      (pending !== null &&
+        (pending.tabId !== tabId ||
+          pending.bytes + added.bytes > INPUT_PART_BYTES ||
+          pending.pieces.length + added.pieces > MAX_INPUT_PIECES)) ||
+      (mouse !== null && !mouseHere);
+    if (flush) this.send(peer, record, this.takePending(record));
     const bundle = (record.bundle ??= { tabId, pieces: [], bytes: 0 });
     if (record.mouse) {
-      // Die Bewegung kam vor dieser Eingabe: im selben Bündel davor, in ihren Tab; in einen anderen Tab vorher allein.
-      if (record.mouse.tabId === tabId) {
-        bundle.pieces.push(record.mouse.data);
-        bundle.bytes += jsonTextBytes(record.mouse.data);
-        this.dropMouse(record);
-      } else {
-        this.send(peer, record, [this.takeMouse(record)!]);
-      }
+      // Die Bewegung in diesen Tab kam vor dieser Eingabe: im selben Bündel davor.
+      bundle.pieces.push(record.mouse.data);
+      bundle.bytes += jsonTextBytes(record.mouse.data);
+      this.dropMouse(record);
     }
     bundle.pieces.push(data);
     bundle.bytes += bytes;
+    // Voll: sofort, nicht erst nach den 15 ms.
+    if (bundle.pieces.length >= MAX_INPUT_PIECES) {
+      this.send(peer, record, this.takePending(record));
+      return;
+    }
     if (record.bundleTimer || record.bundleSoon) return;
     const due = record.inputSentAt + INPUT_BUNDLE_MS;
     const now = this.now();

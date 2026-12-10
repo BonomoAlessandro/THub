@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { RelayConnector, RelayLinkEvents } from '../../src/main/remote/ports';
+import { countingConnector } from '../../src/main/remote/remoteControl';
 import { MessageCounter, nextUtcMidnight, readUsageEntry, USAGE_SAVE_MS, utcDay, type UsageEntry } from '../../src/main/remote/usage';
 import { roundedUsage, SPARING_FROM } from '../../src/shared/remoteUsage';
 import { FakeClock } from '../support/fakes';
@@ -32,7 +34,7 @@ describe('Zählung der Nachrichten', () => {
     expect(nextUtcMidnight(Date.UTC(2026, 11, 31, 0, 0, 0))).toBe(Date.UTC(2027, 0, 1));
   });
 
-  it('speichert höchstens einmal pro Minute, das erste Mal frühestens eine Minute nach dem Start; beim Ende nicht', () => {
+  it('speichert höchstens einmal pro Minute, das erste Mal frühestens eine Minute nach dem Start; beim Ende, was dazukam', () => {
     const t = setup();
     for (let i = 0; i < 600; i++) {
       t.counter.count();
@@ -43,9 +45,52 @@ describe('Zählung der Nachrichten', () => {
     expect(t.saves.at(-1)?.sent).toBeGreaterThan(500);
     const before = t.saves.length;
     t.counter.count();
-    t.counter.stop();
+    // Beim Beenden liefert die Zählung, was seit dem letzten Speichern dazukam (Nacharbeit nach dem Review) …
+    expect(t.counter.stop()).toEqual({ day: '2026-12-10', sent: 601, peers: {} });
     t.clock.advance(USAGE_SAVE_MS * 2);
     expect(t.saves.length).toBe(before);
+    // … und nichts, wenn alles gespeichert ist.
+    const quiet = setup();
+    quiet.counter.count();
+    quiet.clock.advance(USAGE_SAVE_MS);
+    expect(quiet.saves).toHaveLength(1);
+    expect(quiet.counter.stop()).toBeNull();
+  });
+
+  it('zählt nur, was Cloudflare erreicht (Nacharbeit nach dem Review)', () => {
+    let counted = 0;
+    const links: { events: RelayLinkEvents; sent: (string | Uint8Array)[] }[] = [];
+    const inner: RelayConnector = {
+      online: () => true,
+      open: (_target, events) => {
+        const record = { events, sent: [] as (string | Uint8Array)[] };
+        links.push(record);
+        return { send: (d) => record.sent.push(d), bufferedAmount: () => 0, close: () => undefined };
+      },
+    };
+    const connector = countingConnector(inner, (n) => (counted += n));
+    const target = { wsUrl: 'ws://127.0.0.1:1/connect', httpUrl: 'http://127.0.0.1:1/connect', headers: {} };
+    const noop = { open: () => {}, message: () => {}, closed: () => {} };
+    // Ohne Antwort (kein Netz, Proxy, Zeitgrenze): nichts.
+    for (const failure of [{ kind: 'offline', detail: 'ERR_NAME_NOT_RESOLVED' }, { kind: 'proxy', detail: 'x' }, { kind: 'timeout' }] as const) {
+      const link = connector.open(target, noop);
+      link.send('ping');
+      links.at(-1)!.events.closed({ code: 1006, reason: '', failure });
+    }
+    expect(counted).toBe(0);
+    // Abgelehnt mit Antwort: der Aufbau und die Frage nach dem Grund.
+    connector.open(target, noop);
+    links.at(-1)!.events.closed({ code: 1006, reason: '', failure: { kind: 'access' }, asked: true });
+    expect(counted).toBe(2);
+    // Offen: der Aufbau und jede gesendete Nachricht; nach dem Aufgeben nichts mehr.
+    const link = connector.open(target, noop);
+    link.send('vorher');
+    links.at(-1)!.events.open();
+    link.send('ping');
+    link.send(new Uint8Array(40));
+    link.close(1000, 'Ende');
+    link.send('danach');
+    expect(counted).toBe(5);
   });
 
   it('ohne Zählung kein Zeitgeber und keine Datei, auch nicht über Mitternacht', () => {

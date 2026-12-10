@@ -136,6 +136,29 @@ describe('Rückstau bei der Gastgeber-Seite', () => {
     expect(hub.types().at(-1)).toBe('stream');
   });
 
+  it('ein neues Bild nach einem Überlauf zählt, was schon unbestätigt unterwegs ist (Nacharbeit nach dem Review)', () => {
+    const { h, hub, mirror } = setup();
+    const chunk = 'x'.repeat(64 * 1024);
+    // 192 KB unterwegs, unbestätigt.
+    for (let i = 0; i < 3; i++) {
+      mirror.output(chunk);
+      h.clock.advance(SCREEN_INTERVAL_MS);
+    }
+    expect(hub.sent.filter((m) => m.type === 'stream')).toHaveLength(3);
+    // Mehr als 512 KB auf einmal: neues Bild.
+    const images = mirror.scrollbacks.length;
+    mirror.output('y'.repeat(600 * 1024));
+    expect(mirror.scrollbacks.length).toBe(images + 1);
+    const afterImage = hub.sent.length;
+    for (let i = 0; i < 8; i++) {
+      mirror.output(chunk);
+      h.clock.advance(SCREEN_INTERVAL_MS);
+    }
+    // Die 192 KB von vorher zählen weiter: Bis 256 KB gehen noch zwei Stücke, danach wartet die Gastgeber-Seite.
+    const streams = hub.sent.slice(afterImage).filter((m) => m.type === 'stream');
+    expect(streams.length).toBe(2);
+  });
+
   it('eine Bestätigung für einen anderen Tab oder ohne Zahl bewirkt nichts', () => {
     const { h, hub, mirror, tab } = setup();
     for (let i = 0; i < 8; i++) {

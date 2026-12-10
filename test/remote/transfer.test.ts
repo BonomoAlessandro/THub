@@ -458,6 +458,51 @@ describe('Tippen', () => {
   });
 });
 
+describe('Nacharbeit nach dem Review: Bündel und Echo', () => {
+  it('mehr als 1000 kurze Eingaben innerhalb von 15 ms kommen alle an, in ihrer Reihenfolge', async () => {
+    const s = await scene();
+    const pieces = Array.from({ length: 2500 }, (_, i) => String.fromCharCode(0x41 + (i % 26)));
+    const writes = s.home.workspace.terminal.writes.length;
+    const before = tally(s);
+    for (const piece of pieces) key(s, piece);
+    await s.net.advance(SECOND);
+    expect(s.home.workspace.terminal.writes.slice(writes).map((w) => w.data)).toEqual(pieces);
+    // In Bündeln zu höchstens 1000 Stücken.
+    expect(since(s, before).guest).toBe(3);
+  });
+
+  it('eine Mausbewegung in einen anderen Tab überholt keine wartenden Tasten', async () => {
+    const s = await scene({ secondTab: true });
+    const b = s.second!;
+    s.home.workspace.terminal.output(s.tab, '\x1b[?1003h\x1b[?1006h');
+    s.home.workspace.terminal.output(b, '\x1b[?1003h\x1b[?1006h');
+    await s.net.advance(SECOND);
+    const writes = s.home.workspace.terminal.writes.length;
+    // Im selben Ablauf: Taste in A (wartet), Bewegung in B (wartet), Taste in A.
+    key(s, 'a');
+    s.notebook.sides.guest.command(s.home.id, { type: 'writeToTab', tabId: b, data: move(3, 3) });
+    key(s, 'b');
+    await s.net.advance(SECOND);
+    expect(s.home.workspace.terminal.writes.slice(writes).map((w) => [w.tabId === s.tab ? 'A' : 'B', w.data])).toEqual([
+      ['A', 'a'],
+      ['B', move(3, 3)],
+      ['A', 'b'],
+    ]);
+  });
+
+  it('eine Taste ohne Echo lässt spätere Ausgabe nicht sofort hinaus', async () => {
+    const s = await scene();
+    const streams = s.guest.streams;
+    key(s, 'x');
+    await s.net.advance(2 * SECOND);
+    s.home.workspace.terminal.output(s.tab, 'viel später\r\n');
+    await s.net.settle();
+    expect(s.guest.streams).toBe(streams);
+    await s.net.advance(250);
+    expect(s.guest.streams).toBe(streams + 1);
+  });
+});
+
 describe('Mausbewegungen ohne Taste', () => {
   it('nur die letzte, höchstens alle 250 ms, in der Sparstufe jede Sekunde; ohne Quittung und ohne Echo', async () => {
     for (const sparing of [false, true]) {
@@ -648,10 +693,29 @@ describe('Zählen', () => {
     const stored = s.home.storage.file!.usage!.sent;
     expect(own - stored).toBeLessThan(250);
     await s.home.restart();
+    // Beim geordneten Beenden kam die Zahl sofort in die Datei (Nacharbeit nach dem Review): Es fehlt nichts.
+    expect(saved.at(-1)).toBe(own);
     await s.net.advance(5 * SECOND);
-    // Nach dem Neustart geht es beim Gespeicherten weiter (es fehlt höchstens die letzte Minute).
-    expect(s.home.control.ownMessages()).toBeGreaterThan(stored);
+    expect(s.home.control.ownMessages()).toBeGreaterThan(own);
     expect(s.home.control.ownMessages()).toBeLessThan(own + 50);
+  });
+
+  it('ein Aufbau ohne Antwort (kein Netz) und Gesendetes ohne offene Verbindung zählen nicht (Nacharbeit nach dem Review)', async () => {
+    const s = await scene();
+    s.home.strand.mute();
+    // Zwei Lebenszeichen ohne Antwort, danach Versuche ohne Antwort.
+    await s.net.advance(3 * MINUTE);
+    expect(s.home.view().status.kind).not.toBe('connected');
+    const counted = s.home.control.ownMessages();
+    const attempts = s.home.strand.attempts;
+    await s.net.advance(5 * MINUTE);
+    expect(s.home.strand.attempts).toBeGreaterThan(attempts + 3);
+    expect(s.home.control.ownMessages()).toBe(counted);
+    // Mit Netz zählt der Aufbau wieder.
+    s.home.strand.unmute();
+    await s.net.advance(MINUTE);
+    expect(s.home.view().status.kind).toBe('connected');
+    expect(s.home.control.ownMessages()).toBeGreaterThan(counted);
   });
 
   it('zwei Rechner: Jeder kennt die Zahl des anderen aus Paketen, die ohnehin gehen; die Summe gilt', async () => {
@@ -744,6 +808,31 @@ describe('Tageslimit bei Cloudflare', () => {
     expect(s.notebook.view().status.kind).toBe('connected');
     expect(s.notebook.sides.guest.computers().limit).toBeUndefined();
     expect(s.notebook.stateOf(s.home)).toBe('reachable');
+  });
+
+  it('Freigabe aus und wieder an nach dem Limit: vor 00:00 UTC trotzdem kein Versuch (Nacharbeit nach dem Review)', async () => {
+    const s = await scene({ now: Date.UTC(2026, 11, 10, 19, 59, 0) });
+    const midnight = Date.UTC(2026, 11, 11, 0, 0, 0);
+    await s.net.advance(MINUTE);
+    s.net.relay.reachLimit();
+    await s.net.advance(5 * SECOND);
+    expect(s.home.view().status).toEqual({ kind: 'interrupted', reason: 'dailyLimit', retryAt: midnight });
+    // Zuhause hat die Kopplung mit dem Notebook; ohne Freigabe braucht es den Vermittler trotzdem. Deshalb hier auch die
+    // Kopplung weg, damit nichts mehr verbunden sein will, und danach wieder an.
+    s.home.command({ type: 'setSharing', on: false });
+    s.home.command({ type: 'removeMachine', list: 'guests', id: s.notebook.id });
+    await s.net.advance(SECOND);
+    expect(s.home.view().status.kind).toBe('idle');
+    const attempts = s.home.strand.attempts;
+    s.home.command({ type: 'setSharing', on: true });
+    await s.net.advance(SECOND);
+    expect(s.home.view().status).toEqual({ kind: 'interrupted', reason: 'dailyLimit', retryAt: midnight });
+    await s.net.advance(midnight - s.net.clock.now() - SECOND);
+    expect(s.home.strand.attempts).toBe(attempts);
+    s.net.relay.dailyLimit = false;
+    await s.net.advance(2 * SECOND);
+    expect(s.home.strand.attempts).toBe(attempts + 1);
+    expect(s.home.view().status.kind).toBe('connected');
   });
 
   it('„Erneut versuchen“ nach dem Limit verbindet, wenn es nicht mehr gilt', async () => {

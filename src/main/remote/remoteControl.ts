@@ -438,8 +438,12 @@ class RemoteControlImpl implements RemoteControl {
     this.dropLink('THub endet');
     this.stopEnergy?.();
     this.stopEnergy = null;
-    // Ticket 71: Die Zählung kommt sofort in die Datei, nicht erst nach der Minute.
-    this.counter.stop();
+    // Ticket 71: Die Zählung kommt sofort in die Datei, nicht erst nach der Minute (Nacharbeit nach dem Review).
+    const usage = this.counter.stop();
+    if (usage) {
+      this.file.usage = usage;
+      this.deps.storage.save(this.file);
+    }
     try {
       this.deps.storage.flush();
     } catch (err) {
@@ -586,7 +590,16 @@ class RemoteControlImpl implements RemoteControl {
     if (!this.relay || !this.identity || this.stopped) return;
     const kind = this.status.kind;
     if (this.rechner.wanted()) {
-      if (kind === 'idle') this.connectNow();
+      if (kind !== 'idle') return;
+      // Ticket 71, Nacharbeit nach dem Review: Gilt noch das Tageslimit (etwa Freigabe aus und wieder an), vor 00:00 UTC
+      // kein Versuch; es steht wieder da, und der Zeitgeber bis Mitternacht läuft.
+      const until = this.limitUntil;
+      if (until !== null && this.limitWaits()) {
+        this.armLimit();
+        this.setStatus({ kind: 'interrupted', reason: 'dailyLimit', retryAt: until });
+        return;
+      }
+      this.connectNow();
       return;
     }
     if (kind === 'connected' || kind === 'connecting' || kind === 'interrupted') {
@@ -854,30 +867,45 @@ function errorText(err: unknown): string {
 }
 
 /**
- * Ticket 71: der Port Vermittler-Verbindung mit Zählung jeder Nachricht an den Vermittler: jeder Aufbau (eine Anfrage bei
- * Cloudflare), jede Frage nach dem Grund einer Ablehnung (`asked`) und alles, was gesendet wird, auch Lebenszeichen und
- * Text zum Raum. Was der Vermittler schickt, ist kostenlos und zählt nicht.
+ * Ticket 71: der Port Vermittler-Verbindung mit Zählung jeder Nachricht, die Cloudflare erreicht: ein Aufbau, der
+ * zustande kam oder eine Antwort bekam, dazu die Frage nach dem Grund (`asked`, Ticket 62: gefragt wird nur nach einer
+ * Antwort), und alles, was über eine offene Verbindung geht, auch Lebenszeichen und Text zum Raum. Ein Aufbau ohne
+ * Antwort (kein Netz, Proxy, Zeitgrenze) und Gesendetes vor dem Öffnen oder nach dem Ende zählen nicht (Nacharbeit nach
+ * dem Review). Was der Vermittler schickt, ist kostenlos und zählt nicht.
  */
 export function countingConnector(inner: RelayConnector, count: (n: number) => void): RelayConnector {
   return {
     online: () => inner.online(),
     open(target, events) {
-      count(1);
+      let open = false;
+      let ended = false;
       const link = inner.open(target, {
-        open: () => events.open(),
+        open: () => {
+          if (ended) return;
+          open = true;
+          count(1);
+          events.open();
+        },
         message: (data) => events.message(data),
         closed: (end) => {
-          if (end.asked) count(1);
+          // Abgelehnt mit Antwort: der Aufbau und die Frage nach dem Grund.
+          if (!open && end.asked) count(2);
+          open = false;
+          ended = true;
           events.closed(end);
         },
       });
       return {
         send(data) {
-          count(1);
+          if (open && !ended) count(1);
           link.send(data);
         },
         bufferedAmount: () => link.bufferedAmount(),
-        close: (code, reason) => link.close(code, reason),
+        close: (code, reason) => {
+          open = false;
+          ended = true;
+          link.close(code, reason);
+        },
       };
     },
   };

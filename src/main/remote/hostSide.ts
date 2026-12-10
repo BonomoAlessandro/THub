@@ -46,7 +46,7 @@
 //     Quittungen und Ereignisse; sie gehen vor und gehen nie verloren. Die Shell läuft dabei ungebremst weiter.
 
 import { MAX_FOLDER_INPUT, type FolderSuggestions } from '../../shared/folderInput';
-import { clipboardFits, isMouseMove } from '../../shared/remoteInput';
+import { clipboardFits, isMouseMove, MAX_INPUT_PIECES } from '../../shared/remoteInput';
 import { isResize, type ScreenItem, type TerminalImage } from '../../shared/terminalImage';
 import type { ToastSnapshot, WorkspaceEvent } from '../../shared/types';
 import type { TabMirror } from '../mirror/mirror';
@@ -81,6 +81,12 @@ export const SCREEN_BACKLOG_CHARS = 512 * 1024;
 export const UNCONFIRMED_LIMIT_CHARS = 256 * 1024;
 /** Ticket 71: Ab so viel im Sendepuffer (`bufferedAmount`) geht keine Ausgabe mehr; ab 8 MiB gibt der Port auf. */
 export const OUTPUT_HOLD_BYTES = 1024 * 1024;
+/**
+ * Ticket 71, Nacharbeit nach dem Review: Nur Ausgabe, die so bald nach einer Eingabe kommt, gilt als ihr Echo und geht
+ * sofort. Gemessen kommt es nach 3 bis 4 ms (Claude) bzw. im 95. Perzentil nach 54 ms (PowerShell, Ticket 59); eine
+ * Taste ohne Echo (Passwort, übergangene Taste) lässt so nicht Minuten später fremde Ausgabe sofort hinaus.
+ */
+export const ECHO_WINDOW_MS = 500;
 /**
  * Scrollback eines Bilds nach Fehlschlägen beim Senden: zuerst 1000 Zeilen, dann weniger, zuletzt nur der sichtbare Bereich.
  * Ein sehr farbiges Bild aus 1000 Zeilen kann grösser sein als ein Paket (4 MiB).
@@ -117,8 +123,7 @@ export const GUEST_MESSAGES: readonly string[] = [
   'seen',
 ];
 
-/** Höchstens so viele Stücke hat eine Nachricht `input`, höchstens so lang ist ein Stück. */
-const MAX_INPUT_PIECES = 1000;
+/** Höchstens so lang ist ein Stück einer Nachricht `input`; wie viele es höchstens sind, sagt `MAX_INPUT_PIECES`. */
 const MAX_PIECE_CHARS = 64 * 1024;
 
 /** Eine Nachricht an die Gegenseite einer Sitzung: als Objekt oder schon als JSON in UTF-8. */
@@ -257,8 +262,10 @@ interface Screen {
   pendingSince: number;
   /** Wann zuletzt Ausgabe oder ein Bild an ihn ging. */
   lastOutputSent: number;
-  /** Der Gast hat in diesen Tab getippt: Die nächste Ausgabe geht sofort (Echo). */
+  /** Der Gast hat in diesen Tab getippt: Die nächste Ausgabe geht sofort (Echo), wenn sie bis `ECHO_WINDOW_MS` danach kommt. */
   echo: boolean;
+  /** Wann (Uhr für Dauern). */
+  echoAt: number;
   /** Die Ausgabe nach einer Eingabe wartet: Sie geht sofort. */
   echoNow: boolean;
   /** Gesendet und vom Gast noch nicht bestätigt: letzte Nummer und Zeichen je Nachricht. */
@@ -655,8 +662,8 @@ export class HostSide {
       const image = screen.image;
       screen.image = undefined;
       if (!image) return;
-      screen.unconfirmed = [{ seq: image.seq, chars: image.data.length, image: true }];
-      screen.sentSeq = image.seq;
+      screen.unconfirmed.push({ seq: image.seq, chars: image.data.length, image: true });
+      screen.sentSeq = Math.max(screen.sentSeq, image.seq);
       return;
     }
     const items = screen.pending;
@@ -814,7 +821,10 @@ export class HostSide {
     const pieces = data as string[];
     // Ticket 71: Die erste Ausgabe danach geht sofort (Echo); Mausbewegungen ohne Taste zählen dafür nicht.
     const screen = this.screens.get(peer);
-    if (screen && screen.tabId === tabId && !pieces.every((piece) => isMouseMove(piece))) screen.echo = true;
+    if (screen && screen.tabId === tabId && !pieces.every((piece) => isMouseMove(piece))) {
+      screen.echo = true;
+      screen.echoAt = this.now();
+    }
     if (msg.part === undefined) {
       if (paste) {
         if (pieces.length === 1) this.pasteText(peer, record, tabId, pieces[0]);
@@ -1011,6 +1021,7 @@ export class HostSide {
       pendingSince: 0,
       lastOutputSent: Number.NEGATIVE_INFINITY,
       echo: false,
+      echoAt: 0,
       echoNow: false,
       unconfirmed: [],
       confirmedSeq: 0,
@@ -1045,7 +1056,9 @@ export class HostSide {
     screen.echo = false;
     screen.echoNow = false;
     screen.stalled = false;
-    screen.unconfirmed = [];
+    // Was schon unterwegs und unbestätigt ist, zählt weiter, auch nach einem neuen Bild wegen Überlauf oder Fehlschlag
+    // (Nacharbeit nach dem Review); nach einem aufgelösten Rückstau ist ohnehin alles bestätigt.
+    screen.unconfirmed = screen.unconfirmed.filter((u) => u.seq > screen.confirmedSeq);
     screen.mirror = mirror;
     const attempt = ++screen.attempt;
     if (!mirror) {
@@ -1105,7 +1118,8 @@ export class HostSide {
     if (!isResize(item)) screen.pendingChars += item.data.length;
     if (screen.echo) {
       screen.echo = false;
-      screen.echoNow = true;
+      // Nur kurz nach der Eingabe ist es ihr Echo (Nacharbeit nach dem Review).
+      if (this.now() - screen.echoAt <= ECHO_WINDOW_MS) screen.echoNow = true;
     }
     if (screen.pendingChars > SCREEN_BACKLOG_CHARS) {
       this.attach(peer, screen, screen.mirror);

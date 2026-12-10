@@ -9,6 +9,11 @@ export const INPUT_PART_BYTES = 64 * 1024;
 export const MAX_INPUT_PARTS = 1024;
 /** Höchstens so viele Zeichen (UTF-16) hat eine Eingabe. */
 export const MAX_INPUT_CHARS = 16 * 1024 * 1024;
+/**
+ * Höchstens so viele Stücke hat eine Nachricht `input` (Ticket 71: ein Bündel aus Tasten und Mausbewegungen). Der
+ * Gastgeber nimmt mehr nicht an; der Gast schickt ein Bündel deshalb ab, bevor es grösser würde.
+ */
+export const MAX_INPUT_PIECES = 1000;
 
 /** Wie viele Bytes ein Zeichen (UTF-16-Einheit bzw. Paar) in einem JSON-Text in UTF-8 braucht. */
 function jsonBytes(code: number): number {
