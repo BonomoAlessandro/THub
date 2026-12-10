@@ -272,8 +272,9 @@ export function RemoteTerminal({ computer, fontSize, onImage, controlling = fals
     view.controlling = controlling;
     view.active = activeRef.current;
     viewRef.current = view;
-    // Ein unsichtbares xterm.js mit der eigenen Schrift misst, was in die Fläche passt.
-    const sizer = new Terminal({ fontFamily: cssVar('--font-mono'), fontSize: fontRef.current, scrollback: 0 });
+    // Ein unsichtbares xterm.js mit der eigenen Schrift misst, was in die Fläche passt; mit Scrollback, damit der Platz
+    // für den Scrollbalken abgeht wie bei der Ansicht.
+    const sizer = new Terminal({ fontFamily: cssVar('--font-mono'), fontSize: fontRef.current, scrollback: 1000 });
     const fitAddon = new FitAddon();
     sizer.loadAddon(fitAddon);
     sizer.open(sizerHost);
@@ -347,9 +348,11 @@ export function RemoteTerminal({ computer, fontSize, onImage, controlling = fals
     sizeRef.current();
   }, [fontSize]);
 
+  // Der Messer liegt neben der Ansicht, mit derselben Fläche: So findet weder der Fokus noch die Auswahl ihn.
   return (
-    <div ref={hostRef} className="remote-terminal">
+    <>
+      <div ref={hostRef} className="remote-terminal" />
       <div ref={sizerRef} className="remote-sizer" aria-hidden="true" />
-    </div>
+    </>
   );
 }

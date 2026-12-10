@@ -215,10 +215,14 @@
     border-color: var(--st-waiting);
   }
 }
-/* Misst, was mit der eigenen Schrift in die Fläche passt (Ticket 67); nie sichtbar, nie im Weg. */
+/* Misst, was mit der eigenen Schrift in die Fläche passt (Ticket 67): dieselbe Fläche wie die Ansicht, nie sichtbar. */
 .remote-sizer {
   position: absolute;
-  inset: 0;
+  inset: 12px 6px 6px 16px;
+  overflow: hidden;
   visibility: hidden;
   pointer-events: none;
+}
+.remote-area.watching .remote-sizer {
+  top: 48px;
 }
