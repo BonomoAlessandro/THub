@@ -7,6 +7,7 @@ import type {
   ComputerSnapshot,
   Controller,
   GroupSnapshot,
+  KeepAwakeState,
   Settings,
   ShellOption,
   TabSnapshot,
@@ -43,6 +44,8 @@ export interface WorkspaceView {
   accountLogins: Record<string, AccountLogin>;
   /** Wer die Tabs dieses Rechners steuert (Ticket 67): der Rechner selbst oder ein Gast. */
   controller: Controller;
+  /** Wachhalten aus beiden Gründen (Ticket 70), für den Tooltip des Schalters in der Titelleiste. */
+  keepAwake: KeepAwakeState;
 }
 
 /** Eine offene Rückfrage des Kerns vor dem Schliessen: diese Tabs schliessen, in `busy` läuft noch etwas. */
@@ -162,6 +165,9 @@ export function useWorkspace(
         case 'control':
           setView((current) => current && { ...current, controller: event.controller });
           return;
+        case 'keepAwake':
+          setView((current) => current && { ...current, keepAwake: event.state });
+          return;
       }
     });
 
@@ -183,6 +189,7 @@ export function useWorkspace(
         tasks: snapshot.tasks,
         accountLogins: snapshot.accountLogins,
         controller: snapshot.controller,
+        keepAwake: snapshot.keepAwake,
       });
     });
 

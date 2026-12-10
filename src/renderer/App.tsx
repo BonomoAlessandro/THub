@@ -11,6 +11,7 @@ import { Palette } from './palette/Palette';
 import type { SwitcherProps } from './remote/ComputerSwitcher';
 import { ownControlBar, remoteControlBar } from './remote/controlText';
 import { RemoteArea } from './remote/RemoteArea';
+import { QuitQuestionHost, SleepDialog } from './remote/KeepAwakeDialogs';
 import { remoteComputer } from './remote/remoteComputer';
 import { sharingIndicator } from './remote/SharingButton';
 import {
@@ -122,6 +123,8 @@ export function App() {
     () => (shownRemote ? remoteComputer(shownRemote, names.current.get(shownRemote) ?? '') : null),
     [shownRemote],
   );
+  // Ticket 70: Rückfrage vor dem Aussetzen des Wachhaltens eines entfernten Rechners.
+  const [sleepAsk, setSleepAsk] = useState<{ id: string; name: string } | null>(null);
   // Die Rückfrage vor dem Schliessen beim entfernten Rechner bekommt nur, wer steuert (Ticket 67).
   const [remoteQuestion, setRemoteQuestion] = useState<CloseQuestion | null>(null);
   const remoteView = useComputerView(remoteComputerShown, {
@@ -441,6 +444,12 @@ export function App() {
           focusShown();
         },
         onChoose: switchTo,
+        // Ticket 70: Einschalten sofort, Ausschalten erst nach der Rückfrage.
+        onKeepAwake: (id, keep) => {
+          setSwitcherMenu(null);
+          if (keep) ownApi.sendComputer(id, { type: 'pauseKeepAwake', pause: false });
+          else setSleepAsk({ id, name: names.current.get(id) ?? '' });
+        },
       }
     : null;
 
@@ -466,6 +475,7 @@ export function App() {
         onOpenTasks={openOwnTasks}
         keepAwake={ownView.settings.keepAwake}
         keepAwakeMode={ownView.settings.keepAwakeMode}
+        keepAwakeState={ownView.keepAwake}
         accounts={shown.settings.claudeAccounts}
         sharing={sharingIndicator(remote?.machines)}
         onTurnOffSharing={turnOffSharing}
@@ -560,6 +570,17 @@ export function App() {
       )}
       {paletteOpen && <Palette context={paletteContext} onClose={closePalette} />}
       {shownQuestion && <CloseDialog question={shownQuestion} onAnswer={answerClose} />}
+      {sleepAsk && (
+        <SleepDialog
+          name={sleepAsk.name}
+          onAnswer={(sleep) => {
+            if (sleep) ownApi.sendComputer(sleepAsk.id, { type: 'pauseKeepAwake', pause: true });
+            setSleepAsk(null);
+            focusShown();
+          }}
+        />
+      )}
+      <QuitQuestionHost />
     </>
   );
 }

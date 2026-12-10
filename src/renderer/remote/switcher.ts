@@ -3,7 +3,13 @@
 // tut, die Einträge der Palette, was die Fläche eines entfernten Rechners zeigt, und welche Befehle an den eigenen
 // Rechner zu ihm zurückschalten.
 
-import { NO_COUNTS, type RemoteComputerEntry, type RemoteComputersView, type TabCounts } from '../../shared/remoteComputers';
+import {
+  NO_COUNTS,
+  type HostKeepAwake,
+  type RemoteComputerEntry,
+  type RemoteComputersView,
+  type TabCounts,
+} from '../../shared/remoteComputers';
 import type { HostState } from '../../shared/remoteMachines';
 import type { WorkspaceCommand } from '../../shared/types';
 
@@ -26,6 +32,8 @@ export interface SwitcherEntry {
   current: boolean;
   /** Was hinter dem Namen steht: „2 fertig“, „1 wartet“, „erreichbar“, „nicht erreichbar“ … */
   detail: string | null;
+  /** Ticket 70: sein Wachhalten für den Eintrag „Wach halten“, nur bei einem erreichbaren mit aktuellem Stand. */
+  awake?: HostKeepAwake;
 }
 
 /** „2 fertig“, „1 wartet“, beides „1 wartet · 2 fertig“; ohne beides `null`. */
@@ -77,6 +85,7 @@ export function switcherEntries(own: OwnEntry, computers: RemoteComputersView, s
       selectable: reachable(entry),
       current: shownId === entry.id,
       detail: reachable(entry) ? (countsText(entry.counts) ?? 'erreichbar') : stateText(entry.state, entry.name),
+      ...(reachable(entry) && entry.awake ? { awake: entry.awake } : {}),
     })),
   ];
 }
