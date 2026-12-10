@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { INPUT_CHECK_MS } from '../../src/main/workspace/keepAwakeReasons';
 import { KeepAwakeError, type KeepAwakeLevel, type PowerSource } from '../../src/main/workspace/ports';
 import { FakeEnergy } from '../remote/remoteFakes';
-import { MemoryStorage } from '../support/fakes';
+import { MemoryStorage, MemoryTaskStorage } from '../support/fakes';
 import { settle, startWorkspace, type TestWorkspace } from '../support/harness';
 
 // Wachhalten aus zwei Gründen (Ticket 70): von Hand wie bisher und durch die Freigabe („nur Rechner“, wenn Freigabe und
@@ -429,8 +429,10 @@ describe('Sichern vor der Rückfrage beim Schliessen', () => {
     h.renderer.answersHistory = false;
     const flushes = memory(h).flushes;
 
-    h.workspace.saveNow();
-    await vi.waitFor(() => expect(h.storedHistory(tab)?.content).toContain('Zeile aus der Shell'));
+    // Erfüllt sich erst, wenn der Verlauf geschrieben ist (Nacharbeit nach dem Review).
+    const saved = await h.workspace.saveNow();
+    expect(saved).toBe(true);
+    expect(h.storedHistory(tab)?.content).toContain('Zeile aus der Shell');
 
     expect(memory(h).flushes).toBe(flushes + 1);
     // Nichts ist eingefroren: Befehle wirken weiter.
@@ -441,3 +443,68 @@ describe('Sichern vor der Rückfrage beim Schliessen', () => {
   });
 });
 
+// Nacharbeit nach dem Review: `saveNow` läuft synchron im Ereignis `close`; es darf nie werfen, sonst käme keine Rückfrage.
+describe('Sichern vor der Rückfrage: Fehler und Ablauf', () => {
+  let logged: MockInstance;
+  beforeEach(() => {
+    logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => logged.mockRestore());
+
+  class FailingStorage extends MemoryStorage {
+    flush(): void {
+      super.flush();
+      throw new Error('Platte voll');
+    }
+  }
+  class FailingTasks extends MemoryTaskStorage {
+    flush(): void {
+      super.flush();
+      throw new Error('aufgaben.json gesperrt');
+    }
+  }
+
+  it('scheitert das Schreiben von Zustand und Aufgaben, wirft es nicht, sichert den Verlauf trotzdem und meldet „nicht gesichert“', async () => {
+    const storage = new FailingStorage(stateWith('off'));
+    const taskStorage = new FailingTasks();
+    const h = startWorkspace({ storage, taskStorage, energy: new FakeEnergy() });
+    h.workspace.mirrorTerminals(true);
+    h.showAllViews();
+    const tab = h.activeTab()!.id;
+    h.terminal.output(tab, 'Trotzdem gesichert\r\n');
+
+    let done: Promise<boolean> | undefined;
+    expect(() => (done = h.workspace.saveNow())).not.toThrow();
+    expect(await done).toBe(false);
+    expect(storage.flushes).toBe(1);
+    expect(taskStorage.flushes).toBe(1);
+    expect(h.storedHistory(tab)?.content).toContain('Trotzdem gesichert');
+    expect(logged).toHaveBeenCalledTimes(2);
+  });
+
+  it('kommt der Verlauf nicht (Oberfläche antwortet nicht, kein Spiegel), erfüllt es sich nach 2 Sekunden mit „nicht gesichert“', async () => {
+    const { h } = start();
+    h.showAllViews();
+    const tab = h.activeTab()!.id;
+    h.terminal.output(tab, 'Ohne Spiegel\r\n');
+    h.renderer.answersHistory = false;
+    let result: boolean | null = null;
+    void h.workspace.saveNow().then((saved) => (result = saved));
+    await settle();
+    h.clock.advance(1999);
+    await settle();
+    expect(result).toBeNull();
+    h.clock.advance(1);
+    await settle();
+    expect(result).toBe(false);
+  });
+
+  it('ohne geänderten Verlauf sofort fertig; eingefroren nichts', async () => {
+    const { h } = start();
+    expect(await h.workspace.saveNow()).toBe(true);
+    h.workspace.freeze();
+    const flushes = memory(h).flushes;
+    expect(await h.workspace.saveNow()).toBe(false);
+    expect(memory(h).flushes).toBe(flushes);
+  });
+});

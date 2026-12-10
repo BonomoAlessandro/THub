@@ -748,12 +748,24 @@ function handleWindowEnd(win: BrowserWindow, ws: Workspace): void {
       return controller.side === 'guest' ? controller.name : null;
     },
     front: bringWindowToFront,
-    save: () => ws.saveNow(),
+    // Zustand und Aufgaben sind danach geschrieben, der Verlauf ist angestossen (aus den Spiegeln meist in Millisekunden);
+    // im Testmodus meldet eine zweite Zeile, wenn alles geschrieben ist.
+    save: () => {
+      void ws.saveNow().then((saved) => {
+        if (!TEST_HIDDEN) return;
+        console.log(
+          saved
+            ? 'Testmodus: Zustand und Verlauf für die Rückfrage sind gesichert.'
+            : 'Testmodus: Zustand und Verlauf für die Rückfrage liessen sich nicht vollständig sichern.',
+        );
+      });
+    },
     ask: (question) => {
-      if (TEST_HIDDEN) console.log('Testmodus: Rückfrage beim Schliessen; Zustand und Verlauf sind gesichert.');
+      if (TEST_HIDDEN) console.log('Testmodus: Rückfrage beim Schliessen; Sichern von Zustand und Verlauf angestossen.');
       sendToRenderer(IPC.windowAskQuit, question);
     },
     quit: () => closeWindowNow(win),
+    schedule: (ms, callback) => systemClock.schedule(ms, callback),
   });
   quitGuard = guard;
   win.on('close', (event) => {
@@ -764,16 +776,22 @@ function handleWindowEnd(win: BrowserWindow, ws: Workspace): void {
   });
 
   const onSessionEnd = (): void => {
-    // Bei Abmeldung, Neustart und Herunterfahren fragt THub nie nach (Ticket 70).
-    guard.sessionEnd();
     try {
       ws.sessionEnding();
     } catch (err) {
       console.error('Zustand konnte bei der Windows-Abmeldung nicht gesichert werden:', err);
     }
   };
-  win.on('query-session-end', onSessionEnd);
-  win.on('session-end', onSessionEnd);
+  // Bei Abmeldung, Neustart und Herunterfahren fragt THub nie nach (Ticket 70); endet die Sitzung nach der Anfrage nicht
+  // innert 30 Sekunden, war das Herunterfahren abgebrochen, und THub fragt wieder.
+  win.on('query-session-end', () => {
+    guard.sessionQuery();
+    onSessionEnd();
+  });
+  win.on('session-end', () => {
+    guard.sessionEnd();
+    onSessionEnd();
+  });
 }
 
 /**

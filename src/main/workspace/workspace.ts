@@ -613,8 +613,13 @@ export interface Workspace extends ClaudeReceiver {
    * Sichert Zustand und Verlauf sofort, ohne einzufrieren (Ticket 70): wenn die Rückfrage beim Schliessen erscheint, weil
    * der Installer THub danach womöglich hart beendet. Den Verlauf liefern die Spiegel, die alles haben, sonst die Ansicht
    * des eigenen Rechners wie bei der regelmässigen Sicherung. Danach läuft alles weiter.
+   *
+   * Wirft nie: Ein Fehler beim Schreiben steht in der Ausgabe (Nacharbeit nach dem Review), damit die Rückfrage trotzdem
+   * erscheint. Erfüllt sich, sobald der Verlauf aller angeforderten Tabs geschrieben ist (oder keiner kommt), höchstens nach
+   * 2 Sekunden, mit `true`, wenn alles gesichert ist; `false` nach einem Fehler, nach Ablauf der Zeit, eingefroren oder
+   * während des Beendens.
    */
-  saveNow(): void;
+  saveNow(): Promise<boolean>;
 
   updateSettings(patch: Partial<Settings>): void;
   /**
@@ -924,6 +929,8 @@ class WorkspaceCore implements Workspace {
   private cancelHistoryTimer: CancelTimer | null = null;
   /** Beim Beenden: Tabs, deren Verlauf noch aussteht, und wie es danach weitergeht. */
   private quitHistory: { pending: Set<string>; finish: () => void } | null = null;
+  /** Ticket 70: `saveNow`, die noch auf den Verlauf von Tabs warten. */
+  private readonly saveWaits = new Set<{ pending: Set<string>; finish: () => void }>();
   /** Das Fenster des eigenen Rechners ist im Vordergrund; bis zur ersten Meldung des Renderers nicht. */
   private foreground = false;
   /** Die Seite, die steuert (Ticket 61); nur im Arbeitsspeicher, nach einem Neustart der eigene Rechner. */
@@ -2898,6 +2905,7 @@ class WorkspaceCore implements Workspace {
       quit.pending.delete(tabId);
       if (quit.pending.size === 0) quit.finish();
     }
+    this.historyArrived(tabId);
   }
 
   /**
@@ -2983,6 +2991,14 @@ class WorkspaceCore implements Workspace {
     this.closedHistory.delete(tabId);
     const quit = this.quitHistory;
     if (quit?.pending.delete(tabId) && quit.pending.size === 0) quit.finish();
+    this.historyArrived(tabId);
+  }
+
+  /** Ticket 70: Der Verlauf dieses Tabs ist geschrieben bzw. kommt nicht; ein `saveNow` ohne offene Tabs ist fertig. */
+  private historyArrived(tabId: string): void {
+    for (const wait of [...this.saveWaits]) {
+      if (wait.pending.delete(tabId) && wait.pending.size === 0) wait.finish();
+    }
   }
 
   // ---------- Spiegel (Ticket 66) ----------
@@ -3277,13 +3293,39 @@ class WorkspaceCore implements Workspace {
     else this.keepAwakeReasons.unpause();
   }
 
-  saveNow(): void {
-    if (this.stopping || this.frozen) return;
-    // Wie die regelmässige Sicherung, nur sofort; die Spiegel liefern auch bei einer gebremsten Oberfläche.
-    this.requestHistory(this.changedTabIds());
-    this.saveWindowNow();
-    this.ports.storage.flush();
-    this.tasks.flush();
+  saveNow(): Promise<boolean> {
+    if (this.stopping || this.frozen) return Promise.resolve(false);
+    // Erst den Zustand: Er ist sofort geschrieben. Ein Fehler beim Schreiben bricht nichts ab (die Rückfrage muss kommen).
+    let saved = true;
+    const attempt = (failure: string, write: () => void): void => {
+      try {
+        write();
+      } catch (err) {
+        saved = false;
+        console.error(`${failure}:`, err);
+      }
+    };
+    attempt('Zustand konnte vor der Rückfrage nicht gesichert werden', () => {
+      this.saveWindowNow();
+      this.ports.storage.flush();
+    });
+    attempt('Aufgaben konnten vor der Rückfrage nicht gesichert werden', () => this.tasks.flush());
+    // Dann der Verlauf wie bei der regelmässigen Sicherung, nur sofort; die Spiegel liefern auch bei gebremster Oberfläche.
+    const tabIds = this.changedTabIds();
+    if (tabIds.length === 0) return Promise.resolve(saved);
+    return new Promise((resolve) => {
+      const wait = {
+        pending: new Set(tabIds),
+        finish: (complete = true) => {
+          cancel();
+          this.saveWaits.delete(wait);
+          resolve(saved && complete);
+        },
+      };
+      const cancel = this.ports.clock.schedule(HISTORY_QUIT_TIMEOUT_MS, () => wait.finish(false));
+      this.saveWaits.add(wait);
+      attempt('Verlauf konnte vor der Rückfrage nicht angefordert werden', () => this.requestHistory(tabIds));
+    });
   }
 
   /** Der Grund oder seine Lage hat sich geändert: die wirksame Stufe melden, den Stand an die Oberfläche. */
