@@ -2731,6 +2731,15 @@ kbd {
   pointer-events: none;
   animation: toast-out 180ms var(--ease) forwards;
 }
+/* Ticket 69: Die Kurzmeldung eines entfernten Rechners hat keinen Klick und keine Knöpfe; sie leuchtet nicht auf. */
+.capture.remote {
+  padding-right: 12px;
+  cursor: default;
+}
+.capture.remote:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-lg);
+}
 .capture .t-ic {
   margin-top: 0;
   color: var(--text-muted);

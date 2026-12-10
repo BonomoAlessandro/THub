@@ -38,7 +38,7 @@ import { tasksDue } from './tasks/tasksOverview';
 import { useTasksOverview } from './tasks/useTasksOverview';
 import { TerminalArea } from './terminal/TerminalArea';
 import { TaskCapturedNotes, useTaskCaptured } from './toasts/TaskCapturedNotes';
-import { Toasts } from './toasts/Toasts';
+import { Toasts, type RemoteToastSource } from './toasts/Toasts';
 import { UsageBar } from './usage/UsageBar';
 import { usageBarTab } from './usage/accountBar';
 import { focusTerminal } from './terminal/terminalViews';
@@ -346,6 +346,63 @@ export function App() {
     [showOwn],
   );
 
+  // ---------- Hinweise anderer Rechner (Ticket 69) ----------
+
+  /** Ein Rechner war beim Klick auf seinen Hinweis nicht mehr erreichbar: sein Name, bis die Meldung geschlossen ist. */
+  const [unreachable, setUnreachable] = useState<string | null>(null);
+  /**
+   * Klick auf einen Hinweis eines entfernten Rechners: umschalten, übernehmen, den Tab zeigen. Ist er inzwischen nicht
+   * mehr erreichbar, sagt THub das, statt umzuschalten.
+   */
+  const openRemoteToast = useCallback(
+    (computerId: string, toastId: string) => {
+      const entry = computersRef.current?.computers.find((c) => c.id === computerId);
+      if (!entry?.live) {
+        setUnreachable(entry?.name ?? names.current.get(computerId) ?? '');
+        return;
+      }
+      setUnreachable(null);
+      // Umschalten übernimmt; zeigt das Fenster ihn schon, ohne zu steuern, übernimmt der Klick selbst.
+      const shownAlready = shownRef.current.computer.id === computerId;
+      switchTo(computerId);
+      if (shownAlready && !entry.controlling) ownApi.sendComputer(computerId, { type: 'takeControl' });
+      ownApi.sendComputer(computerId, { type: 'openToast', toastId });
+    },
+    [switchTo],
+  );
+  // Die Hinweise jedes entfernten Rechners mit dem Rechner, an den ihre Befehle gehen; ein Klick geht über oben.
+  const remoteToasts = useMemo<RemoteToastSource[]>(
+    () =>
+      (computers?.computers ?? []).flatMap((entry) =>
+        entry.toasts?.length
+          ? [
+              {
+                computerId: entry.id,
+                computerName: entry.name,
+                toasts: entry.toasts,
+                computer: {
+                  ...remoteComputer(entry.id, entry.name),
+                  send: (command) => {
+                    if (command.type === 'openToast') openRemoteToast(entry.id, command.toastId);
+                    else ownApi.sendComputer(entry.id, command);
+                  },
+                },
+              },
+            ]
+          : [],
+      ),
+    [computers, openRemoteToast],
+  );
+  // Die Kurzmeldung „Aufgabe erfasst auf Zuhause“, wenn dieser Rechner dort steuert.
+  const addRemoteCapture = captured.addRemote;
+  useEffect(
+    () =>
+      ownApi.onComputerEvent((computerId, event) => {
+        if (event.type === 'guestTaskCaptured') addRemoteCapture?.(names.current.get(computerId) ?? '', event.title);
+      }),
+    [addRemoteCapture],
+  );
+
   // Was die Befehle der Palette brauchen; neu nur, wenn sich Tabs, Gruppen, Rechner oder das Wachhalten ändern.
   const tabs = shown?.tabs;
   const groups = shown?.groups;
@@ -535,6 +592,9 @@ export function App() {
         groups={ownView.groups}
         activeTabId={ownView.activeTabId}
         reminderTime={reminderTime}
+        remote={remoteToasts}
+        placement={{ computer, activeTabId: shown.activeTabId }}
+        unreachable={unreachable === null ? null : { name: unreachable, onDismiss: () => setUnreachable(null) }}
       />
       <TaskCapturedNotes
         captured={captured}

@@ -8,7 +8,9 @@ import { ownApi } from '../ownComputer';
 import { clipboardKeyAction, type ClipboardKeyAction } from '../terminal/clipboardKeys';
 import { removeLinkUnderline } from '../terminal/linkUnderline';
 import { clickBelongsToProgram } from '../terminal/mouse';
-import { addRemoteTerminal } from '../terminal/terminalViews';
+import { terminalInputGeometry } from '../terminal/inputGeometry';
+import type { TerminalInputGeometry } from '../terminal/TerminalView';
+import { addRemoteTerminal, notifyTerminalChange } from '../terminal/terminalViews';
 import { cssVar, onTerminalThemeChange, terminalTheme } from '../theme';
 import { notifyDenied } from './controlText';
 import { fitScale, GuestScreen, MIN_GUEST_FONT, scaledFontSize } from './guestScreen';
@@ -86,6 +88,12 @@ class RemoteTerminalView {
     removeLinkUnderline(term);
     term.open(this.host);
     term.attachCustomKeyEventHandler(this.onKey);
+    // Ticket 69: Die Hinweise weichen auch der Eingabe dieses Terminals aus; jede Änderung, die sie verschiebt, meldet sich.
+    const changed = () => notifyTerminalChange(this.computer, tabId);
+    term.onWriteParsed(changed);
+    term.onCursorMove(changed);
+    term.onScroll(changed);
+    term.onResize(changed);
     this.term = term;
     this.tabId = tabId;
     this.screen = new GuestScreen(term, (data) => this.input(data));
@@ -112,6 +120,11 @@ class RemoteTerminalView {
 
   focus(): void {
     this.term?.focus();
+  }
+
+  /** Wo die Eingabe steht, für die Hinweise (Ticket 69); ohne Bild nirgends. */
+  inputGeometry(): TerminalInputGeometry | null {
+    return this.term ? terminalInputGeometry(this.term) : null;
   }
 
   /**
@@ -325,6 +338,7 @@ export function RemoteTerminal({
         return view.tabId;
       },
       handle: view,
+      geometry: () => view.inputGeometry(),
     });
     const stopEvents = computer.onEvent((event) => {
       if (event.type === 'image') {

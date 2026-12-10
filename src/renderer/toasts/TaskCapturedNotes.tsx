@@ -7,6 +7,7 @@ import { listColorVar } from '../tasks/tasksOverview';
 import {
   TASK_CAPTURED_MS,
   addCaptured,
+  addRemoteCaptured,
   capturedStack,
   currentCapture,
   dropHidden,
@@ -14,6 +15,7 @@ import {
   forgetCaptured,
   moreCapturedText,
   nextExpiry,
+  remoteCapturedHeading,
   removeCaptured,
   runCaptured,
   taskCapturedText,
@@ -30,6 +32,8 @@ export interface TaskCapturedState {
   notes: CapturedNotes;
   /** Ereignis `taskCaptured`: oben kommt eine dazu. */
   add(capture: TaskCapture): void;
+  /** Ticket 69: Auf einem entfernten Rechner, den dieser steuert, hat Claude eine Aufgabe mit diesem Titel erfasst. */
+  addRemote?(from: string, title: string): void;
   /** Nimmt die Kurzmeldung dieser Aufgabe weg (Klick, „Rückgängig“, ×). */
   remove(taskId: string): void;
   /** Nimmt alle weg, für die `pick` zutrifft. */
@@ -88,6 +92,12 @@ export function useTaskCaptured(): TaskCapturedState {
     (capture: TaskCapture) => setNotes((n) => addCaptured(n, capture, performance.now(), runningRef.current)),
     [],
   );
+  // Entfernte Kurzmeldungen (Ticket 69) zählen ihren eigenen Schlüssel hoch; eine Aufgabe kennen sie nicht.
+  const remoteCount = useRef(0);
+  const addRemote = useCallback((from: string, title: string) => {
+    const key = `remote-${++remoteCount.current}`;
+    setNotes((n) => addRemoteCaptured(n, key, from, title, performance.now(), runningRef.current));
+  }, []);
   const removeWhere = useCallback(
     (pick: (note: CapturedNote) => boolean) => setNotes((n) => removeCaptured(n, pick)),
     [],
@@ -106,8 +116,8 @@ export function useTaskCaptured(): TaskCapturedState {
     [],
   );
   return useMemo(
-    () => ({ notes, add, remove, removeWhere, removeHidden, forget, stack }),
-    [notes, add, remove, removeWhere, removeHidden, forget, stack],
+    () => ({ notes, add, addRemote, remove, removeWhere, removeHidden, forget, stack }),
+    [notes, add, addRemote, remove, removeWhere, removeHidden, forget, stack],
   );
 }
 
@@ -133,7 +143,8 @@ export function TaskCapturedNotes({ captured, tasks, lists, now, reminderTime, o
   const { removeWhere } = captured;
   const gone = useMemo(() => {
     const ids = new Set(tasks.map((t) => t.id));
-    return (note: CapturedNote) => !ids.has(note.capture.taskId);
+    // Eine Kurzmeldung eines entfernten Rechners (Ticket 69) gehört zu keiner eigenen Aufgabe.
+    return (note: CapturedNote) => note.from === undefined && !ids.has(note.capture.taskId);
   }, [tasks]);
   useEffect(() => removeWhere(gone), [gone, removeWhere]);
 
@@ -150,6 +161,18 @@ export function TaskCapturedNotes({ captured, tasks, lists, now, reminderTime, o
     >
       {cards.map((note) => {
         const { taskId } = note.capture;
+        if (note.from !== undefined) {
+          return (
+            <RemoteCapturedCard
+              key={taskId}
+              from={note.from}
+              title={note.capture.title}
+              countdown={{ totalMs: TASK_CAPTURED_MS, remainingMs: note.remainingMs, running: note.since !== null }}
+              leaving={note.leaving}
+              onLeft={() => captured.forget(taskId)}
+            />
+          );
+        }
         return (
           <TaskCapturedCard
             key={taskId}
@@ -290,6 +313,50 @@ export function TaskCapturedCard({
       >
         <CloseIcon />
       </button>
+      <CountdownLine key={`${countdown.remainingMs}:${countdown.running}`} countdown={countdown} />
+    </div>
+  );
+}
+
+/**
+ * Ticket 69: die Kurzmeldung eines entfernten Rechners, den dieser steuert: „Aufgabe erfasst auf Zuhause“ und der Titel,
+ * ohne Liste, Termin, Klick und Knöpfe; die Aufgabe gehört dem anderen Rechner. Sie verschwindet mit dem Countdown wie
+ * eine eigene.
+ */
+export function RemoteCapturedCard({
+  from,
+  title,
+  countdown,
+  leaving,
+  onLeft,
+}: {
+  from: string;
+  title: string;
+  countdown: ToastCountdown;
+  leaving: boolean;
+  onLeft(): void;
+}) {
+  return (
+    <div
+      className={leaving ? 'capture remote out' : 'capture remote'}
+      role="status"
+      // Nie den Fokus nehmen, wie die übrigen Kurzmeldungen.
+      onMouseDown={(e) => e.preventDefault()}
+      onAnimationEnd={(e) => {
+        if (leaving && e.target === e.currentTarget) onLeft();
+      }}
+    >
+      <span className="t-ic" aria-hidden="true">
+        <TasksIcon />
+      </span>
+      <div className="t-body">
+        <div className="t-kind">
+          <span className="t-kind-label">{remoteCapturedHeading(from)}</span>
+        </div>
+        <div className="t-title" title={title}>
+          {title}
+        </div>
+      </div>
       <CountdownLine key={`${countdown.remainingMs}:${countdown.running}`} countdown={countdown} />
     </div>
   );

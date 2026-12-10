@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Computer, GroupSnapshot, TabSnapshot, ToastCountdown, ToastSnapshot } from '../../shared/types';
 import { AlertIcon, ArrowRightIcon, CloseIcon, ListIcon, TrashIcon } from '../icons';
 import { TabIcon } from '../tabs/TabIcon';
@@ -8,6 +8,14 @@ import { CLAUDE_ERROR_TITLE, claudeErrorText } from './claudeErrorText';
 import { accountNoticeText } from '../settings/accountsText';
 import { keepAwakeErrorText } from './keepAwakeErrorText';
 import { ReminderBatchToastCard, ReminderToastCard } from './ReminderCards';
+import {
+  remoteTabName,
+  remoteTitle,
+  stackToasts,
+  unreachableText,
+  type RemoteToastList,
+  type StackToast,
+} from './remoteToasts';
 import { taskDeletedText } from './taskDeletedText';
 import { tasksLoadErrorText } from './tasksLoadErrorText';
 import { useStackPlacement } from './useStackPlacement';
@@ -26,6 +34,23 @@ interface ToastsProps {
   activeTabId: string | null;
   /** Uhrzeit für Termine ohne Uhrzeit, für die Zeiten im Menü „Später“ einer Erinnerung (Ticket 47). */
   reminderTime: string;
+  /**
+   * Ticket 69: die Hinweise entfernter Rechner, je mit dem Rechner, an den ihre Befehle gehen; einen Klick, der einen Tab
+   * zeigen soll, leitet App.tsx um (umschalten, übernehmen, zeigen).
+   */
+  remote?: readonly RemoteToastSource[];
+  /**
+   * Ticket 69: der Rechner, dessen Tabs das Fenster zeigt, und sein aktiver Tab: Der Stapel weicht der Eingabe in dessen
+   * Terminal aus, auch bei einem entfernten. Ohne Angabe der eigene mit `activeTabId`.
+   */
+  placement?: { computer: Computer; activeTabId: string | null };
+  /** Ticket 69: Ein Rechner war beim Klick auf seinen Hinweis nicht mehr erreichbar; das steht da, bis ein Klick schliesst. */
+  unreachable?: { name: string; onDismiss(): void } | null;
+}
+
+/** Die Hinweise eines entfernten Rechners (Ticket 69) mit dem Rechner, an den ihre Befehle gehen. */
+export interface RemoteToastSource extends RemoteToastList {
+  computer: Computer;
 }
 
 /**
@@ -34,16 +59,36 @@ interface ToastsProps {
  * verschwindet ohne Animation. Hinweise nehmen dem Terminal nie den Fokus. Der Stapel weicht der Eingabe im sichtbaren
  * Tab aus und steht dann über ihr (Ticket 32, `useStackPlacement`). Ein Klick zeigt den Tab an, auch einen Tab in einer
  * Gruppe, der dabei ihr gewählter Tab wird (Ticket 36).
+ *
+ * Seit Ticket 69 stehen die Hinweise entfernter Rechner im selben Stapel, in der Reihenfolge des Eintreffens, mit dem
+ * Namen des Rechners vor dem Tab („Zuhause · projekt“).
  */
-export function Toasts({ computer, toasts, tabs, groups, activeTabId, reminderTime }: ToastsProps) {
-  const [shown, forget] = useShownToasts(toasts);
-  const stack = useStackPlacement(computer, activeTabId);
+export function Toasts({
+  computer,
+  toasts,
+  tabs,
+  groups,
+  activeTabId,
+  reminderTime,
+  remote = NO_REMOTE,
+  placement,
+  unreachable = null,
+}: ToastsProps) {
+  const items = useMemo(() => stackToasts(computer.id, toasts, remote), [computer.id, toasts, remote]);
+  const [shown, forget] = useShownToasts(items);
+  const stack = useStackPlacement(placement?.computer ?? computer, placement ? placement.activeTabId : activeTabId);
+  // Ein Hinweis, der hinausgleitet, nachdem sein Rechner verschwand, behält den zuletzt bekannten.
+  const sources = useRef(new Map<string, RemoteToastSource>());
+  for (const source of remote) sources.current.set(source.computerId, source);
 
   // Ein geschlossener Tab nimmt seinen Hinweis ohne Animation mit: Ohne Tab gibt es nichts mehr zu zeigen. Der Fehler
   // beim Wachhalten gehört zu keinem Tab und gleitet immer hinaus.
   useEffect(() => {
-    for (const { toast, leaving } of shown) {
-      if (leaving && toast.tabId !== undefined && !tabs.some((t) => t.id === toast.tabId)) forget(toast.id);
+    for (const { item, leaving } of shown) {
+      const { toast, source } = item;
+      if (leaving && source.kind === 'own' && toast.tabId !== undefined && !tabs.some((t) => t.id === toast.tabId)) {
+        forget(item.key);
+      }
     }
   }, [shown, tabs, forget]);
 
@@ -55,33 +100,51 @@ export function Toasts({ computer, toasts, tabs, groups, activeTabId, reminderTi
       onMouseEnter={stack.onMouseEnter}
       onMouseLeave={stack.onMouseLeave}
     >
+      {unreachable && <UnreachableCard name={unreachable.name} onDismiss={unreachable.onDismiss} />}
       {shown
         .slice()
         .reverse()
-        .map(({ toast, leaving }) => {
+        .map(({ item, leaving }) => {
+          const { toast, source } = item;
+          if (source.kind === 'remote') {
+            const from = sources.current.get(source.computerId);
+            if (!from) return null;
+            const active = placement?.computer.id === source.computerId && placement.activeTabId === toast.tabId;
+            return (
+              <RemoteToastCard
+                key={item.key}
+                computer={from.computer}
+                item={item}
+                active={active}
+                leaving={leaving}
+                onLeft={() => forget(item.key)}
+              />
+            );
+          }
+          const left = () => forget(item.key);
           if (toast.kind === 'keepAwakeError' || toast.kind === 'tasksLoadError' || toast.kind === 'accountNotice') {
-            return <ErrorToastCard key={toast.id} computer={computer} toast={toast} leaving={leaving} onLeft={forget} />;
+            return <ErrorToastCard key={item.key} computer={computer} toast={toast} leaving={leaving} onLeft={left} />;
           }
           if (toast.kind === 'taskDeleted') {
             return (
-              <TaskDeletedToastCard key={toast.id} computer={computer} toast={toast} leaving={leaving} onLeft={forget} />
+              <TaskDeletedToastCard key={item.key} computer={computer} toast={toast} leaving={leaving} onLeft={left} />
             );
           }
           if (toast.kind === 'reminder') {
             return (
               <ReminderToastCard
-                key={toast.id}
+                key={item.key}
                 computer={computer}
                 toast={toast}
                 leaving={leaving}
-                onLeft={forget}
+                onLeft={left}
                 reminderTime={reminderTime}
               />
             );
           }
           if (toast.kind === 'reminderBatch') {
             return (
-              <ReminderBatchToastCard key={toast.id} computer={computer} toast={toast} leaving={leaving} onLeft={forget} />
+              <ReminderBatchToastCard key={item.key} computer={computer} toast={toast} leaving={leaving} onLeft={left} />
             );
           }
           const tab = tabs.find((t) => t.id === toast.tabId);
@@ -89,25 +152,25 @@ export function Toasts({ computer, toasts, tabs, groups, activeTabId, reminderTi
           if (toast.kind === 'claudeError') {
             return (
               <ClaudeErrorToastCard
-                key={toast.id}
+                key={item.key}
                 computer={computer}
                 toast={toast}
                 tabName={tabLabel(tab, groups)}
                 active={tab.id === activeTabId}
                 leaving={leaving}
-                onLeft={forget}
+                onLeft={left}
               />
             );
           }
           return (
             <ToastCard
-              key={toast.id}
+              key={item.key}
               computer={computer}
               toast={toast}
               tabName={tabLabel(tab, groups)}
               active={tab.id === activeTabId}
               leaving={leaving}
-              onLeft={forget}
+              onLeft={left}
             />
           );
         })}
@@ -115,46 +178,49 @@ export function Toasts({ computer, toasts, tabs, groups, activeTabId, reminderTi
   );
 }
 
+/** Keine entfernten Rechner. */
+const NO_REMOTE: readonly RemoteToastSource[] = [];
+
 interface ShownToast {
-  toast: ToastSnapshot;
+  item: StackToast;
   /** Der Kern hat ihn weggenommen; er gleitet gerade hinaus. */
   leaving: boolean;
 }
 
 /**
- * Die angezeigten Hinweise: die des Kerns, dazu die verschwindenden, bis ihre Animation zu Ende ist. Liefert dazu, wie
- * ein verschwundener vergessen wird.
+ * Die angezeigten Hinweise: die der Kerne, dazu die verschwindenden, bis ihre Animation zu Ende ist. Liefert dazu, wie
+ * ein verschwundener vergessen wird (nach seinem Schlüssel, Ticket 69).
  */
-function useShownToasts(toasts: ToastSnapshot[]): [ShownToast[], (toastId: string) => void] {
-  const [state, setState] = useState(() => ({ source: toasts, shown: toasts.map((toast) => ({ toast, leaving: false })) }));
+function useShownToasts(items: StackToast[]): [ShownToast[], (key: string) => void] {
+  const [state, setState] = useState(() => ({ source: items, shown: items.map((item) => ({ item, leaving: false })) }));
   let current = state;
-  // Neue Meldung des Kerns: noch während des Zeichnens abgleichen, damit kein Bild mit dem alten Stand entsteht.
-  if (state.source !== toasts) {
-    current = { source: toasts, shown: mergeToasts(state.shown, toasts) };
+  // Neue Meldung eines Kerns: noch während des Zeichnens abgleichen, damit kein Bild mit dem alten Stand entsteht.
+  if (state.source !== items) {
+    current = { source: items, shown: mergeToasts(state.shown, items) };
     setState(current);
   }
-  const forget = useCallback((toastId: string) => {
-    setState((s) => ({ ...s, shown: s.shown.filter((item) => !(item.leaving && item.toast.id === toastId)) }));
+  const forget = useCallback((key: string) => {
+    setState((s) => ({ ...s, shown: s.shown.filter((shown) => !(shown.leaving && shown.item.key === key)) }));
   }, []);
   return [current.shown, forget];
 }
 
 /**
  * Gleicht die angezeigten Hinweise mit der neuen Meldung ab: Bestehende bekommen ihren neuen Stand (etwa den
- * Countdown), weggenommene gleiten an ihrem Platz hinaus, neue kommen hinten dazu. Ein weggenommener Hinweis, dessen
- * Tab gerade einen neuen bekommt, verschwindet sofort, wie im Prototyp.
+ * Countdown), weggenommene gleiten an ihrem Platz hinaus, neue kommen hinten dazu, von welchem Rechner auch immer. Ein
+ * weggenommener Hinweis, dessen Tab gerade einen neuen bekommt, verschwindet sofort, wie im Prototyp.
  */
-function mergeToasts(shown: ShownToast[], next: ToastSnapshot[]): ShownToast[] {
-  const known = new Set(shown.map((item) => item.toast.id));
-  const added = next.filter((toast) => !known.has(toast.id));
-  const replacedTabs = new Set(added.map((toast) => toast.tabId));
+function mergeToasts(shown: ShownToast[], next: StackToast[]): ShownToast[] {
+  const known = new Set(shown.map((s) => s.item.key));
+  const added = next.filter((item) => !known.has(item.key));
+  const replacedTabs = new Set(added.map((item) => item.tabKey));
   const result: ShownToast[] = [];
-  for (const item of shown) {
-    const update = next.find((toast) => toast.id === item.toast.id);
-    if (update) result.push({ toast: update, leaving: false });
-    else if (!replacedTabs.has(item.toast.tabId)) result.push({ toast: item.toast, leaving: true });
+  for (const s of shown) {
+    const update = next.find((item) => item.key === s.item.key);
+    if (update) result.push({ item: update, leaving: false });
+    else if (!replacedTabs.has(s.item.tabKey)) result.push({ item: s.item, leaving: true });
   }
-  for (const toast of added) result.push({ toast, leaving: false });
+  for (const item of added) result.push({ item, leaving: false });
   return result;
 }
 
@@ -188,14 +254,19 @@ export function ErrorToastCard({
   toast,
   leaving,
   onLeft,
+  from,
 }: {
   /** Der Rechner, von dem der Hinweis stammt (Ticket 60). */
   computer: Computer;
   toast: ErrorToast;
   leaving: boolean;
   onLeft(toastId: string): void;
+  /** Ticket 69: der Name eines entfernten Rechners, von dem der Hinweis stammt; er steht vor dem Titel. */
+  from?: string;
 }) {
-  const { title, lines, error } = errorToastText(toast);
+  const text = errorToastText(toast);
+  const { lines, error } = text;
+  const title = from === undefined ? text.title : remoteTitle(from, text.title);
   const dismiss = () => computer.send({ type: 'dismissToast', toastId: toast.id });
   const className = ['toast', error && 'error', leaving && 'out'].filter(Boolean).join(' ');
   return (
@@ -435,6 +506,93 @@ function ToastCard({ computer, toast, tabName, active, leaving, onLeft }: ToastC
       {toast.kind === 'finished' && (
         <CountdownLine key={`${toast.countdown.remainingMs}:${toast.countdown.running}`} countdown={toast.countdown} />
       )}
+    </div>
+  );
+}
+
+/**
+ * Ein Hinweis eines entfernten Rechners (Ticket 69), wie die eigenen gezeichnet, mit dem Namen des Rechners vor dem Tab
+ * bzw. vor dem Titel. Seine Befehle gehen an diesen Rechner; ein Klick, der den Tab zeigen soll, schaltet um und übernimmt
+ * (App.tsx). Hinweise ohne Tab schliesst ein Klick nur.
+ */
+function RemoteToastCard({
+  computer,
+  item,
+  active,
+  leaving,
+  onLeft,
+}: {
+  computer: Computer;
+  item: StackToast;
+  /** Das Fenster zeigt diesen Rechner, und sein aktiver Tab ist der des Hinweises. */
+  active: boolean;
+  leaving: boolean;
+  onLeft(): void;
+}) {
+  const { toast, source } = item;
+  if (source.kind !== 'remote') return null;
+  if (toast.kind === 'keepAwakeError' || toast.kind === 'accountNotice') {
+    return (
+      <ErrorToastCard computer={computer} toast={toast} leaving={leaving} onLeft={onLeft} from={source.computerName} />
+    );
+  }
+  if (!source.tab) return null;
+  const tabName = remoteTabName(source.computerName, source.tab);
+  if (toast.kind === 'claudeError') {
+    return (
+      <ClaudeErrorToastCard
+        computer={computer}
+        toast={toast}
+        tabName={tabName}
+        active={active}
+        leaving={leaving}
+        onLeft={onLeft}
+      />
+    );
+  }
+  if (toast.kind === 'waiting' || toast.kind === 'finished' || toast.kind === 'openPoints') {
+    return (
+      <ToastCard computer={computer} toast={toast} tabName={tabName} active={active} leaving={leaving} onLeft={onLeft} />
+    );
+  }
+  // Andere Arten schickt kein Gastgeber; die Gast-Seite liest sie gar nicht erst.
+  return null;
+}
+
+/**
+ * Ticket 69: Ein Rechner war beim Klick auf seinen Hinweis nicht mehr erreichbar. THub sagt es, statt umzuschalten; ein
+ * Klick oder das × schliesst die Meldung.
+ */
+export function UnreachableCard({ name, onDismiss }: { name: string; onDismiss(): void }) {
+  const { title, message } = unreachableText(name);
+  return (
+    <div
+      className="toast error"
+      role="alert"
+      title="Hinweis schliessen"
+      data-toast-kind="unreachable"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onDismiss}
+    >
+      <span className="t-err" aria-hidden="true">
+        <AlertIcon />
+      </span>
+      <div className="t-body">
+        <div className="t-title">{title}</div>
+        <div className="t-msg">{message}</div>
+      </div>
+      <button
+        type="button"
+        className="t-close"
+        aria-label="Hinweis schliessen"
+        tabIndex={-1}
+        onClick={(e) => {
+          e.stopPropagation();
+          onDismiss();
+        }}
+      >
+        <CloseIcon />
+      </button>
     </div>
   );
 }

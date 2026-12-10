@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import type { Computer } from '../../shared/types';
-import { onTerminalChange, terminalViews } from '../terminal/terminalViews';
+import { onTerminalChange, terminalGeometry } from '../terminal/terminalViews';
 import { SteadyPlacement, freePlacement, placeStack, type StackBand, type StackPlacement } from './stackPlacement';
 
 /** Was `.toasts` vom Hook bekommt: die Ref und das Halten unter der Maus. */
@@ -156,8 +156,8 @@ class StackPlacer {
 
   /** @param standing Band, in dem der Stapel gerade steht; null, solange keine Karte stand */
   private measure(element: HTMLElement, standing: StackBand | null): StackPlacement {
-    const geometry =
-      this.computer && this.tabId ? terminalViews(this.computer).get(this.tabId)?.inputGeometry() : null;
+    // Auch im Terminal eines entfernten Rechners (Ticket 69).
+    const geometry = this.computer ? terminalGeometry(this.computer, this.tabId) : null;
     return placeStack(
       {
         windowHeight: window.innerHeight,
