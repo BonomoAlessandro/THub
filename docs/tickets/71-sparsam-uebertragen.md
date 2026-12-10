@@ -1,6 +1,6 @@
 # 71 – Sparsam übertragen und Tageslimit
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: 69
 Herkunft: Spezifikation „Fernsteuerung zwischen Rechnern“ vom 2026-12-07.
 Spezifikation: [fernsteuerung.md](../specs/fernsteuerung.md), User Story 76; Abschnitt „Übertragung und Limit“
