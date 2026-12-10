@@ -211,7 +211,7 @@ Die Tickets 59 bis 72 setzen die [Spezifikation „Fernsteuerung zwischen Rechne
 | 67 | [Entfernten Rechner steuern und die Steuerung übernehmen](67-steuern-und-uebernehmen.md) | AFK | 61, 66 | erledigt |
 | 68 | [Zwischenablage, Ordner und Links beim entfernten Rechner](68-zwischenablage-ordner-links.md) | AFK | 67 | in Arbeit |
 | 69 | [Hinweise von allen Rechnern](69-hinweise-von-allen-rechnern.md) | AFK | 67 | in Arbeit |
-| 70 | [Freigegebenen Rechner wach halten, einschlafen lassen, Rückfrage beim Schliessen](70-wachhalten-und-schliessen.md) | AFK | 67 | in Arbeit |
+| 70 | [Freigegebenen Rechner wach halten, einschlafen lassen, Rückfrage beim Schliessen](70-wachhalten-und-schliessen.md) | AFK | 67 | erledigt |
 | 71 | [Sparsam übertragen und Tageslimit](71-sparsam-uebertragen.md) | AFK | 69 | offen |
 | 72 | [Fernsteuerung freischalten: echtes Cloudflare, Handbuch, Abnahme](72-fernsteuerung-freischalten.md) | HITL | 63, 68, 70, 71 | offen |
 
