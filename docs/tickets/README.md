@@ -208,7 +208,7 @@ Die Tickets 59 bis 72 setzen die [Spezifikation „Fernsteuerung zwischen Rechne
 | 64 | [Rechner koppeln und freigeben](64-koppeln-und-freigabe.md) | AFK | 62 | erledigt |
 | 65 | [Umschalter und Tabs eines entfernten Rechners](65-umschalter-und-entfernte-tabs.md) | AFK | 60, 64 | erledigt |
 | 66 | [Terminals eines entfernten Rechners live mitsehen](66-terminals-live-mitsehen.md) | AFK | 65 | erledigt |
-| 67 | [Entfernten Rechner steuern und die Steuerung übernehmen](67-steuern-und-uebernehmen.md) | AFK | 61, 66 | offen |
+| 67 | [Entfernten Rechner steuern und die Steuerung übernehmen](67-steuern-und-uebernehmen.md) | AFK | 61, 66 | in Arbeit |
 | 68 | [Zwischenablage, Ordner und Links beim entfernten Rechner](68-zwischenablage-ordner-links.md) | AFK | 67 | offen |
 | 69 | [Hinweise von allen Rechnern](69-hinweise-von-allen-rechnern.md) | AFK | 67 | offen |
 | 70 | [Freigegebenen Rechner wach halten, einschlafen lassen, Rückfrage beim Schliessen](70-wachhalten-und-schliessen.md) | AFK | 67 | offen |

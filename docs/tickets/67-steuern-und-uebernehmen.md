@@ -1,6 +1,6 @@
 # 67 – Entfernten Rechner steuern und die Steuerung übernehmen
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: 61, 66
 Herkunft: Spezifikation „Fernsteuerung zwischen Rechnern“ vom 2026-12-07.
 Spezifikation: [fernsteuerung.md](../specs/fernsteuerung.md), User Stories 28, 41, 47 bis 49, 51 bis 54, 59, 60, 62 bis 64, 72 und 81; Abschnitte „Was der Gast bekommt und darf“ (Befehle), „Steuerung im Workspace-Kern“, „Verbindung“ (Quittungen, alte Eingaben), „Oberfläche“ (Zuschauen, Unterbrochen)
