@@ -8,7 +8,8 @@ import type { MenuEntry } from '../popup/Menu';
  * Standard-Shell mit dem Etikett „Standard“), ein Klick öffnet einen Tab mit dieser Shell im Standardordner;
  * nach einer Trennlinie „Neues Terminal in …“ mit den zuletzt benutzten Ordnern (Name, darunter klein der
  * Pfad) und „Ordner wählen …“. Der neue Tab entsteht beim Rechner, dessen Tabs gezeigt werden (Ticket 60). Der
- * Ordner-Dialog von Windows zeigt die eigenen Ordner; „Ordner wählen …“ gibt es deshalb nur beim eigenen Rechner.
+ * Ordner-Dialog von Windows zeigt die eigenen Ordner; beim entfernten Rechner öffnet „Ordner wählen …“ deshalb ein Feld
+ * mit Vorschlägen von ihm (Ticket 68), nur wenn er sie liefern kann (`suggestFolders`).
  */
 export function newTabMenuEntries(
   computer: Computer,
@@ -16,9 +17,10 @@ export function newTabMenuEntries(
   defaultShellId: string,
   recentDirs: RecentDir[],
 ): MenuEntry[] {
-  const pickFolder: MenuEntry[] = computer.remote
-    ? []
-    : [{ kind: 'item', label: 'Ordner wählen …', icon: <FolderPlusIcon />, run: () => void pickFolderForNewTab(computer) }];
+  const pickFolder: MenuEntry[] =
+    computer.remote && !computer.suggestFolders
+      ? []
+      : [{ kind: 'item', label: 'Ordner wählen …', icon: <FolderPlusIcon />, run: () => void pickFolderForNewTab(computer) }];
   return [
     { kind: 'header', label: 'Shell' },
     ...shells.map(

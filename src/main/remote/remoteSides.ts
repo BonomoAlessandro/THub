@@ -5,7 +5,7 @@ import type { MirrorHub } from '../mirror/mirrors';
 import type { Clock } from '../workspace/ports';
 import type { Workspace } from '../workspace/workspace';
 import { GuestSide } from './guestSide';
-import { HostSide, type HostWorkspace } from './hostSide';
+import { HostSide, type HostSideDeps, type HostWorkspace } from './hostSide';
 import type { RemoteControl } from './remoteControl';
 
 export interface RemoteSides {
@@ -13,6 +13,12 @@ export interface RemoteSides {
   guest: GuestSide;
   /** Beim Beenden: Abos lösen, Zeitgeber anhalten. */
   stop(): void;
+}
+
+/** Ports der Seiten aus Ticket 68: die Zwischenablage dieses Rechners und die Vorschläge für Ordner. */
+export interface RemoteSidePorts {
+  clipboard?: HostSideDeps['clipboard'];
+  folders?: HostSideDeps['folders'];
 }
 
 /**
@@ -23,6 +29,8 @@ export interface RemoteSides {
  * @param clock Zeitgeber der Seiten
  * @param elapsed monotone Uhr für Dauern (Laufzeiten, Quittungen, Abstände); im Betrieb `performance.now()`, damit eine
  *   korrigierte Wanduhr keine Eingabe alt macht und keine Sitzung unterbricht. Ohne Angabe `clock.now()`.
+ * @param ports Zwischenablage und Vorschläge für Ordner (Ticket 68); ohne sie fügt ein Gast nicht über die
+ *   Zwischenablage ein, bekommt keinen Text zurück und keine Vorschläge.
  */
 export function startRemoteSides(
   workspace: HostWorkspace & Pick<Workspace, 'mirrorTerminals' | 'sharingKeepAwake'>,
@@ -30,6 +38,7 @@ export function startRemoteSides(
   clock: Clock,
   mirrors?: Pick<MirrorHub, 'watch'>,
   elapsed?: () => number,
+  ports: RemoteSidePorts = {},
 ): RemoteSides {
   const machines = control.machines();
   const guestEntry = (peer: string) => control.fullView().machines?.guests.find((g) => g.id === peer);
@@ -43,6 +52,8 @@ export function startRemoteSides(
     guestName: (peer) => guestEntry(peer)?.name ?? peer.slice(0, 8),
     subscribeGuests: (listener) => control.subscribe(() => listener()),
     elapsed,
+    clipboard: ports.clipboard,
+    folders: ports.folders,
   });
   const guest = new GuestSide({
     sessions: machines,
@@ -51,6 +62,7 @@ export function startRemoteSides(
     clock,
     elapsed,
     selfId: () => control.identityId(),
+    clipboard: ports.clipboard,
   });
   host.start();
   guest.start();

@@ -1,17 +1,18 @@
 import { FitAddon } from '@xterm/addon-fit';
+import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { inputFits } from '../../shared/remoteInput';
+import { clipboardFits, inputFits } from '../../shared/remoteInput';
 import type { ScreenItem, TerminalImage } from '../../shared/terminalImage';
 import type { Computer } from '../../shared/types';
 import { ownApi } from '../ownComputer';
 import { clipboardKeyAction, type ClipboardKeyAction } from '../terminal/clipboardKeys';
 import { removeLinkUnderline } from '../terminal/linkUnderline';
-import { clickBelongsToProgram } from '../terminal/mouse';
 import { addRemoteTerminal } from '../terminal/terminalViews';
 import { cssVar, onTerminalThemeChange, terminalTheme } from '../theme';
 import { notifyDenied } from './controlText';
 import { fitScale, GuestScreen, MIN_GUEST_FONT, scaledFontSize } from './guestScreen';
+import { pasteRoute, remoteClick, remoteLink } from './remoteMouse';
 
 /** Platz für den Scrollbalken neben den Zeilen, wie ihn xterm.js 6 über den Inhalt legt. */
 const SCROLLBAR_WIDTH = 14;
@@ -36,9 +37,13 @@ export interface RemoteTab {
  * Kopieren in die eigene Zwischenablage gehen.
  *
  * Steuern (Ticket 67): Steuert dieser Rechner, gehen Tasten, Maus und Einfügen an den Gastgeber; sonst bewirken sie nichts
- * und lassen den Balken aufleuchten. Bis Ticket 68 bewirken `Ctrl+V` in PowerShell ohne Bracketed Paste und, bei
- * eingeschalteter Maus, Rechtsklick und `Ctrl` + Klick nichts: Das Programm griffe sonst zur Zwischenablage und zum Browser
- * des Gastgebers.
+ * und lassen den Balken aufleuchten.
+ *
+ * Zwischenablage und Links (Ticket 68, Regeln in `remoteMouse.ts`): `Ctrl+V` fügt in PowerShell ohne Bracketed Paste über
+ * die Zwischenablage des Gastgebers ein, sonst als Eingabe. Rechtsklick und `Ctrl` + Klick nimmt THub immer selbst, auch
+ * wenn das Programm die Maus eingeschaltet hat: Rechtsklick kopiert eine Markierung oder fügt ein, `Ctrl` + Linksklick
+ * öffnet einen Link im eigenen Browser (eine Adresse auf den Gastgeber selbst ergibt einen Hinweis) und ohne Link nichts.
+ * Das Programm griffe sonst zur Zwischenablage und zum Browser des Gastgebers.
  */
 class RemoteTerminalView {
   private term: Terminal | null = null;
@@ -51,6 +56,8 @@ class RemoteTerminalView {
   active: RemoteTab | null = null;
   /** Eine Einfügung war zu gross und ging nicht hinaus. */
   onRefused: () => void = () => undefined;
+  /** Ein Link zeigt auf den Gastgeber selbst (Ticket 68): Statt des Browsers kommt ein Hinweis. */
+  onHostLink: (url: string) => void = () => undefined;
 
   constructor(
     private readonly host: HTMLElement,
@@ -80,11 +87,19 @@ class RemoteTerminalView {
       scrollback: 1000,
       windowsPty: { backend: 'conpty' },
       theme: terminalTheme(),
-      // Links beim Gast öffnet erst Ticket 68; bis dahin tut ein Klick darauf nichts (statt der Rückfrage von xterm.js).
-      linkHandler: { activate: () => undefined },
+      // OSC-8-Links öffnet `Ctrl` + Klick im eigenen Browser (Ticket 68); ersetzt die Rückfrage von xterm.js. Links mit
+      // anderen Protokollen als http und https erkennt xterm.js gar nicht erst (allowNonHttpProtocols).
+      linkHandler: { activate: this.onLink },
     });
+    // Adressen im Klartext, etwa die eines Dev-Servers.
+    term.loadAddon(new WebLinksAddon(this.onLink));
     removeLinkUnderline(term);
     term.open(this.host);
+    // `Ctrl` + Klick bei eingeschalteter Maus: Die Erkennung der Links (an `.xterm-screen`) sieht ihn, das Programm (an
+    // `.xterm`) nicht; dazwischen hält ihn diese Ansicht an.
+    const screenElement = term.element?.querySelector<HTMLElement>('.xterm-screen');
+    screenElement?.addEventListener('mousedown', this.onScreenMouse);
+    screenElement?.addEventListener('mouseup', this.onScreenMouse);
     term.attachCustomKeyEventHandler(this.onKey);
     this.term = term;
     this.tabId = tabId;
@@ -148,10 +163,21 @@ class RemoteTerminalView {
   }
 
   /**
-   * Fügt die eigene Zwischenablage ein, mit Bracketed Paste, wenn das Programm es verlangt; der Text geht als Eingabe an
-   * den Gastgeber. Beim Zuschauen nichts.
+   * `Ctrl+V`: fügt die eigene Zwischenablage ein. In PowerShell ohne Bracketed Paste über die Zwischenablage des
+   * Gastgebers (er legt den Text dort ab und schickt `^V`, höchstens 1 MB), sonst als Eingabe, mit Bracketed Paste, wenn
+   * das Programm es verlangt. Beim Zuschauen nichts.
    */
   async paste(): Promise<void> {
+    const term = this.term;
+    if (term && this.active && pasteRoute(term, this.active.shellId) === 'hostClipboard') {
+      await this.pasteViaHost();
+      return;
+    }
+    await this.pasteAsInput();
+  }
+
+  /** Fügt die eigene Zwischenablage als Eingabe ein, mit Bracketed Paste, wenn verlangt (auch der Rechtsklick). */
+  private async pasteAsInput(): Promise<void> {
     if (!this.controlling) {
       notifyDenied();
       return;
@@ -166,9 +192,31 @@ class RemoteTerminalView {
     this.term?.paste(text);
   }
 
-  /** Wem `Ctrl+C` und `Ctrl+V` gehören, wie bei einem eigenen Terminal (Ticket 34). */
+  /** Über die Zwischenablage des Gastgebers einfügen (Ticket 68); leerer oder nicht als Text vorhandener Inhalt: nichts. */
+  private async pasteViaHost(): Promise<void> {
+    if (!this.controlling) {
+      notifyDenied();
+      return;
+    }
+    const text = await ownApi.readClipboard();
+    const tabId = this.tabId;
+    if (!text || !this.controlling || !tabId || this.active?.id !== tabId) return;
+    if (!clipboardFits(text)) {
+      this.onRefused();
+      return;
+    }
+    // Eine beendete Shell startet die Taste neu, wie lokal `^V`.
+    if (this.active.exited) this.computer.send({ type: 'restartTab', tabId });
+    else this.computer.pasteViaClipboard?.(tabId, text);
+  }
+
+  /**
+   * Wem `Ctrl+C` und `Ctrl+V` gehören, wie bei einem eigenen Terminal (Ticket 34). Einfügen nimmt THub bei einem
+   * entfernten Tab immer selbst (Ticket 68), auch in PowerShell: dort über die Zwischenablage des Gastgebers.
+   */
   clipboardKey(key: 'copy' | 'paste', shellId: string | undefined): ClipboardKeyAction {
     if (!this.term) return 'program';
+    if (key === 'paste') return 'paste';
     return clipboardKeyAction(key, this.term, shellId);
   }
 
@@ -195,39 +243,58 @@ class RemoteTerminalView {
     else this.computer.send({ type: 'writeToTab', tabId: this.tabId, data });
   }
 
-  /** Die Maus hat das Programm eingeschaltet (Claude im Vollbild), und der Klick ist ohne Shift. */
-  private programClick(event: MouseEvent): boolean {
-    return this.term !== null && clickBelongsToProgram(this.term, event);
+  /** Was ein Klick tut (`remoteClick`); ohne Terminal gehört er ihm selbst. */
+  private click(event: MouseEvent): ReturnType<typeof remoteClick> {
+    return this.term ? remoteClick(this.term, event, this.controlling) : 'own';
   }
 
   /**
-   * Klicks: Beim Zuschauen bekommt das Programm keinen. Steuert dieser Rechner, bewirken bei eingeschalteter Maus
-   * Rechtsklick und `Ctrl` + Klick bis Ticket 68 nichts; alle anderen bekommt das Programm.
+   * Klicks, bevor xterm.js sie sieht: Das Programm bekommt bei eingeschalteter Maus keinen Rechtsklick (den nimmt THub)
+   * und beim Zuschauen gar keinen. `Ctrl` + Linksklick geht weiter bis zur Erkennung der Links (`onScreenMouse`), ausser
+   * er trifft daneben (etwa den Scrollbalken).
    */
   private readonly onMouse = (event: MouseEvent): void => {
-    if (!this.programClick(event)) return;
-    const blocked = !this.controlling || event.button === 2 || (event.button === 0 && event.ctrlKey);
-    if (!blocked) return;
+    const click = this.click(event);
+    const screenElement = this.term?.element?.querySelector('.xterm-screen');
+    const offScreen = click === 'link' && !(event.target instanceof Node && screenElement?.contains(event.target));
+    if (click !== 'menu' && click !== 'denied' && !offScreen) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!this.controlling && event.type === 'mousedown') notifyDenied();
+    if (click === 'denied' && event.type === 'mousedown') notifyDenied();
   };
 
-  /** Rechtsklick wie im eigenen Terminal: mit Markierung kopieren, sonst einfügen; beim Zuschauen nur kopieren. */
+  /** `Ctrl` + Linksklick bei eingeschalteter Maus: Die Links hat xterm.js gesehen; das Programm bekommt ihn nicht. */
+  private readonly onScreenMouse = (event: MouseEvent): void => {
+    if (this.click(event) !== 'link') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.type === 'mousedown') this.term?.focus();
+  };
+
+  /**
+   * Rechtsklick wie im eigenen Terminal, auch bei eingeschalteter Maus (Ticket 68): mit Markierung kopieren, sonst als
+   * Eingabe einfügen; beim Zuschauen nur kopieren.
+   */
   private readonly onContextMenu = (event: MouseEvent): void => {
     event.preventDefault();
-    if (this.programClick(event)) return;
     if (this.copySelection()) {
       this.term?.clearSelection();
       return;
     }
-    void this.paste();
+    void this.pasteAsInput();
+  };
+
+  /** `Ctrl` + Klick auf einen Link (OSC 8 oder im Klartext): im eigenen Browser bzw. der Hinweis (`remoteLink`). */
+  private readonly onLink = (event: MouseEvent, uri: string): void => {
+    const link = remoteLink(event, uri);
+    if (link?.kind === 'open') void ownApi.openLink(link.url);
+    else if (link?.kind === 'onHost') this.onHostLink(link.url);
   };
 
   /**
    * Tasten: `Ctrl+C` mit Markierung kopiert. `Ctrl+V` geht nie als `^V` an den Gastgeber; einfügen regeln die
-   * Tastenkürzel (`takesSharedKey`), und in PowerShell ohne Bracketed Paste bewirkt es bis Ticket 68 nichts. Beim Zuschauen
-   * bewirkt jede Taste, die ans Programm ginge, nichts und lässt den Balken aufleuchten.
+   * Tastenkürzel (`takesSharedKey`), in PowerShell über die Zwischenablage des Gastgebers. Beim Zuschauen bewirkt jede
+   * Taste, die ans Programm ginge, nichts und lässt den Balken aufleuchten.
    */
   private readonly onKey = (event: KeyboardEvent): boolean => {
     if (event.type !== 'keydown') return true;
@@ -254,6 +321,8 @@ interface RemoteTerminalProps {
   active?: RemoteTab | null;
   /** Eine Einfügung war zu gross für den Gastgeber und ging nicht hinaus. */
   onPasteRefused?(): void;
+  /** Ein Link zeigt auf den Gastgeber selbst (Ticket 68). */
+  onHostLink?(url: string): void;
 }
 
 /**
@@ -272,6 +341,7 @@ export function RemoteTerminal({
   controlling = false,
   active = null,
   onPasteRefused,
+  onHostLink,
 }: RemoteTerminalProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sizerRef = useRef<HTMLDivElement>(null);
@@ -284,6 +354,8 @@ export function RemoteTerminal({
   activeRef.current = active;
   const refusedRef = useRef(onPasteRefused);
   refusedRef.current = onPasteRefused;
+  const hostLinkRef = useRef(onHostLink);
+  hostLinkRef.current = onHostLink;
   /** Meldet die Grösse für den aktiven Tab, wenn sie sich geändert hat; gesetzt, sobald es den Messer gibt. */
   const sizeRef = useRef<(force?: boolean) => void>(() => undefined);
 
@@ -296,6 +368,7 @@ export function RemoteTerminal({
     view.controlling = controlling;
     view.active = activeRef.current;
     view.onRefused = () => refusedRef.current?.();
+    view.onHostLink = (url) => hostLinkRef.current?.(url);
     viewRef.current = view;
     // Ein unsichtbares xterm.js mit der eigenen Schrift misst, was in die Fläche passt; mit Scrollback, damit der Platz
     // für den Scrollbalken abgeht wie bei der Ansicht.

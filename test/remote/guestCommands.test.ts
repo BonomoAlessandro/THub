@@ -1,10 +1,12 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { CLIPBOARD_POLL_MS, MemoryClipboard, WatchedClipboard } from '../../src/main/clipboard';
 import { GUEST_COMMANDS } from '../../src/main/remote/guestCommands';
-import { GUEST_MESSAGES, HostSide, type SessionHub } from '../../src/main/remote/hostSide';
+import { GUEST_MESSAGES, HostSide, type HostSideDeps, type SessionHub } from '../../src/main/remote/hostSide';
 import type { SessionListener } from '../../src/main/remote/machines';
 import type { Workspace } from '../../src/main/workspace/workspace';
+import { MAX_CLIPBOARD_BYTES } from '../../src/shared/remoteInput';
 import type { WorkspaceCommand } from '../../src/shared/types';
 import { startWorkspace, type TestWorkspace } from '../support/harness';
 
@@ -141,7 +143,7 @@ interface Scene {
 }
 
 /** Die Leiste: A, B, die Gruppe G mit C und D, der Aufgaben-Tab; ein geschlossener Tab; der Gast ist verbunden. */
-function scene(): Scene {
+function scene(ports: Pick<HostSideDeps, 'clipboard' | 'folders'> = {}): Scene {
   const h = startWorkspace({ homeDir: HOME, directories: [WEB, API, DB] });
   const a = h.activeTab()!.id;
   const b = h.workspace.createTab({ cwd: WEB });
@@ -170,7 +172,7 @@ function scene(): Scene {
     },
   }) as Workspace;
   const hub = new Hub();
-  const side = new HostSide({ workspace: spied, sessions: hub, clock: h.clock, allowed: () => true });
+  const side = new HostSide({ workspace: spied, sessions: hub, clock: h.clock, allowed: () => true, ...ports });
   side.start();
   hub.listener?.opened?.(GUEST, 'host');
   const start = h.clock.now();
@@ -453,7 +455,17 @@ describe('Aufzählung der Befehle eines Gasts', () => {
       expect(spec.control, type).toBe(DECISIONS[type as WorkspaceCommand['type']] === 'mitSteuerung');
     }
     expect(Object.keys(ALLOWED).sort()).toEqual(allowed);
-    expect([...GUEST_MESSAGES].sort()).toEqual(['closedTabs', 'cmd', 'input', 'recentDirs', 'watch', 'window']);
+    // Ticket 68: `paste` (über die Zwischenablage, dann `^V`) und `folders` (Vorschläge für Ordner), unten geprüft.
+    expect([...GUEST_MESSAGES].sort()).toEqual([
+      'closedTabs',
+      'cmd',
+      'folders',
+      'input',
+      'paste',
+      'recentDirs',
+      'watch',
+      'window',
+    ]);
   });
 
   for (const [type, decision] of Object.entries(DECISIONS)) {
@@ -660,5 +672,191 @@ describe('Eingaben, Fenster und Abfragen eines Gasts', () => {
     }
     expect(s.calls).toEqual([]);
     expect(fingerprint(s)).toBe(before);
+  });
+});
+
+
+describe('Zwischenablage und Ordner eines Gasts (Ticket 68)', () => {
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+  /** Wie `scene`, mit dem echten Port Zwischenablage über einer im Speicher und nachgemachten Vorschlägen für Ordner. */
+  function portScene() {
+    let s: Scene | null = null;
+    const memory = new MemoryClipboard();
+    const clipboard = new WatchedClipboard(memory, () => Promise.resolve(memory), {
+      now: () => s!.h.clock.now(),
+      schedule: (ms, callback) => s!.h.clock.schedule(ms, callback),
+    });
+    const suggest = vi.fn((input: string) => Promise.resolve({ folders: ['web'], exists: input.endsWith('web') }));
+    s = scene({ clipboard, folders: { suggest } });
+    const tick = async () => {
+      s!.h.clock.advance(CLIPBOARD_POLL_MS);
+      await flush();
+    };
+    const sentBack = () => s!.hub.delivered.filter((m) => m.type === 'clipboard').map((m) => m.text);
+    const replies = () => s!.hub.delivered.filter((m) => m.type === 'reply');
+    return { s, memory, suggest, tick, sentBack, replies };
+  }
+
+  it('paste: nur vom steuernden Gast in seine Tabs; der Text liegt in der Zwischenablage, bevor `^V` kommt', async () => {
+    const { s, memory } = portScene();
+    const text = 'Get-ChildItem\r\nGet-Date\r\n';
+    s.send({ type: 'paste', tabId: s.b, data: [text] });
+    await flush();
+    expect(await memory.readText()).toBe('');
+    expect(s.h.terminal.writes).toEqual([]);
+
+    take(s);
+    for (const tabId of foreignTabs(s)) s.send({ type: 'paste', tabId, data: [text] });
+    for (const data of [[], [''], ['a', 'b'], 'kein Array', [5]]) s.send({ type: 'paste', tabId: s.b, data });
+    await flush();
+    expect(await memory.readText()).toBe('');
+    expect(s.h.terminal.writes).toEqual([]);
+
+    // Gleich danach getippt: kommt nach `^V`, wie es geschickt wurde.
+    let atPaste: string | null = null;
+    const write = s.h.workspace.writeToTab.bind(s.h.workspace);
+    s.h.workspace.writeToTab = (tabId, data, side) => {
+      if (data === '\x16') void memory.readText().then((t) => (atPaste = t));
+      write(tabId, data, side);
+    };
+    s.send({ type: 'paste', tabId: s.b, data: [text] });
+    s.send({ type: 'input', tabId: s.b, data: ['x'] });
+    await flush();
+    expect(atPaste).toBe(text);
+    expect(s.h.terminal.writes).toEqual([
+      { tabId: s.b, data: '\x16' },
+      { tabId: s.b, data: 'x' },
+    ]);
+  });
+
+  it('paste in Teilen erst vollständig; über 1 MB nie', async () => {
+    const { s, memory } = portScene();
+    take(s);
+    const part = (index: number, data: string, id: number, count: number) => ({
+      type: 'paste',
+      tabId: s.b,
+      data: [data],
+      part: { id, index, count },
+    });
+    s.send(part(0, 'eins-', 1, 2));
+    await flush();
+    expect(s.h.terminal.writes).toEqual([]);
+    s.send(part(1, 'zwei', 1, 2));
+    await flush();
+    expect(await memory.readText()).toBe('eins-zwei');
+    expect(s.h.terminal.writes).toEqual([{ tabId: s.b, data: '\x16' }]);
+    // Eine Eingabe in Teilen setzt keine Einfügung fort.
+    s.send(part(0, 'a', 2, 2));
+    s.send({ type: 'input', tabId: s.b, data: ['b'], part: { id: 2, index: 1, count: 2 } });
+    await flush();
+    expect(s.h.terminal.writes).toHaveLength(1);
+    // 17 Teile zu 64 Ki Zeichen sind mehr als 1 MB.
+    const big = 'a'.repeat(64 * 1024);
+    for (let i = 0; i < 17; i++) s.send(part(i, big, 3, 17));
+    await flush();
+    expect(17 * big.length).toBeGreaterThan(MAX_CLIPBOARD_BYTES);
+    expect(await memory.readText()).toBe('eins-zwei');
+    expect(s.h.terminal.writes).toHaveLength(1);
+  });
+
+  it('Befehle zu Tabs warten hinter einer Einfügung über die Zwischenablage, wie Tasten (Nacharbeit nach dem Review)', async () => {
+    const { s } = portScene();
+    take(s);
+    s.send({ type: 'paste', tabId: s.b, data: ['eingefügt'] });
+    s.send({ type: 'cmd', command: { type: 'renameTab', tabId: s.b, name: 'Danach' } });
+    s.send({ type: 'input', tabId: s.b, data: ['x'] });
+    // Die eigene Grösse wartet nicht; sie ändert an den Tabs nichts.
+    s.send({ type: 'cmd', command: { type: 'resizeTab', tabId: s.b, cols: 90, rows: 30 } });
+    expect(s.calls.map((c) => c.method)).toEqual(['resizeTab']);
+    await flush();
+    expect(s.calls.map((c) => [c.method, c.args[1]])).toEqual([
+      ['resizeTab', 90],
+      ['writeToTab', '\x16'],
+      ['renameTab', 'Danach'],
+      ['writeToTab', 'x'],
+    ]);
+  });
+
+  it('folders: nur mit Steuerung; ohne Steuerung keine Vorschläge und keine Frage ans Dateisystem', async () => {
+    const { s, suggest, replies } = portScene();
+    s.send({ type: 'folders', id: 1, path: 'C:\\kunde\\' });
+    await flush();
+    expect(suggest).not.toHaveBeenCalled();
+    expect(replies()).toEqual([expect.objectContaining({ id: 1, folders: [], exists: null })]);
+
+    take(s);
+    s.send({ type: 'folders', id: 2, path: 'C:\\kunde\\web' });
+    s.send({ type: 'folders', id: 3, path: 5 });
+    s.send({ type: 'folders', id: 4, path: 'C:\\'.padEnd(5000, 'x') });
+    s.send({ type: 'folders', id: 'fünf', path: 'C:\\' });
+    await flush();
+    expect(suggest.mock.calls).toEqual([['C:\\kunde\\web']]);
+    expect(replies().map((r) => [r.id, r.folders, r.exists])).toEqual([
+      [1, [], null],
+      [3, [], null],
+      [4, [], null],
+      [2, ['web'], true],
+    ]);
+    expect(s.calls).toEqual([]);
+  });
+
+  it('Text zurück nur an den steuernden Gast im Vordergrund; nie von vorher, nie Eigenes, Markiertes oder zu Grosses', async () => {
+    const { s, memory, tick, sentBack } = portScene();
+    memory.put('von vorher');
+    s.send({ type: 'window', foreground: true, showsHost: true });
+    memory.put('ohne Steuerung');
+    await tick();
+    expect(sentBack()).toEqual([]);
+
+    take(s);
+    await flush();
+    await tick();
+    expect(sentBack()).toEqual([]);
+    memory.put('/copy aus Claude');
+    await tick();
+    expect(sentBack()).toEqual(['/copy aus Claude']);
+
+    memory.put('geheim', { ExcludeClipboardContentFromMonitorProcessing: null });
+    await tick();
+    memory.put('geheim', { 'Clipboard Viewer Ignore': null });
+    await tick();
+    memory.put('geheim', { CanUploadToCloudClipboard: 0 });
+    await tick();
+    memory.put('a'.repeat(MAX_CLIPBOARD_BYTES + 1));
+    await tick();
+    memory.put('');
+    await tick();
+    expect(sentBack()).toEqual(['/copy aus Claude']);
+    memory.put('erlaubt', { CanUploadToCloudClipboard: 1 });
+    await tick();
+    expect(sentBack()).toEqual(['/copy aus Claude', 'erlaubt']);
+
+    // Eben Eingefügtes kommt nie zurück.
+    s.send({ type: 'paste', tabId: s.b, data: ['eingefügt'] });
+    await flush();
+    await tick();
+    expect(sentBack()).toHaveLength(2);
+
+    // Aus dem Vordergrund oder einen anderen Rechner gezeigt: sofort nichts mehr; wieder vorne nur, was danach kommt.
+    s.send({ type: 'window', foreground: false, showsHost: true });
+    memory.put('im Hintergrund');
+    await tick();
+    s.send({ type: 'window', foreground: true, showsHost: false });
+    memory.put('anderer Rechner');
+    await tick();
+    s.send({ type: 'window', foreground: true, showsHost: true });
+    await flush();
+    await tick();
+    expect(sentBack()).toHaveLength(2);
+    memory.put('wieder vorne');
+    await tick();
+    expect(sentBack().at(-1)).toBe('wieder vorne');
+
+    // Steuerung zurückgeholt: nichts mehr.
+    s.h.workspace.reclaimControl();
+    memory.put('nach dem Zurückholen');
+    await tick();
+    expect(sentBack()).toHaveLength(3);
   });
 });

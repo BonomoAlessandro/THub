@@ -17,7 +17,12 @@
 // - Quittungen (freshness.ts): Jede Nachricht nennt ihre Sendezeit seit Beginn der Sitzung; Eingaben, Befehle und
 //   Bildanforderungen haben eine Nummer, die der Gastgeber bestätigt. Ist etwas unbestätigt und kommt 5 Sekunden lang
 //   keine Nachricht, gilt die Sitzung als unterbrochen: Was wartet, verfällt, und die Fernsteuerung baut eine neue auf.
+// - Zwischenablage und Ordner (Ticket 68): Einfügen über die Zwischenablage des Gastgebers (`paste`, wie eine Eingabe,
+//   höchstens 1 MB), neuer Text von dort in die eigene Zwischenablage (nur, solange dieser Rechner ihn steuert und im
+//   Vordergrund zeigt) und Vorschläge für Ordner.
 
+import { MAX_FOLDER_SUGGESTIONS, type FolderSuggestions } from '../../shared/folderInput';
+import { clipboardFits } from '../../shared/remoteInput';
 import { NO_COUNTS, tabCounts, type RemoteComputersView } from '../../shared/remoteComputers';
 import type { HostEntryView } from '../../shared/remoteMachines';
 import { readScreenItems, readTerminalImage, type ScreenItem } from '../../shared/terminalImage';
@@ -63,6 +68,8 @@ export interface GuestSideDeps {
   elapsed?(): number;
   /** Die eigene Kennung beim Vermittler; daran erkennt sie, ob dieser Rechner einen Gastgeber steuert. */
   selfId?(): string | null;
+  /** Die eigene Zwischenablage (Ticket 68): Dort landet neuer Text des gesteuerten Gastgebers; ohne sie nirgends. */
+  clipboard?: { writeText(text: string): Promise<void> };
 }
 
 /** Was die Oberfläche von der Gast-Seite bekommt. */
@@ -304,7 +311,29 @@ export class GuestSide {
     return this.query(computerId, 'closedTabs').then((reply) => readClosedTabs(reply));
   }
 
-  private query(peer: string, type: 'recentDirs' | 'closedTabs'): Promise<unknown> {
+  /**
+   * Einfügen über die Zwischenablage des Gastgebers (Ticket 68): Er legt den Text dort ab und schickt `^V` in den Tab, für
+   * PowerShell ohne Bracketed Paste. Wie eine Eingabe, über 64 KB in Teilen; leerer Text und Text über 1 MB gehen nicht
+   * hinaus (die Oberfläche sagt es vorher), ohne aktuelle Sitzung nichts.
+   */
+  pasteViaClipboard(computerId: string, tabId: string, text: string): void {
+    const record = this.records.get(computerId);
+    if (!record?.open || !record.fresh || typeof tabId !== 'string' || typeof text !== 'string') return;
+    if (!clipboardFits(text)) return;
+    this.sendInput(computerId, record, tabId, text, 'paste');
+  }
+
+  /** Unterordner zu einem angefangenen Pfad auf dem Gastgeber (Ticket 68); ohne Sitzung oder Antwort `null`. */
+  folders(computerId: string, path: string): Promise<FolderSuggestions | null> {
+    if (typeof path !== 'string') return Promise.resolve(null);
+    return this.query(computerId, 'folders', { path }).then((reply) => readFolders(reply));
+  }
+
+  private query(
+    peer: string,
+    type: 'recentDirs' | 'closedTabs' | 'folders',
+    extra: Record<string, unknown> = {},
+  ): Promise<unknown> {
     const record = this.records.get(peer);
     if (!record?.open) return Promise.resolve(null);
     const id = ++this.lastQuery;
@@ -314,7 +343,7 @@ export class GuestSide {
         resolve(null);
       });
       this.queries.set(id, { peer, done: resolve, timer });
-      this.enqueue(peer, record, { body: { type, id }, numbered: false, gate: false });
+      this.enqueue(peer, record, { body: { ...extra, type, id }, numbered: false, gate: false });
     });
   }
 
@@ -343,16 +372,22 @@ export class GuestSide {
    * Gastgeber abwiese (mehr als `MAX_INPUT_PARTS` Teile oder `MAX_INPUT_CHARS` Zeichen), geht gar nicht erst; die
    * Oberfläche sagt es vorher.
    */
-  private sendInput(peer: string, record: HostRecord, tabId: string, data: string): void {
+  private sendInput(
+    peer: string,
+    record: HostRecord,
+    tabId: string,
+    data: string,
+    type: 'input' | 'paste' = 'input',
+  ): void {
     if (!inputFits(data)) return;
     const parts = splitInput(data);
     if (parts.length <= 1) {
-      this.enqueue(peer, record, { body: { type: 'input', tabId, data: [data] }, numbered: true, gate: false });
+      this.enqueue(peer, record, { body: { type, tabId, data: [data] }, numbered: true, gate: false });
       return;
     }
     const id = ++this.lastInputId;
     parts.forEach((piece, index) => {
-      const body = { type: 'input', tabId, data: [piece], part: { id, index, count: parts.length } };
+      const body = { type, tabId, data: [piece], part: { id, index, count: parts.length } };
       this.enqueue(peer, record, { body, numbered: true, gate: index < parts.length - 1 });
     });
   }
@@ -498,6 +533,25 @@ export class GuestSide {
     else if (msg.type === 'state') this.state(peer, msg.state);
     else if (msg.type === 'event') this.hostEvent(peer, msg.event);
     else if (msg.type === 'reply') this.reply(peer, msg);
+    else if (msg.type === 'clipboard') this.clipboard(peer, msg.text);
+  }
+
+  /**
+   * Neuer Text aus der Zwischenablage des Gastgebers (Ticket 68): Er kommt in die eigene, aber nur, solange dieser Rechner
+   * den Gastgeber steuert und das Fenster ihn im Vordergrund zeigt; sonst gilt er als nicht bestellt. Leer oder über 1 MB:
+   * nichts.
+   */
+  private clipboard(peer: string, text: unknown): void {
+    if (typeof text !== 'string' || !clipboardFits(text) || !this.deps.clipboard) return;
+    const record = this.records.get(peer);
+    if (!record?.open || !record.fresh) return;
+    if (this.shown.computerId !== peer || !this.shown.foreground) return;
+    const self = this.deps.selfId?.() ?? null;
+    const controller = record.state?.controller;
+    if (self === null || controller?.side !== 'guest' || controller.guestId !== self) return;
+    this.deps.clipboard
+      .writeText(text)
+      .catch((err: unknown) => console.error('Fernsteuerung: Text liess sich nicht in die Zwischenablage legen:', err));
   }
 
   private state(peer: string, value: unknown): void {
@@ -657,6 +711,17 @@ function readClosedTabs(reply: unknown): ClosedTabInfo[] {
     out.push(info);
   }
   return out;
+}
+
+/** Vorschläge für Ordner (Ticket 68): höchstens 50 Namen ohne `\` und `/`; ohne Antwort `null`. */
+function readFolders(reply: unknown): FolderSuggestions | null {
+  if (reply === null || typeof reply !== 'object') return null;
+  const { folders, exists } = reply as Record<string, unknown>;
+  if (!Array.isArray(folders)) return null;
+  const names = folders
+    .slice(0, MAX_FOLDER_SUGGESTIONS)
+    .filter((name): name is string => shortText(name) && name !== '' && !/[\\/\u0000-\u001f]/.test(name));
+  return { folders: names, exists: typeof exists === 'boolean' ? exists : null };
 }
 
 const BUSY_REASONS: readonly BusyReason[] = ['waiting', 'working', 'processes'];

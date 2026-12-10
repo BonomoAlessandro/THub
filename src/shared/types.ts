@@ -3,6 +3,7 @@
 // Schnappschuss und danach Änderungsereignisse und schickt nur Befehle.
 
 import type { ClaudeAccountSettings } from './accounts';
+import type { FolderSuggestions } from './folderInput';
 import type { LaterChoice, ReminderKind } from './reminders';
 import type { RelaySetupCommand, RelaySetupView } from './relaySetup';
 import type { RemoteCommand, RemoteView } from './remote';
@@ -978,6 +979,16 @@ export interface ComputerApi {
   loadRecentDirs(): Promise<RecentDir[]>;
   /** Die zuletzt geschlossenen Tabs, neueste zuerst, höchstens zehn („Zuletzt geschlossen“, Ticket 17). */
   loadClosedTabs(): Promise<ClosedTabInfo[]>;
+  /**
+   * Nur ein entfernter Rechner (Ticket 68): Unterordner zu einem angefangenen Pfad, für „Ordner wählen …“; ohne Antwort
+   * `null`. Wer es nicht kann, bekommt kein Feld.
+   */
+  suggestFolders?(path: string): Promise<FolderSuggestions | null>;
+  /**
+   * Nur ein entfernter Rechner (Ticket 68): Text über seine Zwischenablage einfügen, er schickt danach `^V` in den Tab
+   * (PowerShell ohne Bracketed Paste).
+   */
+  pasteViaClipboard?(tabId: string, text: string): void;
 }
 
 /** Ein Rechner, dessen Tabs die Oberfläche zeigt und bedient (Ticket 60): seine Schnittstelle und Angaben über ihn. */
@@ -1050,6 +1061,10 @@ export interface OwnComputerApi {
   loadComputerRecentDirs(computerId: string): Promise<RecentDir[]>;
   /** Die zuletzt geschlossenen Tabs eines entfernten Rechners (Ticket 67); ohne Antwort keine. */
   loadComputerClosedTabs(computerId: string): Promise<ClosedTabInfo[]>;
+  /** Text über die Zwischenablage eines entfernten Rechners einfügen, danach `^V` (Ticket 68). */
+  pasteToComputer(computerId: string, tabId: string, text: string): void;
+  /** Unterordner zu einem angefangenen Pfad auf einem entfernten Rechner (Ticket 68); ohne Antwort `null`. */
+  loadComputerFolders(computerId: string, path: string): Promise<FolderSuggestions | null>;
   /** Ereignisse aller entfernten Rechner, mit der Kennung des Rechners. */
   onComputerEvent(listener: (computerId: string, event: ComputerEvent) => void): Unsubscribe;
   /** Das Fenster zeigt einen entfernten Rechner bzw. wieder den eigenen: Farbe der nativen Fensterknöpfe (Ticket 65). */
@@ -1124,4 +1139,7 @@ export const IPC = {
   // Rückfrage beim Schliessen eines freigegebenen Rechners (Ticket 70).
   windowAskQuit: 'window:ask-quit',
   windowAnswerQuit: 'window:answer-quit',
+  // Ticket 68
+  computerPaste: 'computer:paste',
+  computerFolders: 'computer:folders',
 } as const;

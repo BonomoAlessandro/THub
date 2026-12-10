@@ -11,6 +11,7 @@ import { ownApi, ownComputer } from './ownComputer';
 import type { ShortcutAction } from './shortcuts';
 import { versionLabel } from './version';
 import { notifyDenied } from './remote/controlText';
+import { requestFolderField } from './remote/remoteFolder';
 import { runningShellId } from './terminal/clipboardKeys';
 import { focusTerminal, terminalHandle } from './terminal/terminalViews';
 
@@ -182,8 +183,15 @@ export function newTab(computer: Computer): void {
   computer.send({ type: 'createTab' });
 }
 
-/** Öffnet den Ordner-Dialog von Windows; der gewählte Ordner bekommt ein neues Terminal („Ordner wählen …“). */
+/**
+ * Öffnet den Ordner-Dialog von Windows; der gewählte Ordner bekommt ein neues Terminal („Ordner wählen …“). Beim
+ * entfernten Rechner zeigte er die eigenen Ordner; dort öffnet sich das Feld „Ordner auf Zuhause“ (Ticket 68).
+ */
 export async function pickFolderForNewTab(computer: Computer): Promise<void> {
+  if (computer.remote) {
+    requestFolderField(computer);
+    return;
+  }
   const dir = await ownApi.pickDirectory('newTab');
   if (dir) computer.send({ type: 'createTab', cwd: dir });
 }

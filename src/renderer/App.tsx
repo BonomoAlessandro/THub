@@ -10,6 +10,8 @@ import { ownApi, ownComputer } from './ownComputer';
 import { Palette } from './palette/Palette';
 import type { SwitcherProps } from './remote/ComputerSwitcher';
 import { ownControlBar, remoteControlBar } from './remote/controlText';
+import { FolderFieldDialog } from './remote/FolderField';
+import { onFolderFieldRequest } from './remote/remoteFolder';
 import { RemoteArea } from './remote/RemoteArea';
 import { QuitQuestionHost, SleepDialog } from './remote/KeepAwakeDialogs';
 import { remoteComputer } from './remote/remoteComputer';
@@ -127,6 +129,9 @@ export function App() {
   const [sleepAsk, setSleepAsk] = useState<{ id: string; name: string } | null>(null);
   // Die Rückfrage vor dem Schliessen beim entfernten Rechner bekommt nur, wer steuert (Ticket 67).
   const [remoteQuestion, setRemoteQuestion] = useState<CloseQuestion | null>(null);
+  // „Ordner wählen …“ beim entfernten Rechner (Ticket 68): das Feld „Ordner auf Zuhause“ für diesen Rechner.
+  const [folderFieldFor, setFolderFieldFor] = useState<string | null>(null);
+  useEffect(() => onFolderFieldRequest((requested) => setFolderFieldFor(requested.id)), []);
   const remoteView = useComputerView(remoteComputerShown, {
     onGroupCreated: (groupId) => setRenaming({ kind: 'group', id: groupId }),
     onAskClose: setRemoteQuestion,
@@ -135,6 +140,11 @@ export function App() {
   const computer: Computer = remoteComputerShown ?? ownComputer;
   // Wer steuert (Ticket 67): Dieser Rechner den angezeigten entfernten, bzw. ein Gast diesen.
   const controlling = shownEntry?.controlling === true;
+  // Verliert dieser Rechner die Steuerung, schliesst sich das Feld „Ordner auf …“ und kommt beim Übernehmen nicht von
+  // selbst wieder (Nacharbeit nach dem Review).
+  useEffect(() => {
+    if (!controlling) setFolderFieldFor(null);
+  }, [controlling]);
   const ownController = ownView?.controller ?? { side: 'local' as const };
   const ownWatched = ownController.side === 'guest';
   const ownTasksShown = ownView?.tabs.find((t) => t.id === ownView.activeTabId)?.special === 'tasks';
@@ -158,6 +168,7 @@ export function App() {
     if (shownRef.current.computer.id === id) return;
     setRenaming(null);
     setRemoteQuestion(null);
+    setFolderFieldFor(null);
     setShownId(id);
     if (id !== ownComputer.id) ownApi.sendComputer(id, { type: 'takeControl' });
   }, []);
@@ -576,6 +587,16 @@ export function App() {
           onAnswer={(sleep) => {
             if (sleep) ownApi.sendComputer(sleepAsk.id, { type: 'pauseKeepAwake', pause: true });
             setSleepAsk(null);
+            focusShown();
+          }}
+        />
+      )}
+      {remoteComputerShown && folderFieldFor === remoteComputerShown.id && controlling && (
+        <FolderFieldDialog
+          computer={remoteComputerShown}
+          cwd={shown.tabs.find((t) => t.id === shown.activeTabId)?.cwd ?? ''}
+          onClose={() => {
+            setFolderFieldFor(null);
             focusShown();
           }}
         />
