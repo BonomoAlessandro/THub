@@ -67,8 +67,9 @@ await Promise.all([
     format: 'cjs',
     target: 'node22',
     // node-pty und koffi sind native Module und werden zur Laufzeit aus node_modules geladen (koffi lässt sich
-    // nicht bündeln; seine Binärdatei liegt im optionalen Paket @koromix/koffi-win32-*).
-    external: ['electron', 'node-pty', 'koffi'],
+    // nicht bündeln; seine Binärdatei liegt im optionalen Paket @koromix/koffi-win32-*). xterm.js ohne Anzeige und sein
+    // Serialisierer für die Spiegel (Ticket 66) kommen ebenso aus node_modules, erst mit dem ersten Spiegel.
+    external: ['electron', 'node-pty', 'koffi', '@xterm/headless', '@xterm/addon-serialize'],
     // Das spät geladene koffi (`await import('koffi')`) wird zu require: so lädt es wie node-pty über den
     // CommonJS-Lader von Electron, der Module im Paket aus app.asar.unpacked holt.
     supported: { 'dynamic-import': false },

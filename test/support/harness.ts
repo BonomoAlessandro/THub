@@ -7,6 +7,8 @@ import * as path from 'node:path';
 import { afterEach } from 'vitest';
 import { writeHookFiles } from '../../src/main/hookFile';
 import { LocalApiServer } from '../../src/main/localApi';
+import { MirrorHub } from '../../src/main/mirror/mirrors';
+import { TERMINAL_COLORS } from '../../src/shared/terminalColors';
 import type { LocalApiInfo } from '../../src/main/workspace/claude';
 import type { LoginItem, ProcessInfo, ShellInfo, StateStorage, TabHistory, TaskStorage } from '../../src/main/workspace/ports';
 import type { PersistedState, PersistedTab } from '../../src/main/workspace/schema';
@@ -106,6 +108,8 @@ export interface TestWorkspaceOptions extends FakeSystemOptions {
  */
 export class TestRenderer {
   answersHistory = true;
+  /** Ticket 66: Ohne merkt sie sich die Ausgabe nicht (für Tests mit sehr viel Ausgabe). */
+  keepsOutput = true;
   private readonly screens = new Map<string, string>();
 
   constructor(private readonly workspace: Workspace) {}
@@ -121,7 +125,7 @@ export class TestRenderer {
         this.screens.set(event.tabId, event.content);
         return;
       case 'output':
-        this.screens.set(event.tabId, this.screen(event.tabId) + event.data);
+        if (this.keepsOutput) this.screens.set(event.tabId, this.screen(event.tabId) + event.data);
         return;
       case 'requestHistory':
         if (!this.answersHistory) return;
@@ -133,6 +137,8 @@ export class TestRenderer {
 
 interface Instance {
   workspace: Workspace;
+  /** Die echten Spiegel (Ticket 66); es gibt sie erst mit der Freigabe. */
+  mirrors: MirrorHub;
   terminal: FakeTerminalBackend;
   keepAwake: FakeKeepAwake;
   notifications: FakeNotifications;
@@ -189,6 +195,14 @@ export class TestWorkspace {
   /** Terminal-Backend des laufenden Kerns; nach einem Neustart laufen keine Shells mehr. */
   get terminal(): FakeTerminalBackend {
     return this.current.terminal;
+  }
+
+  /**
+   * Die Spiegel des laufenden Kerns (Ticket 66), echt mit `@xterm/headless`; nach einem Neustart neue, wie bei einem neuen
+   * Prozess. Ohne Freigabe (`mirrorTerminals`) entsteht keiner.
+   */
+  get mirrors(): MirrorHub {
+    return this.current.mirrors;
   }
 
   /** Port Wachhalten des laufenden Kerns; nach einem Neustart ein neuer, wie bei einem neuen Prozess. */
@@ -333,6 +347,8 @@ export class TestWorkspace {
     const notifications = new FakeNotifications();
     const window = new FakeWindow();
     const events: WorkspaceEvent[] = [];
+    // Wie main.ts: Die Spiegel gibt es immer als Port; xterm.js ohne Anzeige lädt erst der erste.
+    const mirrors = new MirrorHub({ colors: () => TERMINAL_COLORS.dark });
     const workspace = createWorkspace(
       {
         terminal,
@@ -346,6 +362,7 @@ export class TestWorkspace {
         window,
         autostart: this.autostart,
         accounts: this.accounts,
+        mirrors,
       },
       { shells: this.shells, localApi: api?.info, tasksFolder: this.tasksFolder, managedMcpConfig: MANAGED_MCP_CONFIG },
     );
@@ -355,7 +372,7 @@ export class TestWorkspace {
       events.push(event);
       renderer.handle(event);
     });
-    return { workspace, terminal, keepAwake, notifications, window, renderer, events, api };
+    return { workspace, mirrors, terminal, keepAwake, notifications, window, renderer, events, api };
   }
 }
 

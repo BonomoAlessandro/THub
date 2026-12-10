@@ -51,4 +51,7 @@ export const ownApi: OwnComputerApi = {
   onComputerEvent: (listener) => window.thub.onComputerEvent(listener),
   showsRemote: (remote) => window.thub.showsRemote(remote),
   onShowOwn: (listener) => window.thub.onShowOwn(listener),
+  // Bild und Ausgabe eines entfernten Tabs (Ticket 66): Was das Fenster zeigt, entscheidet, was die Gast-Seite holt.
+  watchRemote: (computerId, visible) => window.thub.watchRemote(computerId, visible),
+  onReportVisible: (listener) => window.thub.onReportVisible(listener),
 };

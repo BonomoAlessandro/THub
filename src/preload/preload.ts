@@ -61,6 +61,12 @@ const api: THubApi = {
     return () => ipcRenderer.off(IPC.computerEvent, handler);
   },
   showsRemote: (remote) => ipcRenderer.send(IPC.windowShowsRemote, remote),
+  watchRemote: (computerId, visible) => ipcRenderer.send(IPC.computersWatch, computerId, visible),
+  onReportVisible: (listener) => {
+    const handler = () => listener();
+    ipcRenderer.on(IPC.windowReportVisible, handler);
+    return () => ipcRenderer.off(IPC.windowReportVisible, handler);
+  },
   onShowOwn: (listener) => {
     const handler = () => listener();
     ipcRenderer.on(IPC.windowShowOwn, handler);

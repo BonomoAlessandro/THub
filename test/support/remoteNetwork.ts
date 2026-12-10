@@ -562,7 +562,8 @@ export class TestMachine {
     });
     const control = this.control;
     control.subscribe(() => this.views.push(control.fullView()));
-    this.sides = startRemoteSides(this.workspace.workspace, control, this.net.clock);
+    // Seit Ticket 66 mit den echten Spiegeln des Kerns, wie in main.ts.
+    this.sides = startRemoteSides(this.workspace.workspace, control, this.net.clock, this.workspace.mirrors);
     await control.start(this.options.relay ? { address: this.net.address, accessKey: this.net.accessKey } : null);
     await this.net.settle();
   }

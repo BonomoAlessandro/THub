@@ -18,6 +18,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { RelaySetupCommand } from '../shared/relaySetup';
 import type { RemoteCommand } from '../shared/remote';
+import { TERMINAL_COLORS } from '../shared/terminalColors';
 import { IPC, type DirectoryPurpose, type WorkspaceCommand } from '../shared/types';
 import { createAutostart } from './autostart';
 import { createClaudeAccounts } from './claudeAccounts';
@@ -31,6 +32,7 @@ import { openWebLink } from './openLink';
 import { PtyManager } from './ptyManager';
 import { createRelayConnector, type ElectronWebSocketClass } from './relayConnection';
 import { startRelaySetup } from './relaySetupMain';
+import { MirrorHub } from './mirror/mirrors';
 import { localRelayAllowed, remoteEnabled, testRelayFromEnv } from './remote/enabled';
 import type { RelaySetupController } from './remote/relaySetup';
 import { emptyComputerSnapshot } from './remote/guestState';
@@ -90,6 +92,8 @@ let showsRemote = false;
 let relaySetup: RelaySetupController | null = null;
 let localApi: LocalApiServer | null = null;
 let shutdown: 'running' | 'stopping' | 'done' = 'running';
+/** Das geltende Design; der Spiegel nennt seine Terminal-Farben, wenn ein Programm danach fragt (Ticket 66). */
+let themeSource: ThemeSource | null = null;
 
 // Nur eine Instanz: Ein zweiter Start gibt hier sofort auf, bevor er Zustand lädt, Shells oder die lokale
 // Schnittstelle startet oder Dateien (Zustand, Hook-Datei) schreibt. Die laufende Instanz bekommt dafür
@@ -126,6 +130,9 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
   // Eine Sonde für Kern und Terminal-Backend: Der Kern liest daraus den Status und beendet geschlossene Tabs samt
   // ihren Nachfahren, das Backend räumt damit den Konsolen-Host einer beendeten Shell weg.
   const processes = createProcessProbe();
+  // Die Spiegel der Terminals (Ticket 66): nur mit Fernsteuerung, und auch dann erst mit der Freigabe. `@xterm/headless`
+  // lädt erst der erste.
+  const mirrors = REMOTE ? new MirrorHub({ colors: () => TERMINAL_COLORS[themeSource?.current() ?? 'dark'] }) : undefined;
   workspace = createWorkspace(
     {
       // Die Integrationsdateien liegen im Paket ausserhalb des asar-Archivs (extraResources). Den claude-Ersatz
@@ -151,7 +158,11 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
       notifications: createNotifications({ testMode: TEST_HIDDEN, Notification }),
       // Ein Klick auf eine Windows-Benachrichtigung holt das Fenster nach vorne (Ticket 47), mit dem eigenen Rechner
       // (Ticket 65): Zeigte es einen entfernten, schaltet die Oberfläche zuerst zurück.
-      window: frontForOwn(bringWindowToFront, () => sendToRenderer(IPC.windowShowOwn)),
+      window: {
+        ...frontForOwn(bringWindowToFront, () => sendToRenderer(IPC.windowShowOwn)),
+        // Für den Stand des Spiegels löst der Kern die Bremse der Oberfläche kurz (Ticket 66).
+        releaseThrottle: releaseRendererThrottle,
+      },
       // „Mit Windows starten“ (Ticket 48); im Testmodus und im Entwicklungsstart nur eine Zeile in der Ausgabe.
       autostart: createAutostart({ testMode: TEST_HIDDEN, app }),
       // Claude-Konten (Ticket 53): Ordner im Datenordner, Anmeldestand und Abmelden über `claude auth`, mit `claude` aus
@@ -163,6 +174,7 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
         env: () => shellEnv(),
         testMode: TEST_HIDDEN,
       }),
+      mirrors,
     },
     {
       shells,
@@ -178,6 +190,7 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
   // Design hell/dunkel nach der Wahl in den Einstellungen; bei „System“ folgt es Windows (nativeTheme)
   // und zieht bei jedem Wechsel sofort mit. Vor dem Fenster, damit es gleich richtig erscheint.
   const theme = createThemeSource(nativeTheme);
+  themeSource = theme;
   followThemeSetting(theme, workspace);
   ipcMain.handle(IPC.themeCurrent, () => theme.current());
   // Zeigt das Fenster einen entfernten Rechner, tragen die Fensterknöpfe die Farbe seiner Titelleiste (Ticket 65).
@@ -190,7 +203,7 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
   // Fernsteuerung (Ticket 62): erst nach `ready`, weil `net.WebSocket` und die Session vorher werfen.
   remote = REMOTE ? startRemote() : null;
   // Gastgeber- und Gast-Seite (Ticket 65): Tabs dieses Rechners für Gäste, Tabs der Rechner, die dieser steuern kann.
-  sides = remote ? startSides(workspace, remote) : null;
+  sides = remote ? startSides(workspace, remote, mirrors) : null;
   relaySetup = remote
     ? startRelaySetup({
         remote,
@@ -241,8 +254,8 @@ function startRemote(): RemoteControl {
  * Gastgeber- und Gast-Seite (Ticket 65): Die Gast-Seite meldet der Oberfläche die Liste der Rechner, die dieser steuern
  * kann, und jeden neuen Stand eines davon.
  */
-function startSides(ws: Workspace, control: RemoteControl): RemoteSides {
-  const started = startRemoteSides(ws, control, systemClock);
+function startSides(ws: Workspace, control: RemoteControl, mirrors: MirrorHub | undefined): RemoteSides {
+  const started = startRemoteSides(ws, control, systemClock, mirrors);
   started.guest.subscribe({
     computers: (view) => sendToRenderer(IPC.computersEvent, view),
     event: (computerId, event) => sendToRenderer(IPC.computerEvent, computerId, event),
@@ -261,6 +274,10 @@ function registerRemoteIpc(): void {
   ipcMain.handle(IPC.computersView, () => sides?.guest.computers() ?? null);
   ipcMain.handle(IPC.computerSnapshot, (_e, computerId: unknown) =>
     sides && typeof computerId === 'string' ? sides.guest.snapshot(computerId) : emptyComputerSnapshot(),
+  );
+  // Welchen entfernten Rechner das Fenster sichtbar zeigt (Ticket 66): Nur dessen angezeigter Tab bekommt Bild und Ausgabe.
+  ipcMain.on(IPC.computersWatch, (_e, computerId: unknown, visible: unknown) =>
+    sides?.guest.setShown(typeof computerId === 'string' ? computerId : null, visible === true),
   );
 }
 
@@ -345,6 +362,22 @@ function onBeforeQuit(event: Electron.Event): void {
     });
 }
 
+/**
+ * Löst die Bremse der Oberfläche, damit sie trotz minimiertem Fenster sofort antwortet (Ticket 66, Stand für den
+ * Spiegel); wie lange, bestimmt der Kern (höchstens 5 Sekunden). Danach gilt sie wieder, und die Oberfläche meldet ihre
+ * Sichtbarkeit neu: Gelöst meldete sie sich immer als sichtbar. Beim Beenden bleibt sie gelöst (`handleWindowEnd`).
+ */
+function releaseRendererThrottle(): () => void {
+  const win = mainWindow;
+  if (!win || win.isDestroyed()) return () => undefined;
+  win.webContents.setBackgroundThrottling(false);
+  return () => {
+    if (shutdown !== 'running' || win.isDestroyed()) return;
+    win.webContents.setBackgroundThrottling(true);
+    win.webContents.send(IPC.windowReportVisible);
+  };
+}
+
 function sendToRenderer(channel: string, ...args: unknown[]): void {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, ...args);
 }
@@ -426,6 +459,10 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
       return;
     case 'saveHistory':
       ws.saveHistory(command.tabId, command.content);
+      return;
+    // Der Stand eines Terminals für seinen Spiegel (Ticket 66); der Kern prüft ihn wie Daten von aussen.
+    case 'mirrorState':
+      ws.mirrorState(command.tabId, command.seq, command.image);
       return;
     case 'windowForeground':
       ws.windowForeground(command.foreground === true);

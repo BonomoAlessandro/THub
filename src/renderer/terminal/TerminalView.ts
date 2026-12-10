@@ -3,10 +3,14 @@ import { SerializeAddon } from '@xterm/addon-serialize';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import type { Computer } from '../../shared/types';
+import { suppressAnswers } from '../../shared/terminalAnswers';
+import { serializeTerminal, type ImageTerminal } from '../../shared/terminalSerializer';
+import { TailTracker } from '../../shared/terminalTail';
+import { exitText, noticeText } from '../../shared/terminalText';
 import { ownApi } from '../ownComputer';
 import { cssVar, terminalTheme } from '../theme';
 import { clipboardKeyAction, type ClipboardKeyAction } from './clipboardKeys';
-import { noticeBeforeStart, restoredHistory, serializeHistory, startArea } from './history';
+import { restoredHistory, serializeHistory, startArea } from './history';
 import { findInput, type InputRows } from './inputArea';
 import { removeLinkUnderline } from './linkUnderline';
 import { copySelection, linkToOpen, pasteClipboard, rightClick, type TerminalClipboard } from './mouse';
@@ -44,6 +48,13 @@ export class TerminalView {
   private restartRequested = false;
   /** Angeforderte Verläufe, die auf die Verarbeitung der bisherigen Ausgabe warten (`serializeHistory`). */
   private readonly pendingHistory = new Set<() => void>();
+  /**
+   * Ob die Ansicht Anfragen von Programmen beantwortet (Ticket 66). Solange der Tab einen Spiegel hat, antwortet nur er;
+   * gewechselt wird genau an der Stelle der Ausgabe, die der Kern nennt.
+   */
+  private answering = true;
+  /** Ob die bisherige Ausgabe mitten in einer Sequenz endet; für den Stand, den der Spiegel bekommt. */
+  private readonly tail = new TailTracker();
 
   constructor(
     private readonly computer: Computer,
@@ -68,12 +79,13 @@ export class TerminalView {
     this.term.loadAddon(new WebLinksAddon(this.openLink));
     if (!removeLinkUnderline(this.term)) console.warn('xterm.js: Die gestrichelte Linie unter Links bleibt.');
     this.term.open(host);
+    // Hat der Tab einen Spiegel, antwortet er; die Ansicht schluckt dann die Anfragen (Ticket 66).
+    suppressAnswers(this.term, () => !this.answering);
 
     this.term.onData((data) => {
       if (this.exited) {
-        // Die neue Shell beginnt oben links in einem leeren Bereich; das Bisherige bleibt im Scrollback. Weitere
-        // Tasten bis zum Start schicken nur noch die Anfrage.
-        if (!this.restartRequested) this.term.write(startArea(this.term.rows));
+        // Den leeren Bereich für die neue Shell schickt der Kern vor ihrem Start (`restart`, Ticket 66). Weitere Tasten
+        // bis zum Start schicken nur noch die Anfrage.
         this.restartRequested = true;
         this.computer.send({ type: 'restartTab', tabId: this.tabId });
         return;
@@ -111,13 +123,37 @@ export class TerminalView {
   }
 
   write(data: string): void {
-    this.term.write(data);
+    this.put(data);
   }
 
   markExited(exitCode: number): void {
-    this.term.write(
-      `\r\n\x1b[90m[Prozess beendet mit Code ${exitCode} – beliebige Taste startet die Shell neu]\x1b[0m\r\n`,
-    );
+    this.put(exitText(exitCode));
+  }
+
+  /** Die beendete Shell startet neu: Sie beginnt oben links in einem leeren Bereich, das Bisherige bleibt im Scrollback. */
+  restart(): void {
+    this.put(startArea(this.term.rows));
+  }
+
+  /**
+   * Ab hier beantwortet der Spiegel die Anfragen der Programme (`on`), bzw. wieder die Ansicht (Ticket 66). Gewechselt
+   * wird genau an dieser Stelle der Ausgabe: Was davor steht, verarbeitet xterm.js noch nach der bisherigen Regel. Mit
+   * `wantState` liefert die Ansicht genau hier ihren Stand für den Spiegel, mit der Nummer `seq` des Kerns.
+   */
+  mirror(on: boolean, seq: number, wantState: boolean): void {
+    // Der Rest gehört zu genau dem, was bis hier geschrieben ist.
+    const tail = this.tail.tail();
+    this.term.write('', () => {
+      this.answering = !on;
+      if (!wantState) return;
+      const data = serializeTerminal(this.term as unknown as ImageTerminal) + tail;
+      this.computer.send({
+        type: 'mirrorState',
+        tabId: this.tabId,
+        seq,
+        image: { cols: this.term.cols, rows: this.term.rows, seq, data },
+      });
+    });
   }
 
   /**
@@ -125,9 +161,7 @@ export class TerminalView {
    * der wiederhergestellte Verlauf direkt über der ersten Zeile der Shell, sonst wird er einfach angehängt.
    */
   notice(level: 'info' | 'error', text: string, beforeStart = false): void {
-    const color = level === 'error' ? '31' : '90';
-    const line = `\x1b[${color}m${text}\x1b[0m`;
-    this.term.write(beforeStart ? noticeBeforeStart(line, this.term.rows) : `\r\n${line}\r\n`);
+    this.put(noticeText(level, text, beforeStart, this.term.rows));
   }
 
   /**
@@ -135,7 +169,7 @@ export class TerminalView {
    * mit Trennlinie und ganz im Scrollback, damit ihn das Leeren durch ConPTY beim Start nicht trifft.
    */
   restoreHistory(content: string, savedAt: number): void {
-    this.term.write(restoredHistory(content, savedAt, this.term.cols, this.term.rows));
+    this.put(restoredHistory(content, savedAt, this.term.cols, this.term.rows));
   }
 
   /**
@@ -245,6 +279,12 @@ export class TerminalView {
   }
 
   private readonly changed = (): void => notifyTerminalChange(this.computer, this.tabId);
+
+  /** Alles, was ins Terminal kommt, geht hier durch: So weiss die Ansicht, ob es mitten in einer Sequenz endet. */
+  private put(data: string): void {
+    this.tail.feed(data);
+    this.term.write(data);
+  }
 
   private readonly onContextMenu = (e: MouseEvent): void => {
     e.preventDefault();

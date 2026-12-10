@@ -96,9 +96,14 @@ export function suppressAnswers(term: ParsingTerminal, suppress: () => boolean):
  * Farben des geltenden Designs (`colors()`); `@xterm/headless` kennt kein Farbschema. DA1 und die übrigen Anfragen
  * beantwortet `@xterm/headless` selbst.
  */
-export function answerColors(term: ParsingTerminal, colors: () => TerminalColors, send: (data: string) => void): IDisposable {
+export function answerColors(
+  term: ParsingTerminal,
+  colors: () => TerminalColors,
+  send: (data: string) => void,
+  active: () => boolean = () => true,
+): IDisposable {
   const report = (id: string, hex: string): void => send(`\x1b]${id};${rgbString(hex)}\x1b\\`);
-  const handlers = handleColorQueries(term, () => true, (query) => {
+  const handlers = handleColorQueries(term, active, (query) => {
     const current = colors();
     if (query.id === 4) {
       const index = query.index ?? -1;

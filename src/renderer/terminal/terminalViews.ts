@@ -69,6 +69,13 @@ export function deliverToTerminals(computer: Computer, event: ComputerEvent): bo
       // Kommt nach „Ansicht bereit“ und vor der ersten Ausgabe der Shell.
       views.get(event.tabId)?.restoreHistory(event.content, event.savedAt);
       return true;
+    // Neustart der Shell und wer Anfragen beantwortet (Ticket 66), beides an seiner Stelle in der Ausgabe.
+    case 'restart':
+      views.get(event.tabId)?.restart();
+      return true;
+    case 'mirror':
+      views.get(event.tabId)?.mirror(event.on, event.seq, event.wantState === true);
+      return true;
     case 'requestHistory':
       for (const tabId of event.tabIds) {
         void views

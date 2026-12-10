@@ -15,7 +15,7 @@ import type {
   ToastSnapshot,
   UsageSnapshot,
 } from '../shared/types';
-import { ownComputer, type OwnComputer } from './ownComputer';
+import { ownApi, ownComputer, type OwnComputer } from './ownComputer';
 import { deliverToTerminals } from './terminal/terminalViews';
 
 /** Was die Oberfläche vom Zustand des Kerns anzeigt. */
@@ -281,10 +281,35 @@ export function useWindowReports(computer: Computer, shown = true): void {
   // Der Countdown der „fertig“-Hinweise läuft, solange das Fenster sichtbar ist, auch ohne Fokus (Ticket 33). Chromium
   // setzt die Seite auf „hidden“, wenn das Fenster minimiert, versteckt oder ganz verdeckt ist und wenn der Bildschirm
   // gesperrt oder aus ist. Gemeldet beim Laden und bei jedem Wechsel.
+  // Solange der Hauptprozess die Bremse für den Stand des Spiegels gelöst hat (Ticket 66), meldet sich die Seite immer als
+  // sichtbar; danach bittet er um eine neue Meldung.
   useEffect(() => {
     const report = () => computer.send({ type: 'windowVisible', visible: document.visibilityState === 'visible' });
     document.addEventListener('visibilitychange', report);
+    const stopNudge = ownApi.onReportVisible(report);
     report();
-    return () => document.removeEventListener('visibilitychange', report);
+    return () => {
+      document.removeEventListener('visibilitychange', report);
+      stopNudge();
+    };
   }, [computer]);
+}
+
+/**
+ * Ob die Seite sichtbar ist (`document.visibilityState`): nicht minimiert, nicht verdeckt, Bildschirm an (Ticket 66). Nach
+ * einer gelösten Bremse fragt sie neu.
+ */
+export function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(() => document.visibilityState === 'visible');
+  useEffect(() => {
+    const update = () => setVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', update);
+    const stopNudge = ownApi.onReportVisible(update);
+    update();
+    return () => {
+      document.removeEventListener('visibilitychange', update);
+      stopNudge();
+    };
+  }, []);
+  return visible;
 }

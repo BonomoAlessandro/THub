@@ -2,6 +2,7 @@
 // Im Betrieb sind sie echt (node-pty, state.json, Electron), in den Tests nachgemacht.
 // Dieses Modul und der Kern laden nie Electron.
 
+import type { TerminalImage } from '../../shared/terminalImage';
 import type { KeepAwakeFailureReason, KeepAwakeMode } from '../../shared/types';
 import type { PersistedState } from './schema';
 import type { TaskFile } from './taskSchema';
@@ -57,6 +58,58 @@ export interface TerminalBackend {
   kill(tabId: string): void;
   /** Beendet alle Shells und wartet, bis sie weg sind, höchstens `timeoutMs`. */
   killAll(timeoutMs: number): Promise<void>;
+}
+
+// ---------- Spiegel (Ticket 66) ----------
+
+/**
+ * Was das Bild eines Terminals ändert, in der Reihenfolge, in der der Kern es fortlaufend nummeriert: Ausgabe der Shell,
+ * neue Grösse und was THub selbst ins Terminal schreibt (Verlauf, Hinweis, Ende, leerer Bereich vor dem Neustart).
+ */
+export type TerminalStreamItem =
+  | { kind: 'output'; data: string }
+  | { kind: 'resize'; cols: number; rows: number }
+  | { kind: 'history'; content: string; savedAt: number }
+  | { kind: 'notice'; level: 'info' | 'error'; text: string; beforeStart: boolean }
+  | { kind: 'exit'; exitCode: number }
+  | { kind: 'restart' };
+
+/** Was der Kern einem neuen Spiegel mitgibt. */
+export interface MirrorOptions {
+  /** Grösse des Terminals an der Stelle, an der der Spiegel beginnt. */
+  cols: number;
+  rows: number;
+  /** Antwort des Spiegels auf eine Anfrage eines Programms; geht an die Shell, ohne als Eingabe zu zählen. */
+  answer(data: string): void;
+  /**
+   * Der Spiegel beginnt nicht leer, sondern mit dem Stand der Oberfläche (Freigabe bei laufender Shell eingeschaltet):
+   * Bis `begin` kommt, hält er die weitere Ausgabe zurück.
+   */
+  awaitState: boolean;
+}
+
+/** Ein Spiegel, wie ihn der Kern bedient. */
+export interface TerminalMirror {
+  /** Ein Stück des Bilds, mit fortlaufender Nummer. */
+  push(seq: number, item: TerminalStreamItem): void;
+  /**
+   * Der Spiegel beginnt (nur mit `awaitState`): mit dem Stand der Oberfläche oder, wenn sie nicht antwortet, leer. Danach
+   * verarbeitet er, was er zurückgehalten hat.
+   */
+  begin(state: TerminalImage | null): void;
+  /** Der Verlauf zum Sichern (letzte 1000 Zeilen des normalen Puffers), sobald alle bisherige Ausgabe verarbeitet ist. */
+  history(): Promise<string>;
+}
+
+/** Die Spiegel der Tabs: entstehen, enden, werden gelesen. Lädt `@xterm/headless` erst beim ersten. */
+export interface TerminalMirrors {
+  /** Ein neuer Spiegel für diesen Tab; ein bestehender endet sofort. */
+  create(tabId: string, options: MirrorOptions): TerminalMirror;
+  /**
+   * Der Spiegel des Tabs endet: `drain` verarbeitet erst noch alles, was er schon hat (damit er Anfragen darin noch
+   * beantwortet), `now` sofort.
+   */
+  remove(tabId: string, how: 'drain' | 'now'): void;
 }
 
 // ---------- Speicher ----------
@@ -274,6 +327,12 @@ export interface Notifications {
 export interface AppWindow {
   /** Holt das Fenster nach vorne, auch aus dem minimierten Zustand (Klick auf eine Windows-Benachrichtigung). */
   bringToFront(): void;
+  /**
+   * Löst die Bremse der Oberfläche (`setBackgroundThrottling(false)`), damit sie trotz minimiertem Fenster sofort
+   * antwortet (Ticket 66, Stand für den Spiegel). Liefert, wie man sie wieder setzt; danach meldet die Oberfläche ihre
+   * Sichtbarkeit neu. Nie dauerhaft: Die Seite meldet sich gelöst immer als sichtbar.
+   */
+  releaseThrottle?(): () => void;
 }
 
 // ---------- Autostart ----------
@@ -374,4 +433,9 @@ export interface WorkspacePorts {
   autostart: Autostart;
   /** Die Claude-Konten (Ticket 53). */
   accounts: ClaudeAccounts;
+  /**
+   * Die Spiegel der Terminals (Ticket 66); ohne sie entsteht nie einer. Ob es welche gibt, entscheidet die Freigabe
+   * (`mirrorTerminals`).
+   */
+  mirrors?: TerminalMirrors;
 }

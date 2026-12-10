@@ -293,9 +293,22 @@ export class FakeNotifications implements Notifications {
 /** Zählt, wie oft der Kern das Fenster nach vorne holt (Ticket 47). */
 export class FakeWindow implements AppWindow {
   fronts = 0;
+  /** Ticket 66: Ist die Bremse der Oberfläche gerade gelöst, und wie oft wurde sie gelöst bzw. wieder gesetzt? */
+  throttleReleased = false;
+  throttleReleases = 0;
+  throttleRestores = 0;
 
   bringToFront(): void {
     this.fronts++;
+  }
+
+  releaseThrottle(): () => void {
+    this.throttleReleased = true;
+    this.throttleReleases++;
+    return () => {
+      this.throttleReleased = false;
+      this.throttleRestores++;
+    };
   }
 }
 
