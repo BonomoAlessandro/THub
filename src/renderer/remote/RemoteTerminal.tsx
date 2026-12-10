@@ -1,6 +1,7 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { inputFits } from '../../shared/remoteInput';
 import type { ScreenItem, TerminalImage } from '../../shared/terminalImage';
 import type { Computer } from '../../shared/types';
 import { ownApi } from '../ownComputer';
@@ -48,6 +49,8 @@ class RemoteTerminalView {
   controlling = false;
   /** Der aktive Tab des Gastgebers. */
   active: RemoteTab | null = null;
+  /** Eine Einfügung war zu gross und ging nicht hinaus. */
+  onRefused: () => void = () => undefined;
 
   constructor(
     private readonly host: HTMLElement,
@@ -61,7 +64,11 @@ class RemoteTerminalView {
 
   /** Ein neues Bild (oder keines): Die bisherige Ansicht verschwindet, eine neue baut sich daraus auf. */
   show(tabId: string, image: TerminalImage | null): void {
-    const focused = this.host.contains(document.activeElement);
+    // Den Fokus nimmt die neue Ansicht nur, wenn ihn die vorige hatte oder ihn niemand sonst hat (er steht auf der Seite
+    // selbst oder in der Fläche des Rechners): Ein offener Dialog, etwa die Rückfrage vor dem Schliessen, behält ihn.
+    const active = document.activeElement;
+    const focused = this.host.contains(active);
+    const free = active === null || active === document.body || this.host.closest('.remote-area')?.contains(active) === true;
     this.clear();
     if (!image) return;
     const term = new Terminal({
@@ -85,7 +92,7 @@ class RemoteTerminalView {
     this.screen.show(image, () => this.fit());
     this.fit();
     // Steuert dieser Rechner, bekommt die neue Ansicht die Tasten, wie ein eigenes Terminal beim Anzeigen.
-    if (focused || (this.controlling && !(document.activeElement instanceof HTMLInputElement))) term.focus();
+    if (focused || (this.controlling && free)) term.focus();
   }
 
   /** Ausgabe und Grössen des gezeigten Tabs nach dem Bild. */
@@ -150,7 +157,13 @@ class RemoteTerminalView {
       return;
     }
     const text = await ownApi.readClipboard();
-    if (text && this.controlling) this.term?.paste(text);
+    if (!text || !this.controlling) return;
+    // Was der Gastgeber abwiese, geht gar nicht erst hinaus.
+    if (!inputFits(text)) {
+      this.onRefused();
+      return;
+    }
+    this.term?.paste(text);
   }
 
   /** Wem `Ctrl+C` und `Ctrl+V` gehören, wie bei einem eigenen Terminal (Ticket 34). */
@@ -239,6 +252,8 @@ interface RemoteTerminalProps {
   controlling?: boolean;
   /** Der aktive Tab des Gastgebers; `null` ohne Tabs. */
   active?: RemoteTab | null;
+  /** Eine Einfügung war zu gross für den Gastgeber und ging nicht hinaus. */
+  onPasteRefused?(): void;
 }
 
 /**
@@ -250,7 +265,14 @@ interface RemoteTerminalProps {
  * Bild und wenn sich Fläche oder Schrift ändern. Der Kern merkt sie sich auch beim Zuschauen; wirksam ist sie, wenn dieser
  * Rechner steuert. Die Ansicht selbst ändert ihre Grösse erst mit der Ausgabe des Gastgebers.
  */
-export function RemoteTerminal({ computer, fontSize, onImage, controlling = false, active = null }: RemoteTerminalProps) {
+export function RemoteTerminal({
+  computer,
+  fontSize,
+  onImage,
+  controlling = false,
+  active = null,
+  onPasteRefused,
+}: RemoteTerminalProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sizerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<RemoteTerminalView | null>(null);
@@ -260,6 +282,8 @@ export function RemoteTerminal({ computer, fontSize, onImage, controlling = fals
   reportRef.current = onImage;
   const activeRef = useRef(active);
   activeRef.current = active;
+  const refusedRef = useRef(onPasteRefused);
+  refusedRef.current = onPasteRefused;
   /** Meldet die Grösse für den aktiven Tab, wenn sie sich geändert hat; gesetzt, sobald es den Messer gibt. */
   const sizeRef = useRef<(force?: boolean) => void>(() => undefined);
 
@@ -271,6 +295,7 @@ export function RemoteTerminal({ computer, fontSize, onImage, controlling = fals
     const view = new RemoteTerminalView(host, computer, fontRef.current);
     view.controlling = controlling;
     view.active = activeRef.current;
+    view.onRefused = () => refusedRef.current?.();
     viewRef.current = view;
     // Ein unsichtbares xterm.js mit der eigenen Schrift misst, was in die Fläche passt; mit Scrollback, damit der Platz
     // für den Scrollbalken abgeht wie bei der Ansicht.

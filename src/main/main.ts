@@ -255,7 +255,8 @@ function startRemote(): RemoteControl {
  * kann, und jeden neuen Stand eines davon.
  */
 function startSides(ws: Workspace, control: RemoteControl, mirrors: MirrorHub | undefined): RemoteSides {
-  const started = startRemoteSides(ws, control, systemClock, mirrors);
+  // Dauern misst die Fernsteuerung monoton (Ticket 67): Eine korrigierte Uhrzeit macht keine Eingabe alt.
+  const started = startRemoteSides(ws, control, systemClock, mirrors, () => performance.now());
   started.guest.subscribe({
     computers: (view) => sendToRenderer(IPC.computersEvent, view),
     event: (computerId, event) => sendToRenderer(IPC.computerEvent, computerId, event),

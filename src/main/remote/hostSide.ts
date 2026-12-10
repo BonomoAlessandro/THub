@@ -29,7 +29,7 @@ import type { TabMirror } from '../mirror/mirror';
 import type { MirrorHub } from '../mirror/mirrors';
 import type { CancelTimer, Clock } from '../workspace/ports';
 import type { Workspace } from '../workspace/workspace';
-import { ACK_DELAY_MS, STALE_INPUT_MS, TransitWindow, validSentAt } from './freshness';
+import { ACK_DELAY_MS, MAX_INPUT_CHARS, MAX_INPUT_PARTS, STALE_INPUT_MS, TransitWindow, validSentAt } from './freshness';
 import { guestTargets, readGuestCommand, type GuestCommandWorkspace } from './guestCommands';
 import { guestState } from './guestState';
 import type { SessionListener } from './machines';
@@ -64,9 +64,6 @@ export const GUEST_MESSAGES: readonly string[] = ['watch', 'window', 'input', 'c
 /** Höchstens so viele Stücke hat eine Nachricht `input`, höchstens so lang ist ein Stück. */
 const MAX_INPUT_PIECES = 1000;
 const MAX_PIECE_CHARS = 64 * 1024;
-/** Eine Eingabe in Teilen ist höchstens so lang (Zeichen) und hat höchstens so viele Teile. */
-const MAX_PARTS_CHARS = 16 * 1024 * 1024;
-const MAX_PARTS = 1024;
 
 /** Was die Gastgeber-Seite von den Sitzungen braucht (machines.ts). */
 export interface SessionHub {
@@ -85,6 +82,7 @@ export type HostWorkspace = Pick<Workspace, 'snapshot' | 'subscribe'> &
     Pick<
       Workspace,
       | 'connectGuest'
+      | 'renameGuest'
       | 'disconnectGuest'
       | 'guestWindow'
       | 'revokeControl'
@@ -111,6 +109,11 @@ export interface HostSideDeps {
   guestName?(peer: string): string;
   /** Meldet, wenn sich Freigabe, Liste oder Namen geändert haben könnten. */
   subscribeGuests?(listener: () => void): () => void;
+  /**
+   * Millisekunden einer monotonen Uhr, für alles, was Dauern misst (Laufzeiten, Abstände). Im Betrieb
+   * `performance.now()`: Eine korrigierte Wanduhr darf keine Eingabe alt machen. Ohne Angabe `clock.now()`.
+   */
+  elapsed?(): number;
 }
 
 /** Was die Gastgeber-Seite über einen verbundenen Gast weiss, je Sitzung neu. */
@@ -156,6 +159,11 @@ export class HostSide {
   private readonly stops: (() => void)[] = [];
 
   constructor(private readonly deps: HostSideDeps) {}
+
+  /** Jetzt, nach der Uhr für Dauern. */
+  private now(): number {
+    return this.deps.elapsed?.() ?? this.deps.clock.now();
+  }
 
   start(): void {
     this.stops.push(
@@ -232,7 +240,8 @@ export class HostSide {
       const name = this.nameOf(peer);
       if (name === record.name) continue;
       record.name = name;
-      this.deps.workspace.connectGuest?.({ id: peer, name }, (event) => this.kernelEvent(peer, event));
+      // Nur der Name: Vordergrund und „zeigt diesen Rechner“ bleiben, der Gast meldet sie nicht von sich aus neu.
+      this.deps.workspace.renameGuest?.(peer, name);
     }
   }
 
@@ -266,7 +275,7 @@ export class HostSide {
   /** Der Stand kann sich geändert haben: Versand planen, frühestens 250 ms nach dem letzten. */
   private changed(): void {
     if (this.timer || this.guests.size === 0) return;
-    const delay = Math.max(0, this.lastSent + STATE_INTERVAL_MS - this.deps.clock.now());
+    const delay = Math.max(0, this.lastSent + STATE_INTERVAL_MS - this.now());
     this.timer = this.deps.clock.schedule(delay, () => this.flush());
   }
 
@@ -283,7 +292,7 @@ export class HostSide {
         sent = true;
       } else failed = true;
     }
-    if (sent) this.lastSent = this.deps.clock.now();
+    if (sent) this.lastSent = this.now();
     if (failed) this.retry();
   }
 
@@ -331,7 +340,7 @@ export class HostSide {
     if (!msg || typeof type !== 'string' || !GUEST_MESSAGES.includes(type)) return;
     // Jede Nachricht mit Zeit zählt für das schnellste Paket. Eine Eingabe, die zu lange unterwegs war oder keine
     // brauchbare Zeit nennt, beendet die Sitzung, bevor sie wirkt.
-    const lateness = validSentAt(msg.t) ? record.transit.observe(msg.t, this.deps.clock.now()) : null;
+    const lateness = validSentAt(msg.t) ? record.transit.observe(msg.t, this.now()) : null;
     if (actsOnTabs(msg) && (lateness === null || lateness > STALE_INPUT_MS)) {
       this.endSession(peer);
       return;
@@ -395,7 +404,12 @@ export class HostSide {
     const ws = this.deps.workspace;
     const tabId = msg.tabId;
     const data = msg.data;
-    if (!ws.writeToTab || typeof tabId !== 'string' || !this.visibleTab(tabId)) return;
+    if (!ws.writeToTab || typeof tabId !== 'string') return;
+    if (!this.visibleTab(tabId)) {
+      // Der Tab ist inzwischen weg: Der Rest einer grossen Eingabe in ihn braucht nicht mehr zu kommen.
+      if (msg.part !== undefined) this.refuseParts(peer, record, msg.part);
+      return;
+    }
     if (!Array.isArray(data) || data.length === 0 || data.length > MAX_INPUT_PIECES) return;
     if (!data.every((piece) => typeof piece === 'string' && piece.length <= MAX_PIECE_CHARS)) return;
     const pieces = data as string[];
@@ -405,7 +419,7 @@ export class HostSide {
     }
     const part = readPart(msg.part);
     if (!part || pieces.length !== 1) {
-      record.parts = null;
+      this.refuseParts(peer, record, msg.part);
       return;
     }
     if (part.index === 0) record.parts = { tabId, id: part.id, count: part.count, pieces: [], chars: 0 };
@@ -417,8 +431,8 @@ export class HostSide {
       parts.tabId === tabId &&
       parts.count === part.count &&
       parts.pieces.length === part.index;
-    if (!next || parts.chars + pieces[0].length > MAX_PARTS_CHARS) {
-      record.parts = null;
+    if (!next || parts.chars + pieces[0].length > MAX_INPUT_CHARS) {
+      this.refuseParts(peer, record, msg.part);
       return;
     }
     parts.pieces.push(pieces[0]);
@@ -429,6 +443,16 @@ export class HostSide {
     }
     record.parts = null;
     ws.writeToTab(tabId, parts.pieces.join(''), peer);
+  }
+
+  /**
+   * Ein Teil einer grossen Eingabe passt nicht (zu gross, aus der Reihe, Tab nicht mehr da): Die angefangene Eingabe
+   * verfällt, und der Gast erfährt es sofort, damit er den Rest gar nicht erst schickt.
+   */
+  private refuseParts(peer: string, record: GuestRecord, raw: unknown): void {
+    record.parts = null;
+    const id = (raw as { id?: unknown } | null)?.id;
+    this.sendTo(peer, { type: 'refused', ...(typeof id === 'number' && Number.isSafeInteger(id) ? { part: id } : {}) });
   }
 
   /** Ein Befehl aus der Aufzählung (`GUEST_COMMANDS`); einer, der die Steuerung braucht, nur vom steuernden Gast. */
@@ -565,7 +589,7 @@ export class HostSide {
       return;
     }
     if (screen.timer) return;
-    const delay = Math.max(0, screen.lastSent + SCREEN_INTERVAL_MS - this.deps.clock.now());
+    const delay = Math.max(0, screen.lastSent + SCREEN_INTERVAL_MS - this.now());
     screen.timer = this.deps.clock.schedule(delay, () => this.flushScreen(peer, screen));
   }
 
@@ -576,7 +600,7 @@ export class HostSide {
     screen.pending = [];
     screen.pendingChars = 0;
     if (this.sendScreen(peer, { type: 'stream', tabId: screen.tabId, items })) {
-      screen.lastSent = this.deps.clock.now();
+      screen.lastSent = this.now();
       return;
     }
     // Ohne diese Stücke passte, was der Gast zeigt, nicht mehr: neues Bild, so gross wie sonst.
@@ -645,7 +669,7 @@ function readPart(raw: unknown): { id: number; index: number; count: number } | 
   if (typeof raw !== 'object' || raw === null) return null;
   const { id, index, count } = raw as Record<string, unknown>;
   if (typeof id !== 'number' || !Number.isSafeInteger(id)) return null;
-  if (typeof count !== 'number' || !Number.isInteger(count) || count < 2 || count > MAX_PARTS) return null;
+  if (typeof count !== 'number' || !Number.isInteger(count) || count < 2 || count > MAX_INPUT_PARTS) return null;
   if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= count) return null;
   return { id, index, count };
 }

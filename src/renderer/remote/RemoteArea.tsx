@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FONT_SIZE, type Computer, type ComputerSnapshot } from '../../shared/types';
 import { ControlBar } from './ControlBar';
-import type { ControlBarContent } from './controlText';
+import { pasteTooLargeText, type ControlBarContent } from './controlText';
 import { RemoteTerminal } from './RemoteTerminal';
 import { BACK_LABEL, type RemoteShown } from './switcher';
 
@@ -55,6 +55,13 @@ export function RemoteArea({
 }: RemoteAreaProps) {
   const active = view?.tabs.find((t) => t.id === view.activeTabId);
   const [image, setImage] = useState<ImageOf | null>(null);
+  // Eine zu grosse Einfügung (Ticket 67): kurz eine Meldung über dem Terminal.
+  const [refused, setRefused] = useState(0);
+  useEffect(() => {
+    if (refused === 0) return;
+    const timer = setTimeout(() => setRefused(0), 4000);
+    return () => clearTimeout(timer);
+  }, [refused]);
   const imageOfActive = active !== undefined && image?.tabId === active.id ? image : null;
   const showsTerminal = imageOfActive?.has === true;
   // Der Balken beim Zuschauen; ist die Verbindung unterbrochen, steht dort die Meldung, und er fehlt.
@@ -88,10 +95,16 @@ export function RemoteArea({
             onImage={(tabId, has) => setImage({ tabId, has })}
             controlling={controlling && shown.kind === 'live'}
             active={activeTab}
+            onPasteRefused={() => setRefused((n) => n + 1)}
           />
         )}
-        {(placeholder !== null || shown.kind !== 'live') && (
+        {(placeholder !== null || shown.kind !== 'live' || refused > 0) && (
           <div className="remote-center">
+            {refused > 0 && placeholder === null && shown.kind === 'live' && (
+              <div className="remote-notice" role="status">
+                <p>{pasteTooLargeText(name)}</p>
+              </div>
+            )}
             {placeholder !== null && (
               <div className="remote-placeholder">
                 <p className={placeholder === active?.name ? 'remote-placeholder-tab' : undefined}>{placeholder}</p>

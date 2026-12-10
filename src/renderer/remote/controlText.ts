@@ -31,6 +31,14 @@ export function remoteControlBar(controller: Controller, hostName: string, contr
   return { text: `${name} steuert`, button: TAKE_LABEL };
 }
 
+/**
+ * Eine Einfügung, die der Gastgeber abwiese (mehr als 16 Mi Zeichen oder 1024 Teile, `inputFits`), geht nicht hinaus
+ * (Ticket 67); das steht kurz über dem Terminal.
+ */
+export function pasteTooLargeText(hostName: string): string {
+  return `Der Text ist zu gross, um ihn auf ${hostName} einzufügen.`;
+}
+
 type DeniedListener = () => void;
 const deniedListeners = new Set<DeniedListener>();
 

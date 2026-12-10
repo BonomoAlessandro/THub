@@ -15,9 +15,13 @@
 // - Der Gastgeber bestätigt Nachrichten des Gasts mit ihrer Nummer (`n`), mit der nächsten Nachricht an ihn oder nach
 //   höchstens 1 Sekunde. Ist beim Gast etwas unbestätigt und kommt 5 Sekunden lang gar keine gültige Nachricht, gilt die
 //   Sitzung als unterbrochen (`silenceDeadline`).
-// - Grosse Eingaben (etwa eine Einfügung) gehen in Stücken zu höchstens 64 KB (`splitInput`); der Gast schickt das nächste
-//   Stück erst, wenn das vorige bestätigt ist. So nennt jedes Stück die Zeit, zu der es wirklich losging, und eine langsame
-//   Leitung macht keines davon zu alt.
+// - Grosse Eingaben (etwa eine Einfügung) gehen in Stücken zu höchstens 64 KB (`splitInput` in
+//   src/shared/remoteInput.ts); der Gast schickt das nächste Stück erst, wenn das vorige bestätigt ist. So nennt jedes
+//   Stück die Zeit, zu der es wirklich losging, und eine langsame Leitung macht keines davon zu alt.
+// - Alle Zeiten hier sind Millisekunden einer monotonen Uhr (im Betrieb `performance.now()`), nie der Wanduhr: Eine
+//   Korrektur der Uhrzeit darf weder eine Eingabe alt machen noch eine Sitzung unterbrechen.
+
+export { INPUT_PART_BYTES, inputFits, MAX_INPUT_CHARS, MAX_INPUT_PARTS, splitInput } from '../../shared/remoteInput';
 
 /** War eine Eingabe so viel länger unterwegs als das schnellste Paket, beendet der Gastgeber die Sitzung. */
 export const STALE_INPUT_MS = 5000;
@@ -27,8 +31,6 @@ export const TRANSIT_WINDOW_MS = 10 * 60 * 1000;
 export const ACK_DELAY_MS = 1000;
 /** Ist etwas unbestätigt und kommt so lange keine gültige Nachricht, gilt die Sitzung beim Gast als unterbrochen. */
 export const SILENCE_MS = 5000;
-/** Höchstens so viele Bytes Inhalt hat ein Stück einer grossen Eingabe, als JSON gezählt. */
-export const INPUT_PART_BYTES = 64 * 1024;
 
 /** Eine Laufzeit, gemessen beim Empfang: Uhr des Gastgebers minus gesendet (Uhr des Gasts). */
 interface Sample {
@@ -73,42 +75,4 @@ export function validSentAt(value: unknown): value is number {
 export function silenceDeadline(lastReceived: number, oldestUnacked: number | null): number | null {
   if (oldestUnacked === null) return null;
   return Math.max(lastReceived, oldestUnacked) + SILENCE_MS;
-}
-
-/** Wie viele Bytes ein Zeichen (UTF-16-Einheit bzw. Paar) in einem JSON-Text in UTF-8 braucht. */
-function jsonBytes(code: number): number {
-  if (code === 0x22 || code === 0x5c) return 2;
-  if (code < 0x20) return code === 0x08 || code === 0x09 || code === 0x0a || code === 0x0c || code === 0x0d ? 2 : 6;
-  if (code < 0x80) return 1;
-  if (code < 0x800) return 2;
-  // Ein einzelnes Surrogat schreibt JSON.stringify als \uXXXX.
-  if (code >= 0xd800 && code <= 0xdfff) return 6;
-  return 3;
-}
-
-/**
- * Teilt eine Eingabe in Stücke, die als JSON-Text höchstens `maxBytes` brauchen, ohne ein Surrogat-Paar zu trennen. Eine
- * kleine bleibt ein Stück; eine leere ergibt keines.
- */
-export function splitInput(data: string, maxBytes = INPUT_PART_BYTES): string[] {
-  const parts: string[] = [];
-  let start = 0;
-  let bytes = 0;
-  let i = 0;
-  while (i < data.length) {
-    const code = data.charCodeAt(i);
-    const next = i + 1 < data.length ? data.charCodeAt(i + 1) : 0;
-    const pair = code >= 0xd800 && code <= 0xdbff && next >= 0xdc00 && next <= 0xdfff;
-    const width = pair ? 2 : 1;
-    const size = pair ? 4 : jsonBytes(code);
-    if (bytes + size > maxBytes && i > start) {
-      parts.push(data.slice(start, i));
-      start = i;
-      bytes = 0;
-    }
-    bytes += size;
-    i += width;
-  }
-  if (i > start) parts.push(data.slice(start, i));
-  return parts;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { STATE_INTERVAL_MS } from '../../src/main/remote/hostSide';
 import { LOCAL_SIDE } from '../../src/main/workspace/workspace';
+import { MAX_INPUT_CHARS, MAX_INPUT_PARTS } from '../../src/shared/remoteInput';
 import type { ComputerEvent, ComputerSnapshot, WorkspaceEvent } from '../../src/shared/types';
 import { ClaudeTab } from '../support/claudeTab';
 import { GuestView, quiet, XtermRenderer, type QuietParts } from '../support/liveTerminals';
@@ -715,5 +716,126 @@ describe('Grössen mit echtem xterm.js', () => {
       home.workspace.mirrors.disposeAll();
       notebook.workspace.mirrors.disposeAll();
     }
+  });
+});
+
+describe('Nacharbeit nach dem Review', () => {
+  it('ein neuer Name des Gasts lässt seinen Vordergrund stehen: ein Tab, den er zeigt, bleibt angeschaut', async () => {
+    const s = await scene({ home: { api: true } });
+    const claude = await ClaudeTab.launch(s.home.workspace, s.a);
+    await notebookTakes(s);
+    await s.net.advance(SECOND);
+    s.notebook.me.command({ type: 'setMachineName', name: 'Laptop' });
+    await s.net.advance(SECOND);
+    expect(controllerName(s)).toBe('Laptop');
+    await claude.answer();
+    expect(claude.status()).toBe('idle');
+  });
+
+  it('umgeschaltet, bevor die Sitzung steht: übernimmt, sobald sie steht; wer vorher wegschaltet, nicht', async () => {
+    for (const leaves of [false, true]) {
+      const s = await scene();
+      s.notebook.me.strand.cut();
+      await s.net.settle();
+      expect(s.notebook.live()).toBe(false);
+      // Wie `switchTo` in App.tsx: zuerst übernehmen, dann zeigt das Fenster Zuhause.
+      s.notebook.take();
+      s.notebook.show();
+      if (leaves) s.notebook.leave();
+      await s.net.advance(30 * SECOND);
+      expect(s.notebook.live()).toBe(true);
+      expect(controllerName(s), leaves ? 'weggeschaltet' : 'geblieben').toBe(leaves ? 'Zuhause' : 'Notebook');
+      // Ein späteres Wiederverbinden übernimmt nicht noch einmal.
+      s.home.workspace.workspace.reclaimControl();
+      s.notebook.me.strand.cut();
+      await s.net.advance(30 * SECOND);
+      expect(s.notebook.live()).toBe(true);
+      expect(controllerName(s)).toBe('Zuhause');
+    }
+  });
+
+  it('eine Ansicht von Zuhause, die bereit wird, bekommt die geltende Grösse vor allem Zurückgehaltenen', async () => {
+    const s = await scene();
+    await notebookTakes(s);
+    s.notebook.send({ type: 'createTab' });
+    await s.net.advance(SECOND);
+    const tab = s.notebook.activeTab();
+    s.notebook.send({ type: 'viewReady', tabId: tab, cols: 90, rows: 30 });
+    await s.net.settle();
+    s.home.workspace.terminal.output(tab, 'erste Ausgabe\r\n');
+    s.notebook.send({ type: 'viewReady', tabId: tab, ...NOTEBOOK });
+    await s.net.settle();
+    s.home.workspace.terminal.output(tab, 'zweite Ausgabe\r\n');
+    s.localReady();
+    const events = s.localEvents(tab);
+    expect(events[0]).toEqual({ type: 'resize', tabId: tab, ...NOTEBOOK });
+    // Danach in der Reihenfolge, in der alles geschah.
+    const order = events.slice(1).map((e) => (e.type === 'resize' ? `${e.cols}x${e.rows}` : e.type));
+    expect(order.filter((e) => e !== 'mirror' && e !== 'notice')).toEqual(['90x30', 'output', '100x40', 'output']);
+  });
+
+  it('eine zu grosse Einfügung geht gar nicht erst; was danach getippt wird, kommt sofort', async () => {
+    const s = await scene();
+    await notebookTakes(s);
+    const packets = s.net.relay.packets.length;
+    s.notebook.send({ type: 'writeToTab', tabId: s.a, data: 'x'.repeat(MAX_INPUT_CHARS + 1) });
+    // Steuerzeichen sind als JSON sechs Bytes lang: mehr als 1024 Teile, obwohl unter der Grenze der Zeichen.
+    s.notebook.send({ type: 'writeToTab', tabId: s.a, data: '\u0001'.repeat(11_000 * (MAX_INPUT_PARTS + 1)) });
+    s.notebook.type('k');
+    await s.net.advance(SECOND);
+    expect(written(s, s.a)).toBe('k');
+    expect(s.net.relay.packets.slice(packets).every((p) => p.payload.length < 10_000)).toBe(true);
+  });
+
+  it('weist Zuhause einen Teil ab, verwirft der Gast den Rest der Einfügung sofort', async () => {
+    const s = await scene();
+    await notebookTakes(s);
+    s.notebook.me.strand.bandwidth(300_000);
+    await s.net.advance(SECOND);
+    s.notebook.send({ type: 'writeToTab', tabId: s.b, data: 'y'.repeat(600_000) });
+    await s.net.advance(3 * SECOND);
+    // Der Tab, in den eingefügt wird, ist inzwischen weg; der nächste Teil wird abgewiesen.
+    s.home.workspace.workspace.closeTabs([s.b], s.notebook.me.id);
+    const packets = s.net.relay.packets.length;
+    await s.net.advance(4 * SECOND);
+    s.notebook.type('z', s.a);
+    await s.net.advance(SECOND);
+    expect(written(s, s.a)).toBe('z');
+    expect(written(s, s.b)).toBe('');
+    // Nach der Abweisung höchstens noch der Teil, der schon unterwegs war.
+    const parts = s.net.relay.packets.slice(packets).filter((p) => p.from === s.notebook.me.id && p.payload.length > 60_000);
+    expect(parts.length).toBeLessThanOrEqual(1);
+    expect(s.notebook.live()).toBe(true);
+  });
+
+  it('eine Korrektur der Wanduhr um ±10 s beendet keine Sitzung und macht keine Eingabe alt', async () => {
+    const s = await scene();
+    await notebookTakes(s);
+    let typed = '';
+    for (let i = 0; i < 60; i++) {
+      if (i === 20) s.home.wallOffset += 10 * SECOND;
+      if (i === 30) s.notebook.me.wallOffset -= 10 * SECOND;
+      if (i === 40) s.home.wallOffset -= 20 * SECOND;
+      const char = String.fromCharCode(0x100 + i);
+      typed += char;
+      s.notebook.type(char, s.a);
+      await s.net.advance(200);
+    }
+    await s.net.advance(10 * SECOND);
+    expect(written(s, s.a)).toBe(typed);
+    expect(s.home.logs.some((line) => line.includes('stale'))).toBe(false);
+    expect(s.notebook.me.logs.some((line) => line.includes('unterbrochen'))).toBe(false);
+  });
+
+  it('„bereit“ mit derselben Grösse bemisst die Shell nicht neu', async () => {
+    const s = await scene();
+    await notebookTakes(s);
+    const resizes = s.home.workspace.terminal.resizes.length;
+    for (let i = 0; i < 5; i++) s.notebook.ready();
+    await s.net.settle();
+    expect(s.home.workspace.terminal.resizes).toHaveLength(resizes);
+    s.notebook.send({ type: 'viewReady', tabId: s.a, cols: 101, rows: 40 });
+    await s.net.settle();
+    expect(s.home.workspace.terminal.resizes).toHaveLength(resizes + 1);
   });
 });

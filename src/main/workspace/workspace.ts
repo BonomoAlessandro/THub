@@ -268,6 +268,11 @@ export interface Workspace extends ClaudeReceiver {
    */
   connectGuest(guest: GuestInfo, listener: (event: WorkspaceEvent) => void): void;
   /**
+   * Ein angemeldeter Gast heisst jetzt anders (Ticket 67): Nur der Name ändert sich; Empfänger, Vordergrund und „zeigt
+   * diesen Rechner“ bleiben. Steuert er, kommt das Ereignis `control` mit dem neuen Namen.
+   */
+  renameGuest(guestId: SideId, name: string): void;
+  /**
    * Der Gast ist nicht mehr verbunden und bekommt nichts mehr. Steuerte er, steuert er weiter, bis eine andere Seite
    * übernimmt; bis dahin gilt kein Tab als angeschaut. Was er an Ansichten und Grössen gemeldet hat, merkt sich der
    * Kern.
@@ -1054,6 +1059,13 @@ class WorkspaceCore implements Workspace {
     this.guests.set(id, { name, listener, foreground: false, showsHost: false });
     // Anmelden übernimmt nie; steuerte der Gast schon, steuert er weiter, nur sein Name kann neu sein.
     if (renamed && this.controlling === id) this.emit({ type: 'control', controller: this.controller() });
+  }
+
+  renameGuest(guestId: SideId, name: string): void {
+    const guest = this.guests.get(guestId);
+    if (this.stopping || !guest?.listener || typeof name !== 'string' || guest.name === name) return;
+    guest.name = name;
+    if (this.controlling === guestId) this.emit({ type: 'control', controller: this.controller() });
   }
 
   disconnectGuest(guestId: SideId): void {
@@ -2450,25 +2462,27 @@ class WorkspaceCore implements Workspace {
     // Gemerkt für jede Seite, auch die zuschauende: Die Oberfläche meldet „bereit“ nur einmal (Ticket 61).
     runtime.views.set(side, { cols, rows });
     if (side === LOCAL_SIDE) runtime.localFollows = options?.follows === true;
-    // Was der eigene Rechner zu diesem Tab noch nicht bekommen hat, kommt jetzt, in der richtigen Reihenfolge.
-    if (side === LOCAL_SIDE) this.releaseHeldForLocal(tabId, runtime, rows);
-    // Steuert ein Gast, zeigt eine folgende Ansicht des eigenen Rechners seine Grösse, etwa nach einem Neuladen der
-    // Oberfläche (Ticket 67).
+    // Steuert ein Gast, zeigt eine folgende Ansicht des eigenen Rechners zuerst seine Grösse, etwa nach einem Neuladen
+    // der Oberfläche (Ticket 67), vor allem, was sie bekommt: Sonst stünden Verlauf und Ausgabe in ihrer eigenen.
     const effective = runtime.size;
     if (side === LOCAL_SIDE && runtime.localFollows && effective && this.controllerOf(tab) !== LOCAL_SIDE) {
       this.deliverLocal({ type: 'resize', tabId, cols: effective.cols, rows: effective.rows });
     }
+    // Was der eigene Rechner zu diesem Tab noch nicht bekommen hat, kommt jetzt, in der richtigen Reihenfolge.
+    if (side === LOCAL_SIDE) this.releaseHeldForLocal(tabId, runtime, rows);
     // Hat der Spiegel des Tabs schon eine Ansicht des eigenen Rechners (nach einem Neuladen der Oberfläche), bekommt die
     // neue Ansicht wieder gesagt, dass sie nicht antwortet (Ticket 66).
     if (side === LOCAL_SIDE && runtime.mirror) {
       this.emit({ type: 'mirror', tabId, on: true, seq: runtime.seq }, LOCAL_SIDE);
     }
     if (side !== this.controllerOf(tab)) return;
-    this.setSize(tabId, runtime, { cols, rows }, side);
+    const changed = this.setSize(tabId, runtime, { cols, rows }, side);
     // Ein pausierter Claude-Tab startet erst, wenn er angezeigt wird (`showTab`).
     if (runtime.paused) return;
     if (runtime.process === 'pending') this.startPending(tab, runtime);
-    else if (runtime.process === 'running') this.ports.terminal.resize(tabId, cols, rows);
+    // Nur bei einer anderen Grösse: Ein Gast meldet „bereit“ bei jedem Bild (Ticket 67), und ein Vollbildprogramm
+    // zeichnete sonst jedes Mal neu.
+    else if (runtime.process === 'running' && changed) this.ports.terminal.resize(tabId, cols, rows);
   }
 
   resizeTab(tabId: string, cols: number, rows: number, side: SideId = LOCAL_SIDE): void {
@@ -2490,14 +2504,16 @@ class WorkspaceCore implements Workspace {
    * bekommt sie die Ansicht des eigenen Rechners an derselben Stelle (Ticket 67), wenn sie folgt; seine eigene hat sie
    * schon.
    * @param by die Seite, deren Grösse jetzt gilt
+   * @returns ob sich die Grösse geändert hat
    */
-  private setSize(tabId: string, runtime: TabRuntime, size: TerminalSize, by: SideId): void {
+  private setSize(tabId: string, runtime: TabRuntime, size: TerminalSize, by: SideId): boolean {
     const changed = runtime.size?.cols !== size.cols || runtime.size?.rows !== size.rows;
     runtime.size = { cols: size.cols, rows: size.rows };
-    if (!changed) return;
+    if (!changed) return false;
     const item: TerminalStreamItem = { kind: 'resize', cols: size.cols, rows: size.rows };
     if (by === LOCAL_SIDE) this.streamItem(runtime, item);
     else this.terminalEvent(runtime, { type: 'resize', tabId, cols: size.cols, rows: size.rows }, item, LOCAL_SIDE);
+    return true;
   }
 
   writeToTab(tabId: string, data: string, side: SideId = LOCAL_SIDE): void {

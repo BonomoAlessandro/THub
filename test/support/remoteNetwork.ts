@@ -10,8 +10,9 @@
 //   verstummten Strecke kommt auch kein neuer Aufbau zustande; der Port gibt nach 20 Sekunden auf wie der echte.
 // - Ein Neustart ist eine neue Fernsteuerung (und ein neuer Kern) auf demselben Speicher und denselben Geheimnissen.
 // - Seit Ticket 67 lässt sich eine Richtung auf eine Bandbreite begrenzen (`bandwidth`): Was gesendet wird, braucht
-//   seine Zeit und wartet hinter dem, was vorher ging. Die Seiten eines Rechners können eine Uhr bekommen, die gegenüber
-//   der gemeinsamen schneller oder langsamer geht (`driftPpm`).
+//   seine Zeit und wartet hinter dem, was vorher ging. Die Seiten eines Rechners messen Dauern mit einer eigenen,
+//   monotonen Uhr wie in main.ts, die gegenüber der gemeinsamen schneller oder langsamer gehen kann (`driftPpm`); ihre
+//   Wanduhr lässt sich verstellen, ohne dass Zeitgeber springen (`wallOffset`).
 //
 // Die Tickets 65 bis 71 bauen darauf: `machine.control.machines()` bietet die Sitzungen für Gastgeber- und Gast-Seite.
 // Seit Ticket 65 laufen beide Seiten an jedem Rechner mit, angeschlossen wie in main.ts (`machine.sides`).
@@ -541,8 +542,8 @@ export interface TestMachineOptions {
    */
   api?: boolean;
   /**
-   * Ticket 67: Die Uhr der Gastgeber- und Gast-Seite geht gegenüber der gemeinsamen um so viele Millionstel schneller
-   * (positiv) oder langsamer, etwa für Sendezeiten von Eingaben. Zeitgeber laufen mit der gemeinsamen Uhr.
+   * Ticket 67: Die monotone Uhr der Gastgeber- und Gast-Seite (Dauern, Sendezeiten von Eingaben) geht gegenüber der
+   * gemeinsamen um so viele Millionstel schneller (positiv) oder langsamer. Zeitgeber laufen mit der gemeinsamen Uhr.
    */
   driftPpm?: number;
 }
@@ -560,6 +561,11 @@ export class TestMachine {
   sides!: RemoteSides;
   /** Was die Oberfläche bekommen hat, ältestes zuerst; nach einem Neustart weiter. */
   readonly views: RemoteView[] = [];
+  /**
+   * Ticket 67: So weit geht die Wanduhr der Seiten anders als die gemeinsame Uhr, etwa nach einer Korrektur der Uhrzeit;
+   * jederzeit änderbar. Zeitgeber und die monotone Uhr berührt es nicht.
+   */
+  wallOffset = 0;
 
   constructor(
     private readonly net: TestNetwork,
@@ -595,21 +601,32 @@ export class TestMachine {
     const control = this.control;
     control.subscribe(() => this.views.push(control.fullView()));
     // Seit Ticket 66 mit den echten Spiegeln des Kerns, wie in main.ts.
-    this.sides = startRemoteSides(this.workspace.workspace, control, this.sidesClock(), this.workspace.mirrors);
+    this.sides = startRemoteSides(
+      this.workspace.workspace,
+      control,
+      this.wallClock(),
+      this.workspace.mirrors,
+      this.elapsed(),
+    );
     await control.start(this.options.relay ? { address: this.net.address, accessKey: this.net.accessKey } : null);
     await this.net.settle();
   }
 
-  /** Die Uhr der Seiten: die gemeinsame oder, mit `driftPpm`, eine, die schneller oder langsamer geht. */
-  private sidesClock(): Clock {
-    const ppm = this.options.driftPpm ?? 0;
-    if (ppm === 0) return this.net.clock;
+  /** Die Wanduhr der Seiten: die gemeinsame, verstellt um `wallOffset`; Zeitgeber mit der gemeinsamen. */
+  private wallClock(): Clock {
     const clock = this.net.clock;
-    const base = clock.now();
     return {
-      now: () => base + (clock.now() - base) * (1 + ppm / 1e6),
+      now: () => clock.now() + this.wallOffset,
       schedule: (ms, callback) => clock.schedule(ms, callback),
     };
+  }
+
+  /** Die monotone Uhr der Seiten (wie `performance.now()` in main.ts): mit `driftPpm` schneller oder langsamer. */
+  private elapsed(): () => number {
+    const ppm = this.options.driftPpm ?? 0;
+    const clock = this.net.clock;
+    const base = clock.now();
+    return () => (clock.now() - base) * (1 + ppm / 1e6);
   }
 
   /** Ein Neustart von THub: geordnet beendet, dann neu auf demselben Speicher; optional mit anderen Angaben. */
