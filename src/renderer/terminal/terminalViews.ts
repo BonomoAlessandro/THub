@@ -1,6 +1,6 @@
 import type { Computer, ComputerEvent } from '../../shared/types';
 import type { ClipboardKeyAction } from './clipboardKeys';
-import type { TerminalView } from './TerminalView';
+import type { TerminalInputGeometry, TerminalView } from './TerminalView';
 
 /** Die offenen Terminal-Ansichten je Rechner, nach Tab-Kennung; ein Rechner ohne Ansicht steht nicht darin. */
 const viewsByComputer = new Map<string, Map<string, TerminalView>>();
@@ -55,14 +55,21 @@ export interface TerminalHandle {
   focus(): void;
 }
 
+/**
+ * Die Ansicht des angezeigten Tabs eines entfernten Rechners (Ticket 67), seit Ticket 69 mit der Lage ihrer Eingabe für
+ * die Hinweise.
+ */
+interface RemoteTerminalEntry {
+  tabId: string | null;
+  handle: TerminalHandle;
+  geometry?(): TerminalInputGeometry | null;
+}
+
 /** Die Ansicht des angezeigten Tabs je entferntem Rechner (Ticket 67); ein entfernter Rechner hat höchstens eine. */
-const remoteTerminals = new Map<string, { tabId: string | null; handle: TerminalHandle }>();
+const remoteTerminals = new Map<string, RemoteTerminalEntry>();
 
 /** Trägt die Ansicht eines entfernten Rechners ein; liefert, wie man sie wieder austrägt. */
-export function addRemoteTerminal(
-  computer: Pick<Computer, 'id'>,
-  entry: { tabId: string | null; handle: TerminalHandle },
-): () => void {
+export function addRemoteTerminal(computer: Pick<Computer, 'id'>, entry: RemoteTerminalEntry): () => void {
   remoteTerminals.set(computer.id, entry);
   return () => {
     if (remoteTerminals.get(computer.id) === entry) remoteTerminals.delete(computer.id);
@@ -79,6 +86,18 @@ export function terminalHandle(computer: Pick<Computer, 'id'>, tabId: string | n
   if (own) return own;
   const remote = remoteTerminals.get(computer.id);
   return remote && remote.tabId === tabId ? remote.handle : undefined;
+}
+
+/**
+ * Wo die Eingabe im Terminal eines Tabs dieses Rechners steht (Tickets 32 und 69): beim eigenen in seiner Ansicht, beim
+ * entfernten in der Ansicht, wenn sie gerade diesen Tab zeigt.
+ */
+export function terminalGeometry(computer: Pick<Computer, 'id'>, tabId: string | null): TerminalInputGeometry | null {
+  if (!tabId) return null;
+  const own = terminalViews(computer).get(tabId);
+  if (own) return own.inputGeometry();
+  const remote = remoteTerminals.get(computer.id);
+  return remote && remote.tabId === tabId ? (remote.geometry?.() ?? null) : null;
 }
 
 /** Gibt dem Terminal eines Tabs dieses Rechners den Fokus. */

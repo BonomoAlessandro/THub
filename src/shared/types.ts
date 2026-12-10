@@ -703,6 +703,12 @@ export type WorkspaceEvent =
    * unabhängig von „Hinweise im Fenster“; nicht für Änderungen, Erledigen oder „Rückgängig“.
    */
   | { type: 'taskCaptured'; capture: TaskCapture }
+  /**
+   * Ticket 69: Claude hat beim Gastgeber in einem Tab, den der Gast sieht, eine Aufgabe erfasst. Nur an den steuernden
+   * Gast und nur mit dem Titel, für die Kurzmeldung „Aufgabe erfasst auf Zuhause“ ohne Liste, Termin, Klick und Knöpfe.
+   * Der eigene Rechner bekommt stattdessen `taskCaptured`.
+   */
+  | { type: 'guestTaskCaptured'; title: string }
   /** Die Einstellungen haben sich geändert; dazu die daraus folgende Standard-Shell (siehe `WorkspaceSnapshot`). */
   | { type: 'settings'; settings: Settings; defaultShellId: string }
   /** Der Anmeldestand eines Claude-Kontos hat sich geändert (Ticket 53): der ganze neue Stand aller Konten. */

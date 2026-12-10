@@ -11,7 +11,8 @@ import { ownApi } from '../ownComputer';
 import { cssVar, terminalTheme } from '../theme';
 import { clipboardKeyAction, type ClipboardKeyAction } from './clipboardKeys';
 import { restoredHistory, serializeHistory, startArea } from './history';
-import { findInput, type InputRows } from './inputArea';
+import type { InputRows } from './inputArea';
+import { terminalInputGeometry } from './inputGeometry';
 import { removeLinkUnderline } from './linkUnderline';
 import { notifyDenied } from '../remote/controlText';
 import { fitScale, MIN_GUEST_FONT, scaledFontSize } from '../remote/guestScreen';
@@ -277,30 +278,9 @@ export class TerminalView {
     this.changed();
   }
 
-  /**
-   * Wo die Eingabe steht, für die Hinweise (Ticket 32): Cursorzeile im sichtbaren Ausschnitt (Cursor im Puffer abzüglich
-   * der Scroll-Position), Anfang der Eingabe und die geschützten Zeilen darunter (`findInput`, Ticket 35), Lage der
-   * obersten Zeile und Zeilenhöhe. Alles über die
-   * öffentliche Schnittstelle von xterm.js; die Zeilenhöhe ist die Höhe des Terminal-Elements geteilt durch die Zahl der
-   * Zeilen. Null, solange das Terminal keine Grösse hat.
-   */
+  /** Wo die Eingabe steht, für die Hinweise (Ticket 32, `terminalInputGeometry`). */
   inputGeometry(): TerminalInputGeometry | null {
-    const element = this.term.element;
-    const { rows, cols } = this.term;
-    if (!element || rows <= 0) return null;
-    const { top, height } = element.getBoundingClientRect();
-    if (height <= 0) return null;
-    const buffer = this.term.buffer.active;
-    const input = findInput({
-      cursorRow: buffer.baseY + buffer.cursorY - buffer.viewportY,
-      rows,
-      cols,
-      lineAt: (row) => {
-        const line = buffer.getLine(buffer.viewportY + row);
-        return line && { text: line.translateToString(true), isWrapped: line.isWrapped };
-      },
-    });
-    return { top, rowHeight: height / rows, input };
+    return terminalInputGeometry(this.term);
   }
 
   fit(): void {

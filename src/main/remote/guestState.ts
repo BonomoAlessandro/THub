@@ -7,7 +7,7 @@
 // Erlaubt: Tabs und Gruppen ohne den Aufgaben-Tab, der gemeinsame aktive Tab, wer steuert, Shells und Standard-Shell,
 // Verbrauch ohne den Aufgaben-Tab, Namen und Anmeldestand der Konten für den Verbrauchsbalken, seit Ticket 70 ob und warum
 // der Rechner wach gehalten wird (ohne den Namen dessen, der ausgesetzt hat). Nie: Aufgaben, Listen,
-// Erinnerungen, Einstellungen, Regeln der Konten, gespeicherte Verläufe, Hinweise (bis Ticket 69), Benutzerordner, Token
+// Erinnerungen, Einstellungen, Regeln der Konten, gespeicherte Verläufe, Hinweise (die kommen seit Ticket 69 als eigene Nachricht), Benutzerordner, Token
 // der lokalen Schnittstelle, Schlüssel.
 
 import {

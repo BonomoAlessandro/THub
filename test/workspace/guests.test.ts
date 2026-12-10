@@ -1060,7 +1060,7 @@ describe('Gäste als Seiten (Ticket 61)', () => {
   });
 
   describe('was ein Gast bekommt', () => {
-    it('nie ein Ereignis zum Aufgaben-Tab oder zu Aufgaben, und bis Ticket 69 keine Hinweise', async () => {
+    it('nie ein Ereignis zum Aufgaben-Tab oder zu Aufgaben, auch keinen Hinweis des Aufgaben-Tabs', async () => {
       const h = await startWorkspaceWithApi({ homeDir: HOME });
       localViews(h);
       h.workspace.windowVisible(true);

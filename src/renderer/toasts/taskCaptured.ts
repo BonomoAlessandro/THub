@@ -73,6 +73,11 @@ export function currentCapture(capture: TaskCapture, tasks: readonly Task[], lis
 /** Eine stehende Kurzmeldung. */
 export interface CapturedNote {
   capture: TaskCapture;
+  /**
+   * Ticket 69: der Name eines entfernten Rechners, den dieser steuert und auf dem Claude die Aufgabe erfasst hat. Dann
+   * kennt die Kurzmeldung nur den Titel (`remoteCapture`), hat keinen Klick und keine Knöpfe.
+   */
+  from?: string;
   /** Übrig beim Erscheinen bzw. beim letzten Anhalten, in ms. */
   remainingMs: number;
   /** Seit wann ihr Countdown läuft; `null`, solange er anhält. */
@@ -91,6 +96,33 @@ export type CapturedNotes = readonly CapturedNote[];
 export function addCaptured(notes: CapturedNotes, capture: TaskCapture, now: number, running: boolean): CapturedNotes {
   if (notes.some((n) => n.capture.taskId === capture.taskId)) return notes;
   return [{ capture, remainingMs: TASK_CAPTURED_MS, since: running ? now : null, leaving: false }, ...notes];
+}
+
+/**
+ * Ticket 69: Claude hat auf einem entfernten Rechner, den dieser steuert, eine Aufgabe erfasst. Die Kurzmeldung kommt
+ * oben dazu wie eine eigene, kennt aber nur den Titel; `key` ist über alle Kurzmeldungen eindeutig und keine Kennung einer
+ * Aufgabe.
+ */
+export function addRemoteCaptured(
+  notes: CapturedNotes,
+  key: string,
+  from: string,
+  title: string,
+  now: number,
+  running: boolean,
+): CapturedNotes {
+  const added = addCaptured(notes, remoteCapture(key, title), now, running);
+  return added === notes ? notes : [{ ...added[0], from }, ...added.slice(1)];
+}
+
+/** Was eine entfernte Kurzmeldung von ihrer Aufgabe kennt: nur den Titel; Liste, Termine und Frist bleiben leer. */
+function remoteCapture(key: string, title: string): TaskCapture {
+  return { taskId: key, title, list: { name: '', color: 'slate' }, listCreated: false, termine: [], frist: null };
+}
+
+/** Wie die Kurzmeldung eines entfernten Rechners heisst: „Aufgabe erfasst auf Zuhause“. */
+export function remoteCapturedHeading(from: string): string {
+  return `Aufgabe erfasst auf ${from}`;
 }
 
 /** Was vom Countdown einer Kurzmeldung übrig ist. */
@@ -116,7 +148,9 @@ export function capturedStack(notes: CapturedNotes): { cards: CapturedNote[]; mo
   const shown = new Set(active.slice(0, TASK_CAPTURED_SHOWN));
   return {
     cards: notes.filter((n) => n.leaving || shown.has(n)),
-    more: Math.max(0, active.length - TASK_CAPTURED_SHOWN),
+    // Kurzmeldungen eines entfernten Rechners (Ticket 69) zählen nicht mit: Ihre Aufgaben stehen nicht in der eigenen
+    // Übersicht, die ein Klick auf die Zeile öffnet.
+    more: active.filter((n) => !shown.has(n) && n.from === undefined).length,
   };
 }
 

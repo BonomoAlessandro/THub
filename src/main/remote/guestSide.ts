@@ -20,6 +20,11 @@
 // - Zwischenablage und Ordner (Ticket 68): Einfügen über die Zwischenablage des Gastgebers (`paste`, wie eine Eingabe,
 //   höchstens 1 MB), neuer Text von dort in die eigene Zwischenablage (nur, solange dieser Rechner ihn steuert und im
 //   Vordergrund zeigt) und Vorschläge für Ordner.
+// - Hinweise (Ticket 69): Jeder Gastgeber schickt die Hinweise, die dieser Rechner bekommt (`toasts`); die Liste für den
+//   Umschalter nennt sie mit Tab und Gruppe, solange sein Stand aktuell ist. Ohne Sitzung verschwinden sie, mit der neuen
+//   kommen die, die noch stehen. Dazu meldet sie jedem, ob das Fenster sichtbar ist und ob hier „Hinweise im Fenster“ an
+//   ist (`window`), und gibt die Kurzmeldung „Aufgabe erfasst“ eines Gastgebers, den dieser Rechner steuert, als
+//   `guestTaskCaptured` an die Oberfläche.
 
 import { MAX_FOLDER_SUGGESTIONS, type FolderSuggestions } from '../../shared/folderInput';
 import { clipboardFits } from '../../shared/remoteInput';
@@ -33,12 +38,14 @@ import type {
   ComputerEvent,
   ComputerSnapshot,
   RecentDir,
+  ToastSnapshot,
   WorkspaceCommand,
 } from '../../shared/types';
 import type { CancelTimer, Clock } from '../workspace/ports';
 import { inputFits, silenceDeadline, splitInput } from './freshness';
 import { GUEST_COMMANDS } from './guestCommands';
 import { computerSnapshot, emptyComputerSnapshot, readGuestState, type GuestState } from './guestState';
+import { readGuestToasts, remoteToasts } from './guestToasts';
 import type { SessionListener } from './machines';
 import { decodeJson, type SessionRole } from './session';
 
@@ -119,6 +126,8 @@ interface HostRecord {
   queue: Outgoing[];
   /** Zuletzt gemeldetes Fenster; `null`, seit die Sitzung steht noch keines. */
   window: string | null;
+  /** Ticket 69: seine Hinweise, die dieser Rechner bekommt; ohne Sitzung keine. */
+  toasts: ToastSnapshot[];
 }
 
 export class GuestSide {
@@ -134,6 +143,8 @@ export class GuestSide {
   };
   /** Die Bremse der Oberfläche ist gelöst (`pauseVisibility`): Ihre Meldungen zur Sichtbarkeit gelten so lange nicht. */
   private visibilityPaused = false;
+  /** Ticket 69: Bei diesem Rechner ist „Hinweise im Fenster“ an (`setNotifications`); bis zur ersten Meldung nicht. */
+  private notifications = false;
   /** Abfragen, die auf ihre Antwort warten. */
   private readonly queries = new Map<number, { peer: string; done: (value: unknown) => void; timer: CancelTimer }>();
   private lastQuery = 0;
@@ -165,6 +176,8 @@ export class GuestSide {
           // Eine neue Sitzung kennt den gemeldeten Tab nicht: neu melden, sobald der Stand da ist.
           record.watching = null;
           record.seq = null;
+          // Die Hinweise, die noch stehen, schickt der Gastgeber neu (Ticket 69).
+          record.toasts = [];
           this.updateWindow(peer);
           this.updateWatch(peer);
           this.listChanged();
@@ -179,6 +192,8 @@ export class GuestSide {
           record.fresh = false;
           record.watching = null;
           record.seq = null;
+          // Hinweise eines Rechners, der nicht mehr verbunden ist, verschwinden (Ticket 69).
+          record.toasts = [];
           this.listChanged();
         },
         message: (peer, role, message) => {
@@ -234,6 +249,16 @@ export class GuestSide {
     this.visibilityPaused = paused;
   }
 
+  /**
+   * Ob bei diesem Rechner „Hinweise im Fenster“ an ist (Ticket 69): Jeder Gastgeber erfährt es und schickt „wartet“,
+   * „fertig“ und API-Fehler nur dann.
+   */
+  setNotifications(on: boolean): void {
+    if (this.notifications === (on === true)) return;
+    this.notifications = on === true;
+    for (const peer of this.records.keys()) this.updateWindow(peer);
+  }
+
   /** Die Liste für den Umschalter. */
   computers(): RemoteComputersView {
     const self = this.deps.selfId?.() ?? null;
@@ -245,6 +270,8 @@ export class GuestSide {
         const controlling = self !== null && controller?.side === 'guest' && controller.guestId === self;
         // Ticket 70: Wachhalten nur aus einem aktuellen Stand; ohne ihn gibt es keinen Eintrag „Wach halten“.
         const awake = live ? record?.state?.awake : undefined;
+        // Ticket 69: seine Hinweise, nur aus einem aktuellen Stand.
+        const toasts = live && record ? remoteToasts(record.toasts, record.state) : [];
         return {
           id: host.id,
           name: host.name,
@@ -253,6 +280,7 @@ export class GuestSide {
           counts: live && record?.state ? tabCounts(record.state.tabs) : NO_COUNTS,
           ...(controlling ? { controlling: true } : {}),
           ...(awake ? { awake } : {}),
+          ...(toasts.length > 0 ? { toasts } : {}),
         };
       }),
     };
@@ -481,12 +509,20 @@ export class GuestSide {
 
   // ---------- Fenster (Ticket 67) ----------
 
-  /** Meldet einem Gastgeber, ob das Fenster ihn zeigt und im Vordergrund ist, wenn sich das geändert hat. */
+  /**
+   * Meldet einem Gastgeber, ob das Fenster ihn zeigt und im Vordergrund ist, wenn sich das geändert hat; seit Ticket 69
+   * auch, ob es sichtbar ist, egal, welchen Rechner es zeigt, und ob hier „Hinweise im Fenster“ an ist.
+   */
   private updateWindow(peer: string): void {
     const record = this.records.get(peer);
     if (!record?.open) return;
     const showsHost = this.shown.computerId === peer;
-    const window = { foreground: showsHost && this.shown.foreground, showsHost };
+    const window = {
+      foreground: showsHost && this.shown.foreground,
+      showsHost,
+      visible: this.shown.visible,
+      notifications: this.notifications,
+    };
     const key = JSON.stringify(window);
     if (key === record.window) return;
     record.window = key;
@@ -513,6 +549,7 @@ export class GuestSide {
         gateN: null,
         queue: [],
         window: null,
+        toasts: [],
       };
       this.records.set(peer, record);
     }
@@ -534,6 +571,7 @@ export class GuestSide {
     else if (msg.type === 'event') this.hostEvent(peer, msg.event);
     else if (msg.type === 'reply') this.reply(peer, msg);
     else if (msg.type === 'clipboard') this.clipboard(peer, msg.text);
+    else if (msg.type === 'toasts') this.toasts(peer, msg.toasts);
   }
 
   /**
@@ -552,6 +590,15 @@ export class GuestSide {
     this.deps.clipboard
       .writeText(text)
       .catch((err: unknown) => console.error('Fernsteuerung: Text liess sich nicht in die Zwischenablage legen:', err));
+  }
+
+  /** Die Hinweise eines Gastgebers (Ticket 69): Sie ersetzen die bisherigen; nur aus der laufenden Sitzung. */
+  private toasts(peer: string, raw: unknown): void {
+    const record = this.records.get(peer);
+    const toasts = readGuestToasts(raw);
+    if (!record?.open || !toasts) return;
+    record.toasts = toasts;
+    this.listChanged();
   }
 
   private state(peer: string, value: unknown): void {
@@ -580,6 +627,16 @@ export class GuestSide {
     const state = this.records.get(peer)?.state;
     if (!state || typeof raw !== 'object' || raw === null) return;
     const event = raw as Record<string, unknown>;
+    // Claude hat beim Gastgeber eine Aufgabe erfasst, während dieser Rechner steuert (Ticket 69): nur der Titel.
+    if (event.type === 'captured') {
+      // Nur, solange dieser Rechner den Gastgeber laut seinem Stand steuert.
+      const self = this.deps.selfId?.() ?? null;
+      const controlling = self !== null && state.controller.side === 'guest' && state.controller.guestId === self;
+      if (controlling && typeof event.title === 'string' && event.title !== '' && event.title.length <= MAX_TEXT) {
+        this.emit(peer, { type: 'guestTaskCaptured', title: event.title });
+      }
+      return;
+    }
     if (event.type === 'groupCreated') {
       if (typeof event.groupId === 'string' && state.groups.some((g) => g.id === event.groupId)) {
         this.emit(peer, { type: 'groupCreated', groupId: event.groupId });

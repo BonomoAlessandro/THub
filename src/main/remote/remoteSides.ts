@@ -66,6 +66,11 @@ export function startRemoteSides(
   });
   host.start();
   guest.start();
+  // Ticket 69: Jeder Gastgeber erfährt, ob hier „Hinweise im Fenster“ an ist.
+  guest.setNotifications(workspace.snapshot().settings.notifications);
+  const stopNotifications = workspace.subscribe((event) => {
+    if (event.type === 'settings') guest.setNotifications(event.settings.notifications);
+  });
   const followSharing = (): void => {
     const view = control.fullView().machines;
     workspace.mirrorTerminals(view?.sharing === true);
@@ -79,6 +84,7 @@ export function startRemoteSides(
     guest,
     stop() {
       stopSharing();
+      stopNotifications();
       host.stop();
       guest.stop();
     },

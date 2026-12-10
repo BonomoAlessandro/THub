@@ -28,7 +28,8 @@ describe('xterm.js ohne Anzeige im Paket', () => {
     expect(buildScript).toContain("external: ['electron', 'node-pty', 'koffi', '@xterm/headless', '@xterm/addon-serialize']");
   });
 
-  it('wird nur in mirror/headless.ts geladen, dort erst beim Aufruf', () => {
+  // Liest alle Quelldateien; unter Last (parallele Agenten, ganze Testreihe) dauert das länger als die üblichen 5 s.
+  it('wird nur in mirror/headless.ts geladen, dort erst beim Aufruf', { timeout: 30_000 }, () => {
     const loaders = sources().filter(({ text }) => /require\('@xterm\/headless'\)|from '@xterm\/headless'/.test(text.replace(/import type[^;]*;/g, '')));
     expect(loaders.map((s) => s.path)).toEqual(['main/mirror/headless.ts']);
     const headless = loaders[0].text;
