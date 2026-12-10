@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { RelaySetupView } from '../shared/relaySetup';
 import type { RemoteView } from '../shared/remote';
 import type { RemoteComputersView } from '../shared/remoteComputers';
-import { IPC, type ComputerEvent, type ResolvedTheme, type THubApi, type WorkspaceEvent } from '../shared/types';
+import { IPC, type ComputerEvent, type QuitQuestion, type ResolvedTheme, type THubApi, type WorkspaceEvent } from '../shared/types';
 
 const api: THubApi = {
   loadSnapshot: () => ipcRenderer.invoke(IPC.workspaceSnapshot),
@@ -76,6 +76,13 @@ const api: THubApi = {
     ipcRenderer.on(IPC.windowShowOwn, handler);
     return () => ipcRenderer.off(IPC.windowShowOwn, handler);
   },
+  // Rückfrage beim Schliessen eines freigegebenen Rechners (Ticket 70).
+  onAskQuit: (listener) => {
+    const handler = (_e: IpcRendererEvent, question: QuitQuestion) => listener(question);
+    ipcRenderer.on(IPC.windowAskQuit, handler);
+    return () => ipcRenderer.off(IPC.windowAskQuit, handler);
+  },
+  answerQuit: (quit) => ipcRenderer.send(IPC.windowAnswerQuit, quit === true),
 };
 
 contextBridge.exposeInMainWorld('thub', api);

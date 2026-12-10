@@ -312,6 +312,37 @@ export class KeepAwakeError extends Error {
   }
 }
 
+// ---------- Energie (Ticket 62, erweitert in Ticket 70) ----------
+
+/** Woher der Rechner Strom hat: am Netzteil, auf Akku, oder er hat keinen Akku. */
+export type PowerSource = 'ac' | 'battery' | 'none';
+
+/** Was der Port Energie meldet; jeder Empfänger nimmt nur, was er braucht. */
+export interface EnergyListener {
+  /** Der Rechner schläft gleich ein. */
+  suspend?(): void;
+  /** Der Rechner ist aufgewacht. */
+  resume?(): void;
+  /** Netzteil eingesteckt oder abgezogen (Ticket 70). */
+  power?(source: PowerSource): void;
+}
+
+/**
+ * Port Energie: Einschlafen und Aufwachen (Ticket 62, für die Verbindung der Fernsteuerung), seit Ticket 70 dazu Netzteil
+ * oder Akku und ob nach dem Aufwachen jemand den Rechner benutzt hat (für das Wachhalten durch die Freigabe im Kern). Im
+ * Betrieb `powerMonitor` von Electron; THub liest nur, es weckt nie einen Rechner und lässt ihn nie einschlafen.
+ */
+export interface Energy {
+  subscribe(listener: EnergyListener): () => void;
+  /** Woher der Rechner jetzt Strom hat. */
+  power(): PowerSource;
+  /**
+   * Ob seit dem letzten Aufwachen jemand den Rechner benutzt hat: Die Leerlaufzeit von Windows ist kürzer als die Zeit
+   * seit dem Aufwachen. Ohne Aufwachen seit dem Start nie. Ein Aufwachen ohne Eingabe (etwa für Updates) zählt nicht.
+   */
+  usedSinceResume(): boolean;
+}
+
 // ---------- Benachrichtigungen ----------
 
 /** Was eine Windows-Benachrichtigung zeigt (Ticket 47): Titel und eine Zeile Text, ohne Knöpfe. */
@@ -450,4 +481,9 @@ export interface WorkspacePorts {
    * (`mirrorTerminals`).
    */
   mirrors?: TerminalMirrors;
+  /**
+   * Netzteil oder Akku, Aufwachen und Eingaben danach (Ticket 70), für das Wachhalten durch die Freigabe; nur mit
+   * Fernsteuerung. Ohne den Port gilt der Rechner als am Netzteil.
+   */
+  energy?: Energy;
 }

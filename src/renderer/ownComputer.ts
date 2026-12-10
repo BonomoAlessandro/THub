@@ -58,4 +58,7 @@ export const ownApi: OwnComputerApi = {
   // Bild und Ausgabe eines entfernten Tabs (Ticket 66): Was das Fenster zeigt, entscheidet, was die Gast-Seite holt.
   watchRemote: (computerId, visible, foreground) => window.thub.watchRemote(computerId, visible, foreground),
   onReportVisible: (listener) => window.thub.onReportVisible(listener),
+  // Rückfrage beim Schliessen eines freigegebenen Rechners (Ticket 70).
+  onAskQuit: (listener) => window.thub.onAskQuit(listener),
+  answerQuit: (quit) => window.thub.answerQuit(quit),
 };

@@ -5,7 +5,8 @@
 // und baut daraus den Schnappschuss eines Rechners für ihre Oberfläche.
 //
 // Erlaubt: Tabs und Gruppen ohne den Aufgaben-Tab, der gemeinsame aktive Tab, wer steuert, Shells und Standard-Shell,
-// Verbrauch ohne den Aufgaben-Tab, Namen und Anmeldestand der Konten für den Verbrauchsbalken. Nie: Aufgaben, Listen,
+// Verbrauch ohne den Aufgaben-Tab, Namen und Anmeldestand der Konten für den Verbrauchsbalken, seit Ticket 70 ob und warum
+// der Rechner wach gehalten wird (ohne den Namen dessen, der ausgesetzt hat). Nie: Aufgaben, Listen,
 // Erinnerungen, Einstellungen, Regeln der Konten, gespeicherte Verläufe, Hinweise (bis Ticket 69), Benutzerordner, Token
 // der lokalen Schnittstelle, Schlüssel.
 
@@ -16,6 +17,7 @@ import {
   type AccountEntry,
   type ClaudeAccountSettings,
 } from '../../shared/accounts';
+import type { HostKeepAwake } from '../../shared/remoteComputers';
 import type {
   AccountLimits,
   AccountLogin,
@@ -48,6 +50,8 @@ export interface GuestState {
   /** Die Claude-Konten nur mit Namen, das heutige zuerst. */
   accounts: AccountEntry[];
   accountLogins: Record<string, AccountLogin>;
+  /** Ob und warum der Rechner wach gehalten wird (Ticket 70); fehlt in einem Stand, der es nicht nennt. */
+  awake?: HostKeepAwake;
 }
 
 // ---------- Gastgeber: aus dem Schnappschuss ----------
@@ -69,7 +73,20 @@ export function guestState(snapshot: WorkspaceSnapshot): GuestState {
     accountLogins: Object.fromEntries(
       Object.entries(snapshot.accountLogins).map(([id, login]) => [id, pickLogin(login)]),
     ),
+    awake: pickAwake(snapshot),
   };
+}
+
+/**
+ * Das Wachhalten für einen Gast (Ticket 70): wach gehalten, ausgesetzt (ohne das hielte etwas den Rechner wach) oder
+ * warum nichts ihn wach hält. Wer ausgesetzt hat und welche Stufe gilt, bekommt er nicht.
+ */
+function pickAwake(snapshot: WorkspaceSnapshot): HostKeepAwake {
+  const { level, sharing, pausedBy } = snapshot.keepAwake;
+  if (level !== 'off') return { kind: 'awake' };
+  if (pausedBy !== null && (snapshot.settings.keepAwake || sharing === 'awake')) return { kind: 'paused' };
+  if (sharing === 'battery' || sharing === 'failed') return { kind: 'idle', why: sharing };
+  return { kind: 'idle', why: 'off' };
 }
 
 function pickTab(tab: TabSnapshot): TabSnapshot {
@@ -183,6 +200,7 @@ const TAB_STATUSES = ['paused', 'waiting', 'working', 'error', 'finished', 'proc
 const GROUP_DOTS = ['waiting', 'error', 'finished', 'none'] as const;
 const ERROR_KINDS = ['connection', 'overloaded', 'rateLimit', 'auth', 'other'] as const;
 const LOGIN_STATES = ['loggedIn', 'loggedOut', 'unknown'] as const;
+const IDLE_REASONS = ['battery', 'off', 'failed'] as const;
 
 type Raw = Record<string, unknown>;
 
@@ -225,6 +243,7 @@ export function readGuestState(raw: unknown): GuestState | null {
     const login = readLogin(value);
     if (login) accountLogins[id] = login;
   }
+  const awake = readAwake(raw.awake);
   return {
     tabs,
     groups,
@@ -235,7 +254,16 @@ export function readGuestState(raw: unknown): GuestState | null {
     usage,
     accounts,
     accountLogins,
+    ...(awake ? { awake } : {}),
   };
+}
+
+/** Das Wachhalten eines Gastgebers (Ticket 70); fehlt es oder passt es nicht, gibt es keinen Eintrag dafür. */
+function readAwake(raw: unknown): HostKeepAwake | null {
+  if (!isObject(raw)) return null;
+  if (raw.kind === 'awake' || raw.kind === 'paused') return { kind: raw.kind };
+  const why = oneOf(raw.why, IDLE_REASONS);
+  return raw.kind === 'idle' && why ? { kind: 'idle', why } : null;
 }
 
 function readTab(raw: unknown): TabSnapshot | null {

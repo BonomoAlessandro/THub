@@ -11,8 +11,10 @@
 // - Ohne Steuerung: übernehmen und die Grösse der eigenen Ansicht melden („bereit“ und Grösse merkt sich der Kern für jede
 //   Seite; wirksam ist die der steuernden). Eingaben, Bild, Fenster und die Abfragen der zuletzt benutzten Ordner und der
 //   geschlossenen Tabs regelt die Gastgeber-Seite selbst (`GUEST_MESSAGES` in hostSide.ts).
-// - Befehle des Kerns, die hier fehlen (Aufgaben, Einstellungen, Konten verwalten, Schrift, Wachhalten, Hinweise, Verlauf,
-//   Stand des Spiegels, Fenster), bekommt ein Gast nie; Hinweise und Wachhalten kommen mit den Tickets 69 und 70.
+// - Befehle des Kerns, die hier fehlen (Aufgaben, Einstellungen, Konten verwalten, Schrift, Hinweise, Verlauf, Stand des
+//   Spiegels, Fenster), bekommt ein Gast nie; Hinweise kommen mit Ticket 69.
+// - Wachhalten (Ticket 70): Aussetzen und Fortsetzen gehen ohne Steuerung, nur mit einem Wahrheitswert. Der Kern ändert
+//   damit nur den Arbeitsspeicher, nie die Einstellungen des Gastgebers.
 
 import type { Workspace } from '../workspace/workspace';
 import type { GuestState } from './guestState';
@@ -44,6 +46,8 @@ export type GuestCommandWorkspace = Pick<
   | 'viewReady'
   | 'resizeTab'
   | 'takeControl'
+  // Ticket 70
+  | 'pauseKeepAwake'
 >;
 
 /** Was ein Gast sehen und nennen darf, zum Prüfen der Ziele. */
@@ -272,6 +276,14 @@ export const GUEST_COMMANDS: Readonly<Record<string, GuestCommandSpec>> = {
   takeControl: {
     control: false,
     read: () => (ws, side) => ws.takeControl(side),
+  },
+  // Wachhalten aussetzen bzw. fortsetzen (Ticket 70), ohne Steuerung; nur im Arbeitsspeicher des Gastgebers.
+  pauseKeepAwake: {
+    control: false,
+    read: (raw) => {
+      const pause = raw.pause;
+      return typeof pause === 'boolean' ? (ws, side) => ws.pauseKeepAwake(pause, side) : null;
+    },
   },
 };
 

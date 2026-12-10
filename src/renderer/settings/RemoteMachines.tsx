@@ -120,6 +120,7 @@ export function RemoteMachines({
           />
         </div>
       </div>
+      <SharingKeepAwakeRow on={machines.keepAwake !== false} send={send} />
 
       <div className="acct-sub remote-sub">Dürfen diesen Rechner steuern</div>
       <MachineList
@@ -294,6 +295,31 @@ function MachineNameField({ name, send }: { name: string; send(command: RemoteCo
           {message}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * „Rechner wach halten, solange die Freigabe an ist“ (Ticket 70), unter der Freigabe; Vorgabe an. Notebooks hält THub nur
+ * am Netzteil wach. Gesteuerte Rechner können das Wachhalten im Umschalter aussetzen, ohne diese Einstellung zu ändern.
+ */
+function SharingKeepAwakeRow({ on, send }: { on: boolean; send(command: RemoteCommand): void }) {
+  return (
+    <div className="set-row remote-awake-row">
+      <div>
+        <div className="set-label">Rechner wach halten, solange die Freigabe an ist</div>
+        <div className="set-desc">Notebooks nur am Netzteil.</div>
+      </div>
+      <div className="set-ctl">
+        <button
+          type="button"
+          role="switch"
+          className={on ? 'switch on' : 'switch'}
+          aria-checked={on}
+          aria-label="Rechner wach halten, solange die Freigabe an ist"
+          onClick={() => send({ type: 'setSharingKeepAwake', on: !on })}
+        />
+      </div>
     </div>
   );
 }

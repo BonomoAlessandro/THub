@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import type { ClaudeAccountSettings } from '../../shared/accounts';
 import { barEntries } from '../../shared/barEntries';
-import type { Computer, GroupSnapshot, KeepAwakeMode, RecentDir, ShellOption, TabSnapshot } from '../../shared/types';
+import type { Computer, GroupSnapshot, KeepAwakeMode, KeepAwakeState, RecentDir, ShellOption, TabSnapshot } from '../../shared/types';
 import { setKeepAwake } from '../commands';
 import { TasksButton } from '../tasks/TasksButton';
 import { tasksButtonTooltip, type TasksDue } from '../tasks/tasksOverview';
@@ -56,6 +56,11 @@ interface TabBarProps {
   /** Rechner wach halten an/aus und die gewählte Stufe (Ticket 28), für den Schalter neben dem Zahnrad. */
   keepAwake: boolean;
   keepAwakeMode: KeepAwakeMode;
+  /**
+   * Ticket 70: Wachhalten durch die Freigabe und Aussetzen durch einen Gast; der Schalter zeigt weiter nur die eigene
+   * Wahl, sein Tooltip nennt das dazu. Ohne Angabe nichts.
+   */
+  keepAwakeState?: KeepAwakeState;
   /** Der Aufgaben-Tab wird angezeigt (Ticket 44); der Knopf „Aufgaben“ ist dann hervorgehoben. */
   tasksActive: boolean;
   /** Überfällige und heute fällige Aufgaben für die Zahl am Knopf „Aufgaben“ und seinen Tooltip (Ticket 45). */
@@ -146,6 +151,7 @@ export function TabBar({
   onOpenSettings,
   keepAwake,
   keepAwakeMode,
+  keepAwakeState,
   tasksActive,
   tasksDue,
   onOpenTasks,
@@ -502,7 +508,7 @@ export function TabBar({
             setKeepAwake(!keepAwake);
           }}
           onMouseEnter={(e) =>
-            tooltip.schedule(e.currentTarget, { kind: 'text', text: keepAwakeTooltip(keepAwake, keepAwakeMode) })
+            tooltip.schedule(e.currentTarget, { kind: 'text', text: keepAwakeTooltip(keepAwake, keepAwakeMode, keepAwakeState) })
           }
           onMouseLeave={hideTooltip}
           onMouseDown={hideTooltip}

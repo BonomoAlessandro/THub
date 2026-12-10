@@ -40,6 +40,37 @@ export interface KeepAwakeFailure {
   reason: KeepAwakeFailureReason;
   /** Fehlercode von Windows, nur bei `windows`. */
   code?: number;
+  /**
+   * Ticket 70: Es scheiterte das Wachhalten durch die Freigabe, nicht das von Hand. Freigabe und Einstellungen bleiben,
+   * der nächste Versuch folgt beim nächsten Wechsel des Grunds.
+   */
+  sharing?: true;
+}
+
+/**
+ * Wachhalten aus zwei Gründen (Ticket 70): von Hand (Schalter in der Titelleiste) und durch die Freigabe der
+ * Fernsteuerung. Der Schalter zeigt nur die eigene Wahl; das hier nennt sein Tooltip zusätzlich, und daraus entsteht, was
+ * ein Gast davon sieht.
+ */
+export interface KeepAwakeState {
+  /** Die wirksame Stufe: die höhere aus beiden Gründen; `off`, solange ein Gast das Wachhalten ausgesetzt hat. */
+  level: 'off' | KeepAwakeMode;
+  /**
+   * Was die Freigabe beiträgt, ohne Aussetzen: `awake` hält den Rechner wach (Freigabe und ihre Einstellung an, am
+   * Netzteil oder ohne Akku); `battery` nicht, weil er auf Akku läuft; `failed` nicht, weil es scheiterte (bis zum nächsten
+   * Wechsel des Grunds); `off`: Freigabe oder ihre Einstellung ist aus.
+   */
+  sharing: 'awake' | 'battery' | 'failed' | 'off';
+  /** Ein Gast hat das Wachhalten ausgesetzt: sein Name; sonst `null`. */
+  pausedBy: string | null;
+}
+
+/**
+ * Rückfrage beim Schliessen des Fensters, solange die Freigabe an ist (Ticket 70): mit dem Namen des Rechners, der gerade
+ * steuert, sonst `null`.
+ */
+export interface QuitQuestion {
+  controller: string | null;
 }
 
 /**
@@ -627,6 +658,8 @@ export interface WorkspaceSnapshot extends ComputerSnapshot {
   toasts: ToastSnapshot[];
   /** Listen, Aufgaben und die Ansicht des Aufgaben-Tabs (Ticket 44). */
   tasks: TasksSnapshot;
+  /** Wachhalten aus beiden Gründen (Ticket 70): wirksame Stufe, Beitrag der Freigabe, ausgesetzt von wem. */
+  keepAwake: KeepAwakeState;
 }
 
 /** Änderungsereignisse vom Kern an den Renderer. */
@@ -673,6 +706,11 @@ export type WorkspaceEvent =
   | { type: 'settings'; settings: Settings; defaultShellId: string }
   /** Der Anmeldestand eines Claude-Kontos hat sich geändert (Ticket 53): der ganze neue Stand aller Konten. */
   | { type: 'accountLogins'; logins: Record<string, AccountLogin> }
+  /**
+   * Wirksame Stufe, Beitrag der Freigabe oder Aussetzen des Wachhaltens haben sich geändert (Ticket 70): der ganze neue
+   * Stand. Nur an den eigenen Rechner; ein Gast bekommt ihn mit dem Stand der Gastgeber-Seite.
+   */
+  | { type: 'keepAwake'; state: KeepAwakeState }
   /**
    * Rohe Ausgabe der Shell eines Tabs. Wie Ende, Hinweis im Terminal und Verlauf zum Wiederherstellen bekommt der
    * eigene Rechner sie erst, wenn seine Ansicht des Tabs bereit ist; bis dahin hält der Kern sie zurück (Ticket 61).
@@ -901,6 +939,12 @@ export type WorkspaceCommand =
    */
   | { type: 'takeControl' }
   /**
+   * „Wach halten“ eines entfernten Rechners im Umschalter (Ticket 70): `pause` setzt das Wachhalten aus (beide Gründe,
+   * nur im Arbeitsspeicher), sonst geht es weiter. Nur von einem Gast, auch ohne Steuerung; am eigenen Rechner ohne
+   * Wirkung (dort gilt der Schalter in der Titelleiste).
+   */
+  | { type: 'pauseKeepAwake'; pause: boolean }
+  /**
    * Schriftgrösse einen Schritt grösser (1) oder kleiner (-1). Der Kern rechnet vom eigenen Stand aus,
    * damit bei schnellen Schritten (Mausrad, gehaltene Taste) keiner verloren geht.
    */
@@ -1026,6 +1070,13 @@ export interface OwnComputerApi {
    * Windows-Benachrichtigung: Die Oberfläche zeigt wieder den eigenen Rechner (Ticket 65).
    */
   onShowOwn(listener: () => void): Unsubscribe;
+  /**
+   * Rückfrage beim Schliessen (Ticket 70): Ist die Freigabe an, fragt der Hauptprozess, bevor THub endet. Zustand und
+   * Verlauf sind dann schon gesichert.
+   */
+  onAskQuit(listener: (question: QuitQuestion) => void): Unsubscribe;
+  /** Antwort darauf: `true` schliesst THub, `false` lässt alles weiterlaufen. */
+  answerQuit(quit: boolean): void;
 }
 
 /**
@@ -1070,4 +1121,7 @@ export const IPC = {
   computerRecentDirs: 'computer:recent-dirs',
   computerClosedTabs: 'computer:closed-tabs',
   windowReportVisible: 'window:report-visible',
+  // Rückfrage beim Schliessen eines freigegebenen Rechners (Ticket 70).
+  windowAskQuit: 'window:ask-quit',
+  windowAnswerQuit: 'window:answer-quit',
 } as const;

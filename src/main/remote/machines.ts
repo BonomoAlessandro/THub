@@ -207,6 +207,7 @@ export class Machines {
     return {
       name: this.name(),
       sharing: file.sharing === true,
+      keepAwake: file.keepAwake !== false,
       lost: this.lost,
       guests: (file.guests ?? []).map((e) => ({
         id: e.id,
@@ -233,6 +234,9 @@ export class Machines {
         return;
       case 'setSharing':
         this.setSharing(command.on === true);
+        return;
+      case 'setSharingKeepAwake':
+        this.setSharingKeepAwake(command.on === true);
         return;
       case 'startPairing':
         void this.startPairing();
@@ -445,6 +449,16 @@ export class Machines {
     }
     this.host.changed();
     this.host.wantedChanged();
+  }
+
+  /** Ticket 70: „Rechner wach halten, solange die Freigabe an ist“; gespeichert wird nur eine Abweichung von „an“. */
+  private setSharingKeepAwake(on: boolean): void {
+    const file = this.host.file();
+    if (on === (file.keepAwake !== false)) return;
+    if (on) delete file.keepAwake;
+    else file.keepAwake = false;
+    this.host.save();
+    this.host.changed();
   }
 
   private remove(list: 'guests' | 'hosts', id: string): void {

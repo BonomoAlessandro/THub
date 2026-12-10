@@ -3,6 +3,7 @@
 import type {
   Energy,
   EnergyListener,
+  PowerSource,
   RelayConnector,
   RelayEnd,
   RelayFailure,
@@ -134,26 +135,55 @@ export class FakeSecrets implements Secrets {
   }
 }
 
+/**
+ * Nachgemachter Port Energie: Einschlafen und Aufwachen auf Abruf, seit Ticket 70 auch Netzteil oder Akku (`setPower`)
+ * und ob nach dem Aufwachen jemand den Rechner benutzt hat (`used`). Mehrere Empfänger, wie im Betrieb Fernsteuerung und
+ * Kern.
+ */
 export class FakeEnergy implements Energy {
-  private listener: EnergyListener | null = null;
+  private readonly listeners = new Set<EnergyListener>();
+  /** Woher der Rechner Strom hat; `setPower` meldet einen Wechsel. */
+  source: PowerSource = 'ac';
+  /** Ticket 70: Seit dem letzten Aufwachen hat jemand den Rechner benutzt; jedes Aufwachen setzt es zurück. */
+  used = false;
+  /** Wie oft gefragt wurde, ob jemand den Rechner benutzt hat. */
+  inputChecks = 0;
 
   subscribe(listener: EnergyListener): () => void {
-    this.listener = listener;
+    this.listeners.add(listener);
     return () => {
-      this.listener = null;
+      this.listeners.delete(listener);
     };
   }
 
-  suspend(): void {
-    this.listener?.suspend();
+  power(): PowerSource {
+    return this.source;
   }
 
+  usedSinceResume(): boolean {
+    this.inputChecks++;
+    return this.used;
+  }
+
+  suspend(): void {
+    for (const listener of [...this.listeners]) listener.suspend?.();
+  }
+
+  /** Der Rechner wacht auf, ohne dass jemand ihn benutzt hat; `used` gilt danach erst wieder, wenn der Test es setzt. */
   resume(): void {
-    this.listener?.resume();
+    this.used = false;
+    for (const listener of [...this.listeners]) listener.resume?.();
+  }
+
+  /** Netzteil eingesteckt oder abgezogen. */
+  setPower(source: PowerSource): void {
+    if (source === this.source) return;
+    this.source = source;
+    for (const listener of [...this.listeners]) listener.power?.(source);
   }
 
   get subscribed(): boolean {
-    return this.listener !== null;
+    return this.listeners.size > 0;
   }
 }
 

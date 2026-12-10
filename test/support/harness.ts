@@ -10,7 +10,7 @@ import { LocalApiServer } from '../../src/main/localApi';
 import { MirrorHub } from '../../src/main/mirror/mirrors';
 import { TERMINAL_COLORS } from '../../src/shared/terminalColors';
 import type { LocalApiInfo } from '../../src/main/workspace/claude';
-import type { LoginItem, ProcessInfo, ShellInfo, StateStorage, TabHistory, TaskStorage } from '../../src/main/workspace/ports';
+import type { Energy, LoginItem, ProcessInfo, ShellInfo, StateStorage, TabHistory, TaskStorage } from '../../src/main/workspace/ports';
 import type { PersistedState, PersistedTab } from '../../src/main/workspace/schema';
 import type { TaskFile } from '../../src/main/workspace/taskSchema';
 import { createWorkspace, type Workspace } from '../../src/main/workspace/workspace';
@@ -99,6 +99,11 @@ export interface TestWorkspaceOptions extends FakeSystemOptions {
    * remoteNetwork.ts); ersetzt `now`.
    */
   clock?: FakeClock;
+  /**
+   * Ticket 70: der Port Energie (Netzteil, Aufwachen, Eingaben danach), über Neustarts derselbe wie der Rechner; ohne ihn
+   * hat der Kern keinen, wie ohne Fernsteuerung.
+   */
+  energy?: Energy;
 }
 
 /**
@@ -162,6 +167,8 @@ export class TestWorkspace {
    * über Neustarts derselbe.
    */
   readonly accounts: FakeClaudeAccounts;
+  /** Ticket 70: der Port Energie, falls der Test einen mitgibt. */
+  readonly energy: Energy | undefined;
   /**
    * Der Aufgaben-Ordner, wie ihn der Hauptprozess beim Start anlegt und dem Kern mitgibt (Ticket 42): unter dem
    * Datenordner im Benutzerordner. Das nachgemachte System führt ihn als vorhandenen Ordner.
@@ -179,6 +186,7 @@ export class TestWorkspace {
     this.clock = options.clock ?? new FakeClock(options.now);
     this.system = new FakeSystem(options);
     this.autostart = new FakeAutostart(options.autostart ?? null);
+    this.energy = options.energy;
     this.accounts = new FakeClaudeAccounts(`${this.system.homeDir()}\\AppData\\Roaming\\THub`);
     this.tasksFolder = `${this.system.homeDir()}\\AppData\\Roaming\\THub\\aufgaben`;
     this.system.addDirectory(this.tasksFolder);
@@ -363,6 +371,7 @@ export class TestWorkspace {
         autostart: this.autostart,
         accounts: this.accounts,
         mirrors,
+        energy: this.energy,
       },
       { shells: this.shells, localApi: api?.info, tasksFolder: this.tasksFolder, managedMcpConfig: MANAGED_MCP_CONFIG },
     );

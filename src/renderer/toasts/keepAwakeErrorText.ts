@@ -12,6 +12,20 @@ export interface KeepAwakeErrorText {
 
 /** Titel, Grund und Folge des Hinweises, je nachdem, was scheiterte und warum. */
 export function keepAwakeErrorText(failure: KeepAwakeFailure): KeepAwakeErrorText {
+  // Ticket 70: Das Wachhalten durch die Freigabe scheiterte; Freigabe und Schalter bleiben, wie sie sind.
+  if (failure.sharing) {
+    return {
+      title:
+        failure.action === 'on'
+          ? 'Wachhalten durch die Freigabe gescheitert'
+          : 'Wachhalten durch die Freigabe liess sich nicht beenden',
+      reason: reasonText(failure),
+      consequence:
+        failure.action === 'on'
+          ? 'Die Freigabe bleibt an, aber der Rechner kann einschlafen. THub versucht es wieder, sobald Freigabe, Netzteil oder Wachhalten wechseln.'
+          : 'Windows hält den Rechner womöglich weiter wach, bis THub beendet wird.',
+    };
+  }
   return {
     title: failure.action === 'on' ? 'Rechner wach halten ausgeschaltet' : 'Wachhalten liess sich nicht beenden',
     reason: reasonText(failure),
