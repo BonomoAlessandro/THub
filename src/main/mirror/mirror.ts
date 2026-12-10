@@ -50,7 +50,7 @@ export interface TabMirrorOptions extends MirrorOptions {
 
 type Request =
   | { kind: 'image'; scrollback: number; done: (image: TerminalImage) => void }
-  | { kind: 'history'; done: (content: string) => void };
+  | { kind: 'history'; done: (content: string | null) => void };
 type Entry = { kind: 'item'; item: ScreenItem; offset: number } | Request;
 
 /** Zahlen für Tests und Fehlersuche. */
@@ -84,6 +84,8 @@ export class TabMirror implements TerminalMirror {
   private streamSize: { cols: number; rows: number };
   /** Wartet auf den Stand der Oberfläche (`begin`). */
   private waiting: boolean;
+  /** Hat alles, was die Ansicht zeigt: begann mit der Shell oder mit dem Stand der Oberfläche, seither kein Überlauf. */
+  private whole: boolean;
   /** Antworten unterdrückt, solange er ein Bild der Oberfläche einliest. */
   private silent = false;
   /**
@@ -105,7 +107,11 @@ export class TabMirror implements TerminalMirror {
     private readonly options: TabMirrorOptions,
   ) {
     this.streamSize = { cols: options.cols, rows: options.rows };
+    // Was vor dieser Stelle kam, kennt er nicht als Stück; sein erstes Bild nennt diese Nummer.
+    this.lastSeq = options.seq;
+    this.doneSeq = options.seq;
     this.waiting = options.awaitState;
+    this.whole = !options.awaitState;
     [this.term, this.historyAddon] = this.newTerminal(options.cols, options.rows);
   }
 
@@ -117,6 +123,10 @@ export class TabMirror implements TerminalMirror {
   /** Ob der Spiegel noch auf den Stand der Oberfläche wartet. */
   get awaitingState(): boolean {
     return this.waiting;
+  }
+
+  get complete(): boolean {
+    return !this.waiting && this.whole;
   }
 
   push(seq: number, item: TerminalStreamItem): void {
@@ -155,6 +165,7 @@ export class TabMirror implements TerminalMirror {
   begin(state: TerminalImage | null): void {
     if (!this.waiting || this.disposed) return;
     this.waiting = false;
+    this.whole = state !== null;
     if (state) {
       if (this.term.cols !== state.cols || this.term.rows !== state.rows) this.term.resize(state.cols, state.rows);
       this.silent = true;
@@ -171,7 +182,7 @@ export class TabMirror implements TerminalMirror {
     this.checkIdle();
   }
 
-  history(): Promise<string> {
+  history(): Promise<string | null> {
     return new Promise((resolve) => this.request({ kind: 'history', done: resolve }));
   }
 
@@ -202,20 +213,20 @@ export class TabMirror implements TerminalMirror {
 
   /**
    * Endet, nachdem er verarbeitet hat, was er schon hat; so beantwortet er Anfragen darin noch. Wartet er noch auf den
-   * Stand der Oberfläche, beginnt er leer.
+   * Stand der Oberfläche, wartet er weiter: Mit dem Stand (`begin`) beantwortet er die Anfragen richtig und endet danach;
+   * kommt keiner, beendet ihn der Kern ohne Antworten (`dispose`). Leer begonnen antwortete er aus einem falschen Stand.
    */
   close(): void {
     if (this.disposed) return;
-    this.begin(null);
     this.closing = true;
-    if (this.idle()) this.dispose();
+    if (!this.waiting && this.idle()) this.dispose();
   }
 
   /** Endet sofort. Ein ausstehender Verlauf bekommt, was bis jetzt verarbeitet ist. */
   dispose(): void {
     if (this.disposed) return;
     const requests = [...this.requestsInFlight, ...this.queuedRequests()];
-    for (const request of requests) if (request.kind === 'history') request.done(this.historyNow());
+    for (const request of requests) if (request.kind === 'history') request.done(this.complete ? this.historyNow() : null);
     this.disposed = true;
     this.queue.length = 0;
     this.head = 0;
@@ -227,7 +238,7 @@ export class TabMirror implements TerminalMirror {
 
   private request(request: Request): void {
     if (this.disposed) {
-      if (request.kind === 'history') request.done('');
+      if (request.kind === 'history') request.done(null);
       return;
     }
     this.queue.push(request);
@@ -273,6 +284,8 @@ export class TabMirror implements TerminalMirror {
     this.epoch++;
     this.stats.resets++;
     this.waiting = false;
+    // Was wegfiel, fehlt ihm für immer; den Verlauf liefert danach die Ansicht.
+    this.whole = false;
     this.silent = false;
     this.resetting = true;
     if (this.pending === 0) this.finishReset();
@@ -374,7 +387,7 @@ export class TabMirror implements TerminalMirror {
 
   private serve(request: Request, tail: string): void {
     if (request.kind === 'history') {
-      request.done(this.historyNow());
+      request.done(this.complete ? this.historyNow() : null);
       return;
     }
     request.done({

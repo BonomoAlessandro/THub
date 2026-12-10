@@ -62,6 +62,8 @@ export class GuestSide {
   private lastList = '';
   /** Welchen Rechner das Fenster zeigt und ob es sichtbar ist (Ticket 66). */
   private shown: { computerId: string | null; visible: boolean } = { computerId: null, visible: false };
+  /** Die Bremse der Oberfläche ist gelöst (`pauseVisibility`): Ihre Meldungen zur Sichtbarkeit gelten so lange nicht. */
+  private visibilityPaused = false;
 
   constructor(private readonly deps: GuestSideDeps) {}
 
@@ -113,8 +115,20 @@ export class GuestSide {
    * Rechner bekommt bei sichtbarem Fenster seinen aktiven Tab gemeldet; alle anderen „keinen“.
    */
   setShown(computerId: string | null, visible: boolean): void {
-    this.shown = { computerId: typeof computerId === 'string' ? computerId : null, visible: visible === true };
+    // Solange die Bremse gelöst ist, meldet sich auch ein minimiertes Fenster als sichtbar; dann gilt die bisherige
+    // Sichtbarkeit, und danach meldet die Oberfläche neu.
+    const shownVisible = this.visibilityPaused ? this.shown.visible : visible === true;
+    this.shown = { computerId: typeof computerId === 'string' ? computerId : null, visible: shownVisible };
     for (const peer of this.records.keys()) this.updateWatch(peer);
+  }
+
+  /**
+   * Der Hauptprozess löst die Bremse der Oberfläche (Ticket 66, Stand für den Spiegel) bzw. setzt sie wieder. Solange sie
+   * gelöst ist, übergeht die Gast-Seite gemeldete Wechsel der Sichtbarkeit; sonst holte sie für ein minimiertes Fenster
+   * Bild und Ausgabe.
+   */
+  pauseVisibility(paused: boolean): void {
+    this.visibilityPaused = paused;
   }
 
   /** Die Liste für den Umschalter. */

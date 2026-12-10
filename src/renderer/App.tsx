@@ -157,6 +157,11 @@ export function App() {
   // minimiert, verdeckt oder beim eigenen Rechner keiner.
   const pageVisible = usePageVisible();
   useEffect(() => ownApi.watchRemote(shownRemote, pageVisible), [shownRemote, pageVisible]);
+  // Nach einer gelösten Bremse (Stand für den Spiegel) galten die Meldungen nicht; jetzt noch einmal, auch ohne Wechsel.
+  useEffect(
+    () => ownApi.onReportVisible(() => ownApi.watchRemote(shownRemote, document.visibilityState === 'visible')),
+    [shownRemote],
+  );
 
   // ---------- Bedienung ----------
 

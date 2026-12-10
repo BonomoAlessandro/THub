@@ -371,7 +371,10 @@ function releaseRendererThrottle(): () => void {
   const win = mainWindow;
   if (!win || win.isDestroyed()) return () => undefined;
   win.webContents.setBackgroundThrottling(false);
+  // Gelöst meldet sich auch ein minimiertes Fenster als sichtbar; die Gast-Seite holt dafür nichts.
+  sides?.guest.pauseVisibility(true);
   return () => {
+    sides?.guest.pauseVisibility(false);
     if (shutdown !== 'running' || win.isDestroyed()) return;
     win.webContents.setBackgroundThrottling(true);
     win.webContents.send(IPC.windowReportVisible);

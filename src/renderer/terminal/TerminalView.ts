@@ -44,8 +44,6 @@ export class TerminalView {
   private readonly fitAddon = new FitAddon();
   private readonly serializeAddon = new SerializeAddon();
   private exited = false;
-  /** Seit dem Ende der Shell hat eine Taste den Neustart schon angefordert. */
-  private restartRequested = false;
   /** Angeforderte Verläufe, die auf die Verarbeitung der bisherigen Ausgabe warten (`serializeHistory`). */
   private readonly pendingHistory = new Set<() => void>();
   /**
@@ -85,8 +83,7 @@ export class TerminalView {
     this.term.onData((data) => {
       if (this.exited) {
         // Den leeren Bereich für die neue Shell schickt der Kern vor ihrem Start (`restart`, Ticket 66). Weitere Tasten
-        // bis zum Start schicken nur noch die Anfrage.
-        this.restartRequested = true;
+        // bis zum Start schicken nur noch die Anfrage; der Kern übergeht sie.
         this.computer.send({ type: 'restartTab', tabId: this.tabId });
         return;
       }
@@ -119,7 +116,6 @@ export class TerminalView {
   /** Beendete Shells startet die nächste Taste über den Kern neu. */
   setExited(exited: boolean): void {
     this.exited = exited;
-    this.restartRequested = false;
   }
 
   write(data: string): void {

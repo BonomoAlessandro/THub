@@ -439,6 +439,37 @@ describe('Was der Gast bekommt', () => {
   });
 });
 
+describe('Nacharbeit nach dem Review', () => {
+  it('ein neuer Tab: ein Bild, danach Stücke ohne Lücke, keine zweite Runde', async () => {
+    const l = await live();
+    const id = newTab(l, 80, 24);
+    l.home.workspace.terminal.output(id, 'erste Ausgabe\r\n');
+    await quiet(l.parts);
+    expect(l.guest.tabId).toBe(id);
+    const images = l.screenMessages.filter((m) => m.type === 'image' && m.tabId === id).length;
+    for (let i = 0; i < 5; i++) l.home.workspace.terminal.output(id, `Zeile ${i}\r\n`);
+    await quiet(l.parts);
+    // Ohne passende Startnummer bekäme der Gast eine Lücke und holte ein zweites Bild.
+    expect(l.screenMessages.filter((m) => m.type === 'image' && m.tabId === id)).toHaveLength(images);
+    expect(images).toBe(1);
+    expect(l.guest.items.length).toBeGreaterThan(0);
+    expectSame(l.ui.view(id).term, l.guest);
+  });
+
+  it('solange die Bremse gelöst ist, holt die Gast-Seite für ein Fenster, das sich sichtbar meldet, nichts', async () => {
+    const l = await live({ shows: false });
+    l.notebook.sides.guest.pauseVisibility(true);
+    l.notebook.sides.guest.setShown(l.home.id, true);
+    await quiet(l.parts);
+    expect(l.screenMessages).toEqual([]);
+    // Wieder gebremst meldet die Oberfläche neu, und es gilt.
+    l.notebook.sides.guest.pauseVisibility(false);
+    l.notebook.sides.guest.setShown(l.home.id, true);
+    await quiet(l.parts);
+    expect(l.screenMessages.map((m) => m.type)).toContain('image');
+  });
+});
+
 describe('Antworten an Programme', () => {
   /** Jede Anfrage aus der Liste von Ticket 59, die ein Terminal beantwortet, und wie ihre Antwort aussieht. */
   const QUERIES: [string, string, RegExp][] = [

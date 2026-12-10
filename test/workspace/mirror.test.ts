@@ -75,8 +75,8 @@ describe('ohne Freigabe', () => {
       },
     });
     expect(loads).toBe(0);
-    hub.create('a', { cols: 80, rows: 24, answer: () => undefined, awaitState: false });
-    hub.create('b', { cols: 80, rows: 24, answer: () => undefined, awaitState: false });
+    hub.create('a', { cols: 80, rows: 24, seq: 0, answer: () => undefined, awaitState: false });
+    hub.create('b', { cols: 80, rows: 24, seq: 0, answer: () => undefined, awaitState: false });
     expect(loads).toBe(1);
     hub.disposeAll();
   });
@@ -237,6 +237,104 @@ describe('Freigabe bei laufenden Shells', () => {
   });
 });
 
+describe('Nacharbeit nach dem Review', () => {
+  it('ein neuer Spiegel beginnt mit der Nummer des Kerns: das erste Bild nennt sie, das erste Stück hat die nächste', async () => {
+    const hub = new MirrorHub({ colors: () => TERMINAL_COLORS.dark });
+    const mirror = hub.create('t', { cols: 40, rows: 5, seq: 7, answer: () => undefined, awaitState: false });
+    expect((await mirror.image()).seq).toBe(7);
+    const seen: ScreenItem[] = [];
+    mirror.onScreen({ item: (item) => seen.push(item) });
+    mirror.push(8, { kind: 'output', data: 'x' });
+    await mirror.whenIdle();
+    expect(seen.map((i) => i.seq)).toEqual([8]);
+    // Leer begonnen (keine Antwort der Oberfläche) ebenso.
+    const waiting = hub.create('w', { cols: 40, rows: 5, seq: 4, answer: () => undefined, awaitState: true });
+    waiting.begin(null);
+    expect((await waiting.image()).seq).toBe(4);
+    hub.disposeAll();
+  });
+
+  it('beginnt der Spiegel leer, kommt der Verlauf von der Ansicht, regelmässig, beim Schliessen und beim Beenden', async () => {
+    const { h, ui, tab } = workspaceWithRenderer();
+    const other = h.workspace.createTab();
+    ui.show(tab, 80, 24);
+    ui.show(other, 80, 24);
+    h.terminal.output(tab, 'eins\r\nzwei\r\n');
+    h.terminal.output(other, 'anderer Tab\r\n');
+    await quiet({ renderers: [ui] });
+    ui.answersState = false;
+    h.workspace.mirrorTerminals(true);
+    h.clock.advance(MIRROR_STATE_WAIT_MS);
+    h.terminal.output(tab, 'drei\r\n');
+    h.terminal.output(other, 'mehr\r\n');
+    await quiet({ mirrors: [h.mirrors], renderers: [ui] });
+    expect(h.mirrors.get(tab)!.complete).toBe(false);
+    h.clock.advance(30_000);
+    await quiet({ mirrors: [h.mirrors], renderers: [ui] });
+    expect(h.storedHistory(tab)?.content).toBe('eins\r\nzwei\r\ndrei');
+    h.workspace.closeTabs([other]);
+    await quiet({ mirrors: [h.mirrors], renderers: [ui] });
+    expect(h.storedHistory(other)?.content).toBe('anderer Tab\r\nmehr');
+    h.terminal.output(tab, 'vier\r\n');
+    await quiet({ mirrors: [h.mirrors], renderers: [ui] });
+    await h.restart();
+    expect(h.storedHistory(tab)?.content).toBe('eins\r\nzwei\r\ndrei\r\nvier');
+  });
+
+  it('Freigabe aus, bevor der Stand der Oberfläche da ist: Der Spiegel antwortet danach aus dem richtigen Stand', async () => {
+    const { h, ui, tab } = workspaceWithRenderer();
+    ui.show(tab, 80, 24);
+    h.terminal.output(tab, 'PS C:\\> ');
+    await quiet({ renderers: [ui] });
+    const from = h.terminal.writes.length;
+    h.workspace.mirrorTerminals(true);
+    // Der Cursor steht nach der Ausgabe davor in Zeile 1, Spalte 9; ein leerer Spiegel antwortete mit 1;1.
+    h.terminal.output(tab, '\x1b[6n');
+    h.workspace.mirrorTerminals(false);
+    h.terminal.output(tab, '\x1b[6n');
+    await quiet({ mirrors: [h.mirrors], renderers: [ui] });
+    const answers = h.terminal.writes.slice(from).filter((w) => w.tabId === tab).map((w) => w.data);
+    // Die erste Anfrage beantwortet der Spiegel aus dem Stand der Oberfläche, die zweite wieder die Ansicht.
+    expect(answers).toEqual(['\x1b[1;9R', '\x1b[1;9R']);
+    expect(ui.view(tab).answers).toEqual(['\x1b[1;9R']);
+    expect(h.window.throttleReleased).toBe(false);
+  });
+
+  it('… und kommt kein Stand, antwortet der leere Spiegel nie aus einem falschen Stand', async () => {
+    const { h, ui, tab } = workspaceWithRenderer();
+    ui.show(tab, 80, 24);
+    h.terminal.output(tab, 'PS C:\\> ');
+    await quiet({ renderers: [ui] });
+    ui.answersState = false;
+    const from = h.terminal.writes.length;
+    h.workspace.mirrorTerminals(true);
+    h.terminal.output(tab, '\x1b[6n');
+    h.workspace.mirrorTerminals(false);
+    await quiet({ mirrors: [h.mirrors], renderers: [ui] });
+    expect(h.window.throttleReleased).toBe(true);
+    h.clock.advance(MIRROR_STATE_WAIT_MS);
+    await quiet({ mirrors: [h.mirrors], renderers: [ui] });
+    expect(h.terminal.writes.slice(from).filter((w) => w.tabId === tab)).toEqual([]);
+    expect(h.window.throttleReleased).toBe(false);
+  });
+
+  it('wird ein Tab geschlossen, der noch auf den Stand wartet, gilt die Bremse sofort wieder', async () => {
+    const { h, ui, tab } = workspaceWithRenderer();
+    const other = h.workspace.createTab();
+    ui.show(tab, 80, 24);
+    ui.show(other, 80, 24);
+    await quiet({ renderers: [ui] });
+    ui.answersState = false;
+    h.workspace.mirrorTerminals(true);
+    expect(h.window.throttleReleased).toBe(true);
+    h.workspace.closeTabs([other]);
+    expect(h.window.throttleReleased).toBe(true);
+    h.workspace.closeTabs([tab]);
+    expect(h.window.throttleReleased).toBe(false);
+    expect(h.window.throttleRestores).toBe(1);
+  });
+});
+
 describe('Verlauf zum Sichern', () => {
   it('kommt mit Freigabe aus dem Spiegel, auch wenn die Oberfläche nicht antwortet: regelmässig, beim Schliessen und beim Beenden', async () => {
     const { h, ui, tab } = workspaceWithRenderer();
@@ -275,7 +373,7 @@ describe('Flusskontrolle', () => {
   it('100 MB auf einmal: xterm.js wirft nie, der Speicher bleibt unter 15 MB, danach stimmt das Bild wieder', async () => {
     const hub = new MirrorHub({ colors: () => TERMINAL_COLORS.dark });
     const answers: string[] = [];
-    const mirror: TabMirror = hub.create('flut', { cols: 120, rows: 30, answer: (d) => answers.push(d), awaitState: false });
+    const mirror: TabMirror = hub.create('flut', { cols: 120, rows: 30, seq: 0, answer: (d) => answers.push(d), awaitState: false });
     let resets = 0;
     hub.watch('flut', () => resets++);
     await mirror.whenIdle();

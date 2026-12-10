@@ -246,9 +246,13 @@ export class HostSide {
     }, scrollback);
   }
 
-  /** Das Bild liess sich nicht senden: nach 250 ms ein neues, bis die Sitzung es annimmt oder endet. */
-  private retryImage(peer: string, screen: Screen): void {
-    screen.failures++;
+  /**
+   * Nach 250 ms ein neues Bild, bis die Sitzung es annimmt oder endet.
+   * @param imageFailed das Bild selbst ging nicht durch: Das nächste hat weniger Scrollback. Nach einem Stück Ausgabe, das
+   *   nicht durchging, nicht; das Bild ist dann nicht zu gross.
+   */
+  private retryImage(peer: string, screen: Screen, imageFailed = true): void {
+    if (imageFailed) screen.failures++;
     screen.timer?.();
     screen.timer = this.deps.clock.schedule(SCREEN_INTERVAL_MS, () => {
       screen.timer = null;
@@ -279,8 +283,8 @@ export class HostSide {
       screen.lastSent = this.deps.clock.now();
       return;
     }
-    // Ohne diese Stücke passte, was der Gast zeigt, nicht mehr: neues Bild.
-    this.retryImage(peer, screen);
+    // Ohne diese Stücke passte, was der Gast zeigt, nicht mehr: neues Bild, so gross wie sonst.
+    this.retryImage(peer, screen, false);
   }
 
   private sendScreen(peer: string, message: Record<string, unknown>): boolean {

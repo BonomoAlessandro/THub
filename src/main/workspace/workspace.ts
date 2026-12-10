@@ -915,6 +915,11 @@ class WorkspaceCore implements Workspace {
    * hat oder die Zeit um ist (`MIRROR_STATE_WAIT_MS`); `restore` setzt sie wieder.
    */
   private stateWindow: { cancel: CancelTimer; restore: (() => void) | null } | null = null;
+  /**
+   * Spiegel, deren Freigabe aus ist, während sie noch auf den Stand der Oberfläche warteten (nach Tab): Mit dem Stand
+   * beantworten sie die Anfragen bis zum Ausschalten und enden; kommt er nicht, enden sie mit dem Fenster ohne Antworten.
+   */
+  private readonly closingWaits = new Map<string, { mirror: TerminalMirror; seq: number }>();
   /** Geschlossene Tabs, deren Verlauf beim Schliessen angefordert wurde und noch aussteht. */
   private readonly closedHistory = new Set<string>();
   /** Shells geschlossener Tabs, die noch auf die Prozess-Sonde warten, nach Tab. */
@@ -2134,8 +2139,12 @@ class WorkspaceCore implements Workspace {
     let shown = this.shownBy(side);
     let shared = sharedBefore;
     let usageDropped = false;
-    /** Die Spiegel der geschlossenen Tabs (Ticket 66): Sie liefern noch den Verlauf und enden danach. */
-    const closingMirrors = new Map<string, TerminalMirror>();
+    /**
+     * Die Spiegel der geschlossenen Tabs (Ticket 66): Wer alles hat, liefert noch den Verlauf und endet danach; ein
+     * Spiegel, der leer begann, überlief oder noch wartet, endet sofort, den Verlauf liefert dann die Ansicht.
+     */
+    const historyMirrors = new Map<string, TerminalMirror>();
+    const endingMirrors: { id: string; how: 'drain' | 'now' }[] = [];
     for (const tab of tabs) {
       const index = this.state.tabs.indexOf(tab);
       // Zuerst austragen und so einfrieren: Das Ende der Shell und Meldungen von Starter und Claude gehören dann zu
@@ -2146,7 +2155,13 @@ class WorkspaceCore implements Workspace {
       if (runtime?.usage) usageDropped = true;
       // Mit dem Tab endet auch eine Anmeldung darin (Ticket 53).
       if (runtime) this.loginEnded(runtime);
-      if (runtime?.mirror) closingMirrors.set(tab.id, runtime.mirror);
+      if (runtime?.mirror) {
+        if (runtime.mirror.complete) historyMirrors.set(tab.id, runtime.mirror);
+        endingMirrors.push({ id: tab.id, how: runtime.mirror.complete ? 'drain' : 'now' });
+      }
+      // Ein Spiegel, dessen Freigabe schon aus ist und der noch auf den Stand wartete, hat nichts mehr zu beantworten.
+      this.closingWaits.get(tab.id)?.mirror.dispose();
+      this.closingWaits.delete(tab.id);
       this.runtimes.delete(tab.id);
       this.toasts.dismissTab(tab.id);
       shells.push({ tabId: tab.id, root: runtime && shellRoot(runtime) });
@@ -2190,15 +2205,17 @@ class WorkspaceCore implements Workspace {
     const awaited = changed.filter((id) => this.isClosedTab(id));
     if (awaited.length > 0) {
       for (const id of awaited) this.closedHistory.add(id);
-      const fromView = awaited.filter((id) => !closingMirrors.has(id));
+      const fromView = awaited.filter((id) => !historyMirrors.has(id));
       if (fromView.length > 0) this.emit({ type: 'requestHistory', tabIds: fromView }, LOCAL_SIDE);
       for (const id of awaited) {
-        const mirror = closingMirrors.get(id);
+        const mirror = historyMirrors.get(id);
         if (mirror) this.historyFromMirror(id, mirror);
       }
     }
-    // Der Spiegel endet, nachdem er noch verarbeitet hat, was er schon hat; so enthält der Verlauf alles.
-    for (const id of closingMirrors.keys()) this.ports.mirrors?.remove(id, 'drain');
+    // Ein Spiegel, der den Verlauf liefert, endet, nachdem er verarbeitet hat, was er schon hat; so enthält der Verlauf
+    // alles. Wartete einer der geschlossenen Tabs noch auf den Stand der Oberfläche, gilt die Bremse vielleicht wieder.
+    for (const { id, how } of endingMirrors) this.ports.mirrors?.remove(id, how);
+    this.checkStateWindow();
     this.endShells(shells);
     if (this.localTabId() !== localBefore || this.sharedTabId !== sharedBefore) {
       this.showCurrent();
@@ -2841,23 +2858,43 @@ class WorkspaceCore implements Workspace {
   }
 
   /**
-   * Fordert den Verlauf dieser Tabs an. Hat ein Tab einen Spiegel, liefert ihn der Spiegel (Ticket 66), auch wenn die
-   * Oberfläche gebremst ist; sonst der eigene Rechner, der je Tab mit `saveHistory` antwortet.
+   * Fordert den Verlauf dieser Tabs an. Hat ein Tab einen Spiegel, der alles hat, liefert ihn der Spiegel (Ticket 66),
+   * auch wenn die Oberfläche gebremst ist; sonst der eigene Rechner, der je Tab mit `saveHistory` antwortet. Ein Spiegel,
+   * der leer begann oder überlief, hätte nur einen Teil und überschriebe den gesicherten Verlauf damit.
    */
   private requestHistory(tabIds: string[]): void {
     const fromView: string[] = [];
     for (const id of tabIds) {
       const runtime = this.runtimes.get(id);
       if (runtime) runtime.requested = runtime.output;
-      if (runtime?.mirror) this.historyFromMirror(id, runtime.mirror);
-      else fromView.push(id);
+      if (runtime?.mirror?.complete) this.historyFromMirror(id, runtime.mirror);
+      else if (!runtime || runtime.views.has(LOCAL_SIDE)) fromView.push(id);
+      else this.historyUnavailable(id);
     }
     if (fromView.length > 0) this.emit({ type: 'requestHistory', tabIds: fromView }, LOCAL_SIDE);
   }
 
-  /** Der Spiegel liefert den Verlauf, sobald er alle bisherige Ausgabe verarbeitet hat; er gilt wie vom eigenen Rechner. */
+  /**
+   * Der Spiegel liefert den Verlauf, sobald er alle bisherige Ausgabe verarbeitet hat; er gilt wie vom eigenen Rechner.
+   * Hat er dann nicht mehr alles (Überlauf), fragt der Kern die Ansicht des eigenen Rechners, solange es sie gibt.
+   */
   private historyFromMirror(tabId: string, mirror: TerminalMirror): void {
-    void mirror.history().then((content) => this.saveHistory(tabId, content, LOCAL_SIDE));
+    void mirror.history().then((content) => {
+      if (content !== null) {
+        this.saveHistory(tabId, content, LOCAL_SIDE);
+        return;
+      }
+      const runtime = this.runtimes.get(tabId);
+      if (runtime?.views.has(LOCAL_SIDE) && !this.stopping) this.emit({ type: 'requestHistory', tabIds: [tabId] }, LOCAL_SIDE);
+      else this.historyUnavailable(tabId);
+    });
+  }
+
+  /** Für diesen Tab kommt kein Verlauf: Das Beenden wartet nicht darauf, und ein geschlossener Tab behält den gesicherten. */
+  private historyUnavailable(tabId: string): void {
+    this.closedHistory.delete(tabId);
+    const quit = this.quitHistory;
+    if (quit?.pending.delete(tabId) && quit.pending.size === 0) quit.finish();
   }
 
   // ---------- Spiegel (Ticket 66) ----------
@@ -2867,7 +2904,7 @@ class WorkspaceCore implements Workspace {
     this.mirroring = on;
     if (!on) {
       for (const [tabId, runtime] of this.runtimes) this.dropMirror(tabId, runtime);
-      this.closeStateWindow();
+      this.checkStateWindow();
       return;
     }
     // Shells, die schon liefen: Der Spiegel beginnt mit dem Stand der Oberfläche. Tabs, deren Shell noch nicht lief, und
@@ -2885,12 +2922,15 @@ class WorkspaceCore implements Workspace {
     // Den Stand liefert nur die Oberfläche des eigenen Rechners.
     if (this.stopping || side !== LOCAL_SIDE) return;
     const runtime = this.runtimes.get(tabId);
-    if (!runtime?.mirror || runtime.mirrorWait === undefined || seq !== runtime.mirrorWait) return;
+    const closing = this.closingWaits.get(tabId);
+    const waiting = runtime?.mirror && runtime.mirrorWait === seq ? runtime.mirror : closing?.seq === seq ? closing.mirror : null;
+    if (!waiting) return;
     const state = readTerminalImage(image);
     if (!state || state.seq !== seq) return;
-    runtime.mirrorWait = undefined;
-    runtime.mirror.begin(state);
-    if (![...this.runtimes.values()].some((r) => r.mirrorWait !== undefined)) this.closeStateWindow();
+    if (waiting === runtime?.mirror) runtime.mirrorWait = undefined;
+    else this.closingWaits.delete(tabId);
+    waiting.begin(state);
+    this.checkStateWindow();
   }
 
   /**
@@ -2906,6 +2946,7 @@ class WorkspaceCore implements Workspace {
     runtime.mirror = mirrors.create(tabId, {
       cols: runtime.size.cols,
       rows: runtime.size.rows,
+      seq: runtime.seq,
       answer: (data) => this.mirrorAnswer(tabId, runtime, data),
       awaitState: fromState,
     });
@@ -2916,10 +2957,13 @@ class WorkspaceCore implements Workspace {
 
   /**
    * Der Spiegel eines Tabs endet (Freigabe aus): Er verarbeitet noch, was er hat, und beantwortet die Anfragen darin; ab
-   * hier antwortet wieder die Ansicht.
+   * hier antwortet wieder die Ansicht. Wartet er noch auf den Stand der Oberfläche, wartet er weiter (`closingWaits`):
+   * Nur mit ihm beantwortet er die Anfragen bis hier richtig; die Ansicht schweigt für diesen Abschnitt schon.
    */
   private dropMirror(tabId: string, runtime: TabRuntime): void {
-    if (!runtime.mirror) return;
+    const mirror = runtime.mirror;
+    if (!mirror) return;
+    if (runtime.mirrorWait !== undefined) this.closingWaits.set(tabId, { mirror, seq: runtime.mirrorWait });
     runtime.mirror = undefined;
     runtime.mirrorWait = undefined;
     this.emit({ type: 'mirror', tabId, on: false, seq: runtime.seq }, LOCAL_SIDE);
@@ -2943,7 +2987,17 @@ class WorkspaceCore implements Workspace {
     this.stateWindow = { cancel, restore };
   }
 
-  /** Zeit um oder alle Stände da: Wer noch wartet, beginnt leer; die Bremse gilt wieder. */
+  /** Wartet kein Spiegel mehr auf den Stand der Oberfläche, gilt die Bremse sofort wieder. */
+  private checkStateWindow(): void {
+    if (!this.stateWindow || this.closingWaits.size > 0) return;
+    if ([...this.runtimes.values()].some((r) => r.mirrorWait !== undefined)) return;
+    this.closeStateWindow();
+  }
+
+  /**
+   * Zeit um oder alle Stände da: Wer noch wartet, beginnt leer; ein Spiegel, dessen Freigabe schon aus ist, endet ohne
+   * Antworten (leer antwortete er aus einem falschen Stand). Die Bremse gilt wieder.
+   */
   private closeStateWindow(): void {
     const window = this.stateWindow;
     if (!window) return;
@@ -2954,6 +3008,8 @@ class WorkspaceCore implements Workspace {
       runtime.mirrorWait = undefined;
       runtime.mirror?.begin(null);
     }
+    for (const { mirror } of this.closingWaits.values()) mirror.dispose();
+    this.closingWaits.clear();
     window.restore?.();
   }
 
@@ -4297,7 +4353,7 @@ function taskCapture({ task, list, listCreated }: PlacedTask): TaskCapture {
 
 /** Ob jemand den Verlauf eines Tabs liefern kann: sein Spiegel (Ticket 66) oder die Ansicht des eigenen Rechners. */
 function hasHistorySource(runtime: TabRuntime): boolean {
-  return runtime.mirror !== undefined || runtime.views.has(LOCAL_SIDE);
+  return runtime.mirror?.complete === true || runtime.views.has(LOCAL_SIDE);
 }
 
 /** Ob ein Ereignis zum Terminal eines Tabs gehört (siehe `TerminalEvent`). */

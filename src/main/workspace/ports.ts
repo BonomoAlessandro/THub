@@ -79,6 +79,8 @@ export interface MirrorOptions {
   /** Grösse des Terminals an der Stelle, an der der Spiegel beginnt. */
   cols: number;
   rows: number;
+  /** Nummer des letzten Stücks vor dieser Stelle; das erste Bild nennt sie, das erste Stück danach hat die nächste. */
+  seq: number;
   /** Antwort des Spiegels auf eine Anfrage eines Programms; geht an die Shell, ohne als Eingabe zu zählen. */
   answer(data: string): void;
   /**
@@ -97,8 +99,18 @@ export interface TerminalMirror {
    * verarbeitet er, was er zurückgehalten hat.
    */
   begin(state: TerminalImage | null): void;
-  /** Der Verlauf zum Sichern (letzte 1000 Zeilen des normalen Puffers), sobald alle bisherige Ausgabe verarbeitet ist. */
-  history(): Promise<string>;
+  /**
+   * Ob der Spiegel alles hat, was die Ansicht zeigt: Er entstand mit dem Start der Shell oder begann mit dem Stand der
+   * Oberfläche, und seither fiel nichts weg (Überlauf). Solange er wartet und nachdem er leer begann, nicht.
+   */
+  readonly complete: boolean;
+  /**
+   * Der Verlauf zum Sichern (letzte 1000 Zeilen des normalen Puffers), sobald alle bisherige Ausgabe verarbeitet ist;
+   * `null`, wenn der Spiegel dann nicht alles hat (`complete`).
+   */
+  history(): Promise<string | null>;
+  /** Endet sofort, ohne zu verarbeiten, was er noch hat, und ohne zu antworten. */
+  dispose(): void;
 }
 
 /** Die Spiegel der Tabs: entstehen, enden, werden gelesen. Lädt `@xterm/headless` erst beim ersten. */
