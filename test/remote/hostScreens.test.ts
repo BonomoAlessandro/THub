@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TabMirror } from '../../src/main/mirror/mirror';
-import { HostSide, SCREEN_INTERVAL_MS, type SessionHub } from '../../src/main/remote/hostSide';
+import { HostSide, SCREEN_INTERVAL_MS, type SessionHub, type SessionMessage } from '../../src/main/remote/hostSide';
 import type { SessionListener } from '../../src/main/remote/machines';
 import type { ScreenItem, TerminalImage } from '../../src/shared/terminalImage';
 import { startWorkspace } from '../support/harness';
@@ -20,10 +20,13 @@ class Hub implements SessionHub {
     return () => (this.listener = null);
   }
 
-  sendSession(_peer: string, _role: unknown, message: Uint8Array | Record<string, unknown>): boolean {
-    const msg = JSON.parse(new TextDecoder().decode(message as Uint8Array)) as { type: string };
-    if (this.refuse.has(msg.type)) return false;
-    this.sent.push({ type: msg.type });
+  sendSession(_peer: string, _role: unknown, message: SessionMessage | readonly SessionMessage[]): boolean {
+    // Seit Ticket 71 trägt ein Paket auch mehrere Nachrichten; abgelehnt wird es ganz.
+    const list = (Array.isArray(message) ? message : [message]).map(
+      (m) => JSON.parse(new TextDecoder().decode(m as Uint8Array)) as { type: string },
+    );
+    if (list.some((msg) => this.refuse.has(msg.type))) return false;
+    for (const msg of list) this.sent.push({ type: msg.type });
     return true;
   }
 }

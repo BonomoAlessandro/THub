@@ -18,12 +18,17 @@
 // Seit Ticket 65 laufen beide Seiten an jedem Rechner mit, angeschlossen wie in main.ts (`machine.sides`).
 // Seit Ticket 68 hat jeder Rechner eine Zwischenablage im Speicher unter dem echten Port (`clipboardMemory`, `clipboard`)
 // und Ordner für die Vorschläge (`folderTree`).
+// Seit Ticket 71 zählt der Vermittler, was jeder Rechner schickt, wie Cloudflare (`counted`, `connects`), kann das
+// Tageslimit spielen (`reachLimit`, `dailyLimit`), und `bufferedAmount` zeigt, was auf der Strecke nach oben noch nicht
+// angekommen ist, ohne die ersten 448 KiB, die Electron auch nicht zeigt. Für Läufe über Stunden gibt es Spiegel, die
+// jedes Stück sofort verarbeiten (`syncMirrors`), und Kerne ohne aufgehobene Ereignisse (`keepEvents: false`).
 
 import * as crypto from 'node:crypto';
 import { MemoryClipboard, WatchedClipboard } from '../../src/main/clipboard';
 import { FolderSuggester, type FolderEntry, type FolderFs } from '../../src/main/remote/folderSuggestions';
 import { createRemoteControl, type RemoteControl } from '../../src/main/remote/remoteControl';
 import { startRemoteSides, type RemoteSides } from '../../src/main/remote/remoteSides';
+import { utcDay } from '../../src/main/remote/usage';
 import type { ProtocolInfo } from '../../src/main/remote/machines';
 import type { RelayConnector, RelayEnd, RelayFailure, RelayLink, RelayLinkEvents, RelayTarget } from '../../src/main/remote/ports';
 import { checkLogin, type RelayCrypto } from '../../src/relay/login';
@@ -45,9 +50,12 @@ import type { Clock, ShellInfo } from '../../src/main/workspace/ports';
 import { FakeEnergy, FakeSecrets, MemoryRemoteStorage } from '../remote/remoteFakes';
 import { FakeClock } from './fakes';
 import { startTestApi, TestWorkspace, type RunningApi } from './harness';
+import { syncHeadless } from './syncMirror';
 
 /** Zeitgrenze für den Aufbau einer Verbindung im echten Port (relayConnection.ts). */
 export const SETUP_TIMEOUT_MS = 20 * 1000;
+/** Ticket 71: So viel Unterwegs-Sein zeigt `bufferedAmount` von Electron nicht (Ticket 59). */
+export const INVISIBLE_BUFFER_BYTES = 448 * 1024;
 
 /** Die Kryptografie der Anmeldung mit `node:crypto`, ohne Umweg über einen Thread: Die Versprechen sind sofort erfüllt. */
 const syncCrypto: RelayCrypto = {
@@ -77,6 +85,10 @@ class Lane {
   private queue: { fn: () => void; bytes: number }[] = [];
   /** Bis wann die Leitung mit dem beschäftigt ist, was schon unterwegs ist. */
   private busyUntil = 0;
+  /** Ticket 71: Bytes, die geliefert werden sollen und noch nicht angekommen sind (gestaut oder unterwegs). */
+  pendingBytes = 0;
+  /** Ticket 71: das Höchste davon seit dem Anlegen bzw. `resetMax`. */
+  maxPendingBytes = 0;
 
   constructor(private readonly clock: FakeClock) {}
 
@@ -86,11 +98,17 @@ class Lane {
    */
   deliver(fn: () => void, bytes = 0): void {
     if (this.mode === 'muted') return;
+    this.pendingBytes += bytes;
+    if (this.pendingBytes > this.maxPendingBytes) this.maxPendingBytes = this.pendingBytes;
+    const arrive = () => {
+      this.pendingBytes -= bytes;
+      fn();
+    };
     if (this.mode === 'jammed') {
-      this.queue.push({ fn, bytes });
+      this.queue.push({ fn: arrive, bytes });
       return;
     }
-    this.send(fn, bytes);
+    this.send(arrive, bytes);
   }
 
   release(): void {
@@ -98,6 +116,10 @@ class Lane {
     const queued = this.queue;
     this.queue = [];
     for (const { fn, bytes } of queued) this.send(fn, bytes);
+  }
+
+  resetMax(): void {
+    this.maxPendingBytes = this.pendingBytes;
   }
 
   private send(fn: () => void, bytes: number): void {
@@ -205,7 +227,9 @@ export class Connection {
         const bytes = typeof data === 'string' ? data : new Uint8Array(data);
         this.strand.up.deliver(() => this.net.relay.fromClient(this, bytes), bytes.length);
       },
-      bufferedAmount: () => 0,
+      // Ticket 71: wie bei Electron, was noch nicht im Netz ist; die ersten 448 KiB (je `send()` rund 128 KiB und 320 KiB
+      // Puffer dahinter, Ticket 59) sieht man nicht.
+      bufferedAmount: () => (this.done ? 0 : Math.max(0, this.strand.up.pendingBytes - INVISIBLE_BUFFER_BYTES)),
       close: () => {
         if (this.done) return;
         this.done = true;
@@ -225,9 +249,13 @@ export class Connection {
     this.events.open();
   }
 
-  /** Der Vermittler lehnt ab (über `down` geliefert). */
+  /**
+   * Der Vermittler lehnt ab (über `down` geliefert). Den Grund liest der echte Port mit einer Frage an den Vermittler
+   * (`asked`, Ticket 71); ohne Antwort (Zeitgrenze, kein Netz) fragt er nicht.
+   */
   refused(failure: RelayFailure): void {
-    this.finish({ code: 1006, reason: '', failure });
+    const asked = failure.kind === 'access' || failure.kind === 'clock' || failure.kind === 'dailyLimit' || failure.kind === 'error';
+    this.finish({ code: 1006, reason: '', failure, ...(asked ? { asked } : {}) });
   }
 
   message(data: string | Uint8Array): void {
@@ -302,6 +330,18 @@ export class MemoryRelay {
     null;
   /** Für Prüfungen ein Vermittler, der Text im Raum ändert; `null` verwirft ihn. */
   tamperRoom: ((from: 'owner' | 'joiner', text: string) => string | null) | null = null;
+  /**
+   * Ticket 71: Nachrichten an den Vermittler, wie Cloudflare sie zählt: je angemeldetem Rechner (Kennung) alles, was er
+   * schickt (Pakete, Lebenszeichen, Text zum Raum), dazu jeder Aufbau (`connects`, ohne Absender).
+   */
+  readonly counted = new Map<string, number>();
+  /** Ticket 71: davon die Lebenszeichen, je Rechner. */
+  readonly pings = new Map<string, number>();
+  connects = 0;
+  /** Ticket 71: Pakete aufheben (`packets`); für lange Läufe ausschaltbar, dann zählen nur `counted` und `connects`. */
+  keepPackets = true;
+  /** Ticket 71: Das Tageslimit ist erreicht: Jeder Aufbau wird abgelehnt, wie es der Worker bzw. Cloudflare (1027) tut. */
+  dailyLimit = false;
 
   constructor(
     private readonly net: TestNetwork,
@@ -317,6 +357,11 @@ export class MemoryRelay {
   async arrive(connection: Connection): Promise<void> {
     const url = new URL(connection.target.wsUrl);
     const now = this.now();
+    this.connects++;
+    if (this.dailyLimit) {
+      connection.strand.down.deliver(() => connection.refused({ kind: 'dailyLimit' }));
+      return;
+    }
     if (url.pathname === JOIN_PATH) {
       const socket = new RelaySocket(connection, ['join']);
       connection.socket = socket;
@@ -356,6 +401,9 @@ export class MemoryRelay {
     const socket = connection.socket;
     if (!socket || !this.sockets.includes(socket)) return;
     const now = this.now();
+    const sender = socket.info?.id ?? 'join';
+    this.counted.set(sender, (this.counted.get(sender) ?? 0) + 1);
+    if (data === HEARTBEAT_REQUEST) this.pings.set(sender, (this.pings.get(sender) ?? 0) + 1);
     if (data === HEARTBEAT_REQUEST) {
       socket.heartbeat = now;
       this.toClient(socket, HEARTBEAT_RESPONSE);
@@ -388,7 +436,7 @@ export class MemoryRelay {
       payload: data.slice(32),
       at: now,
     };
-    this.packets.push(packet);
+    if (this.keepPackets) this.packets.push(packet);
     const replaced = this.tamperPacket?.(packet);
     if (!replaced) {
       rules.message(socket, data, now);
@@ -529,6 +577,20 @@ export class MemoryRelay {
   present(): string[] {
     return this.sockets.filter((s) => isLive(s.info)).map((s) => s.info!.id);
   }
+
+  /**
+   * Ticket 71: Das Tageslimit wird erreicht: Bestehende Verbindungen brechen ab, und jeder neue Aufbau wird abgelehnt, bis
+   * `dailyLimit` wieder aus ist.
+   */
+  reachLimit(): void {
+    this.dailyLimit = true;
+    for (const socket of [...this.sockets]) socket.connection.cut();
+  }
+
+  /** Ticket 71: Wie viele Nachrichten dieser Rechner geschickt hat, wie Cloudflare sie zählt (ohne den Aufbau). */
+  countOf(id: string): number {
+    return this.counted.get(id) ?? 0;
+  }
 }
 
 // ---------- Rechner ----------
@@ -552,6 +614,12 @@ export interface TestMachineOptions {
   driftPpm?: number;
   /** Ticket 68: die Shells dieses Rechners; ohne Angabe die des Gerüsts (PowerShell 7, Windows PowerShell, cmd). */
   shells?: ShellInfo[];
+  /** Ticket 71: Spiegel, die jedes Stück sofort verarbeiten (syncMirror.ts), für lange Läufe mit nachgemachter Zeit. */
+  syncMirrors?: boolean;
+  /** Ticket 71: Ereignisse des Kerns nicht aufheben, für sehr viel Ausgabe. */
+  keepEvents?: boolean;
+  /** Ticket 71: So viele eigene Nachrichten hat dieser Rechner heute (UTC) schon gezählt, wie aus der Datei. */
+  usage?: number;
 }
 
 /** Ein Rechner: Workspace-Kern mit nachgemachten Ports und echte Fernsteuerung, über seine Strecke am Vermittler. */
@@ -589,7 +657,21 @@ export class TestMachine {
   ) {
     this.strand = new Strand(net, name);
     // Seit Ticket 70 mit demselben Port Energie wie die Fernsteuerung, wie in main.ts.
-    this.workspace = new TestWorkspace({ clock: net.clock, energy: this.energy, shells: options.shells }, api);
+    this.workspace = new TestWorkspace(
+      {
+        clock: net.clock,
+        energy: this.energy,
+        shells: options.shells,
+        // Ticket 71: Spiegel, die sofort verarbeiten, und ohne aufgehobene Ereignisse für lange Läufe.
+        ...(options.syncMirrors ? { mirrorLoad: syncHeadless } : {}),
+        ...(options.keepEvents === false ? { keepEvents: false } : {}),
+      },
+      api,
+    );
+    // Ticket 71: eine Zählung vom heutigen Tag, wie sie in `fernsteuerung.json` stünde.
+    if (options.usage !== undefined) {
+      this.storage.file = { version: 1, usage: { day: utcDay(net.clock.now()), sent: options.usage, peers: {} } };
+    }
     this.clipboard = new WatchedClipboard(this.clipboardMemory, () => Promise.resolve(this.clipboardMemory), net.clock);
   }
 

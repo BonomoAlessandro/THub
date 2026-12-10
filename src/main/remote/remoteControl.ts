@@ -16,6 +16,11 @@
 //   sofort, danach mit den üblichen Abständen. Die Uhr von Windows ändert es nie. Die Abweichung kommt auch mit jedem
 //   `hello`; stellt sich die Uhr später richtig, scheitert der nächste Aufbau einmal mit „Uhr“ und rechnet neu.
 // - Eine aufgegebene Verbindung gilt sofort als beendet; auf ihr `close` wartet die Fernsteuerung nie.
+// - Ticket 71: Jede Nachricht an den Vermittler zählt (usage.ts): jeder Aufbau, jede Frage nach dem Grund, jedes Paket,
+//   Lebenszeichen und jeder Text. Gezählt wird an einer Stelle, dem Port, den die Fernsteuerung und das Koppeln benutzen.
+//   Ab 70 % des Limits gilt die Sparstufe. Lehnt der Vermittler oder Cloudflare (Fehler 1027) wegen des Tageslimits ab,
+//   versucht es THub erst nach 00:00 UTC wieder, dazu einmal auf „Erneut versuchen“; auch nach dem Aufwachen und bei
+//   wiederkehrendem Netz nicht vorher.
 
 import {
   CLOSE_CODES,
@@ -28,12 +33,14 @@ import {
 } from '../../relay/protocol';
 import type { RemoteCommand, RemoteInterruption, RemoteStatus, RemoteView } from '../../shared/remote';
 import type { MachinesCommand } from '../../shared/remoteMachines';
+import { roundedUsage, type RemoteUsage } from '../../shared/remoteUsage';
 import type { CancelTimer, Clock } from '../workspace/ports';
 import { exportPrivateKey, importIdentity, loginHeaders, newIdentity, type Identity } from './identity';
 import { Machines, type ProtocolInfo } from './machines';
 import type { Energy, RelayConnector, RelayEnd, RelayFailure, RelayLink, RemoteStorage, Secrets } from './ports';
 import { parseRelayAddress, type RelayAddress } from './relayAddress';
 import { emptyRemoteFile, readRemoteFile, type RemoteFile } from './remoteSchema';
+import { MessageCounter, nextUtcMidnight } from './usage';
 
 /** Abstand der Lebenszeichen. */
 export const HEARTBEAT_INTERVAL_MS = 60 * 1000;
@@ -106,6 +113,10 @@ export interface RemoteControl {
   configuredRelay(): Promise<ConfiguredRelay | null>;
   /** Ticket 64: die gekoppelten Rechner und ihre Sitzungen (für die Gastgeber- und Gast-Seite späterer Tickets). */
   machines(): Machines;
+  /** Ticket 71: die Nachrichten des Tages, wie dieser Rechner sie kennt, und ob die Sparstufe gilt. */
+  usage(): RemoteUsage;
+  /** Ticket 71: die eigenen Nachrichten des Tages. */
+  ownMessages(): number;
   /** Beim Beenden: Verbindung aufgeben, Zeitgeber anhalten, Datei schreiben. */
   shutdown(): void;
 }
@@ -172,14 +183,30 @@ class RemoteControlImpl implements RemoteControl {
   private ready = false;
   /** Ticket 64: Name, Freigabe, Kopplungen und Sitzungen. */
   private readonly rechner: Machines;
+  /** Ticket 71: Zählung der Nachrichten an den Vermittler. */
+  private readonly counter: MessageCounter;
+  /** Ticket 71: Der Port, über den alles läuft, mit Zählung jeder Nachricht. */
+  private readonly connector: RelayConnector;
+  /** Ticket 71: Tageslimit erreicht; bis dahin (00:00 UTC) kein Versuch ausser „Erneut versuchen“. */
+  private limitUntil: number | null = null;
 
   constructor(private readonly deps: RemoteControlDeps) {
     this.log = deps.log ?? ((line) => console.log(line));
+    this.counter = new MessageCounter({
+      clock: deps.clock,
+      selfId: () => this.identity?.id ?? null,
+      save: (entry) => {
+        this.file.usage = entry;
+        this.deps.storage.save(this.file);
+      },
+      changed: () => this.emit(),
+    });
+    this.connector = countingConnector(deps.connector, (n) => this.counter.count(n));
     this.rechner = new Machines(
       {
         clock: deps.clock,
         secrets: deps.secrets,
-        connector: deps.connector,
+        connector: this.connector,
         allowLocalRelay: deps.allowLocalRelay,
         log: (line) => this.log(line),
         file: () => this.file,
@@ -204,6 +231,10 @@ class RemoteControlImpl implements RemoteControl {
         },
         adoptRelay: (setup) => this.configure(setup),
         relayTimeOffset: () => this.clockOffset,
+        // Ticket 71: Zählung in beide Richtungen und der Rückstau beim Senden.
+        usageReport: () => this.counter.report(),
+        usageReceived: (report) => this.counter.merge(report),
+        bufferedAmount: () => this.link?.bufferedAmount() ?? 0,
       },
       { hostName: deps.hostName ?? 'Dieser Rechner', appVersion: deps.appVersion ?? '0.0.0', protocol: deps.protocol },
     );
@@ -225,6 +256,9 @@ class RemoteControlImpl implements RemoteControl {
           : 'Fernsteuerung: Datei unlesbar; sie liess sich nicht beiseitelegen und wird beim nächsten Speichern ersetzt.',
       );
     }
+    // Ticket 71: Die Zählung des Tages zählt nach einem Neustart weiter.
+    this.counter.load(this.file.usage);
+    this.counter.start();
     if (this.file.relay) {
       // Bis die Geheimnisse gelesen sind, steht der gespeicherte Vermittler als „wird verbunden“ da.
       this.loadingAddress = this.file.relay.address;
@@ -290,8 +324,18 @@ class RemoteControlImpl implements RemoteControl {
     return { address: this.relay?.target.address ?? this.loadingAddress, status: this.status };
   }
 
+  usage(): RemoteUsage {
+    return this.counter.view();
+  }
+
+  ownMessages(): number {
+    return this.counter.own();
+  }
+
   fullView(): RemoteView {
-    return { ...this.view(), machines: this.rechner.view() };
+    // Ticket 71: dazu die Nachrichten des Tages (gerundet) für die Zeile im Bereich „Fernsteuerung“.
+    const usage = this.counter.view();
+    return { ...this.view(), machines: this.rechner.view(), usage: { approx: roundedUsage(usage.total), sparing: usage.sparing } };
   }
 
   subscribe(listener: (view: RemoteView) => void): () => void {
@@ -302,7 +346,18 @@ class RemoteControlImpl implements RemoteControl {
   command(command: RemoteCommand): void {
     if (typeof command !== 'object' || command === null) return;
     if (command.type === 'forgetRelay') this.forget();
+    else if (command.type === 'retryRelay') this.retryNow();
     else this.rechner.command(command as MachinesCommand);
+  }
+
+  /**
+   * Ticket 71: „Erneut versuchen“ nach dem Tageslimit: genau ein Versuch jetzt. Scheitert er wieder am Limit, wartet THub
+   * bis 00:00 UTC.
+   */
+  private retryNow(): void {
+    if (this.limitUntil === null || !this.relay || this.stopped) return;
+    this.log('Fernsteuerung: neuer Versuch trotz Tageslimit.');
+    this.connectNow();
   }
 
   async configure(setup: RelaySetup): Promise<boolean> {
@@ -332,6 +387,8 @@ class RemoteControlImpl implements RemoteControl {
     this.relay = { target, accessKey: setup.accessKey };
     this.attempt = 0;
     this.clockRetried = false;
+    // Ticket 71: Ein neu eingerichteter Vermittler (vielleicht in einem anderen Konto) versucht es sofort.
+    this.limitUntil = null;
     this.log(`Fernsteuerung: Vermittler ${target.address} eingerichtet.`);
     this.connectNow();
     return true;
@@ -345,6 +402,7 @@ class RemoteControlImpl implements RemoteControl {
     this.dropLink('Vermittler vergessen');
     this.relay = null;
     this.loadingAddress = null;
+    this.limitUntil = null;
     // Ticket 64: auch alle Sitzungen und Kopplungen; die Freigabe geht aus.
     this.rechner.relayGone();
     if (this.file.relay) {
@@ -380,6 +438,12 @@ class RemoteControlImpl implements RemoteControl {
     this.dropLink('THub endet');
     this.stopEnergy?.();
     this.stopEnergy = null;
+    // Ticket 71: Die Zählung kommt sofort in die Datei, nicht erst nach der Minute (Nacharbeit nach dem Review).
+    const usage = this.counter.stop();
+    if (usage) {
+      this.file.usage = usage;
+      this.deps.storage.save(this.file);
+    }
     try {
       this.deps.storage.flush();
     } catch (err) {
@@ -448,7 +512,7 @@ class RemoteControlImpl implements RemoteControl {
     const seq = ++this.linkSeq;
     this.linkOpen = false;
     this.setStatus({ kind: 'connecting' });
-    const link = this.deps.connector.open(
+    const link = this.connector.open(
       { wsUrl: relay.target.wsUrl, httpUrl: relay.target.httpUrl, headers },
       {
         open: () => seq === this.linkSeq && this.onOpen(),
@@ -526,7 +590,16 @@ class RemoteControlImpl implements RemoteControl {
     if (!this.relay || !this.identity || this.stopped) return;
     const kind = this.status.kind;
     if (this.rechner.wanted()) {
-      if (kind === 'idle') this.connectNow();
+      if (kind !== 'idle') return;
+      // Ticket 71, Nacharbeit nach dem Review: Gilt noch das Tageslimit (etwa Freigabe aus und wieder an), vor 00:00 UTC
+      // kein Versuch; es steht wieder da, und der Zeitgeber bis Mitternacht läuft.
+      const until = this.limitUntil;
+      if (until !== null && this.limitWaits()) {
+        this.armLimit();
+        this.setStatus({ kind: 'interrupted', reason: 'dailyLimit', retryAt: until });
+        return;
+      }
+      this.connectNow();
       return;
     }
     if (kind === 'connected' || kind === 'connecting' || kind === 'interrupted') {
@@ -549,6 +622,7 @@ class RemoteControlImpl implements RemoteControl {
     this.clockOffset = relayTime - this.deps.clock.now();
     this.attempt = 0;
     this.clockRetried = false;
+    this.limitUntil = null;
     this.present.clear();
     for (const id of present) this.present.add(id);
     if (this.status.kind !== 'connected') this.log(`Fernsteuerung: verbunden mit ${this.relay?.target.address}.`);
@@ -592,15 +666,58 @@ class RemoteControlImpl implements RemoteControl {
         this.interrupt('timeout', 'keine Antwort');
         return;
       case 'dailyLimit':
-        this.interrupt('dailyLimit', 'Tageslimit');
+        this.waitForLimit();
         return;
       default:
         this.interrupt(failure.kind, failure.detail);
     }
   }
 
+  /**
+   * Ticket 71: Das Tageslimit bei Cloudflare ist erreicht. Bis 00:00 UTC kein Versuch, auch nicht nach dem Aufwachen oder
+   * bei wiederkehrendem Netz; danach sofort, dazu einmal auf „Erneut versuchen“.
+   */
+  private waitForLimit(): void {
+    this.cancelRetry();
+    this.stopOnlinePoll();
+    const until = nextUtcMidnight(this.deps.clock.now());
+    this.limitUntil = until;
+    this.armLimit();
+    this.log('Fernsteuerung: Tageslimit bei Cloudflare erreicht; neuer Versuch nach 00:00 UTC.');
+    this.setStatus({ kind: 'interrupted', reason: 'dailyLimit', retryAt: until });
+  }
+
+  /** Wartet bis zum Ende des Tageslimits; geht die Uhr danach noch nicht so weit (verstellt), wartet er den Rest. */
+  private armLimit(): void {
+    const until = this.limitUntil;
+    if (until === null) return;
+    this.cancelRetry();
+    this.retryTimer = this.deps.clock.schedule(Math.max(0, until - this.deps.clock.now()), () => {
+      this.retryTimer = null;
+      if (this.limitUntil !== until) return;
+      if (this.deps.clock.now() < until) {
+        this.armLimit();
+        return;
+      }
+      this.limitUntil = null;
+      this.attempt = 0;
+      this.connectNow();
+    });
+  }
+
+  /** Ticket 71: Ob das Tageslimit noch gilt (bis 00:00 UTC des Tages, an dem es kam). */
+  private limitWaits(): boolean {
+    if (this.limitUntil === null) return false;
+    if (this.deps.clock.now() < this.limitUntil) return true;
+    this.limitUntil = null;
+    return false;
+  }
+
   /** Unterbrochen: nächster Versuch nach dem Abstand, und bis dahin fragen, ob das Netz wiederkommt. */
   private interrupt(reason: RemoteInterruption, detail: string): void {
+    // Ticket 71: Ein anderer Grund als das Tageslimit (etwa nach „Erneut versuchen“ ohne Netz) gilt mit den üblichen
+    // Abständen.
+    this.limitUntil = null;
     this.cancelRetry();
     const delay = RETRY_DELAYS_MS[Math.min(this.attempt, RETRY_DELAYS_MS.length - 1)];
     this.attempt++;
@@ -657,18 +774,26 @@ class RemoteControlImpl implements RemoteControl {
 
   // ---------- Energie ----------
 
-  /** Vor dem Einschlafen trennt sich THub. */
+  /** Vor dem Einschlafen trennt sich THub. Wartet es auf das Ende des Tageslimits, bleibt das stehen (Ticket 71). */
   private suspend(): void {
-    if (!this.relay || !this.reconnects()) return;
+    if (!this.relay || !this.reconnects() || this.limitWaits()) return;
     this.cancelRetry();
     this.stopOnlinePoll();
     this.dropLink('Einschlafen');
     this.setStatus({ kind: 'interrupted', reason: 'sleep', retryAt: null });
   }
 
-  /** Nach dem Aufwachen sofort neu, auch wenn die Verbindung noch offen scheint: Sie starb womöglich im Schlaf. */
+  /**
+   * Nach dem Aufwachen sofort neu, auch wenn die Verbindung noch offen scheint: Sie starb womöglich im Schlaf. Nur nicht,
+   * solange das Tageslimit gilt (Ticket 71); ist es inzwischen vorbei, sofort.
+   */
   private resume(): void {
     if (!this.relay || !this.reconnects()) return;
+    if (this.limitWaits()) {
+      // Der Zeitgeber lief im Schlaf womöglich nicht mit: neu stellen.
+      this.armLimit();
+      return;
+    }
     this.attempt = 0;
     this.clockRetried = false;
     this.connectNow();
@@ -739,4 +864,49 @@ class RemoteControlImpl implements RemoteControl {
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * Ticket 71: der Port Vermittler-Verbindung mit Zählung jeder Nachricht, die Cloudflare erreicht: ein Aufbau, der
+ * zustande kam oder eine Antwort bekam, dazu die Frage nach dem Grund (`asked`, Ticket 62: gefragt wird nur nach einer
+ * Antwort), und alles, was über eine offene Verbindung geht, auch Lebenszeichen und Text zum Raum. Ein Aufbau ohne
+ * Antwort (kein Netz, Proxy, Zeitgrenze) und Gesendetes vor dem Öffnen oder nach dem Ende zählen nicht (Nacharbeit nach
+ * dem Review). Was der Vermittler schickt, ist kostenlos und zählt nicht.
+ */
+export function countingConnector(inner: RelayConnector, count: (n: number) => void): RelayConnector {
+  return {
+    online: () => inner.online(),
+    open(target, events) {
+      let open = false;
+      let ended = false;
+      const link = inner.open(target, {
+        open: () => {
+          if (ended) return;
+          open = true;
+          count(1);
+          events.open();
+        },
+        message: (data) => events.message(data),
+        closed: (end) => {
+          // Abgelehnt mit Antwort: der Aufbau und die Frage nach dem Grund.
+          if (!open && end.asked) count(2);
+          open = false;
+          ended = true;
+          events.closed(end);
+        },
+      });
+      return {
+        send(data) {
+          if (open && !ended) count(1);
+          link.send(data);
+        },
+        bufferedAmount: () => link.bufferedAmount(),
+        close: (code, reason) => {
+          open = false;
+          ended = true;
+          link.close(code, reason);
+        },
+      };
+    },
+  };
 }

@@ -9,6 +9,11 @@ export const INPUT_PART_BYTES = 64 * 1024;
 export const MAX_INPUT_PARTS = 1024;
 /** Höchstens so viele Zeichen (UTF-16) hat eine Eingabe. */
 export const MAX_INPUT_CHARS = 16 * 1024 * 1024;
+/**
+ * Höchstens so viele Stücke hat eine Nachricht `input` (Ticket 71: ein Bündel aus Tasten und Mausbewegungen). Der
+ * Gastgeber nimmt mehr nicht an; der Gast schickt ein Bündel deshalb ab, bevor es grösser würde.
+ */
+export const MAX_INPUT_PIECES = 1000;
 
 /** Wie viele Bytes ein Zeichen (UTF-16-Einheit bzw. Paar) in einem JSON-Text in UTF-8 braucht. */
 function jsonBytes(code: number): number {
@@ -82,4 +87,26 @@ export function jsonTextBytes(text: string): number {
 /** Ob ein Text über die Zwischenablage zwischen den Rechnern gehen darf: nicht leer und höchstens 1 MB. */
 export function clipboardFits(text: string): boolean {
   return text.length > 0 && text.length <= MAX_CLIPBOARD_BYTES && jsonTextBytes(text) <= MAX_CLIPBOARD_BYTES;
+}
+
+// ---------- Mausbewegungen (Ticket 71) ----------
+
+/** Eine Mausmeldung im SGR-Format, wie xterm.js sie mit `?1006` bzw. `?1016` schickt: `ESC [ < Cb ; x ; y M`. */
+const SGR_MOUSE = /\x1b\[<(\d{1,4});\d{1,6};\d{1,6}M/y;
+
+/**
+ * Ob eine Eingabe nur aus Mausbewegungen ohne gedrückte Taste besteht (Ticket 71). Claude im Vollbild lässt sich jede
+ * Bewegung melden (`?1003h`); davon geht nur die letzte, höchstens alle 250 ms, ohne Quittung, und sie zählt beim Bündeln
+ * der Ausgabe nicht als Eingabe. In Cb heisst das: Bit 32 (Bewegung) und „keine Taste“ (3), dazu höchstens die Bits für
+ * Umschalt, Alt und Ctrl (4, 8, 16). Klicks, Loslassen (`m`), Ziehen (Bewegung mit Taste) und das Mausrad sind keine.
+ */
+export function isMouseMove(data: string): boolean {
+  if (data === '') return false;
+  SGR_MOUSE.lastIndex = 0;
+  while (SGR_MOUSE.lastIndex < data.length) {
+    const match = SGR_MOUSE.exec(data);
+    if (!match) return false;
+    if ((Number(match[1]) & ~(4 | 8 | 16)) !== 35) return false;
+  }
+  return true;
 }

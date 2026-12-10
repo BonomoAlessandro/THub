@@ -140,6 +140,8 @@ describe('Entfernen und „Vermittler vergessen“', () => {
     await net.settle();
     stranger.command({ type: 'cancelPairing' });
     await net.settle();
+    // Seit Ticket 71 schreibt THub beim Beenden die Zählung in die Datei: geändert wird sie deshalb, während THub nicht läuft.
+    stranger.stop();
     stranger.storage.file!.hosts = structuredClone(notebook.storage.file!.hosts);
     await stranger.restart();
     expect(stranger.stateOf(home)).toBe('notPaired');

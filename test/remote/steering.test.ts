@@ -23,6 +23,21 @@ const WEB = 'C:\\kunde\\web';
 const API = 'C:\\kunde\\api';
 const LOCAL = { cols: 120, rows: 30 };
 const NOTEBOOK = { cols: 100, rows: 40 };
+
+/**
+ * Ticket 71: Text, der sich kaum komprimieren lässt (druckbare Zeichen nach einem festen Zufall). Seit Ticket 71 gehen
+ * Pakete komprimiert; eine Einfügung aus lauter gleichen Zeilen wäre auf einer langsamen Leitung nach wenigen Sekunden
+ * da und prüfte nicht mehr, was sie prüfen soll.
+ */
+function randomText(length: number, seed = 71): string {
+  let state = seed >>> 0;
+  let out = '';
+  for (let i = 0; i < length; i++) {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    out += String.fromCharCode(0x21 + (state >>> 8) % 94);
+  }
+  return out;
+}
 const OFFICE = { cols: 90, rows: 25 };
 
 /** Das Fenster eines Gasts: zeigt einen Gastgeber, meldet die Grösse seiner Fläche, tippt, schickt Befehle. */
@@ -580,7 +595,8 @@ describe('Quittungen und alte Eingaben', () => {
     s.notebook.me.strand.bandwidth(300_000);
     s.notebook.me.strand.delay(40);
     await s.net.advance(SECOND);
-    const paste = `\x1b[200~${'Zeile mit Text, die eingefügt wird.\r\n'.repeat(28_000)}\x1b[201~`;
+    // Seit Ticket 71 komprimiert: Text, der sich kaum komprimieren lässt, damit er wirklich so lange braucht.
+    const paste = `\x1b[200~${randomText(1_030_000)}\x1b[201~`;
     expect(paste.length).toBeGreaterThan(1_000_000);
     const sentAt = s.net.clock.now();
     const packets = s.net.relay.packets.length;
@@ -592,10 +608,12 @@ describe('Quittungen und alte Eingaben', () => {
       await s.net.advance(100);
       if (arrivedAfter === null && written(s, s.a) !== '') arrivedAfter = s.net.clock.now() - sentAt;
     }
-    // 1 MB braucht bei 300 kbit/s knapp 30 Sekunden, in Teilen zu höchstens 64 KB.
-    expect(arrivedAfter).toBeGreaterThan(25 * SECOND);
+    // 1 MB braucht bei 300 kbit/s knapp 30 Sekunden, in Teilen zu höchstens 64 KB; seit Ticket 71 komprimiert auf gut
+    // 80 %, also knapp 25 Sekunden.
+    expect(arrivedAfter).toBeGreaterThan(20 * SECOND);
     const fromNotebook = s.net.relay.packets.slice(packets).filter((p) => p.from === s.notebook.me.id);
-    expect(fromNotebook.filter((p) => p.payload.length > 60_000).length).toBeGreaterThanOrEqual(16);
+    // Ticket 71: Ein Teil von 64 KB geht komprimiert, bei diesem Text auf gut 80 %.
+    expect(fromNotebook.filter((p) => p.payload.length > 45_000).length).toBeGreaterThanOrEqual(16);
     expect(Math.max(...fromNotebook.map((p) => p.payload.length))).toBeLessThan(70_000);
     expect(s.home.workspace.terminal.writes.filter((w) => w.tabId === s.a).map((w) => w.data)).toEqual([paste]);
     expect(s.home.logs.some((line) => line.includes('stale'))).toBe(false);
@@ -792,7 +810,8 @@ describe('Nacharbeit nach dem Review', () => {
     await notebookTakes(s);
     s.notebook.me.strand.bandwidth(300_000);
     await s.net.advance(SECOND);
-    s.notebook.send({ type: 'writeToTab', tabId: s.b, data: 'y'.repeat(600_000) });
+    // Seit Ticket 71 komprimiert: Text, der sich kaum komprimieren lässt, damit die Teile ihre Zeit brauchen.
+    s.notebook.send({ type: 'writeToTab', tabId: s.b, data: randomText(600_000) });
     await s.net.advance(3 * SECOND);
     // Der Tab, in den eingefügt wird, ist inzwischen weg; der nächste Teil wird abgewiesen.
     s.home.workspace.workspace.closeTabs([s.b], s.notebook.me.id);
@@ -802,8 +821,8 @@ describe('Nacharbeit nach dem Review', () => {
     await s.net.advance(SECOND);
     expect(written(s, s.a)).toBe('z');
     expect(written(s, s.b)).toBe('');
-    // Nach der Abweisung höchstens noch der Teil, der schon unterwegs war.
-    const parts = s.net.relay.packets.slice(packets).filter((p) => p.from === s.notebook.me.id && p.payload.length > 60_000);
+    // Nach der Abweisung höchstens noch der Teil, der schon unterwegs war (Ticket 71: komprimiert gut 80 % von 64 KB).
+    const parts = s.net.relay.packets.slice(packets).filter((p) => p.from === s.notebook.me.id && p.payload.length > 45_000);
     expect(parts.length).toBeLessThanOrEqual(1);
     expect(s.notebook.live()).toBe(true);
   });

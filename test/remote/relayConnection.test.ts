@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createRelayConnector,
   DIAGNOSE_TIMEOUT_MS,
+  isCloudflareDailyLimit,
   MAX_BUFFERED_BYTES,
   readCloseReason,
   SETUP_TIMEOUT_MS,
@@ -302,5 +303,44 @@ describe('Port Vermittler-Verbindung', () => {
     await vi.waitFor(() => expect(ends).toHaveLength(1));
     expect(ends[0].failure?.kind).toBe('error');
     expect(connector.online()).toBe(false);
+  });
+});
+
+describe('Tageslimit bei Cloudflare (Ticket 71)', () => {
+  it.each([
+    [429, 'error code: 1027'],
+    [429, '<!DOCTYPE html><title>Error 1027</title><span class="cf-error-code">1027</span>'],
+    [503, 'Error 1027: This website has been temporarily rate limited'],
+  ] as const)('Fehler 1027 von Cloudflare (%i %j) gilt als Tageslimit, auch wenn der Worker nicht mehr antwortet', async (status, body) => {
+    const t = setup(async () => reply(status, body));
+    t.ws.end(1006, `Error during WebSocket handshake: Unexpected response code: ${status} (net::ERR_FAILED)`);
+    const end = await ended(t.record);
+    expect(end.failure).toEqual({ kind: 'dailyLimit' });
+    // Die Frage nach dem Grund zählt wie eine Nachricht.
+    expect(end.asked).toBe(true);
+  });
+
+  it.each([
+    [429, 'Too Many Requests'],
+    [429, 'error code: 1015'],
+    [200, 'error code: 1027'],
+    [500, 'Fehler 10270'],
+  ] as const)('ohne die sichere Kennung (%i %j) gilt es als Fehler mit den üblichen Abständen', async (status, body) => {
+    const t = setup(async () => reply(status, body));
+    t.ws.end(1006, `Error during WebSocket handshake: Unexpected response code: ${status} (net::ERR_FAILED)`);
+    expect((await ended(t.record)).failure?.kind).toBe('error');
+  });
+
+  it('ohne Frage nach dem Grund (kein Netz) zählt nur der Aufbau', async () => {
+    const t = setup();
+    t.ws.end(1006, 'Error in connection establishment: net::ERR_CONNECTION_REFUSED');
+    expect((await ended(t.record)).asked).toBeUndefined();
+  });
+
+  it('erkennt nur die Kennung 1027', () => {
+    expect(isCloudflareDailyLimit('error code: 1027')).toBe(true);
+    expect(isCloudflareDailyLimit('Error 1027')).toBe(true);
+    expect(isCloudflareDailyLimit('error code: 1028')).toBe(false);
+    expect(isCloudflareDailyLimit('11027')).toBe(false);
   });
 });

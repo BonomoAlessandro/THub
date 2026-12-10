@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { CLIPBOARD_POLL_MS, MemoryClipboard, WatchedClipboard } from '../../src/main/clipboard';
 import { GUEST_COMMANDS } from '../../src/main/remote/guestCommands';
-import { GUEST_MESSAGES, HostSide, type HostSideDeps, type SessionHub } from '../../src/main/remote/hostSide';
+import { GUEST_MESSAGES, HostSide, type HostSideDeps, type SessionHub, type SessionMessage } from '../../src/main/remote/hostSide';
 import type { SessionListener } from '../../src/main/remote/machines';
 import type { Workspace } from '../../src/main/workspace/workspace';
 import { MAX_CLIPBOARD_BYTES } from '../../src/shared/remoteInput';
@@ -121,8 +121,10 @@ class Hub implements SessionHub {
     return () => (this.listener = null);
   }
 
-  sendSession(_peer: string, _role: unknown, message: Uint8Array | Record<string, unknown>): boolean {
-    this.delivered.push(JSON.parse(new TextDecoder().decode(message as Uint8Array)) as Record<string, unknown>);
+  sendSession(_peer: string, _role: unknown, message: SessionMessage | readonly SessionMessage[]): boolean {
+    // Seit Ticket 71 trägt ein Paket auch mehrere Nachrichten.
+    const list = Array.isArray(message) ? message : [message];
+    for (const m of list) this.delivered.push(JSON.parse(new TextDecoder().decode(m as Uint8Array)) as Record<string, unknown>);
     return true;
   }
 
@@ -548,6 +550,7 @@ describe('Aufzählung der Befehle eines Gasts', () => {
     }
     expect(Object.keys(ALLOWED).sort()).toEqual(allowed);
     // Ticket 68: `paste` (über die Zwischenablage, dann `^V`) und `folders` (Vorschläge für Ordner), unten geprüft.
+    // Ticket 71: `seen` (Bestätigung der Ausgabe für den Rückstau), geprüft in test/remote/transfer.test.ts.
     expect([...GUEST_MESSAGES].sort()).toEqual([
       'closedTabs',
       'cmd',
@@ -555,6 +558,7 @@ describe('Aufzählung der Befehle eines Gasts', () => {
       'input',
       'paste',
       'recentDirs',
+      'seen',
       'watch',
       'window',
     ]);

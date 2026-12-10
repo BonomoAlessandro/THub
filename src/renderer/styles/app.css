@@ -2038,6 +2038,17 @@ kbd {
 .remote-forget {
   margin-top: 4px;
 }
+/* Ticket 71: Nachrichten des Tages; in der Sparstufe hervorgehoben, „Erneut versuchen“ nach dem Tageslimit. */
+.dlg-body .remote-usage {
+  margin: 0;
+  padding: 0 0 10px;
+}
+.dlg-body .remote-usage.sparing {
+  color: var(--text);
+}
+.remote-retry {
+  margin: 0 8px 10px 0;
+}
 
 /* Wahl aus wenigen Möglichkeiten (Design: System, Hell, Dunkel); die gewählte hebt sich neutral ab. */
 .seg {

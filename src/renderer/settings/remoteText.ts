@@ -2,6 +2,7 @@
 // Vergessen. Reine Funktionen ohne DOM, damit sie sich prüfen lassen.
 
 import type { RemoteInterruption, RemoteStatus } from '../../shared/remote';
+import { LIMIT_DETAIL, limitText } from '../remote/usageText';
 
 /** Was der Bereich zum Zustand zeigt: das Wort neben dem Punkt und, wo nötig, eine Erklärung darunter. */
 export interface RemoteStateText {
@@ -24,8 +25,11 @@ const INTERRUPTION: Record<RemoteInterruption, string> = {
   sleep: 'Der Rechner schläft.',
 };
 
-/** Zustand in Worten. */
-export function remoteStateText(status: RemoteStatus): RemoteStateText {
+/**
+ * Zustand in Worten. Beim Tageslimit (Ticket 71) mit der lokalen Uhrzeit von 00:00 UTC.
+ * @param timeZone für Tests; ohne Angabe die des Rechners
+ */
+export function remoteStateText(status: RemoteStatus, timeZone?: string): RemoteStateText {
   switch (status.kind) {
     case 'notConfigured':
       return {
@@ -45,6 +49,9 @@ export function remoteStateText(status: RemoteStatus): RemoteStateText {
     case 'connected':
       return { label: 'verbunden', detail: null };
     case 'interrupted': {
+      if (status.reason === 'dailyLimit' && status.retryAt !== null) {
+        return { label: limitText(status.retryAt, timeZone), detail: LIMIT_DETAIL };
+      }
       const retries = status.retryAt !== null;
       return {
         label: retries ? 'unterbrochen, wird neu aufgebaut' : 'unterbrochen',

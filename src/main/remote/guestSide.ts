@@ -25,9 +25,19 @@
 //   kommen die, die noch stehen. Dazu meldet sie jedem, ob das Fenster sichtbar ist und ob hier „Hinweise im Fenster“ an
 //   ist (`window`), und gibt die Kurzmeldung „Aufgabe erfasst“ eines Gastgebers, den dieser Rechner steuert, als
 //   `guestTaskCaptured` an die Oberfläche.
+// - Sparsam übertragen (Ticket 71):
+//   - Eingaben gehen sofort; was innerhalb von 15 ms nach dem letzten Versand dazukommt, geht zusammen in einer
+//     Nachricht. Das Bündel behält die einzelnen Stücke (der Kern des Gastgebers leitet aus einzelnen Tasten den
+//     Claude-Status ab), in ihrer Reihenfolge und nur für einen Tab.
+//   - Mausbewegungen ohne gedrückte Taste: nur die letzte, höchstens alle 250 ms, in der Sparstufe jede Sekunde, ohne
+//     Nummer und ohne Quittung. Kommt vorher eine Eingabe in denselben Tab, geht die Bewegung davor im selben Bündel.
+//     Klicks, Ziehen und Mausrad sind Eingaben wie Tasten.
+//   - Was sonst geht (Befehle, Fenster, Abfragen), nimmt Wartendes im selben Paket mit, davor.
+//   - Bestätigung der Ausgabe (`seen`, Rückstau): die Nummer, die sie zuletzt verarbeitet hat, spätestens nach 128 KB
+//     oder 5 Sekunden, sonst mit dem nächsten Paket, das ohnehin geht.
 
 import { MAX_FOLDER_SUGGESTIONS, type FolderSuggestions } from '../../shared/folderInput';
-import { clipboardFits } from '../../shared/remoteInput';
+import { clipboardFits, isMouseMove, jsonTextBytes, MAX_INPUT_PIECES } from '../../shared/remoteInput';
 import { NO_COUNTS, tabCounts, type RemoteComputersView } from '../../shared/remoteComputers';
 import type { HostEntryView } from '../../shared/remoteMachines';
 import { readScreenItems, readTerminalImage, type ScreenItem } from '../../shared/terminalImage';
@@ -42,15 +52,24 @@ import type {
   WorkspaceCommand,
 } from '../../shared/types';
 import type { CancelTimer, Clock } from '../workspace/ports';
-import { inputFits, silenceDeadline, splitInput } from './freshness';
+import { INPUT_PART_BYTES, inputFits, silenceDeadline, splitInput } from './freshness';
 import { GUEST_COMMANDS } from './guestCommands';
 import { computerSnapshot, emptyComputerSnapshot, readGuestState, type GuestState } from './guestState';
 import { readGuestToasts, remoteToasts } from './guestToasts';
+import type { SessionMessage } from './hostSide';
 import type { SessionListener } from './machines';
 import { decodeJson, type SessionRole } from './session';
 
 /** So lange wartet eine Abfrage beim Gastgeber auf ihre Antwort; danach gilt sie als leer. */
 export const QUERY_TIMEOUT_MS = 5000;
+/** Ticket 71: Was innerhalb von so vielen ms nach dem letzten Versand von Eingaben dazukommt, geht zusammen. */
+export const INPUT_BUNDLE_MS = 15;
+/** Ticket 71: Mausbewegungen ohne Taste höchstens so oft, in der Sparstufe jede Sekunde. */
+export const MOUSE_INTERVAL_MS = 250;
+export const SPARING_MOUSE_INTERVAL_MS = 1000;
+/** Ticket 71: Die verarbeitete Ausgabe bestätigt die Gast-Seite spätestens nach so vielen Zeichen bzw. ms. */
+export const SEEN_CHARS = 128 * 1024;
+export const SEEN_MS = 5000;
 /** Höchstens so viele Einträge nimmt die Gast-Seite aus einer Antwort. */
 const MAX_REPLY_ENTRIES = 100;
 const MAX_TEXT = 8192;
@@ -58,7 +77,8 @@ const MAX_TEXT = 8192;
 export interface GuestSideDeps {
   sessions: {
     subscribeSessions(listener: SessionListener): () => void;
-    sendSession(peerId: string, role: SessionRole, message: Uint8Array | Record<string, unknown>): boolean;
+    /** Schickt eine oder (Ticket 71) mehrere Nachrichten in einem Paket. */
+    sendSession(peerId: string, role: SessionRole, message: SessionMessage | readonly SessionMessage[]): boolean;
     /** Die Sitzung zu einem Gastgeber gilt als unterbrochen: Sie endet, und eine neue entsteht (Ticket 67). */
     restartHostSession?(peerId: string): void;
   };
@@ -77,6 +97,13 @@ export interface GuestSideDeps {
   selfId?(): string | null;
   /** Die eigene Zwischenablage (Ticket 68): Dort landet neuer Text des gesteuerten Gastgebers; ohne sie nirgends. */
   clipboard?: { writeText(text: string): Promise<void> };
+  /** Ticket 71: Ob die Sparstufe gilt; dann gehen Mausbewegungen ohne Taste höchstens jede Sekunde. */
+  sparing?(): boolean;
+  /**
+   * Ticket 71: Bis wann das Tageslimit bei Cloudflare gilt (00:00 UTC, ms seit 1970), solange die eigene Verbindung
+   * deshalb unterbrochen ist; sonst `null`. Der Umschalter und die Fläche eines entfernten Rechners nennen es.
+   */
+  dailyLimit?(): number | null;
 }
 
 /** Was die Oberfläche von der Gast-Seite bekommt. */
@@ -128,7 +155,27 @@ interface HostRecord {
   window: string | null;
   /** Ticket 69: seine Hinweise, die dieser Rechner bekommt; ohne Sitzung keine. */
   toasts: ToastSnapshot[];
+  // ---------- Ticket 71, je Sitzung neu ----------
+  /** Eingaben, die auf den Versand warten: Tab und Stücke in ihrer Reihenfolge, Grösse als JSON. */
+  bundle: { tabId: string; pieces: string[]; bytes: number } | null;
+  bundleTimer: CancelTimer | null;
+  /** Ein Versand der Eingaben am Ende des laufenden Ablaufs ist geplant. */
+  bundleSoon: boolean;
+  /** Wann zuletzt Eingaben gingen (Uhr für Dauern). */
+  inputSentAt: number;
+  /** Die letzte Mausbewegung ohne Taste, die noch nicht ging. */
+  mouse: { tabId: string; data: string } | null;
+  mouseTimer: CancelTimer | null;
+  mouseSoon: boolean;
+  mouseSentAt: number;
+  /** Zuletzt verarbeitete Ausgabe des gezeigten Tabs und wie viele Zeichen seit der letzten Bestätigung. */
+  seen: { tabId: string; seq: number } | null;
+  seenChars: number;
+  seenTimer: CancelTimer | null;
 }
+
+/** Eine Nachricht an den Gastgeber, als JSON-Objekt. */
+type Body = Record<string, unknown>;
 
 export class GuestSide {
   private readonly records = new Map<string, HostRecord>();
@@ -262,7 +309,10 @@ export class GuestSide {
   /** Die Liste für den Umschalter. */
   computers(): RemoteComputersView {
     const self = this.deps.selfId?.() ?? null;
+    // Ticket 71: Tageslimit bei Cloudflare, solange die eigene Verbindung deshalb unterbrochen ist.
+    const limit = this.deps.dailyLimit?.() ?? null;
     return {
+      ...(limit !== null ? { limit: { resumeAt: limit } } : {}),
       computers: this.deps.hosts().map((host) => {
         const record = this.records.get(host.id);
         const live = host.state.kind === 'reachable' && record?.open === true && record.fresh && record.state !== null;
@@ -310,8 +360,12 @@ export class GuestSide {
     if (command.type === 'takeControl' && this.pendingTake === computerId) this.pendingTake = null;
     if (!record?.open || !record.fresh) return;
     if (command.type === 'writeToTab') {
-      if (typeof command.tabId !== 'string' || typeof command.data !== 'string' || command.data === '') return;
-      this.sendInput(computerId, record, command.tabId, command.data);
+      const { tabId, data } = command;
+      if (typeof tabId !== 'string' || typeof data !== 'string' || data === '') return;
+      // Ticket 71: Mausbewegungen ohne Taste gedrosselt, Eingaben gebündelt; eine grosse Eingabe geht in Teilen.
+      if (isMouseMove(data)) this.mouseMove(computerId, record, tabId, data);
+      else if (splitInput(data).length > 1) this.sendInput(computerId, record, tabId, data);
+      else this.bundleInput(computerId, record, tabId, data);
       return;
     }
     if (typeof command.type !== 'string' || !Object.hasOwn(GUEST_COMMANDS, command.type)) return;
@@ -324,7 +378,7 @@ export class GuestSide {
    */
   input(computerId: string, tabId: string, pieces: readonly string[]): void {
     const record = this.records.get(computerId);
-    if (!record?.open || !record.fresh || pieces.length === 0) return;
+    if (!record?.open || !record.fresh || pieces.length === 0 || pieces.length > MAX_INPUT_PIECES) return;
     if (pieces.some((piece) => typeof piece !== 'string' || piece === '' || splitInput(piece).length > 1)) return;
     this.enqueue(computerId, record, { body: { type: 'input', tabId, data: [...pieces] }, numbered: true, gate: false });
   }
@@ -420,32 +474,207 @@ export class GuestSide {
     });
   }
 
-  /** Sendet sofort oder, wenn ein Teil einer grossen Eingabe auf seine Quittung wartet, danach. */
+  /**
+   * Sendet sofort oder, wenn ein Teil einer grossen Eingabe auf seine Quittung wartet, danach. Wartende Eingaben und eine
+   * wartende Mausbewegung gehen davor im selben Paket (Ticket 71), damit die Reihenfolge stimmt.
+   */
   private enqueue(peer: string, record: HostRecord, outgoing: Outgoing): void {
+    this.send(peer, record, [...this.takePending(record), outgoing]);
+  }
+
+  /** Sendet diese Nachrichten in einem Paket, oder, solange ein Teil auf seine Quittung wartet, danach. */
+  private send(peer: string, record: HostRecord, batch: Outgoing[]): void {
+    if (batch.length === 0) return;
     if (record.gateN !== null || record.queue.length > 0) {
-      record.queue.push(outgoing);
+      record.queue.push(...batch);
       return;
     }
-    this.transmit(peer, record, outgoing);
+    this.transmit(peer, record, batch);
   }
 
-  /** Sendet, was wartet, bis wieder ein Teil auf seine Quittung wartet. */
+  /** Sendet, was wartet, bis wieder ein Teil auf seine Quittung wartet; was bis dahin wartet, in einem Paket. */
   private flushQueue(peer: string, record: HostRecord): void {
-    while (record.gateN === null && record.queue.length > 0) this.transmit(peer, record, record.queue.shift()!);
+    while (record.gateN === null && record.queue.length > 0) {
+      const batch: Outgoing[] = [];
+      while (record.queue.length > 0) {
+        const outgoing = record.queue.shift()!;
+        batch.push(outgoing);
+        if (outgoing.gate) break;
+      }
+      this.transmit(peer, record, batch);
+    }
   }
 
-  /** Eine Nachricht geht jetzt los: mit ihrer Sendezeit seit Beginn der Sitzung und, wenn bestätigt wird, ihrer Nummer. */
-  private transmit(peer: string, record: HostRecord, outgoing: Outgoing): void {
+  /**
+   * Nachrichten gehen jetzt los, in einem Paket: jede mit ihrer Sendezeit seit Beginn der Sitzung und, wenn bestätigt wird,
+   * ihrer Nummer. Eine fällige Bestätigung der Ausgabe fährt mit (Ticket 71).
+   */
+  private transmit(peer: string, record: HostRecord, batch: Outgoing[]): void {
     const now = this.now();
-    const body: Record<string, unknown> = { ...outgoing.body, t: Math.max(0, now - record.startedAt) };
-    if (outgoing.numbered) {
-      const n = ++record.lastN;
-      body.n = n;
-      record.unacked.push({ n, at: now });
-      if (outgoing.gate) record.gateN = n;
-      this.armSilence(peer, record);
+    const t = Math.max(0, now - record.startedAt);
+    const bodies: Body[] = [];
+    let numbered = false;
+    for (const outgoing of batch) {
+      const body: Body = { ...outgoing.body, t };
+      if (outgoing.numbered) {
+        const n = ++record.lastN;
+        body.n = n;
+        record.unacked.push({ n, at: now });
+        if (outgoing.gate) record.gateN = n;
+        numbered = true;
+      }
+      bodies.push(body);
     }
-    this.deps.sessions.sendSession(peer, 'guest', body);
+    const seen = this.takeSeen(record);
+    if (seen) bodies.push({ ...seen, t });
+    if (bodies.length === 0) return;
+    if (numbered) this.armSilence(peer, record);
+    this.deps.sessions.sendSession(peer, 'guest', bodies);
+  }
+
+  // ---------- Eingaben bündeln, Mausbewegungen drosseln (Ticket 71) ----------
+
+  /**
+   * Eine Eingabe (ein Stück wie getippt): Sie geht sofort, wenn seit dem letzten Versand von Eingaben 15 ms vergangen sind,
+   * sonst mit allem, was bis dahin dazukommt, nach Ablauf der 15 ms. Eine wartende Mausbewegung in denselben Tab geht davor
+   * im selben Bündel; das Bündel gilt für einen Tab, bleibt unter 64 KB und hat höchstens `MAX_INPUT_PIECES` Stücke
+   * (mehr nähme der Gastgeber nicht an).
+   */
+  private bundleInput(peer: string, record: HostRecord, tabId: string, data: string): void {
+    const bytes = jsonTextBytes(data);
+    const mouse = record.mouse;
+    const mouseHere = mouse !== null && mouse.tabId === tabId;
+    const added = { bytes: bytes + (mouseHere ? jsonTextBytes(mouse.data) : 0), pieces: mouseHere ? 2 : 1 };
+    const pending = record.bundle;
+    // Erst geht, was wartet, in seiner Reihenfolge (Bündel, dann Bewegung): ein Bündel in einen anderen Tab, eines, das
+    // sonst zu gross würde, und eine Bewegung in einen anderen Tab. Sonst überholte sie die Tasten davor (Nacharbeit nach
+    // dem Review).
+    const flush =
+      (pending !== null &&
+        (pending.tabId !== tabId ||
+          pending.bytes + added.bytes > INPUT_PART_BYTES ||
+          pending.pieces.length + added.pieces > MAX_INPUT_PIECES)) ||
+      (mouse !== null && !mouseHere);
+    if (flush) this.send(peer, record, this.takePending(record));
+    const bundle = (record.bundle ??= { tabId, pieces: [], bytes: 0 });
+    if (record.mouse) {
+      // Die Bewegung in diesen Tab kam vor dieser Eingabe: im selben Bündel davor.
+      bundle.pieces.push(record.mouse.data);
+      bundle.bytes += jsonTextBytes(record.mouse.data);
+      this.dropMouse(record);
+    }
+    bundle.pieces.push(data);
+    bundle.bytes += bytes;
+    // Voll: sofort, nicht erst nach den 15 ms.
+    if (bundle.pieces.length >= MAX_INPUT_PIECES) {
+      this.send(peer, record, this.takePending(record));
+      return;
+    }
+    if (record.bundleTimer || record.bundleSoon) return;
+    const due = record.inputSentAt + INPUT_BUNDLE_MS;
+    const now = this.now();
+    if (now >= due) {
+      // Am Ende des laufenden Ablaufs: Was im selben Ablauf dazukommt (etwa mehrere Zeichen auf einmal), geht mit.
+      record.bundleSoon = true;
+      queueMicrotask(() => {
+        record.bundleSoon = false;
+        if (record.open && record.bundle) this.send(peer, record, this.takePending(record));
+      });
+      return;
+    }
+    record.bundleTimer = this.deps.clock.schedule(due - now, () => {
+      record.bundleTimer = null;
+      if (record.open && record.bundle) this.send(peer, record, this.takePending(record));
+    });
+  }
+
+  /**
+   * Eine Mausbewegung ohne gedrückte Taste: Nur die letzte geht, höchstens alle 250 ms (in der Sparstufe jede Sekunde),
+   * ohne Nummer; der Gastgeber bestätigt sie nicht, und sie zählt beim Bündeln der Ausgabe nicht als Eingabe.
+   */
+  private mouseMove(peer: string, record: HostRecord, tabId: string, data: string): void {
+    record.mouse = { tabId, data };
+    if (record.mouseTimer || record.mouseSoon) return;
+    const interval = this.deps.sparing?.() ? SPARING_MOUSE_INTERVAL_MS : MOUSE_INTERVAL_MS;
+    const due = record.mouseSentAt + interval;
+    const now = this.now();
+    const go = () => {
+      if (record.open && record.mouse) this.send(peer, record, this.takePending(record));
+    };
+    if (now >= due) {
+      record.mouseSoon = true;
+      queueMicrotask(() => {
+        record.mouseSoon = false;
+        go();
+      });
+      return;
+    }
+    record.mouseTimer = this.deps.clock.schedule(due - now, () => {
+      record.mouseTimer = null;
+      go();
+    });
+  }
+
+  /** Was an Eingaben und Mausbewegung wartet, als Nachrichten in ihrer Reihenfolge; danach wartet nichts mehr. */
+  private takePending(record: HostRecord): Outgoing[] {
+    const out: Outgoing[] = [];
+    const bundle = record.bundle;
+    if (bundle) {
+      record.bundle = null;
+      record.bundleTimer?.();
+      record.bundleTimer = null;
+      record.inputSentAt = this.now();
+      out.push({ body: { type: 'input', tabId: bundle.tabId, data: bundle.pieces }, numbered: true, gate: false });
+    }
+    const mouse = this.takeMouse(record);
+    if (mouse) out.push(mouse);
+    return out;
+  }
+
+  /** Die wartende Mausbewegung als Nachricht ohne Nummer; `null` ohne. */
+  private takeMouse(record: HostRecord): Outgoing | null {
+    const mouse = record.mouse;
+    if (!mouse) return null;
+    this.dropMouse(record);
+    return { body: { type: 'input', tabId: mouse.tabId, data: [mouse.data] }, numbered: false, gate: false };
+  }
+
+  /** Die wartende Mausbewegung geht (oder ist mit einer Eingabe unterwegs): ab jetzt zählt der Abstand neu. */
+  private dropMouse(record: HostRecord): void {
+    record.mouse = null;
+    record.mouseTimer?.();
+    record.mouseTimer = null;
+    record.mouseSentAt = this.now();
+  }
+
+  // ---------- Bestätigung der Ausgabe (Ticket 71) ----------
+
+  /**
+   * Ausgabe des gezeigten Tabs ist verarbeitet (an die Oberfläche gegeben): Bestätigt wird spätestens nach 128 KB oder
+   * 5 Sekunden, sonst mit dem nächsten Paket, das ohnehin geht.
+   */
+  private processed(peer: string, record: HostRecord, tabId: string, seq: number, chars: number): void {
+    if (!record.open) return;
+    record.seen = { tabId, seq };
+    record.seenChars += Math.max(1, chars);
+    if (record.seenChars >= SEEN_CHARS) {
+      this.transmit(peer, record, []);
+      return;
+    }
+    if (record.seenTimer) return;
+    record.seenTimer = this.deps.clock.schedule(SEEN_MS, () => {
+      record.seenTimer = null;
+      if (record.open) this.transmit(peer, record, []);
+    });
+  }
+
+  /** Die fällige Bestätigung der Ausgabe als Nachricht; `null`, wenn seit der letzten nichts verarbeitet wurde. */
+  private takeSeen(record: HostRecord): Body | null {
+    if (!record.seen || record.seenChars === 0) return null;
+    record.seenChars = 0;
+    record.seenTimer?.();
+    record.seenTimer = null;
+    return { type: 'seen', tabId: record.seen.tabId, seq: record.seen.seq };
   }
 
   /**
@@ -485,6 +714,19 @@ export class GuestSide {
     record.gateN = null;
     record.lastN = 0;
     record.window = null;
+    // Ticket 71: Wartende Eingaben und Mausbewegungen verfallen wie alles andere; nichts wird nachgeschickt.
+    record.bundle = null;
+    record.bundleTimer?.();
+    record.bundleTimer = null;
+    record.inputSentAt = Number.NEGATIVE_INFINITY;
+    record.mouse = null;
+    record.mouseTimer?.();
+    record.mouseTimer = null;
+    record.mouseSentAt = Number.NEGATIVE_INFINITY;
+    record.seen = null;
+    record.seenChars = 0;
+    record.seenTimer?.();
+    record.seenTimer = null;
   }
 
   /** Verwirft, was von einer grossen Eingabe noch wartet; ohne Kennung alle. */
@@ -550,6 +792,17 @@ export class GuestSide {
         queue: [],
         window: null,
         toasts: [],
+        bundle: null,
+        bundleTimer: null,
+        bundleSoon: false,
+        inputSentAt: Number.NEGATIVE_INFINITY,
+        mouse: null,
+        mouseTimer: null,
+        mouseSoon: false,
+        mouseSentAt: Number.NEGATIVE_INFINITY,
+        seen: null,
+        seenChars: 0,
+        seenTimer: null,
       };
       this.records.set(peer, record);
     }
@@ -672,7 +925,10 @@ export class GuestSide {
     const image = msg.image === null ? null : readTerminalImage(msg.image);
     if (msg.image !== null && !image) return;
     record.seq = image ? image.seq : null;
-    this.emit(peer, { type: 'image', tabId: record.watching, image });
+    const tabId = record.watching;
+    this.emit(peer, { type: 'image', tabId, image });
+    // Ticket 71: Auch ein Bild bestätigt sie; erst danach geht beim Gastgeber nach einem Rückstau weitere Ausgabe.
+    if (image) this.processed(peer, record, tabId, image.seq, image.data.length);
   }
 
   /** Ausgabe nach dem Bild: nur, was danach kommt, und ohne Lücke; sonst ein neues Bild. */
@@ -690,7 +946,11 @@ export class GuestSide {
       return;
     }
     record.seq = fresh[fresh.length - 1].seq;
-    this.emit(peer, { type: 'stream', tabId: record.watching, items: fresh });
+    const tabId = record.watching;
+    this.emit(peer, { type: 'stream', tabId, items: fresh });
+    let chars = 0;
+    for (const item of fresh) if ('data' in item) chars += item.data.length;
+    this.processed(peer, record, tabId, record.seq, chars);
   }
 
   /** Meldet dem Gastgeber den Tab, den das Fenster von ihm sichtbar zeigt, wenn er sich geändert hat. */

@@ -12,6 +12,7 @@ import {
 } from '../../shared/remoteComputers';
 import type { HostState } from '../../shared/remoteMachines';
 import type { WorkspaceCommand } from '../../shared/types';
+import { limitText } from './usageText';
 
 /** Kennung und Name des eigenen Rechners, wie ihn der Umschalter zeigt. */
 export interface OwnEntry {
@@ -154,8 +155,16 @@ export const BACK_LABEL = 'Zu diesem Rechner zurück';
  * Wie es um den angezeigten entfernten Rechner steht. Fehlt er in der Liste (die Kopplung ist hier entfernt), gilt er
  * als nicht mehr gekoppelt.
  * @param name sein Name, wie ihn das Fenster zuletzt kannte
+ * @param limit Ticket 71: Das Tageslimit bei Cloudflare ist erreicht (`RemoteComputersView.limit`); statt „Verbindung
+ *   unterbrochen“ steht dann, ab wann es weitergeht.
+ * @param timeZone für Tests; ohne Angabe die des Rechners
  */
-export function remoteShown(entry: RemoteComputerEntry | undefined, name: string): RemoteShown {
+export function remoteShown(
+  entry: RemoteComputerEntry | undefined,
+  name: string,
+  limit?: { resumeAt: number } | null,
+  timeZone?: string,
+): RemoteShown {
   if (!entry) return { kind: 'ended', text: `${name} ist nicht mehr gekoppelt.` };
   if (entry.live) return { kind: 'live' };
   switch (entry.state.kind) {
@@ -173,7 +182,7 @@ export function remoteShown(entry: RemoteComputerEntry | undefined, name: string
       };
     case 'reachable':
     case 'unreachable':
-      return { kind: 'interrupted', text: INTERRUPTED_TEXT };
+      return { kind: 'interrupted', text: limit ? limitText(limit.resumeAt, timeZone) : INTERRUPTED_TEXT };
   }
 }
 

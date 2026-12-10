@@ -14,6 +14,8 @@
 //   Verbindung gilt sofort als beendet, ihre späteren Ereignisse übergeht er.
 // - `bufferedAmount` hat keine Grenze und kein Ereignis; ab 8 MiB gibt er die Verbindung auf.
 // - Close-Codes nur 1000 und 3000 bis 4999, sonst wirft `close()`.
+// - Ticket 71: Läuft schon der Worker nicht mehr, weil das Tageslimit erreicht ist, antwortet Cloudflare selbst mit dem
+//   Fehler 1027; auch das gilt als Tageslimit. Eine Frage nach dem Grund meldet der Port (`asked`), weil sie zählt.
 //
 // Lädt Electron nicht selbst; main.ts reicht `net.WebSocket`, die Session und `net.isOnline` herein.
 
@@ -141,7 +143,9 @@ function openLink(target: RelayTarget, events: RelayLinkEvents, options: RelayCo
     }
     if (setupTimer) clearTimeout(setupTimer);
     setupTimer = null;
-    void diagnose(event.reason, target, options).then((failure) => finish({ code: event.code, reason: event.reason, failure }));
+    void diagnose(event.reason, target, options).then(({ failure, asked }) =>
+      finish({ code: event.code, reason: event.reason, failure, ...(asked ? { asked } : {}) }),
+    );
   });
 
   return {
@@ -220,16 +224,37 @@ export function readCloseReason(reason: string): CloseReasonKind {
   return { kind: 'unknown' };
 }
 
-/** Den Grund eines gescheiterten Aufbaus ermitteln: zuerst aus dem `close`, dann einmal mit `fetch` derselben Session. */
-async function diagnose(reason: string, target: RelayTarget, options: RelayConnectorOptions): Promise<RelayFailure> {
+/**
+ * Den Grund eines gescheiterten Aufbaus ermitteln: zuerst aus dem `close`, dann einmal mit `fetch` derselben Session.
+ * `asked` sagt, ob gefragt wurde; die Frage zählt wie eine Nachricht (Ticket 71).
+ */
+async function diagnose(
+  reason: string,
+  target: RelayTarget,
+  options: RelayConnectorOptions,
+): Promise<{ failure: RelayFailure; asked: boolean }> {
   const read = readCloseReason(reason);
-  if (read.kind === 'proxy' || read.kind === 'offline') return read;
-  return askRelay(target, options);
+  if (read.kind === 'proxy' || read.kind === 'offline') return { failure: read, asked: false };
+  return { failure: await askRelay(target, options), asked: true };
+}
+
+/**
+ * Ob eine Antwort ohne Kennzeichnung des Vermittlers der Fehler 1027 von Cloudflare ist (Ticket 71): Läuft schon der
+ * Worker nicht mehr, weil das Tageslimit des Gratis-Angebots erreicht ist, antwortet Cloudflare selbst, als Text
+ * („error code: 1027“) oder als Seite („Error 1027“). Nur diese Kennung zählt; ein Status 429 allein ist nicht sicher
+ * genug und gilt als Unterbruch mit den üblichen Abständen.
+ */
+export function isCloudflareDailyLimit(text: string): boolean {
+  return (
+    /\berror code:?\s*1027\b/i.test(text) ||
+    /\bError\s+1027\b/.test(text) ||
+    /cf-error-code[^>]*>\s*1027\s*</i.test(text)
+  );
 }
 
 /**
  * Fragt den Vermittler mit einer gewöhnlichen Anfrage und denselben Kopfzeilen nach dem Grund. Eine Antwort ohne seine
- * Kennzeichnung gilt als Fehler, bei 407 als Proxy.
+ * Kennzeichnung gilt als Fehler, bei 407 als Proxy, mit dem Fehler 1027 von Cloudflare als Tageslimit (Ticket 71).
  */
 export async function askRelay(target: RelayTarget, options: RelayConnectorOptions): Promise<RelayFailure> {
   const timeout = options.diagnoseTimeoutMs ?? DIAGNOSE_TIMEOUT_MS;
@@ -256,9 +281,9 @@ export async function askRelay(target: RelayTarget, options: RelayConnectorOptio
     if (answer === 'timeout') return { kind: 'timeout' };
     const reply = parseRelayReply(answer.text);
     if (!reply) {
-      return answer.status === 407
-        ? { kind: 'proxy', detail: 'Proxy verlangt eine Anmeldung' }
-        : { kind: 'error', detail: `HTTP ${answer.status} ohne Antwort des Vermittlers` };
+      if (answer.status === 407) return { kind: 'proxy', detail: 'Proxy verlangt eine Anmeldung' };
+      if (answer.status >= 400 && isCloudflareDailyLimit(answer.text)) return { kind: 'dailyLimit' };
+      return { kind: 'error', detail: `HTTP ${answer.status} ohne Antwort des Vermittlers` };
     }
     switch (reply.reason) {
       case 'access':

@@ -7,6 +7,7 @@ import * as path from 'node:path';
 import { afterEach } from 'vitest';
 import { writeHookFiles } from '../../src/main/hookFile';
 import { LocalApiServer } from '../../src/main/localApi';
+import type { HeadlessKit } from '../../src/main/mirror/headless';
 import { MirrorHub } from '../../src/main/mirror/mirrors';
 import { TERMINAL_COLORS } from '../../src/shared/terminalColors';
 import type { LocalApiInfo } from '../../src/main/workspace/claude';
@@ -104,6 +105,13 @@ export interface TestWorkspaceOptions extends FakeSystemOptions {
    * hat der Kern keinen, wie ohne Fernsteuerung.
    */
   energy?: Energy;
+  /**
+   * Ticket 71: wie die Spiegel xterm.js ohne Anzeige laden; ohne Angabe das echte Paket. Für lange Läufe mit nachgemachter
+   * Zeit gibt es eines, das jedes Stück sofort verarbeitet (syncMirror.ts).
+   */
+  mirrorLoad?: () => HeadlessKit;
+  /** Ticket 71: Ereignisse des Kerns nicht aufheben (`events`), für Tests mit sehr viel Ausgabe. */
+  keepEvents?: boolean;
 }
 
 /**
@@ -178,6 +186,9 @@ export class TestWorkspace {
   private current: Instance;
   /** Regel, nach der der Port Wachhalten scheitert; gilt für den laufenden Kern und jeden Neustart. */
   private keepAwakeFailRule: KeepAwakeFailRule | null;
+  /** Ticket 71: Laden von xterm.js für die Spiegel und ob Ereignisse aufgehoben werden. */
+  private readonly mirrorLoad: (() => HeadlessKit) | undefined;
+  private readonly keepEvents: boolean;
 
   /** @param api bereits laufende lokale Schnittstelle; ohne sie läuft der Kern wie ohne Server */
   constructor(options: TestWorkspaceOptions = {}, api: RunningApi | null = null) {
@@ -192,6 +203,8 @@ export class TestWorkspace {
     this.system.addDirectory(this.tasksFolder);
     this.shells = options.shells ?? TEST_SHELLS;
     this.keepAwakeFailRule = options.keepAwakeFail ?? null;
+    this.mirrorLoad = options.mirrorLoad;
+    this.keepEvents = options.keepEvents !== false;
     this.current = this.boot(api);
   }
 
@@ -356,7 +369,7 @@ export class TestWorkspace {
     const window = new FakeWindow();
     const events: WorkspaceEvent[] = [];
     // Wie main.ts: Die Spiegel gibt es immer als Port; xterm.js ohne Anzeige lädt erst der erste.
-    const mirrors = new MirrorHub({ colors: () => TERMINAL_COLORS.dark });
+    const mirrors = new MirrorHub({ colors: () => TERMINAL_COLORS.dark, ...(this.mirrorLoad ? { load: this.mirrorLoad } : {}) });
     const workspace = createWorkspace(
       {
         terminal,
@@ -378,7 +391,7 @@ export class TestWorkspace {
     api?.server.connect(workspace);
     const renderer = new TestRenderer(workspace);
     workspace.subscribe((event) => {
-      events.push(event);
+      if (this.keepEvents) events.push(event);
       renderer.handle(event);
     });
     return { workspace, mirrors, terminal, keepAwake, notifications, window, renderer, events, api };

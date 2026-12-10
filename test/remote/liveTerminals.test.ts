@@ -401,11 +401,17 @@ describe('Was der Gast bekommt', () => {
 
   it('ein Bild, das nicht in ein Paket passt, kommt mit weniger Scrollback; der sichtbare Bereich stimmt', async () => {
     const l = await live();
-    const id = newTab(l, 200, 20);
-    // Jede Zelle eine eigene RGB-Farbe: 1000 Zeilen davon sind als Nachricht grösser als ein Paket (4 MiB).
-    const rainbow = (i: number): string => Array.from({ length: 200 }, (_, x) => `${ESC}[38;2;${(x * 7 + i) % 256};${(x * 3) % 256};${i % 256}m#`).join('');
+    const id = newTab(l, 500, 20);
+    // Jede Zelle eigene RGB-Farben: 1000 Zeilen davon passen nicht in ein Paket (4 MiB). Seit Ticket 71 gehen Bilder
+    // komprimiert; damit das so bleibt, sind Vorder- und Hintergrund zufällig (nach festem Zufall), auf 500 Spalten. Die
+    // Ausgabe geht in Stücken, damit der Spiegel nicht überläuft.
+    let seed = 71;
+    const next = (): number => (seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0) >>> 24;
+    const rainbow = (): string =>
+      Array.from({ length: 500 }, () => `${ESC}[38;2;${next()};${next()};${next()};48;2;${next()};${next()};${next()}m#`).join('');
     for (let i = 0; i < 1100; i += 50) {
-      l.home.workspace.terminal.output(id, Array.from({ length: 50 }, (_, k) => rainbow(i + k)).join('\r\n') + '\r\n');
+      l.home.workspace.terminal.output(id, Array.from({ length: 50 }, () => rainbow()).join('\r\n') + '\r\n');
+      await l.home.workspace.mirrors.whenIdle();
     }
     await quiet(l.parts);
     expect(l.guest.tabId).toBe(id);

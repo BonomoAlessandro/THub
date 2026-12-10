@@ -27,6 +27,7 @@ import {
   switchKeyEnabled,
   switchTargets,
 } from './remote/switcher';
+import { limitText } from './remote/usageText';
 import { useComputers } from './remote/useComputers';
 import { useRemote } from './remote/useRemote';
 import type { PaletteContext } from './palette/paletteEntries';
@@ -152,7 +153,8 @@ export function App() {
   // während ein Gast steuert.
   const viewOnly = computer.remote ? !controlling : ownWatched;
   const shown: ShownView | null = remoteComputerShown ? (remoteView ?? NO_TABS) : ownView;
-  const remoteState = shownRemote ? remoteShown(shownEntry, remoteName) : null;
+  // Ticket 71: Beim Tageslimit steht über der Fläche, ab wann es weitergeht.
+  const remoteState = shownRemote ? remoteShown(shownEntry, remoteName, computers?.limit) : null;
 
   const shownRef = useRef({ computer, view: shown, viewOnly });
   shownRef.current = { computer, view: shown, viewOnly };
@@ -505,6 +507,8 @@ export function App() {
         shownName: shownRemote ? remoteName : ownComputer.name,
         entries: switcherEntries(own, computers, shownId),
         dot: switcherDot(own, computers, shownId),
+        // Ticket 71: das Tageslimit bei Cloudflare, mit der Uhrzeit, ab der es weitergeht.
+        notice: computers.limit ? limitText(computers.limit.resumeAt) : null,
         menu: switcherMenu,
         onToggleMenu: (viaKeyboard) => setSwitcherMenu((open) => (open ? null : { viaKeyboard })),
         onCloseMenu: () => {
