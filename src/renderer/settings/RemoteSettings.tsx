@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RemoteCommand, RemoteView } from '../../shared/remote';
 import { Dialog } from '../popup/Dialog';
 import { RelaySetupArea } from './RelaySetup';
+import { RETRY_LABEL, usageLine } from '../remote/usageText';
 import { RemoteMachines } from './RemoteMachines';
 import { forgetQuestion, remoteStateText } from './remoteText';
 
@@ -21,6 +22,8 @@ export interface RemoteSettingsProps {
   /** Ticket 64: „Mit Windows starten“ für den Dialog beim Einschalten der Freigabe. */
   openAtLogin?: boolean;
   setOpenAtLogin?(on: boolean): void;
+  /** Nur für Tests des Markups (Ticket 71): die Zeitzone für die Uhrzeit nach dem Tageslimit. */
+  timeZone?: string;
 }
 
 /**
@@ -41,7 +44,8 @@ export async function copyAddress(copy: (text: string) => Promise<void>, address
  * Verbindung (verbunden, wird verbunden, unterbrochen, Zugang abgelehnt, Vermittler zu alt), ohne Vermittler „noch nicht
  * eingerichtet“; dazu „Vermittler vergessen …“ mit Rückfrage. Einrichten bei Cloudflare steht in RelaySetup.tsx
  * (Ticket 63). Darunter Name, Freigabe und die gekoppelten Rechner (Ticket 64, RemoteMachines.tsx). Den Bereich gibt
- * es nur, wenn es die Fernsteuerung gibt.
+ * es nur, wenn es die Fernsteuerung gibt. Seit Ticket 71 die Nachrichten des Tages („Heute rund … von 100'000
+ * Nachrichten“, in der Sparstufe mit „THub überträgt sparsamer“) und nach dem Tageslimit „Erneut versuchen“.
  */
 export function RemoteSettings({
   view,
@@ -51,12 +55,16 @@ export function RemoteSettings({
   initialQuestion = false,
   openAtLogin = false,
   setOpenAtLogin = () => {},
+  timeZone,
 }: RemoteSettingsProps) {
   const [asking, setAsking] = useState(initialQuestion);
   const [copied, setCopied] = useState(false);
   const forgetButton = useRef<HTMLButtonElement>(null);
-  const { label, detail } = remoteStateText(view.status);
+  const { label, detail } = remoteStateText(view.status, timeZone);
   const { address } = view;
+  // Ticket 71: Nachrichten des Tages (in der Sparstufe mit dem Hinweis) und „Erneut versuchen“ nach dem Tageslimit.
+  const usage = usageLine(view.usage);
+  const limited = view.status.kind === 'interrupted' && view.status.reason === 'dailyLimit';
 
   useEffect(() => {
     if (!copied) return;
@@ -103,6 +111,16 @@ export function RemoteSettings({
         </div>
       </div>
       {detail && <p className="set-desc remote-detail">{detail}</p>}
+      {limited && (
+        <button type="button" className="btn sm remote-retry" onClick={() => send({ type: 'retryRelay' })}>
+          {RETRY_LABEL}
+        </button>
+      )}
+      {usage && (
+        <p className={view.usage?.sparing ? 'set-desc remote-usage sparing' : 'set-desc remote-usage'} role="status">
+          {usage}
+        </p>
+      )}
       {/* Einrichten bei Cloudflare (Ticket 63): ohne Vermittler das Formular, mit ihm „Erneut hochladen …“. */}
       <RelaySetupArea remote={view} />
       {address && (

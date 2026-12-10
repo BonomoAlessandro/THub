@@ -26,6 +26,11 @@ export interface SwitcherProps {
   onKeepAwake?(id: string, keep: boolean): void;
   /** Maus über dem Knopf (Element) bzw. nicht mehr (`null`), für den Tooltip. */
   onHover(el: HTMLElement | null): void;
+  /**
+   * Ticket 71: eine Meldung über allen Rechnern im Menü, etwa „Tageslimit bei Cloudflare erreicht, weiter ab 01:00“; der
+   * Knopf trägt sie dann als Hinweis (`data-notice`).
+   */
+  notice?: string | null;
 }
 
 /** Der Zustandspunkt vor einem Rechner im Menü: gefüllt, wenn er erreichbar ist. */
@@ -47,13 +52,19 @@ export function switcherMenuEntries(
   entries: SwitcherEntry[],
   onChoose: (id: string) => void,
   onKeepAwake?: (id: string, keep: boolean) => void,
+  notice?: string | null,
 ): MenuEntry[] {
-  return entries.flatMap((entry): MenuEntry[] => {
-    const icon = entry.own ? undefined : <StateDot on={entry.selectable} />;
-    if (!entry.selectable) return [{ kind: 'muted', label: entryLabel(entry), icon }];
-    const item: MenuEntry = { kind: 'item', label: entryLabel(entry), icon, checked: entry.current, run: () => onChoose(entry.id) };
-    return entry.awake && onKeepAwake ? [item, keepAwakeEntry(entry.id, entry.awake, onKeepAwake)] : [item];
-  });
+  // Ticket 71: eine Meldung wie das Tageslimit gedämpft über allen Rechnern.
+  const head: MenuEntry[] = notice ? [{ kind: 'muted', label: notice }] : [];
+  return [
+    ...head,
+    ...entries.flatMap((entry): MenuEntry[] => {
+      const icon = entry.own ? undefined : <StateDot on={entry.selectable} />;
+      if (!entry.selectable) return [{ kind: 'muted', label: entryLabel(entry), icon }];
+      const item: MenuEntry = { kind: 'item', label: entryLabel(entry), icon, checked: entry.current, run: () => onChoose(entry.id) };
+      return entry.awake && onKeepAwake ? [item, keepAwakeEntry(entry.id, entry.awake, onKeepAwake)] : [item];
+    }),
+  ];
 }
 
 /** „Wach halten“ eines entfernten Rechners (Ticket 70): Häkchen nach der wirksamen Stufe, gedämpft mit Grund. */
@@ -79,6 +90,7 @@ export function ComputerSwitcher({
   onChoose,
   onKeepAwake,
   onHover,
+  notice = null,
 }: SwitcherProps) {
   const ref = useRef<HTMLButtonElement>(null);
   return (
@@ -86,10 +98,11 @@ export function ComputerSwitcher({
       <button
         ref={ref}
         className={menu ? 'switcher open' : 'switcher'}
-        aria-label={`Rechner wählen, angezeigt: ${shownName}`}
+        aria-label={notice ? `Rechner wählen, angezeigt: ${shownName}. ${notice}` : `Rechner wählen, angezeigt: ${shownName}`}
         aria-haspopup="menu"
         aria-expanded={menu !== null}
         data-dot={dot ?? undefined}
+        data-notice={notice ?? undefined}
         // Per Tastatur ausgelöst (Enter, Leertaste) ist `detail` 0: dann gleich den ersten Eintrag hervorheben.
         onClick={(e) => {
           onHover(null);
@@ -106,7 +119,7 @@ export function ComputerSwitcher({
       {menu && ref.current && (
         <Menu
           label="Rechner"
-          entries={switcherMenuEntries(entries, onChoose, onKeepAwake)}
+          entries={switcherMenuEntries(entries, onChoose, onKeepAwake, notice)}
           anchor={ref.current}
           highlightFirst={menu.viaKeyboard}
           onClose={onCloseMenu}

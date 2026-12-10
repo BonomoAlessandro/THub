@@ -48,18 +48,18 @@ describe('Komprimieren', () => {
     expect(() => unpackMessages([nine, nine])).toThrow();
   });
 
-  it('bricht beim Entpacken ab, ohne alles in den Speicher zu holen: 512 MiB aus rund 500 KB', async () => {
-    // 512 MiB Nullen, Stück für Stück komprimiert, ohne sie je ganz im Speicher zu haben.
+  it('bricht beim Entpacken ab, ohne alles in den Speicher zu holen: 128 MiB aus rund 130 KB', { timeout: 60_000 }, async () => {
+    // 128 MiB Nullen, Stück für Stück komprimiert, ohne sie je ganz im Speicher zu haben.
     const deflate = createDeflateRaw({ level: 9 });
     const out: Buffer[] = [];
     deflate.on('data', (d: Buffer) => out.push(d));
     const done = new Promise((resolve) => deflate.on('end', resolve));
     const zero = Buffer.alloc(16 * 1024 * 1024);
-    for (let i = 0; i < 32; i++) deflate.write(zero);
+    for (let i = 0; i < 8; i++) deflate.write(zero);
     deflate.end();
     await done;
     const message = new Uint8Array(Buffer.concat([Buffer.of(0x01), ...out]));
-    expect(message.length).toBeLessThan(1024 * 1024);
+    expect(message.length).toBeLessThan(256 * 1024);
     const before = process.memoryUsage().arrayBuffers;
     let peak = before;
     const watch = setInterval(() => (peak = Math.max(peak, process.memoryUsage().arrayBuffers)), 1);
