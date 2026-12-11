@@ -22,10 +22,13 @@
 // Tageslimit spielen (`reachLimit`, `dailyLimit`), und `bufferedAmount` zeigt, was auf der Strecke nach oben noch nicht
 // angekommen ist, ohne die ersten 448 KiB, die Electron auch nicht zeigt. Für Läufe über Stunden gibt es Spiegel, die
 // jedes Stück sofort verarbeiten (`syncMirrors`), und Kerne ohne aufgehobene Ereignisse (`keepEvents: false`).
+// Seit Ticket 72 startet ein Rechner auf Wunsch wie main.ts nach `remoteStartup`, etwa wie die installierte THub
+// (`startup`).
 
 import * as crypto from 'node:crypto';
 import { MemoryClipboard, WatchedClipboard } from '../../src/main/clipboard';
 import { FolderSuggester, type FolderEntry, type FolderFs } from '../../src/main/remote/folderSuggestions';
+import type { RemoteStartup } from '../../src/main/remote/enabled';
 import { createRemoteControl, type RemoteControl } from '../../src/main/remote/remoteControl';
 import { startRemoteSides, type RemoteSides } from '../../src/main/remote/remoteSides';
 import { utcDay } from '../../src/main/remote/usage';
@@ -620,6 +623,12 @@ export interface TestMachineOptions {
   keepEvents?: boolean;
   /** Ticket 71: So viele eigene Nachrichten hat dieser Rechner heute (UTC) schon gezählt, wie aus der Datei. */
   usage?: number;
+  /**
+   * Ticket 72: Start wie in main.ts nach `remoteStartup` (`remote/enabled.ts`), etwa wie die installierte THub: ob ein
+   * Vermittler ohne TLS gilt und welcher aus der Umgebung eingerichtet ist. Ersetzt `relay`; ohne Angabe gelten
+   * Vermittler ohne TLS wie im Testmodus.
+   */
+  startup?: Pick<RemoteStartup, 'allowLocalRelay' | 'testRelay'>;
 }
 
 /** Ein Rechner: Workspace-Kern mit nachgemachten Ports und echte Fernsteuerung, über seine Strecke am Vermittler. */
@@ -696,15 +705,19 @@ export class TestMachine {
     };
   }
 
-  /** Startet die Fernsteuerung; mit `relay` wie mit `THUB_TEST_RELAY` und `THUB_TEST_RELAY_KEY`. */
+  /**
+   * Startet die Fernsteuerung; mit `relay` wie mit `THUB_TEST_RELAY` und `THUB_TEST_RELAY_KEY`, mit `startup` wie main.ts
+   * nach `remoteStartup`.
+   */
   async start(): Promise<void> {
+    const { startup } = this.options;
     this.control = createRemoteControl({
       connector: this.connector(),
       clock: this.net.clock,
       storage: this.storage,
       secrets: this.secrets,
       energy: this.energy,
-      allowLocalRelay: true,
+      allowLocalRelay: startup ? startup.allowLocalRelay : true,
       log: (line) => this.logs.push(line),
       hostName: this.options.hostName ?? this.name,
       appVersion: this.options.appVersion ?? '0.9.1',
@@ -722,7 +735,8 @@ export class TestMachine {
       // Ticket 68: Zwischenablage und Vorschläge für Ordner, wie in main.ts.
       { clipboard: this.clipboard, folders: new FolderSuggester(this.folderFs(), this.net.clock) },
     );
-    await control.start(this.options.relay ? { address: this.net.address, accessKey: this.net.accessKey } : null);
+    const relay = this.options.relay ? { address: this.net.address, accessKey: this.net.accessKey } : null;
+    await control.start(startup ? startup.testRelay : relay);
     await this.net.settle();
   }
 

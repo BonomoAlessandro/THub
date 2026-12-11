@@ -1,29 +1,61 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createEnergy, type PowerMonitorApi } from '../../src/main/energy';
-import { localRelayAllowed, remoteEnabled, testRelayFromEnv } from '../../src/main/remote/enabled';
+import { localRelayAllowed, remoteEnabled, remoteStartup, testRelayFromEnv } from '../../src/main/remote/enabled';
 import { parseRelayAddress } from '../../src/main/remote/relayAddress';
 import { createSecrets, type SafeStorageApi } from '../../src/main/secrets';
 
-// Die eine Stelle, die über die Fernsteuerung entscheidet, die Adresse des Vermittlers und die Ports Geheimnisse und
-// Energie mit nachgemachtem Electron (Ticket 62).
+// Die eine Stelle, die über die Fernsteuerung entscheidet (seit Ticket 72 freigeschaltet), die Adresse des Vermittlers
+// und die Ports Geheimnisse und Energie mit nachgemachtem Electron (Ticket 62).
 
-describe('Fernsteuerung versteckt bis Ticket 72', () => {
-  it('gibt es nur im Testmodus und im Entwicklungsstart, nie in der installierten THub', () => {
-    expect(remoteEnabled({ testMode: false, packaged: true, env: {} })).toBe(false);
-    expect(remoteEnabled({ testMode: true, packaged: true, env: {} })).toBe(true);
-    expect(remoteEnabled({ testMode: false, packaged: false, env: {} })).toBe(true);
-    expect(remoteEnabled({ testMode: true, packaged: false, env: {} })).toBe(true);
+describe('Fernsteuerung freigeschaltet (Ticket 72)', () => {
+  const ENV_RELAY = { THUB_TEST_RELAY: 'http://127.0.0.1:1', THUB_TEST_RELAY_KEY: 'k' };
+
+  it('gibt es überall, auch in der installierten THub (gepackt, ohne Testmodus)', () => {
+    expect(remoteEnabled({})).toBe(true);
+    for (const testMode of [false, true]) {
+      for (const packaged of [false, true]) {
+        expect(remoteStartup({ testMode, packaged, env: {} }).enabled, `testMode ${testMode}, packaged ${packaged}`).toBe(true);
+      }
+    }
   });
 
-  it('THUB_TEST_REMOTE=0 schaltet sie für Prüfungen aus, auch im Testmodus', () => {
-    expect(remoteEnabled({ testMode: true, packaged: false, env: { THUB_TEST_REMOTE: '0' } })).toBe(false);
-    expect(remoteEnabled({ testMode: false, packaged: false, env: { THUB_TEST_REMOTE: '0' } })).toBe(false);
-    // Andere Werte schalten nichts ein, was sonst aus ist.
-    expect(remoteEnabled({ testMode: false, packaged: true, env: { THUB_TEST_REMOTE: '1' } })).toBe(false);
+  it('THUB_TEST_REMOTE=0 schaltet sie für Prüfungen aus, auch in der installierten THub', () => {
+    expect(remoteEnabled({ THUB_TEST_REMOTE: '0' })).toBe(false);
+    for (const testMode of [false, true]) {
+      for (const packaged of [false, true]) {
+        expect(remoteStartup({ testMode, packaged, env: { THUB_TEST_REMOTE: '0' } }).enabled).toBe(false);
+      }
+    }
+    // Andere Werte schalten sie nicht aus.
+    expect(remoteEnabled({ THUB_TEST_REMOTE: '1' })).toBe(true);
+    expect(remoteEnabled({ THUB_TEST_REMOTE: '' })).toBe(true);
   });
 
-  it('nimmt einen Vermittler aus der Umgebung und ohne TLS nur im Testmodus und im Entwicklungsstart', () => {
+  it('die installierte THub nimmt weder einen Vermittler ohne TLS noch einen aus der Umgebung', () => {
     expect(localRelayAllowed({ testMode: false, packaged: true })).toBe(false);
+    expect(remoteStartup({ testMode: false, packaged: true, env: ENV_RELAY })).toEqual({
+      enabled: true,
+      allowLocalRelay: false,
+      testRelay: null,
+    });
+  });
+
+  it('Testmodus und Entwicklungsstart nehmen beide', () => {
+    for (const sw of [
+      { testMode: true, packaged: true },
+      { testMode: false, packaged: false },
+      { testMode: true, packaged: false },
+    ]) {
+      expect(remoteStartup({ ...sw, env: ENV_RELAY }), JSON.stringify(sw)).toEqual({
+        enabled: true,
+        allowLocalRelay: true,
+        testRelay: { address: 'http://127.0.0.1:1', accessKey: 'k' },
+      });
+      expect(remoteStartup({ ...sw, env: {} }).testRelay).toBeNull();
+    }
+  });
+
+  it('liest den Vermittler aus der Umgebung nur, wenn Adresse und Schlüssel gesetzt sind', () => {
     expect(localRelayAllowed({ testMode: true, packaged: true })).toBe(true);
     expect(localRelayAllowed({ testMode: false, packaged: false })).toBe(true);
     expect(testRelayFromEnv({ THUB_TEST_RELAY: 'http://127.0.0.1:1', THUB_TEST_RELAY_KEY: 'k' })).toEqual({

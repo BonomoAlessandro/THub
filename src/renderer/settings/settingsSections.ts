@@ -12,8 +12,8 @@ export interface SettingsSection {
 }
 
 /**
- * Die Bereiche in der Reihenfolge der Seitenleiste, ohne Fernsteuerung (so in der installierten THub bis Ticket 72); der
- * Dialog öffnet ohne Angabe beim ersten.
+ * Die Bereiche in der Reihenfolge der Seitenleiste, ohne Fernsteuerung (so seit Ticket 72 nur mit `THUB_TEST_REMOTE=0`);
+ * der Dialog öffnet ohne Angabe beim ersten.
  */
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'general', name: 'Allgemein' },

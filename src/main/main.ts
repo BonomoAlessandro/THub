@@ -35,7 +35,7 @@ import { QuitGuard } from './quitQuestion';
 import { createRelayConnector, type ElectronWebSocketClass } from './relayConnection';
 import { startRelaySetup } from './relaySetupMain';
 import { MirrorHub } from './mirror/mirrors';
-import { localRelayAllowed, remoteEnabled, testRelayFromEnv } from './remote/enabled';
+import { remoteStartup } from './remote/enabled';
 import type { RelaySetupController } from './remote/relaySetup';
 import { emptyComputerSnapshot } from './remote/guestState';
 import { createRemoteControl, type RemoteControl } from './remote/remoteControl';
@@ -80,11 +80,13 @@ let mainWindow: BrowserWindow | null = null;
  */
 const TEST_HIDDEN = process.env.THUB_TEST_HIDDEN === '1';
 /**
- * Ob es die Fernsteuerung gibt (Ticket 62): die eine Stelle, die das entscheidet (remote/enabled.ts). Bis Ticket 72 nur
- * im Testmodus und im Entwicklungsstart; `THUB_TEST_REMOTE=0` schaltet sie für Prüfungen aus. Ist sie aus, entsteht
- * keine Verbindung, keine Datei und kein Bereich in den Einstellungen.
+ * Wie die Fernsteuerung startet (Tickets 62 und 72), entschieden an einer Stelle (remote/enabled.ts): Es gibt sie seit
+ * Ticket 72 auch in der installierten THub; ohne eingerichteten Vermittler bleibt sie ohne Wirkung. `THUB_TEST_REMOTE=0`
+ * schaltet sie für Prüfungen aus; dann entsteht keine Verbindung, keine Datei und kein Bereich in den Einstellungen. Ein
+ * Vermittler auf 127.0.0.1 ohne TLS und einer aus `THUB_TEST_RELAY` gelten nur im Testmodus und im Entwicklungsstart.
  */
-const REMOTE = remoteEnabled({ testMode: TEST_HIDDEN, packaged: app.isPackaged, env: process.env });
+const REMOTE_STARTUP = remoteStartup({ testMode: TEST_HIDDEN, packaged: app.isPackaged, env: process.env });
+const REMOTE = REMOTE_STARTUP.enabled;
 let workspace: Workspace | null = null;
 let remote: RemoteControl | null = null;
 /** Gastgeber- und Gast-Seite (Ticket 65); nur mit Fernsteuerung. */
@@ -247,10 +249,10 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
  * Startet die Fernsteuerung mit ihren echten Ports: Verbindung über Chromium (`net.WebSocket` und `fetch` der
  * Standard-Session, damit Proxy und Zertifikate von Windows gelten), Geheimnisse über `safeStorage`, Einschlafen und
  * Aufwachen über `powerMonitor`, `fernsteuerung.json` im Datenordner. Im Testmodus und im Entwicklungsstart gilt ein
- * Vermittler aus `THUB_TEST_RELAY` und `THUB_TEST_RELAY_KEY` als eingerichtet. Ohne Vermittler entsteht keine Datei.
+ * Vermittler aus `THUB_TEST_RELAY` und `THUB_TEST_RELAY_KEY` als eingerichtet, in der installierten THub nie. Ohne
+ * Vermittler entsteht keine Datei und keine Verbindung.
  */
 function startRemote(energy: Energy): RemoteControl {
-  const localAllowed = localRelayAllowed({ testMode: TEST_HIDDEN, packaged: app.isPackaged });
   const control = createRemoteControl({
     connector: createRelayConnector({
       WebSocket: net.WebSocket as unknown as ElectronWebSocketClass,
@@ -261,14 +263,14 @@ function startRemote(energy: Energy): RemoteControl {
     storage: new RemoteFileStore(path.join(app.getPath('userData'), REMOTE_FILE_NAME)),
     secrets: createSecrets(safeStorage),
     energy,
-    allowLocalRelay: localAllowed,
+    allowLocalRelay: REMOTE_STARTUP.allowLocalRelay,
     // Ticket 64: Vorgabe für den Namen dieses Rechners und die Version im ersten Austausch einer Sitzung.
     hostName: os.hostname(),
     appVersion: app.getVersion(),
   });
   control.subscribe(() => sendToRenderer(IPC.remoteEvent, control.fullView()));
   control
-    .start(localAllowed ? testRelayFromEnv(process.env) : null)
+    .start(REMOTE_STARTUP.testRelay)
     .catch((err: unknown) => console.error('Fernsteuerung konnte nicht starten:', err));
   return control;
 }
