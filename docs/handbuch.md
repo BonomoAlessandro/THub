@@ -282,7 +282,7 @@ Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Links stehen di
 ### Hell und dunkel
 
 - **Design „System“** folgt Windows und zieht bei einem Wechsel in Windows sofort mit; „Hell“ und „Dunkel“ legen es fest. Die Wahl gilt für die Oberfläche, die Terminalfläche (je ein abgestimmtes Farbschema), die Fensterknöpfe und die Dialoge von Windows.
-- **Eigene Titelleiste** ohne Windows-Rahmen: Die Tabs sitzen in der Titelleiste, rechts davon die nativen Fensterknöpfe mit den Andock-Layouts von Windows 11. Mit der [Fernsteuerung](#fernsteuerung) kommen ganz links der Umschalter zwischen den Rechnern und rechts neben „Rechner wach halten“ das Symbol der Freigabe dazu; zeigt das Fenster einen anderen Rechner, ist die Titelleiste samt Fensterknöpfen petrolfarben. Deckender Hintergrund ohne Transparenz, neutrale Hervorhebung ohne Akzentfarbe, das Terminal als abgerundete Karte.
+- **Eigene Titelleiste** ohne Windows-Rahmen: Die Tabs sitzen in der Titelleiste, rechts davon die nativen Fensterknöpfe mit den Andock-Layouts von Windows 11. Mit der [Fernsteuerung](#fernsteuerung) kommen ganz links der Umschalter zwischen den Rechnern und links neben „Rechner wach halten“ das Symbol der Freigabe dazu; zeigt das Fenster einen anderen Rechner, ist die Titelleiste samt Fensterknöpfen petrolfarben. Deckender Hintergrund ohne Transparenz, neutrale Hervorhebung ohne Akzentfarbe, das Terminal als abgerundete Karte.
 - **Schriftgrösse** aller Terminals zugleich: in den Einstellungen, mit `Ctrl` + Mausrad, `Ctrl` `+` / `Ctrl` `-` und `Ctrl` `0` (zurück auf 14). Die Terminals passen Spalten und Zeilen an, die Shells erfahren die neue Grösse. Der Zoom der ganzen Oberfläche ist abgeschaltet, und `Ctrl` + Mausrad scrollt das Terminal nicht.
 
 ## Tastenkürzel
@@ -628,7 +628,7 @@ Gekoppelt wird pro Paar und pro Richtung, an beiden Rechnern zugleich:
 
 ### Freigabe
 
-- **Symbol in der Titelleiste:** Solange die Freigabe an ist, steht rechts neben dem Schalter „Rechner wach halten“ ein Symbol, hervorgehoben, solange ein Rechner verbunden ist. Sein Tooltip nennt, wer verbunden ist; sein Menü die verbundenen Rechner, „Freigabe ausschalten“ und „Einstellungen …“.
+- **Symbol in der Titelleiste:** Solange die Freigabe an ist, steht rechts in der Titelleiste, links neben dem Schalter „Rechner wach halten“, ein Symbol, hervorgehoben, solange ein Rechner verbunden ist. Sein Tooltip nennt, wer verbunden ist; sein Menü die verbundenen Rechner, „Freigabe ausschalten“ und „Einstellungen …“.
 - **Ausschalten** (dort oder in den Einstellungen) trennt alle Rechner sofort und gibt die Steuerung an diesen Rechner zurück. Die anderen zeigen ihn als „nicht freigegeben“; schaltest du sie wieder ein, sind sie gleich wieder verbunden.
 - Ein Protokoll der Verbindungen und Windows-Benachrichtigungen dazu gibt es nicht.
 
@@ -727,7 +727,7 @@ Sobald du mindestens einen Rechner steuern kannst, steht **ganz links in der Tit
 ### Daten der Fernsteuerung
 
 - **Wo:** in `fernsteuerung.json` im Datenordner von THub: Adresse und Name des Vermittlers, Name dieses Rechners, Freigabe, beide Listen der Kopplungen und die Zahl der Nachrichten des Tages. Die eigenen Schlüssel und den Zugangsschlüssel des Vermittlers speichert THub mit deiner Windows-Anmeldung verschlüsselt; lesen lassen sie sich nur unter deinem Windows-Konto auf diesem Rechner. Unter einem anderen Konto gelten Vermittler und Kopplungen als verloren, und der Bereich „Fernsteuerung“ erklärt das; dann richtest du neu ein bzw. koppelst neu.
-- **Gleich nach dem ersten Gebrauch:** Den Schlüssel für diese Verschlüsselung schreibt THub erst rund 10 Sekunden nach dem ersten Verschlüsseln fest in den Datenordner. Wird THub in dieser Zeit hart beendet (Absturz, Task-Manager), sind Vermittler und Kopplungen dieses Rechners verloren; richte dann neu ein.
+- **Gleich nach dem ersten Gebrauch:** In einem neuen Datenordner schreibt THub den Schlüssel für diese Verschlüsselung erst rund 10 Sekunden nach dem ersten Verschlüsseln fest hinein. Wird THub in dieser Zeit hart beendet (Absturz, Task-Manager), sind Vermittler und Kopplungen dieses Rechners verloren; richte dann neu ein.
 - **Entwicklung:** Die Entwicklungs-THub (`npm start`) hat ihren eigenen Datenordner und damit eigene Schlüssel und Kopplungen; die der installierten THub berührt sie nie.
 - **Löschen:** „Auch alle Daten von THub löschen“ beim [Deinstallieren](#update-und-deinstallation) entfernt auch die Kopplungen und Schlüssel. Der Vermittler bleibt bei Cloudflare.
 
