@@ -8,6 +8,9 @@ import { TestNetwork, type TestMachine } from '../support/remoteNetwork';
 // echten Regeln des Vermittlers im Arbeitsspeicher, Strecken, die sich trennen, verzögern, stauen und verstummen lassen.
 // Geprüft wird, was die Rechner zeigen; die einzelnen Nachrichten nur, wo es um die Verschlüsselung selbst geht.
 
+/** Alle Felder, die `fernsteuerung.json` haben darf (`RemoteFile`); ein Protokoll der Verbindungen gehört nicht dazu. */
+const REMOTE_FILE_KEYS = ['version', 'relay', 'identity', 'name', 'sharing', 'keepAwake', 'sessionKey', 'guests', 'hosts', 'usage'];
+
 /** Zuhause (freigegeben) und Notebook, gekoppelt: Das Notebook kann Zuhause steuern. */
 async function paired() {
   const net = new TestNetwork();
@@ -54,6 +57,32 @@ describe('Freigabe', () => {
     await net.settle();
     expect(home.view().status).toEqual({ kind: 'idle' });
     expect(net.relay.present()).toEqual([]);
+  });
+
+  it('weder ein Protokoll der Verbindungen noch Windows-Benachrichtigungen dazu (User Story 29, Ticket 72)', async () => {
+    const { net, home, notebook } = await paired();
+    // Verbinden, Trennen und Wiederverbinden auf jede Art: Freigabe aus und an, Strecke getrennt, beide neu gestartet.
+    home.command({ type: 'setSharing', on: false });
+    await net.settle();
+    home.command({ type: 'setSharing', on: true });
+    await net.settle();
+    notebook.strand.cut();
+    await net.advance(60 * 1000);
+    await notebook.restart();
+    await home.restart();
+    await net.advance(60 * 1000);
+    expect(notebook.stateOf(home)).toBe('reachable');
+
+    for (const machine of [home, notebook]) {
+      expect(machine.workspace.notifications.shown, machine.name).toEqual([]);
+      // Gemerkt wird je Rechner nur „zuletzt verbunden am …“, keine Liste der Verbindungen.
+      const file = machine.storage.file!;
+      for (const entry of [...(file.guests ?? []), ...(file.hosts ?? [])]) {
+        expect(Object.keys(entry).sort(), machine.name).toEqual(['id', 'lastConnectedAt', 'name', 'pairedAt', 'publicKey']);
+        expect(typeof entry.lastConnectedAt === 'number' || entry.lastConnectedAt === null).toBe(true);
+      }
+      expect(Object.keys(file).every((key) => REMOTE_FILE_KEYS.includes(key)), Object.keys(file).join(', ')).toBe(true);
+    }
   });
 
   it('aus → beim Gast „nicht freigegeben“, auch wenn der Gastgeber selbst niemanden steuern kann', async () => {
