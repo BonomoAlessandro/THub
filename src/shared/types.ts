@@ -1036,7 +1036,8 @@ export interface OwnComputerApi {
 
   /**
    * Fernsteuerung (Ticket 62): Adresse und Zustand der Verbindung zum Vermittler; `null`, wenn es die Fernsteuerung
-   * nicht gibt (installierte THub bis Ticket 72, `THUB_TEST_REMOTE=0`). Eigene Kanäle neben dem Workspace-Kern.
+   * nicht gibt (seit Ticket 72 nur mit `THUB_TEST_REMOTE=0` im Testmodus oder Entwicklungsstart). Eigene Kanäle neben dem
+   * Workspace-Kern.
    */
   loadRemote(): Promise<RemoteView | null>;
   /** Meldet jede Änderung von Adresse und Zustand. */

@@ -2,17 +2,21 @@ import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { dataFolders } from '../../src/main/dataFolder';
+import { REMOTE_FILE_NAME } from '../../src/main/remoteStore';
 
 // Deinstaller: auf Wunsch alle Daten löschen (Ticket 55). Geprüft wird das eigene Skript des Installers, das
 // electron-builder über `build.nsis.include` einbindet: das Häkchen auf der ersten Seite des Deinstallers, anfangs aus,
 // und das Löschen nur bei einer echten Deinstallation mit Oberfläche und nur im Datenordner der installierten THub.
 // Eine echte Deinstallation führen die Tests nie aus (sie entfernte die THub des Nutzers); sie steht in der Abnahme.
+// Seit Ticket 72 nennt der Text des Häkchens auch die Kopplungen der Fernsteuerung.
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 const include: string = pkg.build.nsis.include;
 const script = readFileSync(new URL(`../../${include}`, import.meta.url), 'utf8');
 
-const CHECKBOX_TEXT = 'Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben und die weiteren Claude-Konten)';
+// Seit Ticket 72 nennt der Text auch die Kopplungen der Fernsteuerung.
+const CHECKBOX_TEXT =
+  'Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben, die weiteren Claude-Konten und die Kopplungen der Fernsteuerung)';
 const CHECKED_VAR = '$thubAlleDatenLoeschen';
 const CHECKBOX_VAR = '$thubAlleDatenHaekchen';
 
@@ -94,6 +98,24 @@ describe('Deinstaller: alle Daten löschen', () => {
       expect(lines).toContain('SendMessage $0 ${WM_SETTEXT} 0 "STR:$(^UninstallBtn)"');
       // Der Hinweis unter dem Häkchen nennt `.claude` als unberührt.
       expect(lines.some((line) => line.startsWith('${NSD_CreateLabel}') && line.includes('.claude'))).toBe(true);
+    });
+
+    it('nennt die Kopplungen der Fernsteuerung, deren Datei im Datenordner liegt, und hat Platz für drei Zeilen (Ticket 72)', () => {
+      const lines = functionLines(page, show);
+      const checkbox = lines.find((line) => line.startsWith('${NSD_CreateCheckbox}')) ?? '';
+      const label = lines.find((line) => line.startsWith('${NSD_CreateLabel}')) ?? '';
+
+      expect(checkbox).toContain('die Kopplungen der Fernsteuerung');
+      // Die Kopplungen samt Schlüsseln stehen in `fernsteuerung.json` im Datenordner der THub (userData), den das
+      // Häkchen ganz löscht (siehe „Datenordner der Person, die deinstalliert“).
+      expect(REMOTE_FILE_NAME).toBe('fernsteuerung.json');
+      const main = readFileSync(new URL('../../src/main/main.ts', import.meta.url), 'utf8');
+      expect(main).toContain("new RemoteFileStore(path.join(app.getPath('userData'), REMOTE_FILE_NAME))");
+      // Der längere Text braucht drei Zeilen (je rund 10 Dialog-Einheiten); der Hinweis darunter beginnt erst danach.
+      const height = Number(/^\$\{NSD_CreateCheckbox\} 0u 0u 100% (\d+)u /.exec(checkbox)?.[1]);
+      const labelTop = Number(/^\$\{NSD_CreateLabel\} \d+u (\d+)u /.exec(label)?.[1]);
+      expect(height).toBeGreaterThanOrEqual(30);
+      expect(labelTop).toBeGreaterThan(height);
     });
 
     it('anfangs aus: angehakt wird es nur, wenn es vorher schon mit „Deinstallieren“ bestätigt war', () => {

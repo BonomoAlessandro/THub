@@ -194,7 +194,7 @@ Die Tickets 59 bis 72 setzen die [Spezifikation „Fernsteuerung zwischen Rechne
 
 - **Kein echtes Cloudflare:** Agenten rufen die API von Cloudflare nie auf, auch nicht ohne Schlüssel, und führen nie `wrangler deploy` aus. Der Vermittler läuft für Tests in `miniflare` auf `127.0.0.1` mit zufälligem Port und immer mit `cf: false`; sonst holt `miniflare` beim Start Angaben zum Standort bei Cloudflare. Die einzige Ausnahme ist Ticket 72; dort gibt der Nutzer seinen Schlüssel selbst in THub ein.
 - **Zwei Test-Apps:** Für Prüfungen mit zwei Rechnern zwei Test-Apps mit `THUB_TEST_HIDDEN=1`, je eigenem `THUB_TEST_DATA_DIR`, eigenem zufälligem Debug-Port und `--disable-features=CalculateNativeWinOcclusion` starten; ohne die Option starten Shells einer verdeckten Test-App erst nach 25 bis 30 Sekunden (Ticket 59). Beide gehören dem Agenten; nie eine davon mit der echten THub des Nutzers koppeln.
-- **Versteckt bis Ticket 72:** In der installierten THub gibt es die Fernsteuerung nicht. Ein Installer, der vorher für etwas anderes entsteht, darf sie nicht zeigen.
+- **Versteckt bis Ticket 72:** In der installierten THub gibt es die Fernsteuerung nicht. Ein Installer, der vorher für etwas anderes entsteht, darf sie nicht zeigen. Ticket 72 hat die Bedingung auf `fernsteuerung` weggenommen; ein Installer aus diesem Stand zeigt sie, ausgeliefert wird aber erst nach dem Probelauf und auf Wunsch des Nutzers.
 - **Nie echt:** keine echte Zwischenablage, kein echter Schlaf, keine geänderten Energieeinstellungen.
 - **Sicherheit im Review:** Das Review der Tickets 62 bis 71 prüft zusätzlich ausdrücklich, was ein Gast ohne Berechtigung erreicht und ob ein Geheimnis in Ausgabe, Datei oder Ereignis gelangt.
 

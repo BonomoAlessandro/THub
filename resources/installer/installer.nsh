@@ -23,14 +23,16 @@
       Abort
     ${endIf}
 
-    ${NSD_CreateCheckbox} 0u 0u 100% 24u "Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben und die weiteren Claude-Konten)"
+    ; Seit Ticket 72 nennt der Text auch die Kopplungen der Fernsteuerung (fernsteuerung.json im Datenordner); dafür ist
+    ; das Häkchen drei Zeilen hoch.
+    ${NSD_CreateCheckbox} 0u 0u 100% 32u "Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben, die weiteren Claude-Konten und die Kopplungen der Fernsteuerung)"
     Pop $thubAlleDatenHaekchen
     ; Anfangs aus. Zurück auf dieser Seite gilt, was zuletzt mit „Deinstallieren“ bestätigt wurde.
     ${if} $thubAlleDatenLoeschen == ${BST_CHECKED}
       ${NSD_Check} $thubAlleDatenHaekchen
     ${endIf}
 
-    ${NSD_CreateLabel} 12u 32u 288u 32u "Ohne Häkchen bleiben die Daten erhalten, und eine neue Installation findet sie wieder. Der Ordner .claude von Claude Code bleibt in jedem Fall unberührt."
+    ${NSD_CreateLabel} 12u 40u 288u 32u "Ohne Häkchen bleiben die Daten erhalten, und eine neue Installation findet sie wieder. Der Ordner .claude von Claude Code bleibt in jedem Fall unberührt."
     Pop $0
 
     GetDlgItem $0 $HWNDPARENT 1

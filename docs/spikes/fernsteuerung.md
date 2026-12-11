@@ -246,6 +246,24 @@ Die Spezifikation und die Tickets 62 bis 72 sind entsprechend angepasst. Was hie
 - **Mausklicks ohne SGR:** Programme, die die Maus ohne `?1006` einschalten, bekommen auch heute in THub keine Klicks, weil THub die Meldungen über `onBinary` nicht weiterleitet. Claude ist nicht betroffen, es schaltet `?1006` ein.
 - **Sicherung des Verlaufs bei minimierter THub:** Gerät die minimierte oder verdeckte Oberfläche mit der Ausgabe in Rückstand, fällt die regelmässige Sicherung des Verlaufs schon heute für unbestimmte Zeit aus (gemessen bis 31 Minuten). Mit Freigabe behebt das Entscheidung 5; ohne Freigabe bleibt es.
 
+## Offen bis zum Probelauf (Ticket 72)
+
+Der Probelauf mit echtem Cloudflare (Ticket 72, Punkt 1) steht noch aus: Der Nutzer richtet aus der Entwicklungs-THub einen Vermittler in einem neuen Konto ein und gibt den Schlüssel selbst in THub ein; ein Agent wertet aus. Bis dahin ist jede Frage hier **offen bis zum Probelauf (Ticket 72)**. Die Antworten kommen hierher, ohne Adresse, Kontokennung oder Schlüssel. Was davon abweicht, wird mit Test behoben. Die Schritte von Hand stehen in [docs/abnahme.md](../abnahme.md) unter „Fernsteuerung“ (F1 bis F6, F34).
+
+| Frage | Stand | Wo es in THub hängt | Abnahme |
+|---|---|---|---|
+| Reichen die angefragten Berechtigungen (`workers_scripts` bearbeiten, `account_settings` lesen) für das Auflisten der Konten? Die Doku nennt für das Auflisten keine. | offen bis zum Probelauf (Ticket 72) | Ausweg von Hand: Kontokennung eingeben | F1, F2 |
+| Lässt sich die `workers.dev`-Adresse in einem ganz neuen Konto über die API anlegen? | offen bis zum Probelauf (Ticket 72) | Ausweg von Hand: „Bei Cloudflare öffnen“, dann „Weiter“ | F1 |
+| Wie lange dauert es vom ersten Hochladen bis zur ersten Antwort des Vermittlers, und reichen die zwei Minuten, die THub wartet? | offen bis zum Probelauf (Ticket 72) | `relaySetup.ts`, Warten | F1 |
+| Zählt das Gratis-Limit WebSocket-Nachrichten einzeln oder 20 eingehende als eine Anfrage, wie bei der Abrechnung? Zählen die Lebenszeichen, die Cloudflare selbst beantwortet? | offen bis zum Probelauf (Ticket 72) | nur `DAILY_MESSAGE_LIMIT` bzw. die Zählung in `remoteUsage.ts` ändern | F4, F34 |
+| Zählen die Alarme des Durable Object mit (bei zwei dauernd verbundenen Rechnern rund 720 pro Tag)? | offen bis zum Probelauf (Ticket 72) | Abstand des Alarms in `protocol.ts` | F4 |
+| Ruht das Durable Object bei Cloudflare wie in `miniflare`, und bleiben die Verbindungen dabei offen? | offen bis zum Probelauf (Ticket 72) | `worker.ts` | F5 |
+| Wie sieht die Ablehnung beim Erreichen des Tageslimits wirklich aus (Status, „error code: 1027“ oder ein Fehler des Durable Object mit „free tier“, „exceeded allowed“, „daily limit“), und was geschieht mit bestehenden Verbindungen? Nur aus der Doku und, falls es im Alltag passiert; das Limit nicht absichtlich ausschöpfen. | offen bis zum Probelauf (Ticket 72) | `isCloudflareDailyLimit` in `relayConnection.ts`, Erkennung im Worker | F6 |
+| Gelingt der Aufbau mit Chromium bei Cloudflare trotz `Sec-WebSocket-Extensions: none` in der Antwort des Durable Object, ohne `permessage-deflate` (Ticket 62)? | offen bis zum Probelauf (Ticket 72) | `worker.ts`; sonst die Kopfzeile weglassen | F1 |
+| Antworten der API, die die Doku nicht belegt (Ticket 63): `GET …/workers/subdomain` ohne Adresse (THub nimmt 404 oder eine leere Antwort als „keine“), die Codes eines ungültigen Schlüssels (401, 1000, 6111, 6003), ob die als „deprecated“ markierten Aufrufe für Worker noch gehen, und `session.fetch` von Electron mit einem `PUT` aus Bytes. | offen bis zum Probelauf (Ticket 72) | `cloudflare.ts`, `cloudflarePort.ts` | F1, F2 |
+| Können halb geschlossene Verbindungen über `/join` das Durable Object bis zu seiner Höchstzahl an Verbindungen füllen (aus der Sicherheitsprüfung in Ticket 72)? | offen bis zum Probelauf (Ticket 72) | `worker.ts`, `rooms.ts` | – (nur lesen in der Doku von Cloudflare, nicht ausprobieren) |
+| Zeit von der Taste bis zum Echo über das Internet aus mindestens zwei Netzen, Nachrichten eines Arbeitstags (Ticket 72, Punkt 2). | offen bis zum Probelauf (Ticket 72) | Abstände in `hostSide.ts`; reicht es nicht, entscheidet der Nutzer über ein Folgeticket | F13, F34 |
+
 ## Erneut ausführen
 
 Vorher `npm ci` im Wurzelordner und in `spikes/fernsteuerung/`; geerbte `THUB_*`, `TERMHUB_*`, `CLAUDE*` und `ANTHROPIC*` entfernen (die Skripte tun es zusätzlich selbst). Die genauen Aufrufe und Optionen stehen in den Befund-Dateien.
