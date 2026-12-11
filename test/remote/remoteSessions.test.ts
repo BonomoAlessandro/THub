@@ -61,6 +61,13 @@ describe('Freigabe', () => {
 
   it('weder ein Protokoll der Verbindungen noch Windows-Benachrichtigungen dazu (User Story 29, Ticket 72)', async () => {
     const { net, home, notebook } = await paired();
+    // Ein Neustart legt neue Ports an, auch ein neues `FakeNotifications`; was vorher kam, wird deshalb vorher gesammelt.
+    const notifications: string[] = [];
+    const collect = () => {
+      for (const machine of [home, notebook]) {
+        notifications.push(...machine.workspace.notifications.shown.map((n) => `${machine.name}: ${n.title}`));
+      }
+    };
     // Verbinden, Trennen und Wiederverbinden auf jede Art: Freigabe aus und an, Strecke getrennt, beide neu gestartet.
     home.command({ type: 'setSharing', on: false });
     await net.settle();
@@ -68,13 +75,15 @@ describe('Freigabe', () => {
     await net.settle();
     notebook.strand.cut();
     await net.advance(60 * 1000);
+    collect();
     await notebook.restart();
     await home.restart();
     await net.advance(60 * 1000);
     expect(notebook.stateOf(home)).toBe('reachable');
+    collect();
+    expect(notifications).toEqual([]);
 
     for (const machine of [home, notebook]) {
-      expect(machine.workspace.notifications.shown, machine.name).toEqual([]);
       // Gemerkt wird je Rechner nur „zuletzt verbunden am …“, keine Liste der Verbindungen.
       const file = machine.storage.file!;
       for (const entry of [...(file.guests ?? []), ...(file.hosts ?? [])]) {

@@ -11,7 +11,6 @@ describe('Fernsteuerung freigeschaltet (Ticket 72)', () => {
   const ENV_RELAY = { THUB_TEST_RELAY: 'http://127.0.0.1:1', THUB_TEST_RELAY_KEY: 'k' };
 
   it('gibt es überall, auch in der installierten THub (gepackt, ohne Testmodus)', () => {
-    expect(remoteEnabled({})).toBe(true);
     for (const testMode of [false, true]) {
       for (const packaged of [false, true]) {
         expect(remoteStartup({ testMode, packaged, env: {} }).enabled, `testMode ${testMode}, packaged ${packaged}`).toBe(true);
@@ -19,16 +18,28 @@ describe('Fernsteuerung freigeschaltet (Ticket 72)', () => {
     }
   });
 
-  it('THUB_TEST_REMOTE=0 schaltet sie für Prüfungen aus, auch in der installierten THub', () => {
-    expect(remoteEnabled({ THUB_TEST_REMOTE: '0' })).toBe(false);
-    for (const testMode of [false, true]) {
-      for (const packaged of [false, true]) {
-        expect(remoteStartup({ testMode, packaged, env: { THUB_TEST_REMOTE: '0' } }).enabled).toBe(false);
-      }
+  it('THUB_TEST_REMOTE=0 schaltet sie im Testmodus und im Entwicklungsstart für Prüfungen aus', () => {
+    for (const sw of [
+      { testMode: true, packaged: true },
+      { testMode: false, packaged: false },
+      { testMode: true, packaged: false },
+    ]) {
+      expect(remoteEnabled({ ...sw, env: { THUB_TEST_REMOTE: '0' } }), JSON.stringify(sw)).toBe(false);
+      expect(remoteStartup({ ...sw, env: { THUB_TEST_REMOTE: '0' } }).enabled, JSON.stringify(sw)).toBe(false);
+      // Andere Werte schalten sie nicht aus.
+      expect(remoteEnabled({ ...sw, env: { THUB_TEST_REMOTE: '1' } })).toBe(true);
+      expect(remoteEnabled({ ...sw, env: { THUB_TEST_REMOTE: '' } })).toBe(true);
     }
-    // Andere Werte schalten sie nicht aus.
-    expect(remoteEnabled({ THUB_TEST_REMOTE: '1' })).toBe(true);
-    expect(remoteEnabled({ THUB_TEST_REMOTE: '' })).toBe(true);
+  });
+
+  it('die installierte THub beachtet THUB_TEST_REMOTE nicht, wie alle Testvariablen (Nacharbeit nach dem Review)', () => {
+    const installed = { testMode: false, packaged: true };
+    expect(remoteEnabled({ ...installed, env: { THUB_TEST_REMOTE: '0' } })).toBe(true);
+    expect(remoteStartup({ ...installed, env: { THUB_TEST_REMOTE: '0', ...ENV_RELAY } })).toEqual({
+      enabled: true,
+      allowLocalRelay: false,
+      testRelay: null,
+    });
   });
 
   it('die installierte THub nimmt weder einen Vermittler ohne TLS noch einen aus der Umgebung', () => {

@@ -81,9 +81,10 @@ let mainWindow: BrowserWindow | null = null;
 const TEST_HIDDEN = process.env.THUB_TEST_HIDDEN === '1';
 /**
  * Wie die Fernsteuerung startet (Tickets 62 und 72), entschieden an einer Stelle (remote/enabled.ts): Es gibt sie seit
- * Ticket 72 auch in der installierten THub; ohne eingerichteten Vermittler bleibt sie ohne Wirkung. `THUB_TEST_REMOTE=0`
- * schaltet sie für Prüfungen aus; dann entsteht keine Verbindung, keine Datei und kein Bereich in den Einstellungen. Ein
- * Vermittler auf 127.0.0.1 ohne TLS und einer aus `THUB_TEST_RELAY` gelten nur im Testmodus und im Entwicklungsstart.
+ * Ticket 72 auch in der installierten THub; ohne eingerichteten Vermittler bleibt sie ohne Wirkung. Nur im Testmodus und im
+ * Entwicklungsstart gelten Testvariablen: `THUB_TEST_REMOTE=0` schaltet sie für Prüfungen aus (dann entsteht keine
+ * Verbindung, keine Datei und kein Bereich in den Einstellungen), ein Vermittler auf 127.0.0.1 ohne TLS und einer aus
+ * `THUB_TEST_RELAY` zählen.
  */
 const REMOTE_STARTUP = remoteStartup({ testMode: TEST_HIDDEN, packaged: app.isPackaged, env: process.env });
 const REMOTE = REMOTE_STARTUP.enabled;

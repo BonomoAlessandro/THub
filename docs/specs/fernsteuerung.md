@@ -423,7 +423,7 @@ Im Gratis-Angebot von Cloudflare sind 100'000 Anfragen pro Tag enthalten, und je
 ### Entwicklung und Testmodus
 
 - **Zwei THub auf einem Rechner:** Zwei Test-THub mit je eigenem Datenordner (den gibt es im Testmodus schon) laufen nebeneinander und koppeln sich.
-- **Bis zur Freischaltung versteckt:** Eine einzige Stelle entscheidet, ob es die Fernsteuerung gibt, samt Bereich, Tastenkürzel und Einträgen der Palette. Bis zum letzten Ticket nur im Testmodus und im Entwicklungsstart, nie in der installierten THub. Seit Ticket 72 gibt es sie überall; `THUB_TEST_REMOTE=0` schaltet sie für Prüfungen aus, und ohne eingerichteten Vermittler bleibt sie ohne Wirkung.
+- **Bis zur Freischaltung versteckt:** Eine einzige Stelle entscheidet, ob es die Fernsteuerung gibt, samt Bereich, Tastenkürzel und Einträgen der Palette. Bis zum letzten Ticket nur im Testmodus und im Entwicklungsstart, nie in der installierten THub. Seit Ticket 72 gibt es sie überall; `THUB_TEST_REMOTE=0` schaltet sie im Testmodus und im Entwicklungsstart für Prüfungen aus, und ohne eingerichteten Vermittler bleibt sie ohne Wirkung.
 - **Lokaler Vermittler:** Im Testmodus und im Entwicklungsstart darf die Adresse ein Vermittler auf `127.0.0.1` ohne TLS sein. Die installierte THub nimmt nur `https`-Adressen.
 - **Nie echt im Testmodus:** kein Aufruf bei Cloudflare, keine echte Zwischenablage, kein echtes Wachhalten, kein Browser.
 
@@ -550,7 +550,7 @@ Gesammelt aus den „Hinweisen aus der Umsetzung“ der Tickets, nach den Abschn
 
 ### Freischalten (Ticket 72)
 
-- Eine Stelle entscheidet beim Start alles zur Fernsteuerung (`remoteStartup` in `src/main/remote/enabled.ts`): Es gibt sie überall, `THUB_TEST_REMOTE=0` schaltet sie für Prüfungen aus; ein Vermittler ohne TLS und einer aus der Umgebung gelten nur im Testmodus und im Entwicklungsstart.
+- Eine Stelle entscheidet beim Start alles zur Fernsteuerung (`remoteStartup` in `src/main/remote/enabled.ts`): Es gibt sie überall; Testvariablen gelten nur im Testmodus und im Entwicklungsstart: `THUB_TEST_REMOTE=0` schaltet sie für Prüfungen aus, und ein Vermittler ohne TLS sowie einer aus der Umgebung zählen. Die installierte THub beachtet keine davon (`THUB_TEST_REMOTE` seit der Nacharbeit nach dem Review).
 - Die Übersicht der Tastenkürzel nennt „Rechner wechseln“ (`Ctrl+Shift+R`) schon, bevor ein Rechner gekoppelt ist; die Taste selbst geht bis dahin ans Terminal. Sonst ändert sich ohne eingerichteten Vermittler ausser dem Bereich „Fernsteuerung“ nichts.
 - Das Häkchen des Deinstallers ist drei Zeilen hoch, damit der längere Text Platz hat.
 

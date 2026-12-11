@@ -69,12 +69,12 @@ Stand 2026-12-11: umgesetzt sind die Teile ohne den Nutzer (Punkte 3 und 4, die 
 
 ### Freischalten
 
-- **Eine Stelle:** `remoteStartup` in `src/main/remote/enabled.ts` fasst zusammen, was main.ts beim Start entscheidet: Es gibt die Fernsteuerung immer, ausser `THUB_TEST_REMOTE=0`; ein Vermittler auf 127.0.0.1 ohne TLS und einer aus `THUB_TEST_RELAY` gelten nur im Testmodus und im Entwicklungsstart (`localRelayAllowed`, unverändert). main.ts nimmt `REMOTE_STARTUP` statt der drei einzelnen Aufrufe, damit der Test denselben Weg geht.
+- **Eine Stelle:** `remoteStartup` in `src/main/remote/enabled.ts` fasst zusammen, was main.ts beim Start entscheidet: Es gibt die Fernsteuerung immer. Testvariablen gelten nur im Testmodus und im Entwicklungsstart (`localRelayAllowed`, unverändert): `THUB_TEST_REMOTE=0` schaltet sie dort aus (seit der Nacharbeit nach dem Review nur dort), ein Vermittler auf 127.0.0.1 ohne TLS und einer aus `THUB_TEST_RELAY` zählen nur dort. main.ts nimmt `REMOTE_STARTUP` statt der drei einzelnen Aufrufe, damit der Test denselben Weg geht.
 - **Sonst prüft nichts auf gepackt oder ungepackt:** Oberfläche, Palette, Kürzel und Einstellungen richten sich nur danach, ob `loadRemote()` bzw. `loadComputers()` etwas liefern. `app.isPackaged` bestimmt weiter nur Datenordner, App-Kennung, Autostart, Versionszeile, Ordner der Shell-Integration und das Entwicklungsmenü.
 - **Folge:** Die Übersicht der Tastenkürzel nennt „Rechner wechseln“ (`Ctrl+Shift+R`) schon vor der ersten Kopplung; die Taste selbst geht bis dahin ans Terminal (Spezifikation „Oberfläche“ → `Ctrl+Shift+R`). Sonst ändert sich ohne Vermittler nur der neue Bereich „Fernsteuerung“.
 - **Tests:**
-  - `test/remote/remotePorts.test.ts`: die vier Fälle aus Testmodus und gepackt, `THUB_TEST_REMOTE=0`, die installierte THub ohne lokalen Vermittler und ohne den aus der Umgebung (die bisherigen Erwartungen zu „versteckt“ sind dafür ersetzt).
-  - Neu `test/remote/installed.test.ts`: ein Rechner im Gerüst mit zwei Rechnern, gestartet über `remoteStartup` gepackt, ohne Testmodus und mit gesetzten `THUB_TEST_RELAY`/`THUB_TEST_RELAY_KEY`: mit Tabs, Ausgabe, zehn Minuten Zeit und einem Neustart weder `fernsteuerung.json` noch eine Verbindung zum Vermittler noch ein Spiegel, kein Umschalter, `Ctrl+Shift+R` kein Kürzel, die Freigabe lässt sich nicht einschalten. Gegengeprüft: Nimmt `remoteStartup` den Vermittler aus der Umgebung auch gepackt, scheitern beide Fälle. Das Gerüst kennt dafür die Option `startup` (`test/support/remoteNetwork.ts`).
+  - `test/remote/remotePorts.test.ts`: die vier Fälle aus Testmodus und gepackt, `THUB_TEST_REMOTE=0` im Testmodus und Entwicklungsstart, die installierte THub ohne lokalen Vermittler, ohne den aus der Umgebung und ohne `THUB_TEST_REMOTE` (die bisherigen Erwartungen zu „versteckt“ sind dafür ersetzt).
+  - Neu `test/remote/installed.test.ts`: ein Rechner im Gerüst mit zwei Rechnern, gestartet über `remoteStartup` gepackt, ohne Testmodus und mit gesetzten `THUB_TEST_RELAY`/`THUB_TEST_RELAY_KEY` (eine Adresse mit TLS, die auch die installierte THub annähme): mit Tabs, Ausgabe, zehn Minuten Zeit und einem Neustart weder `fernsteuerung.json` noch eine Verbindung zum Vermittler noch ein Spiegel, kein Umschalter, `Ctrl+Shift+R` kein Kürzel, die Freigabe lässt sich nicht einschalten. Gegenprobe im selben Test: Im Entwicklungsstart übernimmt derselbe Rechner den Vermittler aus der Umgebung, und die Datei entsteht. Nimmt `remoteStartup` den Vermittler aus der Umgebung auch gepackt, scheitern beide Fälle. Das Gerüst kennt dafür die Option `startup` (`test/support/remoteNetwork.ts`).
   - Das ungepackte Paket ist nicht gestartet (ohne Testmodus öffnete es ein sichtbares Fenster); dass die installierte THub den Bereich zeigt, steht in der Abnahme (F7).
 
 ### Deinstaller
@@ -115,9 +115,17 @@ Stellen, die vorsichtig formuliert sind, weil erst echtes Cloudflare Gewissheit 
 - **Code mit Annahmen aus der Doku:** `Sec-WebSocket-Extensions: none` in `src/relay/worker.ts` (gelingt der Aufbau mit Chromium?), die Antworten in `src/main/cloudflare.ts` (`workers/subdomain` ohne Adresse, Codes eines ungültigen Schlüssels, „deprecated“ markierte Aufrufe, `session.fetch` mit `PUT` aus Bytes), das Ruhen des Durable Object bei Cloudflare.
 - **Spike:** die Tabelle „Offen bis zum Probelauf“ beantworten oder als weiter offen stehen lassen; das erste Akzeptanzkriterium hängt daran.
 
+### Nacharbeit nach dem Review (2026-12-11)
+
+Das Review fand drei Befunde; alle sind berechtigt und eingearbeitet, jeder neue bzw. geänderte Test scheitert mit dem eingebauten Fehler.
+
+1. **Test zu Story 29 fing keine Benachrichtigung:** Beide Rechner starteten vor der Prüfung neu, und ein Neustart legt ein neues `FakeNotifications` an. Jetzt sammelt der Test die Benachrichtigungen vor dem Neustart und danach (`test/remote/remoteSessions.test.ts`). Gegengeprüft mit einer Benachrichtigung beim Anmelden eines Gasts im Kern: Der Test scheitert.
+2. **`THUB_TEST_REMOTE=0` wirkte auch in der installierten THub,** anders als `THUB_TEST_RELAY*` und `THUB_TEST_CLOUDFLARE`. Jetzt gilt es nur im Testmodus und im Entwicklungsstart (`remoteEnabled` mit `localRelayAllowed`). Test in `test/remote/remotePorts.test.ts`: gepackt ohne Testmodus mit `THUB_TEST_REMOTE=0` ist die Fernsteuerung an. Kommentare in `enabled.ts`, `main.ts`, `types.ts` und `settingsSections.ts`, `docs/entwicklung.md` und die Spezifikation nachgeführt.
+3. **`installed.test.ts` konnte ein Durchlassen nicht fangen:** Die Testadresse `http://127.0.0.1:…` lehnte die installierte THub ohnehin ab. Jetzt steht in den Testvariablen eine Adresse mit TLS, und eine Gegenprobe im Entwicklungsstart zeigt, dass derselbe Rechner sie dort übernimmt. Gegengeprüft: Lässt `remoteStartup` den Vermittler aus der Umgebung gepackt durch (ohne Vermittler ohne TLS), scheitern beide Fälle der installierten THub.
+
 ### Prüfungen
 
-- Typecheck, `npm test` (155 Dateien, 3555 Tests; vorher 154 und 3549), `npm run test:relay` (38 Tests, `miniflare` mit `cf: false`) und `npm run build`: grün. Kein `.wrangler/` entstanden.
+- Typecheck, `npm test` (155 Dateien, 3557 Tests nach der Nacharbeit; vorher 154 und 3549), `npm run test:relay` (38 Tests, `miniflare` mit `cf: false`) und `npm run build`: grün. Kein `.wrangler/` entstanden.
 - `npm run test:shells` ist nicht gelaufen: Das Ticket ändert an Shells, Starter und Kern nichts.
 - Keine Test-App gestartet, kein Aufruf bei Cloudflare, kein Installer, kein Deinstaller.
 - Die geänderten Dateien enthalten keine Benutzernamen, Pfade mit Benutzernamen, internen Adressen oder Schlüssel.
