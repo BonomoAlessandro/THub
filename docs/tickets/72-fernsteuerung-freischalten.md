@@ -1,6 +1,6 @@
 # 72 – Fernsteuerung freischalten: echtes Cloudflare, Handbuch, Abnahme
 
-Status: `ready-for-human` · Typ: HITL
+Status: `in Arbeit` · Typ: HITL
 Blockiert durch: 63, 68, 70, 71
 Herkunft: Spezifikation „Fernsteuerung zwischen Rechnern“ vom 2026-12-07. Der Nutzer hat entschieden: Cloudflare erst bei der Abnahme, ausliefern erst, wenn alles fertig ist.
 Spezifikation: [fernsteuerung.md](../specs/fernsteuerung.md), alle User Stories; „Weitere Hinweise“ → „Nicht belegt“, „Doku anpassen“, „Abnahme von Hand“
