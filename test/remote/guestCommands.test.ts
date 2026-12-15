@@ -598,11 +598,14 @@ describe('Aufzählung der Befehle eines Gasts', () => {
       expect(s.calls, 'ohne Steuerung').toEqual([]);
       expect(fingerprint(s), 'ohne Steuerung').toBe(before);
 
-      // Mit Steuerung und fremden, erratenen oder unbrauchbaren Werten: nichts.
-      for (const command of allowed.foreign(s)) {
+      // Mit Steuerung und fremden, erratenen oder unbrauchbaren Werten: nichts. Jeder Befehl nennt die Kennungen der Szene,
+      // in die er geht; sonst wären alle Ziele schon deshalb fremd, und eine unbrauchbare Stelle bliebe ungeprüft (Ticket 76).
+      const count = allowed.foreign(s).length;
+      for (let i = 0; i < count; i++) {
         s = scene(allowed.scene);
         allowed.prepare?.(s);
         take(s);
+        const command = allowed.foreign(s)[i];
         before = fingerprint(s);
         s.send({ type: 'cmd', command });
         expect(s.calls, JSON.stringify(command)).toEqual([]);

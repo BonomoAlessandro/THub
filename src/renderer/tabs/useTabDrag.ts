@@ -198,6 +198,9 @@ export function useTabDrag(
       // Marke bzw. Ziel nachführen: nach jeder Bewegung, jedem Scrollen der Leiste und wenn das Verweilen gilt.
       const update = () => {
         const target = aim();
+        // Über einem Ziel scheint das Abbild durch, sonst verdeckte es die Hervorhebung (Ticket 76).
+        const onTarget = target.zone === 'bar' && (target.drop.kind === 'group' || target.drop.kind === 'tab');
+        ghost?.classList.toggle('over-target', onTarget);
         if (target.zone === 'list' && list) {
           const box = list.list.getBoundingClientRect();
           const origin = box.top + list.list.clientTop - list.list.scrollTop;
