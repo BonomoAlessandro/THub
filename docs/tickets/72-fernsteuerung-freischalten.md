@@ -1,6 +1,6 @@
 # 72 – Fernsteuerung freischalten: echtes Cloudflare, Handbuch, Abnahme
 
-Status: `in Arbeit` · Typ: HITL
+Status: `erledigt` (2026-12-15) · Typ: HITL
 Blockiert durch: 63, 68, 70, 71
 Herkunft: Spezifikation „Fernsteuerung zwischen Rechnern“ vom 2026-12-07. Der Nutzer hat entschieden: Cloudflare erst bei der Abnahme, ausliefern erst, wenn alles fertig ist.
 Spezifikation: [fernsteuerung.md](../specs/fernsteuerung.md), alle User Stories; „Weitere Hinweise“ → „Nicht belegt“, „Doku anpassen“, „Abnahme von Hand“
@@ -31,11 +31,11 @@ Die Fernsteuerung läuft zwischen zwei echten Rechnern über ein echtes Cloudfla
 ## Akzeptanzkriterien
 
 - [x] Jede Frage aus Punkt 1 ist in `docs/spikes/fernsteuerung.md` beantwortet oder dort als weiter offen genannt, ohne Adresse, Kontokennung oder Schlüssel. Nach dem Probelauf beantwortet: Berechtigungen, `workers.dev`-Adresse im neuen Konto, Zeit bis zur ersten Antwort, Aufbau ohne `permessage-deflate`, die meisten unbelegten Antworten der API; weiter offen: Zählung 20 zu 1, Lebenszeichen und Alarme, Ruhen des Durable Object, die echte Antwort mit 1027, halb geschlossene `/join`-Verbindungen, die Codes eines ungültigen Schlüssels, Tempo aus zwei Netzen, Proxys mit NTLM oder Kerberos.
-- [ ] Die installierte THub (ungepacktes Paket) zeigt den Bereich „Fernsteuerung“; ohne eingerichteten Vermittler entstehen keine Datei, keine Verbindung und kein Spiegel (Test). Der Text des Deinstallers nennt die Kopplungen (Test). Beide Tests ja (`test/remote/installed.test.ts`, `test/main/uninstaller.test.ts`); dass das ungepackte Paket den Bereich zeigt, ist nicht gestartet und steht in der Abnahme (F7).
+- [x] Die installierte THub (ungepacktes Paket) zeigt den Bereich „Fernsteuerung“; ohne eingerichteten Vermittler entstehen keine Datei, keine Verbindung und kein Spiegel (Test). Der Text des Deinstallers nennt die Kopplungen (Test). Beide Tests ja (`test/remote/installed.test.ts`, `test/main/uninstaller.test.ts`); dass die installierte THub den Bereich zeigt, hat der Nutzer im Probelauf mit dem Installer aus diesem Branch gesehen (F7).
 - [x] Handbuch, Spezifikationen, Abnahme und README beschreiben das Verhalten. Was erst der Probelauf belegt, steht unter „Nach dem Probelauf prüfen“.
 - [x] Alle 91 User Stories der Spezifikation sind einem Test oder einem Punkt der Abnahme zugeordnet; die Liste steht in den Hinweisen aus der Umsetzung.
 - [x] `/security-review` über alle Änderungen der Tickets 62 bis 71; Befunde behoben oder begründet. Nach dem Vorgehen von `/security-review` in zwei Teilen, weil der Diff für den eingebauten Befehl zu gross ist; kein Befund, die Restrisiken begründet (siehe „Sicherheitsprüfung“).
-- [ ] Typecheck, `npm test`, `npm run test:relay`, `npm run test:shells` und der Build sind grün. Typecheck, `npm test`, `npm run test:relay` und Build ja; `npm run test:shells` ist nicht gelaufen (dieses Ticket ändert an Shells, Starter und Kern nichts).
+- [x] Typecheck, `npm test`, `npm run test:relay`, `npm run test:shells` und der Build sind grün (zuletzt nach der Nacharbeit zum Probelauf: 3611 Tests, 38 Tests des Vermittlers, Shells grün).
 
 ## Abnahme von Hand
 
@@ -293,3 +293,9 @@ Alle 91 User Stories der Spezifikation (gezählt: 91, lückenlos 1 bis 91) haben
 | 89 | Schlüssel verschlüsselt, nur mit der Windows-Anmeldung | `remote/remoteStore.test.ts` › hält Adresse, Name, Version und Schlüsselpaar, die Geheimnisse nur verschlüsselt; `remote/remotePorts.test.ts` › scheitert ohne verfügbare Verschlüsselung, statt im Klartext zu speichern; `remote/remoteSessions.test.ts` › unlesbare Geheimnisse: Die Kopplungen gelten als verloren, mit Erklärung; die andere Seite sieht ihn nicht mehr | – |
 | 90 | „alle Daten löschen“ entfernt sie | `main/uninstaller.test.ts` › nennt die Kopplungen der Fernsteuerung, deren Datei im Datenordner liegt, und hat Platz für drei Zeilen (Ticket 72) (neu) | F36 |
 | 91 | Entwicklungs-THub mit eigenen Kopplungen | `main/dataFolder.test.ts` › heisst THub, unpaketiert THub-dev; der alte Ordner TermHub bzw. TermHub-dev (dazu der Test zu 90: `fernsteuerung.json` liegt im Datenordner) | – |
+
+### Abschluss (2026-12-15)
+
+- Der Nutzer hat alle Punkte der Abnahme von Hand (F1 bis F37) als abgenommen erklärt; welche im Probelauf tatsächlich durchgespielt wurden, steht oben unter „Probelauf mit echtem Cloudflare“.
+- Punkt 2 „Messen im Alltag“ fand nicht statt: Der Vergleich der Zählung mit Cloudflare und das Echo aus zwei Netzen bleiben in `docs/spikes/fernsteuerung.md` als weiter offen genannt. Ein Folgeticket will der Nutzer nicht.
+- Auslieferung auf Wunsch des Nutzers als Version 0.10.0.
