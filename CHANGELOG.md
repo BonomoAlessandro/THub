@@ -7,6 +7,7 @@ Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in
 **Geändert**
 
 - Claude-Tabs haben keinen Scrollbalken mehr, auch der Claude im Aufgaben-Tab und ein Claude-Tab eines anderen Rechners nicht. Der breite, eckige Balken von xterm.js erschien dort beim Überfahren und beim Scrollen, sobald es Verlauf gab. Gescrollt wird wie bisher mit dem Mausrad und mit `Shift+Bild hoch` / `Shift+Bild runter`; normale Terminals behalten den Balken. (58)
+- Erinnerungen an Aufgaben erscheinen oben rechts unter der Titelleiste statt unten rechts, dort, wo auch die Kurzmeldung „Aufgabe erfasst“ steht: oben die Erinnerungen in der Reihenfolge ihres Erscheinens, darunter die Kurzmeldungen. So bleibt eine Erinnerung an ihrem Platz, wenn Kurzmeldungen kommen und gehen. Die Hinweise von Claude, Fehler und „gelöscht“ bleiben unten rechts; in einem niedrigen Fenster teilen sich beide die Höhe, ohne sich zu überdecken, und scrollen bei Bedarf; was oben verborgen ist, nennt ein Zeichen („2 weitere unten“). Inhalt, Knöpfe und Windows-Benachrichtigung der Erinnerungen sind unverändert. (73)
 
 ## 0.10.0 – 2026-12-15
 

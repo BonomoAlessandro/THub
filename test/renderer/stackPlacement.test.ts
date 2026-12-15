@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findInput, type InputRows, type TerminalLine } from '../../src/renderer/terminal/inputArea';
 import {
+  COLUMN_GAP,
   EDGE_TOP,
   RULE_TOP,
   SETTLE_MS,
@@ -8,6 +9,9 @@ import {
   freePlacement,
   placeStack,
   samePlacement,
+  shareHeight,
+  stackFits,
+  type ColumnMeasures,
   type StackBand,
   type StackMeasures,
   type StackPlacement,
@@ -15,7 +19,8 @@ import {
 import { fullscreenClaude, inlineClaude, type ClaudeScreen } from '../support/claudeScreens';
 
 // Lage des Stapels der Hinweise: Wahl des Bands aus den Massen und Ruhe beim Neuzeichnen (Ticket 32); Abstand wie zum
-// rechten Rand, Zeilen unter der Eingabe frei, kein Springen zwischen den Bändern (Ticket 35).
+// rechten Rand, Zeilen unter der Eingabe frei, kein Springen zwischen den Bändern (Ticket 35); die Höhe geteilt mit der
+// Spalte oben rechts, ohne Überdecken (Ticket 73).
 
 /** Abstand der Karten zum rechten und unteren Fensterrand (`--toast-edge`), derselbe zur Eingabe. */
 const EDGE = 18;
@@ -446,5 +451,133 @@ describe('Über dem Verbrauchsbalken (Ticket 38)', () => {
     expect(placement.band).toBe('above');
     expect(placement.areaBottom).toBe(ruleTop(33) - EDGE);
     expect(placement.areaBottom).toBeLessThan(WINDOW.windowHeight - BAR);
+  });
+});
+
+describe('Spalte oben und Stapel unten teilen sich die Höhe (Ticket 73)', () => {
+  /** Die Spalte oben: Karten ab Titelleiste und Rand, ohne Stapel bis über den Fensterrand. */
+  const column = (height: number, windowHeight = WINDOW.windowHeight): ColumnMeasures => ({
+    top: WINDOW.titlebarHeight + EDGE,
+    height,
+    bottom: windowHeight - EDGE,
+  });
+  /** Ein niedriges Fenster: so niedrig, wie THub sich machen lässt. */
+  const LOW = freePlacement(360, WINDOW.titlebarHeight, EDGE);
+  /** Wo die Karten der Spalte oben sichtbar enden. */
+  const columnEnd = (height: number, shared: { column: number | null }) =>
+    WINDOW.titlebarHeight + EDGE + (shared.column ?? height);
+  /** Wo der Stapel unten beginnt: Oberkante seiner Spalte, bis dorthin schneidet er gescrollte Karten ab. */
+  const stackStart = (p: StackPlacement) => p.areaTop - p.padTop;
+
+  it('ohne Karte oben bleibt der Stapel, wie er ist', () => {
+    const shared = shareHeight(TODAY, STACK, column(0));
+
+    expect(shared.stack).toBe(TODAY);
+    expect(shared.column).toBeNull();
+  });
+
+  it('ohne Karte unten reicht die Spalte bis 18 px über den Fensterrand; ist sie höher, scrollt sie', () => {
+    expect(shareHeight(TODAY, 0, column(500)).column).toBeNull();
+    expect(shareHeight(TODAY, 0, column(900)).column).toBe(WINDOW.windowHeight - EDGE - (WINDOW.titlebarHeight + EDGE));
+  });
+
+  it('beide passen: jeder bekommt, was er braucht; der Bereich unten beginnt trotzdem erst unter der Spalte', () => {
+    const shared = shareHeight(TODAY, STACK, column(200));
+
+    expect(shared.column).toBeNull();
+    // Unter der Spalte: Abstand wie zwischen zwei Karten, dann der Rand oben des Stapels.
+    expect(stackStart(shared.stack)).toBe(columnEnd(200, shared) + COLUMN_GAP);
+    expect(shared.stack.padTop).toBe(EDGE_TOP);
+    // Die Karten unten stehen wie bisher: Unterkante unverändert, ganz Platz.
+    expect(shared.stack.areaBottom).toBe(TODAY.areaBottom);
+    expect(stackFits(shared.stack, STACK)).toBe(true);
+  });
+
+  it('zu wenig Platz, die Spalte braucht weniger als die Hälfte: Sie bleibt ganz, der Stapel scrollt im Rest', () => {
+    // Platz zwischen der ersten Karte oben und der Unterkante unten: 342 − 10 − 10 − 62 = 260.
+    const shared = shareHeight(LOW, 300, column(100, 360));
+
+    expect(shared.column).toBeNull();
+    expect(shared.stack.areaTop).toBe(62 + 100 + COLUMN_GAP + EDGE_TOP);
+    expect(shared.stack.areaBottom - shared.stack.areaTop).toBe(160);
+    expect(stackFits(shared.stack, 300)).toBe(false);
+  });
+
+  it('zu wenig Platz, der Stapel braucht weniger als die Hälfte: Er bleibt ganz, die Spalte scrollt im Rest', () => {
+    const shared = shareHeight(LOW, 90, column(400, 360));
+
+    expect(shared.column).toBe(260 - 90);
+    expect(shared.stack.areaBottom - shared.stack.areaTop).toBe(90);
+    expect(stackFits(shared.stack, 90)).toBe(true);
+  });
+
+  it('beide brauchen mehr als die Hälfte: jeder bekommt die Hälfte und scrollt', () => {
+    const shared = shareHeight(LOW, 300, column(400, 360));
+
+    expect(shared.column).toBe(130);
+    expect(shared.stack.areaBottom - shared.stack.areaTop).toBe(130);
+  });
+
+  it('über der Eingabe (Prompt in der letzten Zeile): geteilt wird der Platz über der Eingabe, sie bleibt frei', () => {
+    const above = placeStack(measures(rows(38), 400));
+    const shared = shareHeight(above, 400, column(400));
+
+    expect(above.band).toBe('above');
+    expect(shared.stack.band).toBe('above');
+    expect(shared.stack.areaBottom).toBe(above.areaBottom);
+    expect(columnEnd(400, shared) + COLUMN_GAP).toBeLessThanOrEqual(stackStart(shared.stack));
+    // Beide brauchen mehr als die Hälfte von (rowTop(38) − 18) − 10 − 10 − 62.
+    const room = rowTop(38) - EDGE - EDGE_TOP - COLUMN_GAP - 62;
+    expect(shared.column).toBe(Math.floor(room / 2));
+  });
+
+  it('Band über einer Eingabe in den ersten Zeilen, kürzer als die Spalte braucht: Der Stapel reicht nie tiefer als sein Band', () => {
+    // Eingabe in Zeile 2 (Oberkante 89 px), der Stapel steht schon darüber und hat dort ganz Platz: Band bis 71 px.
+    const above = placeStack(measures(rows(2), 15), 'above');
+    expect(above.band).toBe('above');
+    expect(above.areaBottom).toBe(rowTop(2) - EDGE);
+
+    const shared = shareHeight(above, 15, column(300));
+
+    // Die Unterkante bleibt, die Spalte unten endet also weiter 18 px über der Eingabe.
+    expect(shared.stack.areaBottom).toBe(above.areaBottom);
+    expect(shared.stack.areaBottom + shared.stack.padBottom).toBeLessThanOrEqual(rowTop(2));
+    expect(shared.stack.areaTop).toBeLessThanOrEqual(shared.stack.areaBottom);
+    // Die Spalte oben weicht weiter, bis in ihren Rand über der ersten Karte: 10 px über dem Stapel.
+    expect(shared.column).toBe(above.areaBottom - EDGE_TOP - COLUMN_GAP - column(0).top);
+    expect(columnEnd(300, shared) + COLUMN_GAP).toBeLessThanOrEqual(stackStart(shared.stack));
+  });
+
+  it('in keinem Fenster überdecken sie sich, und keiner verdrängt den anderen ganz', () => {
+    for (const windowHeight of [360, 480, 700, 1100]) {
+      const terminalRows = Math.floor((windowHeight - 57 - 19) / 16);
+      const inputs: (StackMeasures['input'] | null)[] = [null, rows(terminalRows - 1), rows(2)];
+      for (const input of inputs) {
+        for (const columnHeight of [0, 60, 150, 320, 640, 1500]) {
+          for (const stackHeight of [0, 90, 210, 430, 950]) {
+            const placed = placeStack({ ...measures(input, stackHeight), windowHeight });
+            const shared = shareHeight(placed, stackHeight, column(columnHeight, windowHeight));
+            const label = `${windowHeight} px, Eingabe ${input?.startRow ?? '–'}, oben ${columnHeight}, unten ${stackHeight}`;
+            const shown = shared.column ?? columnHeight;
+            // Der Stapel behält sein Band und seine Unterkante; er beginnt nie über seinem bisherigen Platz.
+            expect(shared.stack.band, label).toBe(placed.band);
+            expect(shared.stack.areaBottom, label).toBe(placed.areaBottom);
+            expect(shared.stack.areaTop, label).toBeGreaterThanOrEqual(placed.areaTop);
+            if (columnHeight > 0 && stackHeight > 0) {
+              // Kein Überdecken: auch gescrollte Karten bleiben auf ihrer Seite der Grenze.
+              expect(columnEnd(columnHeight, shared) + COLUMN_GAP, label).toBeLessThanOrEqual(stackStart(shared.stack));
+              // Jeder bekommt mindestens die Hälfte des gemeinsamen Platzes, soweit er sie braucht.
+              const room = placed.areaBottom - placed.padTop - COLUMN_GAP - column(0).top;
+              const need = Math.min(stackHeight, placed.areaBottom - placed.areaTop);
+              const half = Math.max(0, Math.floor(room / 2));
+              expect(shown, label).toBeGreaterThanOrEqual(Math.min(columnHeight, half));
+              expect(shared.stack.areaBottom - shared.stack.areaTop, label).toBeGreaterThanOrEqual(Math.min(need, half));
+            }
+            if (stackHeight === 0) expect(columnEnd(columnHeight, shared), label).toBeLessThanOrEqual(windowHeight - EDGE);
+            if (shared.column !== null) expect(shared.column, label).toBeLessThan(columnHeight);
+          }
+        }
+      }
+    }
   });
 });

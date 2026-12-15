@@ -359,7 +359,7 @@ Mit dem Installer, denn im Entwicklungsstart zeigt Windows die Benachrichtigunge
 - [ ] **[Claude]** Frist erreicht: oranger Hinweis „Frist erreicht“. (T47)
 - [ ] **[Claude]** THub über einen Termin hinweg geschlossen und wieder gestartet: Die verpasste Erinnerung erscheint. (T47)
 - [ ] „Nicht stören“ in Windows an: Der Hinweis in THub erscheint trotzdem. (T47)
-- [ ] Aussehen hell und dunkel, auch neben einem Hinweis von Claude; der Hinweis weicht der Eingabe aus wie die übrigen. (T47)
+- [ ] Aussehen hell und dunkel, auch neben einem Hinweis von Claude; der Hinweis steht seit Ticket 73 oben rechts (siehe unten). (T47, T73)
 
 ## Einstellungen für Aufgaben und Start mit Windows (Ticket 48)
 
@@ -607,6 +607,17 @@ Mit dem Installer oder `npm start`. Wie es gedacht ist, steht im [Handbuch](hand
 - [ ] In einem normalen Terminal mit viel Ausgabe ist der Scrollbalken weiterhin da; endet Claude in einem Tab, ist er dort wieder da. (T58)
 - [ ] Mit der Fernsteuerung: Ein Claude-Tab des anderen Rechners zeigt beim Notebook ebenfalls keinen Scrollbalken, ein normales Terminal schon. (T58)
 - [ ] Aussehen hell und dunkel. (T58)
+
+## Erinnerungen oben rechts (Ticket 73)
+
+Mit dem Installer, denn im Entwicklungsstart zeigt Windows die Benachrichtigungen unter Umständen nicht. Aufgaben am einfachsten im Aufgaben-Tab mit Claude erfassen, etwa „Erinnere mich in 2 Minuten an den Installer-Test“. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#erinnerungen).
+
+- [ ] **[Claude]** Eine Erinnerung an eine Aufgabe erscheint oben rechts unter der Titelleiste. „Erledigt“, „Später ▾“ (das Menü geht nach unten auf), „Öffnen“ und `×` funktionieren wie bisher, und das Terminal behält beim Tippen den Fokus. (T73)
+- [ ] **[Claude]** Erfasst Claude eine Aufgabe, während eine Erinnerung steht, erscheint die Kurzmeldung darunter, und die Erinnerung bleibt an ihrem Platz. (T73)
+- [ ] **[Claude]** Hinweise von Claude („wartet“, „fertig“) erscheinen weiterhin unten rechts und weichen der Eingabe aus. (T73)
+- [ ] **[Claude]** Die Windows-Benachrichtigung zur Erinnerung kommt wie bisher. (T73)
+- [ ] Ein niedriges Fenster mit mehreren Erinnerungen oben und Hinweisen unten: Die beiden überdecken sich nicht; was keinen Platz hat, scrollt mit dem Mausrad. Verborgene Karten oben nennt „… weitere unten“; ein Klick darauf scrollt hin. (T73)
+- [ ] Aussehen hell und dunkel, mit einer Erinnerung allein, mit Kurzmeldung darunter und mit einem Sammelhinweis. (T73)
 
 ## Gefundene Abweichungen
 

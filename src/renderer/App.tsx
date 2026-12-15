@@ -41,8 +41,10 @@ import { TabBar, type RenameTarget } from './tabs/TabBar';
 import { tasksDue } from './tasks/tasksOverview';
 import { useTasksOverview } from './tasks/useTasksOverview';
 import { TerminalArea } from './terminal/TerminalArea';
-import { TaskCapturedNotes, useTaskCaptured } from './toasts/TaskCapturedNotes';
+import { useTaskCaptured } from './toasts/TaskCapturedNotes';
 import { Toasts, type RemoteToastSource } from './toasts/Toasts';
+import { TopColumn } from './toasts/TopColumn';
+import { useStackPlacement } from './toasts/useStackPlacement';
 import { UsageBar } from './usage/UsageBar';
 import { usageBarTab } from './usage/accountBar';
 import { focusTerminal } from './terminal/terminalViews';
@@ -423,6 +425,9 @@ export function App() {
   const tabs = shown?.tabs;
   const groups = shown?.groups;
   const activeTabId = shown?.activeTabId ?? null;
+  // Lage der Hinweise unten rechts (weicht der Eingabe im sichtbaren Tab aus, Tickets 32 und 35) und der Spalte oben
+  // rechts mit Erinnerungen und Kurzmeldungen; beide teilen sich die Höhe (Ticket 73).
+  const notePlacement = useStackPlacement(computer, activeTabId);
   const keepAwakeOn = ownView?.settings.keepAwake ?? false;
   const keepAwakeMode = ownView?.settings.keepAwakeMode ?? 'system';
   const targets = useMemo(() => switchTargets(ownComputer.id, computers, shownId), [computers, shownId]);
@@ -616,18 +621,21 @@ export function App() {
         tabs={ownView.tabs}
         groups={ownView.groups}
         activeTabId={ownView.activeTabId}
-        reminderTime={reminderTime}
         remote={remoteToasts}
         placement={{ computer, activeTabId: shown.activeTabId }}
+        stack={notePlacement.stack}
         unreachable={unreachable === null ? null : { name: unreachable, onDismiss: () => setUnreachable(null) }}
       />
-      <TaskCapturedNotes
+      <TopColumn
+        computer={toastComputer}
+        toasts={ownView.toasts}
+        reminderTime={reminderTime}
         captured={captured}
         tasks={ownView.tasks.tasks}
         lists={ownView.tasks.lists}
         now={tasksNow}
-        reminderTime={reminderTime}
         onShowOwn={showOwn}
+        column={notePlacement.column}
       />
       {settingsAt && (
         <SettingsDialog

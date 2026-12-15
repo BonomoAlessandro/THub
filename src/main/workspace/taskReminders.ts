@@ -1,7 +1,8 @@
 // Erinnerungen des Aufgaben-Kerns (Ticket 47, Spezifikation „Aufgaben“, Abschnitt „Erinnerungen“): wann eine Erinnerung
-// fällig wird, welche gerade stehen, ihre Hinweise im Stapel unten rechts und ihre Windows-Benachrichtigungen, und was
-// eine Reaktion darauf tut. Ein eigenes Modul neben `tasks.ts`, ohne Electron; der Workspace-Kern besitzt es wie den
-// Aufgaben-Kern und meldet ihm jede Änderung der Aufgaben. Die Regeln selbst stehen rein in `src/shared/reminders.ts`.
+// fällig wird, welche gerade stehen, ihre Hinweise (die Oberfläche zeigt sie seit Ticket 73 oben rechts) und ihre
+// Windows-Benachrichtigungen, und was eine Reaktion darauf tut. Ein eigenes Modul neben `tasks.ts`, ohne Electron; der
+// Workspace-Kern besitzt es wie den Aufgaben-Kern und meldet ihm jede Änderung der Aufgaben. Die Regeln selbst stehen
+// rein in `src/shared/reminders.ts`.
 //
 // Die Uhr: Geplant wird über den Port Uhr der nächste Zeitpunkt, höchstens bis zur nächsten Minutenprüfung. Ein
 // Zeitgeber von Node über rund 24,8 Tage liefe sofort ab, und neues Planen ergäbe eine Schleife im Hauptprozess. Bei

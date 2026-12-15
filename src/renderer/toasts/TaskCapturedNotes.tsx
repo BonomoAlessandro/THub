@@ -5,6 +5,7 @@ import { openTasks } from '../commands';
 import { BellIcon, CloseIcon, FlagIcon, TasksIcon } from '../icons';
 import { listColorVar } from '../tasks/tasksOverview';
 import {
+  CaptureHold,
   TASK_CAPTURED_MS,
   addCaptured,
   addRemoteCaptured,
@@ -45,9 +46,22 @@ export interface TaskCapturedState {
   /** Für `.captures`: die Ref und das Halten unter der Maus. */
   stack: {
     ref(element: HTMLDivElement | null): void;
-    onMouseEnter(): void;
+    onMouseEnter(event?: MousePoint): void;
+    /** Merkt sich, wo die Maus steht (Ticket 73, für `recheck`). */
+    onMouseMove?(event: MousePoint): void;
     onMouseLeave(): void;
+    /**
+     * Ticket 73: Über den Kurzmeldungen kam oder ging etwas (eine Erinnerung), und sie sind unter der stehenden Maus
+     * verrückt. Liegt dort keine mehr, hält nichts mehr; Chromium meldet das Verlassen dann nicht immer.
+     */
+    recheck?(): void;
   };
+}
+
+/** Die Stelle der Maus aus einem Mausereignis. */
+interface MousePoint {
+  clientX: number;
+  clientY: number;
 }
 
 /**
@@ -84,9 +98,19 @@ export function useTaskCaptured(): TaskCapturedState {
   }, [notes]);
 
   // Verschwindet die Kurzmeldung unter der Maus, kommt kein `mouseleave`; ohne Kurzmeldung unter der Maus hält nichts.
-  useLayoutEffect(() => {
-    if (held && !element.current?.matches(':hover')) setHeld(false);
-  }, [held, notes]);
+  // Gemessen wird an der zuletzt bekannten Stelle der Maus, nicht an `:hover`: Das bleibt stehen, bis sie sich bewegt.
+  const [hold] = useState(
+    () =>
+      new CaptureHold(
+        (point) =>
+          [...(element.current?.children ?? [])].some((card) => {
+            const r = card.getBoundingClientRect();
+            return point.x >= r.left && point.x <= r.right && point.y >= r.top && point.y <= r.bottom;
+          }),
+        setHeld,
+      ),
+  );
+  useLayoutEffect(() => hold.recheck(), [hold, held, notes]);
 
   const add = useCallback(
     (capture: TaskCapture) => setNotes((n) => addCaptured(n, capture, performance.now(), runningRef.current)),
@@ -110,10 +134,12 @@ export function useTaskCaptured(): TaskCapturedState {
       ref: (el: HTMLDivElement | null) => {
         element.current = el;
       },
-      onMouseEnter: () => setHeld(true),
-      onMouseLeave: () => setHeld(false),
+      onMouseEnter: (event?: MousePoint) => hold.enter(event ? { x: event.clientX, y: event.clientY } : null),
+      onMouseMove: (event: MousePoint) => hold.move({ x: event.clientX, y: event.clientY }),
+      onMouseLeave: () => hold.leave(),
+      recheck: () => hold.recheck(),
     }),
-    [],
+    [hold],
   );
   return useMemo(
     () => ({ notes, add, addRemote, remove, removeWhere, removeHidden, forget, stack }),
@@ -157,6 +183,7 @@ export function TaskCapturedNotes({ captured, tasks, lists, now, reminderTime, o
       aria-live="polite"
       ref={captured.stack.ref}
       onMouseEnter={captured.stack.onMouseEnter}
+      onMouseMove={captured.stack.onMouseMove}
       onMouseLeave={captured.stack.onMouseLeave}
     >
       {cards.map((note) => {

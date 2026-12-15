@@ -66,8 +66,8 @@ function stackHtml(own: ToastSnapshot[], remote: RemoteToast[]): string {
       tabs: [tab('t1', 'notizen')],
       groups: [],
       activeTabId: null,
-      reminderTime: '09:00',
       remote: [{ computerId: HOME.id, computerName: 'Zuhause', toasts: remote, computer: HOME }],
+      stack: { ref: vi.fn(), onMouseEnter: vi.fn(), onMouseLeave: vi.fn(), drawn: vi.fn() },
     }),
   );
 }

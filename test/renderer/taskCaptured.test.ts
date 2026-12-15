@@ -15,6 +15,7 @@ vi.stubGlobal('window', { thub: { send: (command) => void sent.push(command) } s
 
 // Erst jetzt laden: Die Kurzmeldungen lesen `window.thub` beim Laden.
 const {
+  CaptureHold,
   TASK_CAPTURED_MS,
   addCaptured,
   capturedStack,
@@ -259,6 +260,72 @@ describe('Countdown', () => {
   });
 });
 
+describe('Halten unter der Maus (Ticket 73, Nacharbeit nach dem Review)', () => {
+  /** Ein Halten mit nachgemachter Lage: `under` sagt, ob an der Stelle der Maus eine Kurzmeldung liegt. */
+  function hold() {
+    const state = { under: true, changes: [] as boolean[] };
+    const h = new CaptureHold(
+      () => state.under,
+      (held) => state.changes.push(held),
+    );
+    return { h, state };
+  }
+
+  it('die Maus betritt die Kurzmeldungen: sie halten an; verlässt sie sie, laufen sie weiter', () => {
+    const { h, state } = hold();
+
+    h.enter({ x: 1000, y: 250 });
+    h.leave();
+
+    expect(state.changes).toEqual([true, false]);
+  });
+
+  it('darüber geht eine Erinnerung, die Kurzmeldung rückt unter der stehenden Maus weg: Sie läuft weiter, ohne Mausbewegung', () => {
+    const { h, state } = hold();
+    h.enter({ x: 1000, y: 250 });
+
+    state.under = false;
+    h.recheck();
+
+    expect(state.changes).toEqual([true, false]);
+  });
+
+  it('rückt eine andere Kurzmeldung unter die Maus, bleibt es beim Halten', () => {
+    const { h, state } = hold();
+    h.enter({ x: 1000, y: 250 });
+
+    h.recheck();
+
+    expect(state.changes).toEqual([true]);
+  });
+
+  it('es zählt die letzte Stelle der Maus', () => {
+    const points: { x: number; y: number }[] = [];
+    const h = new CaptureHold(
+      (point) => {
+        points.push(point);
+        return false;
+      },
+      () => undefined,
+    );
+    h.enter({ x: 1000, y: 250 });
+    h.move({ x: 1010, y: 240 });
+
+    h.recheck();
+
+    expect(points).toEqual([{ x: 1010, y: 240 }]);
+  });
+
+  it('ohne Halten prüft es nichts', () => {
+    const { h, state } = hold();
+    state.under = false;
+
+    h.recheck();
+
+    expect(state.changes).toEqual([]);
+  });
+});
+
 describe('Markup', () => {
   function cardHtml(c = capture(), leaving = false): string {
     return renderToStaticMarkup(
@@ -420,17 +487,22 @@ describe('Lage oben rechts unter der Titelleiste', () => {
     css.match(new RegExp(`\\n${selector.replace(/[.[\]]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
   const zIndex = (selector: string) => Number(/z-index:\s*(\d+)/.exec(rule(selector))?.[1]);
 
+  // Seit Ticket 73 steht die Kurzmeldung in der Spalte oben rechts (`.top-column`) unter den Erinnerungen; ihre Karten
+  // stehen wie bisher mit dem Abstand der Hinweise zum Rand unter der Titelleiste und am rechten Fensterrand.
   it('unter der Titelleiste und rechts mit dem Abstand der Hinweise zum Rand', () => {
-    const captures = rule('.captures');
+    const column = rule('.top-column');
 
-    expect(captures).toMatch(/position:\s*fixed/);
-    expect(captures).toMatch(/top:\s*calc\(var\(--titlebar-h\) \+ var\(--toast-edge\)\)/);
-    expect(captures).toMatch(/right:\s*var\(--toast-edge\)/);
-    expect(captures).toMatch(/pointer-events:\s*none/);
+    expect(column).toMatch(/position:\s*fixed/);
+    expect(column).toMatch(/top:\s*var\(--titlebar-h\)/);
+    expect(column).toMatch(/right:\s*0/);
+    expect(column).toMatch(/padding:\s*var\(--toast-edge\) var\(--toast-edge\) 0 32px/);
+    expect(column).toMatch(/align-items:\s*flex-end/);
+    expect(column).toMatch(/pointer-events:\s*none/);
+    expect(rule('.captures')).not.toMatch(/position:/);
   });
 
   it('über den Hinweisen unten rechts, unter Menüs, Dialogen und dem Tooltip', () => {
-    const z = zIndex('.captures');
+    const z = zIndex('.top-column');
 
     expect(z).toBeGreaterThan(zIndex('.toasts'));
     expect(z).toBeLessThan(zIndex('.menu'));

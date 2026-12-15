@@ -68,7 +68,7 @@ THub bekommt eine eigene Aufgabenverwaltung für **einmalige Aufgaben**.
 31. Als Nutzer möchte ich eine zweite, orange Erinnerung, wenn die Frist erreicht ist und die Aufgabe noch offen ist, damit ich eine verstreichende Frist bemerke.
 32. Als Nutzer möchte ich, dass ein Termin oder eine Frist ohne Uhrzeit um 09:00 an diesem Tag erinnert, damit ich morgens beim Arbeitsbeginn daran denke.
 33. Als Nutzer möchte ich diese Uhrzeit in den Einstellungen ändern können, damit sie zu meinem Arbeitsbeginn passt.
-34. Als Nutzer möchte ich, dass die Erinnerung in THub als Hinweis unten rechts erscheint, der stehen bleibt, bis ich reagiere, damit ich sie nicht verpasse, weil ein Countdown abgelaufen ist.
+34. Als Nutzer möchte ich, dass die Erinnerung in THub als Hinweis oben rechts erscheint, der stehen bleibt, bis ich reagiere, damit ich sie nicht verpasse, weil ein Countdown abgelaufen ist. (Bis Ticket 73 unten rechts; Wunsch des Nutzers vom 2026-12-15.)
 35. Als Nutzer möchte ich im Hinweis „Erledigt“ drücken können, damit ich eine schon erledigte Aufgabe mit einem Klick abschliesse.
 36. Als Nutzer möchte ich im Hinweis „Später“ wählen können (in 1 Stunde, in 3 Stunden, morgen früh, nächsten Montag früh), damit ich eine Aufgabe ohne Tippen verschiebe.
 37. Als Nutzer möchte ich, dass „Später“ den Termin der Aufgabe verschiebt und die Frist stehen lässt, damit die Übersicht immer zeigt, wann die nächste Erinnerung kommt.
@@ -344,7 +344,7 @@ Regeln, in dieser Reihenfolge:
   - nächsten Montag früh (der nächste Montag nach heute um `reminderTime`).
 
   Die Frist bleibt. Das gilt auch bei einer Frist-Erinnerung.
-- **Hinweise:** Neue Arten im bestehenden Stapel unten rechts:
+- **Hinweise:** Neue Arten im bestehenden Stapel unten rechts (seit Ticket 73 stehen `reminder` und `reminderBatch` oben rechts, siehe „Oberfläche“, „Präzisierungen aus der Umsetzung (Ticket 73)“):
   - `reminder` (Aufgabe, Art, Knöpfe „Erledigt“, „Später ▾“, „Öffnen“, Schliessen);
   - `reminderBatch` (Zahl, Aufgaben, verpasst ja/nein);
   - `taskDeleted` (mit „Rückgängig“ und dem bestehenden Countdown, 8 Sekunden);
@@ -471,6 +471,19 @@ Ticket 50, User Stories 90 bis 96. Legt Claude über `aufgabe_erfassen` eine Auf
   - **Heutiger Stand:** Die Kurzmeldung zeigt Titel, Liste, Termin und Frist ihrer Aufgabe aus dem Stand der Oberfläche, falls Claude sie gleich danach ändert; ob die Liste neu war, bleibt vom Erfassen. Gibt es die Aufgabe nicht mehr (gelöscht, mit ihrer Liste weg), gleitet die Karte hinaus.
   - **Heute ohne Uhrzeit:** Ein Termin heute ohne Uhrzeit heisst „heute“, in der Kurzmeldung wie in der Zeile der Übersicht. Die Texte liefert `taskDateTexts` aus `src/shared/timeline.ts`, dieselbe Rechnung wie in der Zeitleiste.
   - **Schreiben gescheitert:** Die Kurzmeldung kommt auch, wenn danach das Schreiben von `aufgaben.json` scheitert; die Aufgabe steht dann in der Übersicht, und Claude erfährt den Fehler.
+
+**Präzisierungen aus der Umsetzung (Ticket 73, Erinnerungen oben rechts; User Story 34):**
+
+- **Wo was steht:** Die Erinnerungen (`reminder`, auch zur Frist, und `reminderBatch`, auch „verpasst“) stehen in einer Spalte oben rechts unter der Titelleiste, gemeinsam mit den Kurzmeldungen „Aufgabe erfasst“: oben die Erinnerungen in der Reihenfolge ihres Erscheinens (eine neue unter den bisherigen, damit eine Erinnerung unter der Maus an ihrem Platz bleibt), darunter die Kurzmeldungen nach ihren Regeln (die neueste oben, höchstens drei und „+N weitere“). Stünden die Erinnerungen darunter, rutschten ihre Knöpfe bei jeder neuen oder verschwindenden Kurzmeldung. Unten rechts bleiben die Hinweise von Claude (auch die anderer Rechner), die Fehler und „gelöscht“. Die Aufteilung ist eine reine Funktion der Oberfläche (`placeToasts` in `src/renderer/toasts/toastPlaces.ts`); Kern und Erinnerungslogik sind unverändert.
+- **Spalte oben** (`TopColumn.tsx`, `.top-column`): Ihre Karten stehen wie bisher die Kurzmeldung `--toast-edge` unter der Titelleiste und vom rechten Rand; Erinnerungen sind 320 px breit wie die Hinweise unten, die Kurzmeldungen 296 px, rechtsbündig darunter, 10 px Abstand zwischen den Gruppen. Stapelebene 45 wie bisher die Kurzmeldung: über den Hinweisen unten (40), unter Menüs (50), Dialogen (60) und Tooltip (70). Nichts weicht oben aus; die Karten verdecken die obersten Zeilen rechts im Terminal. Eine Erinnerung gleitet von oben herein wie die Kurzmeldung (`capture-in`) und nach rechts hinaus; mit reduzierter Bewegung ohne Gleiten. Ihre Befehle gehen an den eigenen Rechner, auch wenn das Fenster einen anderen zeigt („Öffnen“ schaltet zurück).
+- **Kein Überdecken** (`shareHeight` in `stackPlacement.ts`): Der Stapel unten behält sein Band (Ticket 32 und 35); geteilt wird der Platz zwischen der ersten Karte oben und der Unterkante des Stapels unten. Passen beide, bekommt jeder, was er braucht, und der Bereich des Stapels beginnt trotzdem erst unter der Spalte (10 px Abstand, dann sein Rand), damit ein neuer Hinweis unten nie in die Spalte hineinwächst. Sonst bekommt jeder mindestens die Hälfte, solange er sie braucht, und was einer weniger braucht, bekommt der andere. Begründung: Erinnerungen (stehen bis zur Reaktion) und Hinweise von Claude („wartet“) sind beide wichtig; keiner soll den anderen ganz verdrängen. Wer nicht ganz Platz hat, scrollt in sich (Mausrad, ohne Balken); die Spalte oben bekommt dafür `max-height` und `data-scroll` und schneidet nur dann ab (sonst ist sie so hoch wie ihre Karten, mit ganzen Schatten). Ohne Hinweise unten reicht sie bis `--toast-edge` über den Fensterrand bzw. den Verbrauchsbalken.
+- **Zeitpunkt:** `useStackPlacement` hält beide Orte (in `App.tsx`, weil er beide kennt) und rechnet sofort, noch vor dem nächsten Bild, wenn sich die Höhe der Spalte oben ändert; sonst stünde eine neue Erinnerung für ein Bild über dem Stapel. Die Grenze gilt sofort und ohne Übergang. Die Spalte endet immer über der Oberkante, die der Stapel gerade wirklich hat: Hält die Maus ihn an seinem Platz (Ticket 32) und rückten seine Karten mit der Grenze, oder gleitet er gerade nach unten, bekommt sie vorerst nur den Platz darüber.
+- **„Später ▾“** öffnet sein Menü unter dem Knopf, ganz im Fenster (bestehende Regel in `Menu.tsx`). In der Test-App ging es auch im kleinsten Fenster (360 px) unter dem Knopf auf.
+- **Nacharbeit nach dem Review:**
+  - **Verborgene Karten:** Ist die Spalte begrenzt, nennt ein Zeichen am unteren Rand des sichtbaren Teils, wie viele Karten ganz oder teilweise verborgen sind („2 weitere unten“, `.top-more`, klebt mit `position: sticky` und nimmt keinen Platz); ein Klick scrollt ans Ende. Von selbst scrollt die Spalte nicht, auch nicht für eine neue Karte: Sonst rückten die Erinnerungen weg, auch eine unter der Maus.
+  - **Messen:** Das Terminal meldet `useStackPlacement` nur an, solange unten eine Karte steht; die Spalte oben folgt der Fenstergrösse und ihren eigenen Änderungen.
+  - **Halten:** Kommt oder geht eine Erinnerung, prüft `CaptureHold` an der letzten Stelle der Maus, ob dort noch eine Kurzmeldung liegt, statt sich auf `:hover` zu verlassen.
+  - **Kurzes Band:** Der Stapel reicht nie tiefer als sein Band; ist es kürzer als der Platz bis zur ersten Karte oben, bleibt er leer, und die Spalte endet notfalls schon in ihrem Rand oben.
 
 ### Gemeinsame Regel: Zeitleiste
 
