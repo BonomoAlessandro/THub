@@ -43,6 +43,26 @@ function refreshedLogin(computer: Computer, accountId: string): string {
   return `${computer.id}\n${accountId}`;
 }
 
+/**
+ * Den Anmeldestand des Kontos einmal holen, solange er seit dem Start unbekannt ist (Ticket 54), damit „· nicht
+ * angemeldet“ von Anfang an stimmt; bleibt er unbekannt, fragt niemand immer wieder. Auch für den Fuss der Seitenleiste
+ * (Ticket 77, Versuch). `enabled` aus heisst: Der Name ist gar nicht zu sehen.
+ */
+export function useLoginRefreshOnce(
+  computer: Computer,
+  accountId: string,
+  logins: Readonly<Record<string, AccountLogin>>,
+  enabled: boolean,
+): void {
+  const unknown = logins[accountId] === undefined || (logins[accountId].state === 'unknown' && !logins[accountId].checking);
+  useEffect(() => {
+    if (!enabled || !unknown || refreshedLogins.has(refreshedLogin(computer, accountId))) return;
+    for (const id of Object.keys(logins)) refreshedLogins.add(refreshedLogin(computer, id));
+    refreshedLogins.add(refreshedLogin(computer, accountId));
+    computer.send({ type: 'accountsRefresh' });
+  }, [computer, enabled, unknown, accountId, logins]);
+}
+
 interface UsageBarProps {
   /** Der Rechner des Tabs (Ticket 60): Anmeldestand holen und Konto wechseln gehen an ihn. */
   computer: Computer;
@@ -94,14 +114,7 @@ export function UsageBar({ computer, usage, tab, tabs, accounts, logins, onManag
   const label = accountLabel(accounts, accountId, logins[accountId]);
 
   // Den Anmeldestand einmal holen, solange er seit dem Start unbekannt ist (nur ab zwei Konten zu sehen).
-  const several = label !== null;
-  const unknown = logins[accountId] === undefined || (logins[accountId].state === 'unknown' && !logins[accountId].checking);
-  useEffect(() => {
-    if (!several || !unknown || refreshedLogins.has(refreshedLogin(computer, accountId))) return;
-    for (const id of Object.keys(logins)) refreshedLogins.add(refreshedLogin(computer, id));
-    refreshedLogins.add(refreshedLogin(computer, accountId));
-    computer.send({ type: 'accountsRefresh' });
-  }, [computer, several, unknown, accountId, logins]);
+  useLoginRefreshOnce(computer, accountId, logins, label !== null);
 
   // Die passende Stufe: Jede Stufe steht unsichtbar im Messbereich; gewählt wird die erste, die in die Fläche rechts des
   // Kontonamens passt.

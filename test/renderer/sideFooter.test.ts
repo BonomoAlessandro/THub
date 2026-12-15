@@ -5,6 +5,7 @@ import { defaultAccountSettings, type ClaudeAccountSettings } from '../../src/sh
 import type { AccountLimits, TabSnapshot, THubApi, UsageSnapshot } from '../../src/shared/types';
 import { footClaude, footClaudeText, footUsage } from '../../src/renderer/tabs/sidebar/sideFooterView';
 import { formatPercent } from '../../src/renderer/usage/usageItems';
+import { fakeComputer } from '../support/fakeComputer';
 
 // Der Fuss der Seitenleiste (Ticket 77, Ergänzung nach dem ersten Ausprobieren) ohne Fenster: welche Werte des
 // Verbrauchs er zeigt, Konto und Modell darüber (nach dem dritten Ausprobieren), dazu das Markup aufgeklappt und auf
@@ -137,6 +138,9 @@ describe('Fuss: Markup', () => {
   function footer(overrides: Record<string, unknown> = {}): string {
     return renderToStaticMarkup(
       createElement(SideFooter, {
+        computer: fakeComputer('eigener'),
+        onManageAccounts: vi.fn(),
+        viewOnly: false,
         collapsed: false,
         now: NOW,
         usage: USAGE,
@@ -150,11 +154,15 @@ describe('Fuss: Markup', () => {
   }
   const text = (html: string) => html.replace(/<[^>]+>/g, '');
 
-  it('aufgeklappt: Konto und Modell, darunter Session und Woche mit Mini-Balken; keine Aufgaben, kein Wachhalten', () => {
-    const html = footer({ usage: { ...USAGE, tabs: { c1: { modelName: 'Opus 5.5', effort: 'high' } } } });
+  it('aufgeklappt: Konto als Knopf und Modell, darunter Session, Woche und Kosten; keine Aufgaben, kein Wachhalten', () => {
+    const html = footer({ usage: { ...USAGE, tabs: { c1: { modelName: 'Opus 5.5', effort: 'high', costUsd: 4.123 } } } });
     expect(html).toMatch(/^<div class="side-foot">/);
-    expect(html).toContain('<span class="foot-account">Standard</span><span class="foot-model"> · Opus 5.5 · high</span>');
+    // In einem Claude-Tab ist das Konto ein Knopf mit Auswahl, wie im Verbrauchsbalken, auch mit nur einem Konto.
+    expect(html).toMatch(/<button type="button" class="usage-account" aria-haspopup="menu" aria-expanded="false" aria-label="Claude-Konto: Standard">/);
+    expect(html).toContain('<span class="foot-model">Opus 5.5 · high</span>');
     expect(html.indexOf('foot-claude')).toBeLessThan(html.indexOf('foot-limit'));
+    expect(html).toMatch(/class="foot-limit foot-cost"><span class="foot-ic"><\/span><span class="foot-label">API<\/span><span><\/span><span class="foot-pct">\$4\.12<\/span>/);
+    expect(html.indexOf('Woche')).toBeLessThan(html.indexOf('foot-cost'));
     expect(html).toContain('aria-label="Claude-Verbrauch"');
     expect(text(html)).toContain(`Session${pct(38)}`);
     expect(text(html)).toContain(`Woche${pct(21)}`);
@@ -168,8 +176,17 @@ describe('Fuss: Markup', () => {
   it('ohne Angaben gedämpft „Noch keine Angaben von Claude“, auch in einem normalen Terminal', () => {
     const html = footer({ usage: { tabs: {}, limits: {} }, activeTabId: 't1' });
     expect(html).toContain('class="foot-usage empty"');
-    expect(html).toContain('<span class="foot-account">Standard</span><span class="foot-model"> (Standard-Konto)</span>');
+    // Ohne Claude-Tab gibt es nichts zu wechseln: das Standard-Konto als Text.
+    expect(html).toContain('<span class="foot-account">Standard<span class="foot-model"> (Standard-Konto)</span></span>');
+    expect(html).not.toContain('usage-account');
+    expect(html).not.toContain('foot-cost');
     expect(html).toContain('<span class="foot-note">Noch keine Angaben von Claude</span>');
+  });
+
+  it('beim Zuschauen steht das Konto ohne Auswahl da', () => {
+    const html = footer({ viewOnly: true });
+    expect(html).toContain('data-view-only="true"');
+    expect(html).not.toContain('aria-haspopup="menu"');
   });
 
   it('auf Symbolbreite: zwei senkrechte Balken, sonst nichts', () => {

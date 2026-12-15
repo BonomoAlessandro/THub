@@ -3,7 +3,7 @@
 // aussen (`now`, ms seit 1970), wie beim Verbrauchsbalken.
 
 import { accountName, type ClaudeAccountSettings } from '../../../shared/accounts';
-import type { AccountLimits, AccountLogin, TabSnapshot, UsageSnapshot } from '../../../shared/types';
+import type { AccountLimits, AccountLogin, TabSnapshot, TabUsage, UsageSnapshot } from '../../../shared/types';
 import { shownAccount, usageBarTab } from '../../usage/accountBar';
 import { usageBarItems, type UsageBarItem } from '../../usage/usageItems';
 
@@ -21,8 +21,12 @@ export interface FootUsage {
   tab?: TabSnapshot;
   /** Der letzte bekannte Stand dieses Kontos; `null` ohne Angaben. */
   limits: AccountLimits | null;
-  /** Session- und Wochenlimit, soweit gemeldet, in dieser Reihenfolge; leer heisst „Noch keine Angaben von Claude“. */
+  /** Session- und Wochenlimit, soweit gemeldet, in dieser Reihenfolge. */
   items: FootLimit[];
+  /** Modell, Effort-Level und Kosten des angezeigten Claude-Tabs, soweit er sie gemeldet hat. */
+  tabUsage?: TabUsage;
+  /** Kosten der Session zum Listenpreis der API, etwa „$4.12“, wie im Verbrauchsbalken. */
+  cost?: string;
 }
 
 /**
@@ -41,8 +45,14 @@ export function footUsage(
   const tab = usageBarTab(tabs, activeTabId);
   const accountId = tab ? shownAccount(tab) : accounts.defaultId;
   const limits = usage.limits[accountId] ?? null;
-  const items = usageBarItems(undefined, limits, now).filter((item): item is FootLimit => item.kind === 'limit');
-  return tab ? { accountId, tab, limits, items } : { accountId, limits, items };
+  const tabUsage = tab ? usage.tabs[tab.id] : undefined;
+  const all = usageBarItems(tabUsage, limits, now);
+  const items = all.filter((item): item is FootLimit => item.kind === 'limit');
+  const cost = all.find((item) => item.kind === 'cost');
+  const view: FootUsage = tab ? { accountId, tab, limits, items } : { accountId, limits, items };
+  if (tabUsage) view.tabUsage = tabUsage;
+  if (cost?.kind === 'cost') view.cost = cost.value;
+  return view;
 }
 
 /** Die Zeile über Session und Woche: welches Konto und welches Modell (nach dem dritten Ausprobieren). */

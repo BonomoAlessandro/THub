@@ -262,3 +262,13 @@ Offen.
 - **Wunsch des Nutzers:** „Mach die Schrift der Tabs ein wenig grösser.“
 - **Geändert:** Die Zeilen der Seitenleiste (Tabs und Kopfzeilen der Gruppen) und das Abbild beim Ziehen haben 13,5 px statt 12,5 px.
 - **Vorschau mit Beispieldaten** (nicht im Repository): eigener Datenordner unter `C:\tmp`, zwei Konten („Firma“ als heutiges, „Privat“ mit Regel für einen Ordner), zwei Claude-Tabs mit nachgemachtem `claude`, Modell und Limits über `/hooks/SessionStart` und `/claude/statusline` der Vorschau, zwei Aufgaben mit fälliger Erinnerung über `/mcp`.
+
+## Nach dem fünften Ausprobieren (2026-12-15)
+
+- **Wunsch des Nutzers:** „Sollten die Claude-Informationen am unteren Rand nicht komplett ersetzt werden durch die Anzeigen in der Sidebar? Ich meinte nur, dass es auch in der Sidebar möglich sein soll, den Claude-Account zu wechseln. Ausserdem sollten die Tabs allgemein ein wenig höher sein, damit man sie einfach erreicht.“
+- **Geändert:**
+  - **Kein Verbrauchsbalken mehr** unter Claude-Tabs; das Terminal reicht immer bis unten. Der Fuss zeigt alles, was der Balken zeigte: Konto, Modell mit Effort-Level, Session, Woche und, neu im Fuss, die Kosten der Session („API $4.12“) unter den Limits.
+  - **Konto wechseln im Fuss:** In einem Claude-Tab ist das Konto der Knopf aus dem Balken (`AccountSwitcher`) mit derselben Auswahl, „Konten verwalten …“ und derselben Rückfrage vor dem Neustart; beim Zuschauen ohne Auswahl, ausser im Aufgaben-Tab. Ohne Claude-Tab steht das Standard-Konto als Text da. Den Anmeldestand holt der Fuss wie der Balken einmal von selbst (`useLoginRefreshOnce`, aus `UsageBar.tsx` herausgelöst). Auf Symbolbreite lässt sich das Konto nicht wechseln; der Tooltip nennt Konto, Modell, Limits und Kosten.
+  - **Höhere Zeilen:** Tabs 38 px (vorher 32), Kopfzeilen der Gruppen 36 px, zugeklappt 38 px; auf Symbolbreite ebenfalls 38 px.
+- **Tests:** `sideFooter.test.ts` (Knopf des Kontos auch mit einem Konto, Kosten unter der Woche, Zuschauen ohne Auswahl, ohne Claude-Tab nur Text). In der Vorschau geprüft: Zeilen 38 px, kein `.usage-bar`, Fuss „Firma ▾ · Opus 5.5 · high“, Session 38 %, Woche 21 %, API $4.12.
+- **Bei einer Übernahme** fällt der Punkt „ob der Fuss den Verbrauchsbalken teilweise ersetzt“ weg: Er ersetzt ihn ganz. Ein Folgeticket muss dann `UsageBar` samt Tests und Handbuch entfernen oder bei „wählbar“ beide pflegen.

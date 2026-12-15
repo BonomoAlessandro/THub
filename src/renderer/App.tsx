@@ -49,8 +49,6 @@ import { useTaskCaptured } from './toasts/TaskCapturedNotes';
 import { Toasts, type RemoteToastSource } from './toasts/Toasts';
 import { TopColumn } from './toasts/TopColumn';
 import { useStackPlacement } from './toasts/useStackPlacement';
-import { UsageBar } from './usage/UsageBar';
-import { usageBarTab } from './usage/accountBar';
 import { focusTerminal } from './terminal/terminalViews';
 import { useMinuteClock } from './useMinuteClock';
 import { useComputerView, usePageVisible, useWindowFocus, useWindowReports, useWorkspace } from './useWorkspace';
@@ -509,10 +507,8 @@ export function App() {
       ? renaming
       : null;
 
-  // Der Verbrauchsbalken (Ticket 38) steht unter jedem Claude-Tab, auch einem pausierten und dem Aufgaben-Tab, und seit
-  // Ticket 54 ohne Schalter; in normalen Terminals reicht das Terminal bis unten. Kommt oder geht er, passt das Terminal
-  // seine Grösse an (TerminalArea).
-  const barTab = usageBarTab(shown.tabs, shown.activeTabId);
+  // Den Verbrauchsbalken (Ticket 38) gibt es im Versuch mit Seitenleiste nicht (Ticket 77, nach dem fünften Ausprobieren):
+  // Konto mit Wechsel, Modell, Limits und Kosten stehen im Fuss der Seitenleiste; das Terminal reicht immer bis unten.
   // Im Aufgaben-Tab (Ticket 44) steht links die Übersicht, rechts das Terminal mit Claude; nur beim eigenen Rechner.
   const tasksActive = ownTasksShown;
   // Zuschauen (Ticket 67): Am eigenen Rechner lassen sich der Aufgaben-Tab und, während er angezeigt ist, jeder andere
@@ -597,9 +593,13 @@ export function App() {
             )
           }
           footer={
-            // Der Fuss (Ergänzung nach dem ersten Ausprobieren): der Claude-Verbrauch wie der Verbrauchsbalken des
-            // angezeigten Rechners.
+            // Der Fuss (Ergänzung nach dem ersten Ausprobieren): Konto mit Wechsel, Modell, Limits und Kosten des
+            // angezeigten Rechners; er ersetzt den Verbrauchsbalken.
             <SideFooter
+              key={`${computer.id}:foot`}
+              computer={computer}
+              onManageAccounts={manageAccounts}
+              viewOnly={viewOnly}
               collapsed={sidebar.prefs.collapsed}
               now={tasksNow}
               usage={shown.usage}
@@ -648,19 +648,6 @@ export function App() {
               controlling={controlling}
               bar={remoteBar}
               onTake={() => remoteComputerShown.send({ type: 'takeControl' })}
-            />
-          )}
-          {barTab && (
-            <UsageBar
-              key={`${computer.id}:usage`}
-              computer={computer}
-              usage={shown.usage}
-              tab={barTab}
-              tabs={shown.tabs}
-              accounts={shown.settings.claudeAccounts}
-              logins={shown.accountLogins}
-              onManageAccounts={manageAccounts}
-              viewOnly={viewOnly && barTab.special === undefined}
             />
           )}
         </div>

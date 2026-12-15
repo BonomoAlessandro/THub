@@ -131,7 +131,7 @@
 }
 
 .side-tab {
-  min-height: 32px;
+  min-height: 38px;
   padding: 4px 4px 4px 12px;
   animation: tab-in var(--dur) var(--ease);
 }
@@ -211,14 +211,14 @@
  * Gruppen-Tab der Leiste: Status und Name des gewählten Tabs, der Punkt für die anderen und der Streifen seines Projekts.
  */
 .side-head {
-  min-height: 30px;
+  min-height: 36px;
   padding: 0 6px 0 4px;
 }
 .side-head .side-line {
   gap: 6px;
 }
 .side-head.closed {
-  min-height: 34px;
+  min-height: 38px;
 }
 .side-fold {
   display: grid;
@@ -335,7 +335,7 @@
 }
 .sidebar.collapsed .side-tab,
 .side-ghost.icon-only.side-tab {
-  min-height: 34px;
+  min-height: 38px;
   padding: 0;
   align-items: center;
 }
@@ -420,34 +420,59 @@
 .foot-usage.empty {
   grid-template-columns: 14px minmax(0, 1fr);
 }
-/* Konto und Modell über den Limits (nach dem dritten Ausprobieren): über die ganze Breite, zu Langes endet mit „…“. */
+/*
+ * Konto und Modell über den Limits (nach dem dritten Ausprobieren): Stern, Konto (in einem Claude-Tab der Knopf mit
+ * Auswahl aus dem Verbrauchsbalken), dahinter gedämpft Modell und Effort-Level; zu Langes endet mit „…“.
+ */
 .foot-claude {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  margin-bottom: 1px;
+  padding: 2px 8px 0 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.foot-account {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+.foot-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+.foot-claude .usage-account {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 24px;
+  margin-left: -6px;
+  color: var(--text);
   font-size: 12px;
 }
-.foot-claude-text {
+.foot-claude .usage-account-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.foot-account {
-  color: var(--text);
+.foot-claude .usage-account[data-logged-out] {
+  color: var(--st-waiting);
 }
-.foot-model {
-  color: var(--text-muted);
+/* Der Trennstrich nach dem Kontonamen gehört zum Balken, nicht in den Fuss. */
+.foot-claude .usage-sep {
+  display: none;
 }
 .foot-limit {
   display: contents;
 }
-.foot-usage .foot-ic {
+.foot-usage .foot-ic,
+.foot-claude .foot-ic {
   height: 16px;
 }
-.foot-usage svg.spark {
+.foot-claude svg.spark {
   width: 12px;
   height: 12px;
   stroke: currentColor;
