@@ -2,6 +2,12 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## Unveröffentlicht
+
+**Geändert**
+
+- Claude-Tabs haben keinen Scrollbalken mehr, auch der Claude im Aufgaben-Tab und ein Claude-Tab eines anderen Rechners nicht. Der breite, eckige Balken von xterm.js erschien dort beim Überfahren und beim Scrollen, sobald es Verlauf gab. Gescrollt wird wie bisher mit dem Mausrad und mit `Shift+Bild hoch` / `Shift+Bild runter`; normale Terminals behalten den Balken. (58)
+
 ## 0.10.0 – 2026-12-15
 
 **Neu**

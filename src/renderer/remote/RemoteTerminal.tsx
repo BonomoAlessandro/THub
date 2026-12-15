@@ -335,6 +335,11 @@ interface RemoteTerminalProps {
   controlling?: boolean;
   /** Der aktive Tab des Gastgebers; `null` ohne Tabs. */
   active?: RemoteTab | null;
+  /**
+   * Der aktive Tab ist ein Claude-Tab (Ticket 58): Die Ansicht trägt die Klasse `claude` und zeigt wie ein eigener
+   * Claude-Tab keinen Scrollbalken. Sichtbar ist sie nur mit dem Bild des aktiven Tabs (`RemoteArea`).
+   */
+  claude?: boolean;
   /** Eine Einfügung war zu gross für den Gastgeber und ging nicht hinaus. */
   onPasteRefused?(): void;
   /** Ein Link zeigt auf den Gastgeber selbst (Ticket 68). */
@@ -356,6 +361,7 @@ export function RemoteTerminal({
   onImage,
   controlling = false,
   active = null,
+  claude = false,
   onPasteRefused,
   onHostLink,
 }: RemoteTerminalProps) {
@@ -466,7 +472,7 @@ export function RemoteTerminal({
   // Der Messer liegt neben der Ansicht, mit derselben Fläche: So findet weder der Fokus noch die Auswahl ihn.
   return (
     <>
-      <div ref={hostRef} className="remote-terminal" />
+      <div ref={hostRef} className={claude ? 'remote-terminal claude' : 'remote-terminal'} />
       <div ref={sizerRef} className="remote-sizer" aria-hidden="true" />
     </>
   );
