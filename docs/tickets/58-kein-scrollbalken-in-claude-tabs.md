@@ -1,6 +1,6 @@
 # 58 – Kein Scrollbalken in Claude-Tabs
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers am 2026-12-07: In den Claude-Sessions erscheinen teilweise Scrollbalken, die viel zu gross und klobig sind. Dort soll gar kein Scrollbalken stehen, scrollen kann man auch so.
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), Abschnitte „Einstellungen und Aussehen“ und „Oberfläche (Renderer)“
