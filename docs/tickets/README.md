@@ -70,7 +70,7 @@ Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, 
 | 74 | [Umgang mit Tabs verbessern](74-umgang-mit-tabs-verbessern.md) | HITL | – | erledigt (geschnitten in 75 bis 77) |
 | 75 | [Eine Farbe pro Projekt](75-farbe-pro-projekt.md) | AFK | – | erledigt |
 | 76 | [Gruppen per Ziehen bilden, ordnen und auflösen](76-gruppen-per-ziehen.md) | AFK | – | erledigt |
-| 77 | [Versuch: Tabs in einer Seitenleiste](77-seitenleiste-versuch.md) | HITL | 75, 76 | zum Ausprobieren (Branch `versuch/seitenleiste`) |
+| 77 | [Versuch: Tabs in einer Seitenleiste](77-seitenleiste-versuch.md) | HITL | 75, 76 | erledigt (übernommen) |
 
 ```mermaid
 flowchart LR
@@ -125,7 +125,7 @@ flowchart LR
 ```
 
 - **75 und 76** sind unabhängig voneinander und lassen sich nebeneinander umsetzen. Beide berühren Kern, Tab-Leiste und Fernsteuerung, deshalb nacheinander zusammenführen.
-- **77** ist ein Versuch im eigenen Branch `versuch/seitenleiste`, abgezweigt nach 75 und 76. Er kommt nicht nach `main`, solange der Nutzer ihn nicht übernimmt. Ein Review gibt es erst im Folgeticket, falls er übernommen wird.
+- **77** war ein Versuch im eigenen Branch `versuch/seitenleiste`, abgezweigt nach 75 und 76. Der Nutzer hat ihn nach sieben Runden Ausprobieren am 2026-12-15 übernommen: Die Seitenleiste ersetzt die Tab-Leiste oben, nur links, und ihr Fuss den Verbrauchsbalken. Fernsteuerung, Doku und das Review über alle Commits des Versuchs gehören noch zu 77; danach kommt er nach `main`.
 
 ## Aufgaben
 

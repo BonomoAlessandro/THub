@@ -1,6 +1,6 @@
 # 77 – Versuch: Tabs in einer Seitenleiste
 
-Status: `zum Ausprobieren` (Branch `versuch/seitenleiste`, 2026-12-15) · Typ: HITL (Versuch in einem eigenen Branch)
+Status: `erledigt` (2026-12-15, übernommen; Abnahme von Hand siehe [`docs/abnahme.md`](../abnahme.md#tabs-in-einer-seitenleiste-ticket-77)) · Typ: HITL (Versuch in einem eigenen Branch)
 Blockiert durch: 75, 76
 Herkunft: [Ticket 74](74-umgang-mit-tabs-verbessern.md), Vorschlag G. Der Nutzer am 2026-12-15: „Was ich gerne einmal in einem separaten Branch probieren würde, ist, die Tabs in einer Seitenleiste zu organisieren.“
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), Implementierungsentscheidungen „Oberfläche (Renderer)“, besonders „Tab-Gruppen (Ticket 36)“ mit „Verworfen: … Seitenleiste mit Ordnern“
@@ -73,7 +73,7 @@ Der Nutzer will die Seitenleiste in einem eigenen Branch ausprobieren. Beim Schr
 
 ## Akzeptanzkriterien
 
-- [x] Der Branch `versuch/seitenleiste` liegt lokal vor und baut auf `main` mit 75 und 76 auf. Er ist nicht nach `main` zusammengeführt und nicht gepusht, ausser der Nutzer will es.
+- [x] Der Branch `versuch/seitenleiste` liegt lokal vor und baut auf `main` mit 75 und 76 auf. Er ist nicht nach `main` zusammengeführt und nicht gepusht, ausser der Nutzer will es. (Am 2026-12-15 will er ihn nach `main`, siehe „Entscheidung nach dem Versuch“.)
 - [x] Typecheck, `npm test` und der Build sind im Branch grün. Die bisherigen Tests der Tab-Leiste laufen weiter; neue Tests gibt es für die reinen Rechnungen des Ziehens.
 - [x] In der Test-App über CDP (Spielregeln in [`README.md`](README.md)):
   - acht Tabs, davon zwei Claude-Tabs mit „wartet“ und „arbeitet“ (über Hooks an die Test-App) und eine Gruppe mit drei Tabs;
@@ -90,14 +90,20 @@ Der Nutzer will die Seitenleiste in einem eigenen Branch ausprobieren. Beim Schr
 
 Das ist der eigentliche Zweck des Tickets: Der Nutzer arbeitet eine Weile mit dem Versuch.
 
-- [ ] Die Seitenleiste fühlt sich im Alltag besser an als die Leiste oben, oder nicht.
-- [ ] Entscheidung festgehalten im Abschnitt „Entscheidung nach dem Versuch“:
+- [x] Die Seitenleiste fühlt sich im Alltag besser an als die Leiste oben, oder nicht. (Nach sieben Runden: „So passt das Aussehen.“)
+- [x] Entscheidung festgehalten im Abschnitt „Entscheidung nach dem Versuch“ (übernehmen, nur links):
   - **übernehmen:** Ein Folgeticket macht den Versuch fertig, mit Fernsteuerung, Tests, Handbuch, Spezifikation, Changelog und der Frage „nur links oder wählbar“;
   - **verwerfen:** Der Branch wird gelöscht oder bleibt liegen, wie der Nutzer will.
+- Fertig gemacht wird der Versuch in diesem Ticket (Abschnitt „Übernahme (2026-12-15)“) und mit Ticket 78. Die Abnahme der übernommenen Seitenleiste im Alltag steht in [`docs/abnahme.md`](../abnahme.md#tabs-in-einer-seitenleiste-ticket-77) unter „Tabs in einer Seitenleiste (Ticket 77)“.
 
 ## Entscheidung nach dem Versuch
 
-Offen.
+**Übernehmen** (Nutzer am 2026-12-15): „So passt das Aussehen. Du kannst die Änderungen nach `main` übernehmen und eine neue Installer-Version erstellen.“
+
+- **Nur links:** Die Seitenleiste ersetzt die Tab-Leiste oben, ohne Wahl zwischen oben und links und ohne Einstellung dafür.
+- **Der Fuss ersetzt den Verbrauchsbalken** ganz (seit dem fünften Ausprobieren), nur in Claude-Tabs (seit dem sechsten).
+- **Tastatur:** `Ctrl+Tab` zählt wie bisher bei der Leiste eine Gruppe als ihren gewählten Tab, auch aufgeklappt; das Handbuch beschreibt es so. Tastenkürzel zum Zuklappen sind nicht nötig.
+- **Ablauf:** In diesem Ticket die Fernsteuerung mit zwei Test-Apps prüfen, kleine Lücken schliessen und Handbuch, Spezifikation, Changelog und Abnahme nachführen (Abschnitt „Übernahme (2026-12-15)“). Danach ein Review über alle Commits des Versuchs und der Übernahme, das Zusammenführen nach `main` und ein Installer 0.11.0. Was im Code nicht mehr angezeigt wird (Tab-Leiste, Liste einer Gruppe, Verbrauchsbalken), entfernt [Ticket 78](78-aufraeumen-nach-seitenleiste.md).
 
 ## Hinweise
 
@@ -286,3 +292,43 @@ Offen.
 - **Wunsch des Nutzers:** „Was noch fehlt, ist der Reset-Zeitpunkt der Limits.“
 - **Geändert:** Hinter den Prozenten von Session und Woche steht gedämpft der Zeitpunkt des Resets, wie im Balken, aber ohne „Reset“ davor: „19:03“, über einen Tag hinaus mit Wochentag („Sa 21:27“). Er fehlt wie im Balken nach dem Reset und ohne bekannten Zeitpunkt; der Titel nennt „Reset …“. Unter 200 px Breite fällt die Spalte weg, der Tooltip nennt den Reset weiter mit Restzeit. `FootLimit.resetTime` in `sideFooterView.ts`.
 - **Tests:** `sideFooter.test.ts` (Zeitpunkte im Markup, keiner nach dem Reset). In der Vorschau geprüft.
+
+## Übernahme (2026-12-15)
+
+Den Versuch fertig gemacht für `main`: Fernsteuerung mit zwei Test-Apps geprüft, eine kleine Lücke geschlossen, die Kommentare im Code und die Doku nachgeführt, Ticket 78 geschrieben. Ausgangspunkt war der letzte Stand des Versuchs (Commit „Ticket 77: Reset-Zeitpunkt der Limits im Fuss“). Danach folgen das Review über alle Commits des Versuchs und dieser Übernahme (`/code-review`, Stufe high), das Zusammenführen nach `main` und der Installer 0.11.0.
+
+- **Fernsteuerung mit zwei Test-Apps geprüft** (beide im Testmodus mit eigenem Datenordner unter `C:\tmp`, Debug-Ports von Windows vergeben, `--disable-features=CalculateNativeWinOcclusion`, `Emulation.setFocusEmulationEnabled`, CDP nur auf den eigenen Seiten, Maus nur über `Input.dispatchMouseEvent`; der Vermittler aus dem Worktree mit `npm run relay:dev` in `miniflare` auf `127.0.0.1`; gekoppelt über `sendRemote`; als `claude` vorne im PATH ein eigenes `claude.cmd`, das Adresse, Token und Tab der Test-App in eine Datei schreibt und wartet, der Ordner von `claude.exe` herausgenommen; Modell, Effort-Level, Limits und Kosten über `/claude/statusline` an die Test-App „Zuhause“). „Zuhause“ hatte fünf cmd-Tabs in eigenen Ordnern (je ein Projekt mit Farbe), eine Gruppe, zwei Konten und einen Claude-Tab, „Notebook“ zwei Tabs. 52 Prüfungen, alle gut:
+  - **Umschalten** mit `Ctrl+Shift+R`: Titelleiste und Seitenleiste des Notebooks petrolfarben, beide in derselben Farbe; die Seitenleiste zeigt Tabs, Gruppe und Farben von Zuhause in derselben Reihenfolge und mit denselben Farbnummern. Der Umschalter nennt „Zuhause“, sein Menü „Dieser Rechner“ und „Zuhause · erreichbar“; rechts stehen die eigenen Knöpfe (Wachhalten, Aufgaben, Zahnrad). Bei Zuhause ist das Symbol der Freigabe hervorgehoben, und über dem Terminal steht „Wird von Notebook gesteuert“.
+  - **Ziehen mit Steuerung** kommt bei Zuhause an: umsortiert, eine Gruppe mit Verweilen gebildet, ein Tab aus der Gruppe einzeln an den Anfang gezogen, ein Tab auf die Mitte einer Kopfzeile ans Ende dieser Gruppe; danach zeigen beide Seitenleisten denselben Stand. Rechtsklick-Menü mit Steuerung vollständig, ohne „Ordner im Explorer öffnen“; Umbenennen per Doppelklick, `+` und `×` wirken bei Zuhause.
+  - **Fuss** beim Notebook mit Konto, Modell, Session, Woche, Resets und Kosten von Zuhause („Firma ▾ · Opus 5.5 · high“, 38 %, 21 %, $4.12); das Konto ist mit Steuerung wählbar, die Auswahl nennt beide Konten ohne „Konten verwalten …“. „Privat“ gewählt: Rückfrage beim Notebook, danach startet Claude bei Zuhause mit dem Ordner dieses Kontos neu, und der Fuss nennt „Privat“. Auf Symbolbreite zwei senkrechte Balken, der Tooltip nennt Konto, Modell und Limits von Zuhause.
+  - **Zugeklappte Gruppe** beim Notebook unter der Kennung von Zuhause gemerkt; bei Zuhause bleibt sie aufgeklappt.
+  - **Zuschauen bei Zuhause**, während das Notebook steuert: `+` aus, kein `×`, Ziehen ändert nichts, das Konto im Fuss des Claude-Tabs ist nicht wählbar, im Aufgaben-Tab (über `Ctrl+Shift+A` geöffnet) schon. Das Notebook sieht den Aufgaben-Tab von Zuhause nicht.
+  - **Zuschauen beim Notebook**, nachdem Zuhause die Steuerung zurückgeholt hat: „Zuhause steuert“ mit „Steuerung übernehmen“; `+` aus, kein `×`, Ziehen ändert bei Zuhause nichts und lässt kein Abbild liegen, das Konto im Fuss ist nicht wählbar und öffnet keine Auswahl, der Fuss zeigt weiter den Verbrauch von Zuhause; das Menü eines Tabs hat nur „Pfad kopieren“, ein Rechtsklick auf eine Kopfzeile öffnet nichts und lässt den Balken aufleuchten; auf- und zuklappen geht.
+  - **Unterbruch:** Vermittler beendet: Fläche „Verbindung unterbrochen, wird neu aufgebaut“, die Liste der Seitenleiste blass; Vermittler mit demselben Port und Schlüssel wieder gestartet: wieder `live`, nicht mehr blass.
+  - **Zurück zum eigenen Rechner:** die eigenen zwei Tabs, ohne Fuss (nur cmd-Tabs), `+` und `×` wieder da, `--side-w` wieder gesetzt, Umschalter „Dieser Rechner“.
+  - **Ergebnis:** In der Fernsteuerung war nichts kaputt; dafür gibt es deshalb keinen neuen Test. Wie bisher steht der Balken „Wird von Notebook gesteuert“ nicht im Aufgaben-Tab (Ticket 67); die Steuerung holt man dort über einen anderen Tab zurück.
+  - Bildschirmfotos (Notebook steuert und schaut zu, Zuhause wird gesteuert, Fuss mit Auswahl, Symbolbreite) liegen nicht im Repository.
+- **Lücke geschlossen: Doppelklick auf die Kopfzeile.** Zeigt das Fenster den gewählten Tab einer Gruppe, klappte der erste Klick eines Doppelklicks die Gruppe auf bzw. zu, bevor das Umbenennen begann. Jetzt nimmt der Doppelklick das zurück (`SideGroupHead`); was ein Klick tut, rechnet die reine Funktion `headClick` in `sidebarRows.ts` (Test in `test/renderer/sidebar.test.ts`). In der Test-App geprüft, aufgeklappt und zugeklappt: Ein Klick klappt, ein Doppelklick benennt um und lässt die Gruppe, wie sie war (6 Prüfungen).
+- **Kommentare im Code** beschreiben die Seitenleiste als Stand statt als Versuch im Branch; das Verhalten ist unverändert.
+- **Die übrigen Punkte aus „Was im Versuch fehlt“:**
+  - Zugeklappte Gruppen eines entfernten Rechners pro Kennung: bleibt so, im Handbuch beschrieben.
+  - Liste einer Gruppe als Menü: entfällt bewusst; „Neues Terminal in der Gruppe“ steht im Menü der Kopfzeile.
+  - `Ctrl+Tab` in einer aufgeklappten Gruppe erreicht nur ihren gewählten Tab: bleibt so (Entscheidung oben), im Handbuch beschrieben.
+  - Zwei Textzeilen pro Tab und die zweite Zeile des Aufgaben-Tabs: überholt, seit dem dritten Ausprobieren hat jeder Tab eine Zeile.
+  - Handbuch, Spezifikation, Changelog und Abnahme: nachgeführt (siehe unten).
+- **Die Punkte aus „Bei einer Übernahme müsste ein Folgeticket …“:**
+  - Review über alle Commits des Versuchs samt Fuss, `KeepAwakeSwitch` (inzwischen wieder entfernt) und `TitleButtons`: folgt nach dieser Übernahme.
+  - „Nur links oder wählbar“: nur links (Entscheidung oben). Die Tab-Leiste samt Liste einer Gruppe und der Verbrauchsbalken samt Tests fallen mit Ticket 78 weg; damit entfällt auch ein gemeinsamer Hook für die Menüs beider.
+  - `TasksButton` und `TitleButtons` bleiben: Die Titelleiste über der Seitenleiste zeigt sie.
+  - Breite und Zustand aus dem `localStorage` in die Einstellungen des Kerns holen: nicht nötig. Sie gehören zum Fenster, nicht zum Rechner, gehen so nie an einen Gast, und eine ältere THub stört sich nicht daran (Spezifikation, „Präzisierungen aus der Umsetzung (Ticket 77)“).
+  - Tastenkürzel: keine zum Zuklappen der Seitenleiste oder einer Gruppe, `Ctrl+Tab` bleibt (Entscheidung oben).
+  - Fuss statt Verbrauchsbalken: entschieden, er ersetzt ihn ganz.
+  - Limits weiterer Konten über einen Neustart: unverändert wie seit Ticket 54. Der Fall „Standard-Konto in einem normalen Terminal“ entfällt, weil der Fuss nur in Claude-Tabs steht.
+  - Ausblick, wenn keine Aufgabe fällig ist: entfällt, die Aufgaben stehen nicht im Fuss.
+  - `docs/entwicklung.md`: Die Seitenleiste steht in der Übersicht der Oberfläche, dazu ein Abschnitt „Seitenleiste prüfen“ mit Selektoren und dem Aufbau mit zwei Test-Apps. Was dort noch Tab-Leiste und Verbrauchsbalken beschreibt, zieht Ticket 78 mit dem Code nach.
+- **Doku:**
+  - [Handbuch](../handbuch.md): „Tabs“ mit Seitenleiste, Breite, Zuklappen und Titelleiste; „Gruppen“ als Abschnitte mit Kopfzeile, Klick, Doppelklick, Punkt und Ziehen; „Umsortieren per Ziehen“ senkrecht mit Verweilen; neuer Abschnitt „Fuss der Seitenleiste“ statt „Verbrauchsbalken“; nachgezogen in „Farbe pro Projekt“, „Status am Tab“, „Nach einem Neustart“, „Rechner wach halten“, „Einstellungen“, „Hell und dunkel“, „Tastenkürzel“, Aufgaben, Claude-Konten, „Konto wechseln“ und Fernsteuerung. Im README die Kurzfassung.
+  - [Spezifikation](../specs/termhub-v2.md): User Stories 122 bis 129, die betroffenen bisherigen User Stories und Implementierungsentscheidungen mit „Geändert mit Ticket 77“ gekennzeichnet, „Präzisierungen aus der Umsetzung (Ticket 77)“ unter „Oberfläche (Renderer)“, „Ausserhalb des Umfangs“: übernommen, nur links. Kurze Hinweise in den Spezifikationen [Claude-Konten](../specs/claude-konten.md) und [Fernsteuerung](../specs/fernsteuerung.md).
+  - [`CHANGELOG.md`](../../CHANGELOG.md) unter „Unveröffentlicht“, „Geändert“: Seitenleiste und Fuss statt Verbrauchsbalken; die Einträge zu den Tickets 75 und 76 sprechen jetzt vom Streifen und von Gruppen in der Seitenleiste, weil sie mit derselben Version erscheinen.
+  - [`docs/abnahme.md`](../abnahme.md#tabs-in-einer-seitenleiste-ticket-77): Abschnitt „Tabs in einer Seitenleiste (Ticket 77)“.
+- **Geprüft:** `npm run typecheck`, `npm test` und `npm run build` grün.
