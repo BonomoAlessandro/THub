@@ -1,4 +1,4 @@
-// Ziehen in der Seitenleiste (Ticket 77, Versuch): reine Rechnungen ohne DOM, nach dem Muster von `tabDrag.ts`, nur
+// Ziehen in der Seitenleiste (Ticket 77): reine Rechnungen ohne DOM, nach dem Muster von `tabDrag.ts`, nur
 // senkrecht. Die Reihenfolge ändert der Kern mit denselben Befehlen wie beim Ziehen in der Tab-Leiste (Tickets 16, 36
 // und 76): `moveTab`, `moveGroup`, `moveTabToGroup` (mit Stelle), `removeTabFromGroup` (mit Position) und `groupTabs`.
 //

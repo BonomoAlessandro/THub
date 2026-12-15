@@ -30,16 +30,15 @@ interface SideFooterProps {
 }
 
 /**
- * Der Fuss der Seitenleiste (Ticket 77, Ergänzung nach dem ersten Ausprobieren): unten angedockt, durch eine feine Linie
- * von der Liste getrennt, die darüber scrollt. Seit dem fünften Ausprobieren ersetzt er den Verbrauchsbalken ganz und
- * zeigt immer, auch in normalen Terminals:
- * - oben das Konto und, gedämpft, Modell und Effort-Level; in einem Claude-Tab ist das Konto ein Knopf mit derselben
- *   Auswahl und Rückfrage wie im Balken (Ticket 54);
- * - darunter Session und Woche mit Mini-Balken, Prozent und, gedämpft, dem Zeitpunkt des Resets (siebtes Ausprobieren),
- *   dann die Kosten der Session; im Tooltip die Resets mit Restzeit.
+ * Der Fuss der Seitenleiste (Ticket 77): unten angedockt, durch eine feine Linie von der Liste getrennt, die darüber
+ * scrollt. Er ersetzt den Verbrauchsbalken und steht wie dieser nur, wenn der angezeigte Tab ein Claude-Tab ist:
+ * - oben ab zwei Konten das Konto als Knopf mit derselben Auswahl und Rückfrage wie früher im Balken (Ticket 54), dahinter
+ *   Modell und Effort-Level, gedämpft; mit einem Konto nur Modell und Effort-Level;
+ * - darunter Session und Woche mit Mini-Balken, Prozent und, gedämpft, dem Zeitpunkt des Resets, dann die Kosten der
+ *   Session; im Tooltip die Resets mit Restzeit.
  *
- * Aufgaben, Wachhalten und Zahnrad bleiben nach dem zweiten Ausprobieren in der Titelleiste. Auf Symbolbreite stehen zwei
- * schmale senkrechte Balken; Konto, Modell und Kosten nennt dann der Tooltip rechts daneben, wechseln lässt sich dort nicht.
+ * Auf Symbolbreite stehen zwei schmale senkrechte Balken; Konto, Modell und Kosten nennt dann der Tooltip rechts daneben,
+ * wechseln lässt sich dort nicht.
  */
 export function SideFooter({
   computer,
@@ -65,8 +64,8 @@ export function SideFooter({
     onMouseLeave: hide,
   };
 
-  // Nur in einem Claude-Tab (sechstes Ausprobieren): In einem normalen Terminal ergeben Limits und Modell keinen Sinn; die
-  // Liste der Tabs reicht dann bis unten.
+  // Nur in einem Claude-Tab: In einem normalen Terminal ergeben Limits und Modell keinen Sinn; die Liste der Tabs reicht
+  // dann bis unten.
   const tab = view.tab;
   if (!tab) return null;
 

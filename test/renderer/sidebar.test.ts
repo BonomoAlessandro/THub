@@ -12,12 +12,12 @@ import {
   SIDEBAR_WIDTH,
   toggleGroup,
 } from '../../src/renderer/tabs/sidebar/sidebarPrefs';
-import { shownRow, sideItems } from '../../src/renderer/tabs/sidebar/sidebarRows';
+import { headClick, shownRow, sideItems } from '../../src/renderer/tabs/sidebar/sidebarRows';
 import { fakeComputer } from '../support/fakeComputer';
 
-// Die Seitenleiste (Ticket 77, Versuch) ohne Fenster: Einträge in der Reihenfolge der Tab-Leiste, die zweite Zeile mit
-// Status oder Ordner, der angezeigte Tab, Breite und zugeklappte Gruppen als Zustand der Oberfläche, dazu das Markup der
-// Zeilen und Kopfzeilen.
+// Die Seitenleiste (Ticket 77) ohne Fenster: Einträge in der Reihenfolge der früheren Tab-Leiste, eine Zeile pro Tab,
+// der angezeigte Tab, was ein Klick auf die Kopfzeile einer Gruppe tut, Breite und zugeklappte Gruppen als Zustand der
+// Oberfläche, dazu das Markup der Zeilen und Kopfzeilen.
 
 vi.stubGlobal('document', { body: {}, activeElement: null });
 vi.stubGlobal('window', { thub: {} satisfies Partial<THubApi> });
@@ -208,6 +208,17 @@ describe('Titelleiste neben der Seitenleiste', () => {
     expect(titleBar({ computer: fakeComputer('zuhause', { remote: true }) })).toContain(
       '<header class="titlebar with-sidebar remote">',
     );
+  });
+});
+
+describe('Seitenleiste: Klick auf die Kopfzeile einer Gruppe', () => {
+  it('zeigt ihren gewählten Tab; zeigt das Fenster ihn schon, klappt er sie auf bzw. zu, auch beim Zuschauen', () => {
+    expect(headClick('api', 'web', true)).toBe('show');
+    expect(headClick('api', 'api', true)).toBe('toggle');
+    expect(headClick('api', 'api', false)).toBe('toggle');
+    expect(headClick('api', null, true)).toBe('show');
+    // Beim Zuschauen, wenn sich der gewählte Tab nicht wählen lässt: nichts, der Balken leuchtet auf.
+    expect(headClick('api', 'web', false)).toBe('denied');
   });
 });
 

@@ -1,7 +1,7 @@
 /*
- * Versuch „Seitenleiste“ (Ticket 77, nur im Branch `versuch/seitenleiste`): die Tabs links in einer Seitenleiste unter der
- * Titelleiste, bis zum unteren Rand; rechts davon Terminal-Fläche und Verbrauchsbalken. Farben, Masse und Symbole aus
- * tokens.css und app.css; eigene Werte nur für die Seitenleiste. Die Tab-Leiste (app.css) bleibt unverändert.
+ * Tabs in einer Seitenleiste (Ticket 77): die Tabs links in einer Seitenleiste unter der Titelleiste, bis zum unteren
+ * Rand, in Claude-Tabs mit dem Fuss; rechts davon die Terminal-Fläche. Farben, Masse und Symbole aus tokens.css und
+ * app.css; eigene Werte nur für die Seitenleiste. Das CSS der Tab-Leiste in app.css fällt mit Ticket 78 weg.
  */
 
 /* ---------- Aufbau des Fensters ---------- */
@@ -373,11 +373,11 @@
   font-size: 13.5px;
 }
 
-/* ---------- Fuss (Ergänzung nach dem ersten Ausprobieren) ---------- */
+/* ---------- Fuss ---------- */
 /*
  * Unten angedockt, durch eine feine Linie von der Liste getrennt; die Liste scrollt darüber, der Fuss bleibt stehen.
- * Er zeigt den Claude-Verbrauch; Aufgaben, Wachhalten und Zahnrad stehen nach dem zweiten Ausprobieren wieder in der
- * Titelleiste. Ruhig wie die Zeilen, ohne Fläche. Symbol und Text stehen bündig mit denen der Tabs (12 px Einzug).
+ * Nur in einem Claude-Tab: Konto, Modell, Session, Woche und Kosten, wie früher der Verbrauchsbalken. Ruhig wie die
+ * Zeilen, ohne Fläche. Symbol und Text stehen bündig mit denen der Tabs (12 px Einzug).
  */
 .side-foot {
   flex: none;
@@ -421,8 +421,8 @@
   grid-template-columns: 14px minmax(0, 1fr);
 }
 /*
- * Konto und Modell über den Limits (nach dem dritten Ausprobieren): Stern, ab zwei Konten das Konto als Knopf mit Auswahl
- * aus dem Verbrauchsbalken, dahinter Modell und Effort-Level; zu Langes endet mit „…“.
+ * Konto und Modell über den Limits: Stern, ab zwei Konten das Konto als Knopf mit Auswahl (`AccountSwitcher`), dahinter
+ * Modell und Effort-Level; zu Langes endet mit „…“.
  */
 .foot-claude {
   display: flex;
@@ -515,7 +515,7 @@
 .foot-limit[data-expired] > * {
   opacity: 0.5;
 }
-/* Zeitpunkt des Resets hinter den Prozenten, gedämpft (siebtes Ausprobieren); die Spalte ist so breit wie der längste. */
+/* Zeitpunkt des Resets hinter den Prozenten, gedämpft; die Spalte ist so breit wie der längste. */
 .foot-reset {
   text-align: right;
   color: var(--text-faint);

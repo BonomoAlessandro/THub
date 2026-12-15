@@ -33,7 +33,7 @@ export interface SideDragHandlers {
 }
 
 /**
- * Ziehen in der Seitenleiste (Ticket 77, Versuch), gebaut wie `useTabDrag` in der Leiste: ab 4 px Bewegung mit gedrückter
+ * Ziehen in der Seitenleiste (Ticket 77), gebaut wie `useTabDrag` in der Leiste: ab 4 px Bewegung mit gedrückter
  * linker Taste folgt ein Abbild der Maus, die Zeile steht blass da, und eine waagrechte Marke zeigt die Einfügestelle; über
  * einer Kopfzeile bzw. nach dem Verweilen über einem einzelnen Tab ist das Ziel hervorgehoben. Am oberen und unteren Rand
  * der Liste scrollt sie von selbst. Abgelegt wird nur über der Liste und nur auf das angezeigte Ziel (`SideAimTracker`);

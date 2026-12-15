@@ -72,16 +72,14 @@ const NO_TABS: ShownView = {
 };
 
 /**
- * Das Fenster: Tab-Leiste oben, darunter die Terminal-Fläche (im Aufgaben-Tab mit der Übersicht links), in Claude-Tabs
- * ganz unten der Verbrauchsbalken, unten rechts die Hinweise, oben rechts die Kurzmeldungen „Aufgabe erfasst“; darüber
- * bei Bedarf die Befehlspalette, die Einstellungen, die Übersicht der Tastenkürzel oder die Rückfrage vor dem Schliessen.
+ * Das Fenster (seit Ticket 77): oben die Titelleiste, darunter links die Seitenleiste mit den Tabs bis zum unteren Rand,
+ * in Claude-Tabs mit dem Fuss (Konto, Modell, Limits, Kosten), rechts davon die Terminal-Fläche (im Aufgaben-Tab mit der
+ * Übersicht links); unten rechts die Hinweise, oben rechts die Kurzmeldungen „Aufgabe erfasst“; darüber bei Bedarf die
+ * Befehlspalette, die Einstellungen, die Übersicht der Tastenkürzel oder die Rückfrage vor dem Schliessen. Die
+ * Titelleiste hat links den Knopf zum Zuklappen der Seitenleiste und den Umschalter, rechts Freigabe, Wachhalten,
+ * Aufgaben und Zahnrad; der Rest ist freie Fläche zum Verschieben. Tab-Leiste und Verbrauchsbalken zeigt das Fenster
+ * nicht mehr; ihr Code fällt mit Ticket 78 weg.
  * Was Tabs zeigt oder bedient, bekommt den Rechner hineingereicht, dessen Tabs das Fenster zeigt (Ticket 60).
- *
- * Versuch „Seitenleiste“ (Ticket 77, nur im Branch `versuch/seitenleiste`): Statt der Tab-Leiste stehen die Tabs links
- * in einer Seitenleiste unter der Titelleiste, bis zum unteren Rand; rechts davon Terminal-Fläche und Verbrauchsbalken.
- * Unten in der Seitenleiste steht ein Fuss mit dem Claude-Verbrauch. Die Titelleiste behält ihre Knöpfe (Freigabe,
- * Wachhalten, Aufgaben, Zahnrad), links den Knopf zum Zuklappen und den Umschalter; der Rest ist freie Fläche zum
- * Verschieben. Die Tab-Leiste bleibt im Code.
  *
  * Fernsteuerung (Ticket 65): Ganz links in der Titelleiste wählt der Umschalter, welchen Rechner das Fenster zeigt; THub
  * startet immer mit dem eigenen. Die Terminal-Fläche des eigenen Rechners bleibt beim Umschalten bestehen und wird nur
@@ -118,7 +116,7 @@ export function App() {
   );
   // Fernsteuerung (Ticket 62): `null`, wenn es sie nicht gibt; dann fehlt ihr Bereich in den Einstellungen.
   const remote = useRemote();
-  // Breite und Zustand der Seitenleiste (Ticket 77, Versuch), gespeichert von der Oberfläche.
+  // Breite und Zustand der Seitenleiste (Ticket 77), gespeichert von der Oberfläche.
   const sidebar = useSidebarPrefs();
   // Die Rechner, die dieser steuern kann (Ticket 65); `null` ohne Fernsteuerung.
   const computers = useComputers();
@@ -507,8 +505,8 @@ export function App() {
       ? renaming
       : null;
 
-  // Den Verbrauchsbalken (Ticket 38) gibt es im Versuch mit Seitenleiste nicht (Ticket 77, nach dem fünften Ausprobieren):
-  // Konto mit Wechsel, Modell, Limits und Kosten stehen im Fuss der Seitenleiste; das Terminal reicht immer bis unten.
+  // Den Verbrauchsbalken (Ticket 38) gibt es seit Ticket 77 nicht mehr: Konto mit Wechsel, Modell, Limits und Kosten
+  // stehen im Fuss der Seitenleiste; das Terminal reicht immer bis unten.
   // Im Aufgaben-Tab (Ticket 44) steht links die Übersicht, rechts das Terminal mit Claude; nur beim eigenen Rechner.
   const tasksActive = ownTasksShown;
   // Zuschauen (Ticket 67): Am eigenen Rechner lassen sich der Aufgaben-Tab und, während er angezeigt ist, jeder andere
@@ -593,8 +591,8 @@ export function App() {
             )
           }
           footer={
-            // Der Fuss (Ergänzung nach dem ersten Ausprobieren): Konto mit Wechsel, Modell, Limits und Kosten des
-            // angezeigten Rechners; er ersetzt den Verbrauchsbalken.
+            // Der Fuss (Ticket 77): in einem Claude-Tab Konto mit Wechsel, Modell, Limits und Kosten des angezeigten
+            // Rechners; er ersetzt den Verbrauchsbalken.
             <SideFooter
               key={`${computer.id}:foot`}
               computer={computer}

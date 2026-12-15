@@ -1,9 +1,10 @@
-import type { CSSProperties, MouseEvent, PointerEvent } from 'react';
+import { useRef, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { projectColorVar } from '../../../shared/projectColors';
 import type { GroupSnapshot, TabProject, TabSnapshot } from '../../../shared/types';
 import { ChevronIcon, CloseIcon, GroupTypeIcon } from '../../icons';
 import { RenameInput } from '../Tab';
 import { GroupIcon, TabIcon } from '../TabIcon';
+import type { HeadClick } from './sidebarRows';
 
 /** Ein Tab in einer aufgeklappten Gruppe: seine Gruppe, seine Stelle darin und ob er ihr letzter ist. */
 export interface MemberPlace {
@@ -52,8 +53,8 @@ interface SideTabRowProps {
 }
 
 /**
- * Eine Zeile der Seitenleiste für einen Tab (Ticket 77, Versuch): Symbol (Status bzw. Typ wie am Tab) und Name in einer
- * Zeile; Status als Text und Ordner stehen im Tooltip (nach dem dritten Ausprobieren ohne zweite Zeile). Links der
+ * Eine Zeile der Seitenleiste für einen Tab (Ticket 77): Symbol (Status bzw. Typ wie am Tab) und Name in einer
+ * Zeile; Status als Text und Ordner stehen im Tooltip, eine zweite Zeile gibt es nicht. Links der
  * Streifen in der Farbe des Projekts, `×` beim Überfahren. Doppelklick benennt um, die mittlere Maustaste schliesst,
  * Rechtsklick öffnet das Menü des Tabs, wie am Tab der Leiste.
  */
@@ -167,7 +168,8 @@ interface SideGroupHeadProps {
   renaming: HeadRenaming | null;
   /** Ein gezogener Tab käme beim Loslassen ans Ende dieser Gruppe: hervorgehoben. */
   dropTarget: boolean;
-  onClick(): void;
+  /** Ein Klick auf die Kopfzeile (nicht auf den Pfeil); liefert, was er getan hat (`headClick`). */
+  onClick(): HeadClick;
   onToggle(): void;
   onStartRename(): void;
   onFinishRename(name: string | null): void;
@@ -177,7 +179,7 @@ interface SideGroupHeadProps {
 }
 
 /**
- * Die Kopfzeile einer Gruppe in der Seitenleiste (Ticket 77, Versuch): Pfeil zum Auf- und Zuklappen, Ordner-Symbol,
+ * Die Kopfzeile einer Gruppe in der Seitenleiste (Ticket 77): Pfeil zum Auf- und Zuklappen, Ordner-Symbol,
  * Name und gedämpft die Zahl der Tabs. Zugeklappt zeigt sie wie der Gruppen-Tab der Leiste (Ticket 40) den Status ihres
  * gewählten Tabs, dessen Namen, den Punkt für die anderen und den Streifen in der Farbe seines Projekts.
  */
@@ -197,6 +199,8 @@ export function SideGroupHead({
   onPointerDown,
   onContextMenu,
 }: SideGroupHeadProps) {
+  /** Was der letzte einfache Klick getan hat; ein Doppelklick nimmt ein Auf- bzw. Zuklappen zurück. */
+  const firstClick = useRef<HeadClick | null>(null);
   const className = [
     'side-row',
     'side-head',
@@ -222,9 +226,19 @@ export function SideGroupHead({
       onPointerDown={renaming ? undefined : onPointerDown}
       onMouseDown={() => onHover(null)}
       // Der zweite Klick eines Doppelklicks gehört zum Umbenennen.
-      onClick={renaming ? undefined : (e) => e.detail <= 1 && onClick()}
+      onClick={
+        renaming
+          ? undefined
+          : (e) => {
+              if (e.detail <= 1) firstClick.current = onClick();
+            }
+      }
       onDoubleClick={(e) => {
-        if (!renaming && !(e.target as Element).closest('.side-fold')) onStartRename();
+        if (renaming || (e.target as Element).closest('.side-fold')) return;
+        // Hat der erste Klick die Gruppe auf- bzw. zugeklappt, nimmt der Doppelklick das zurück: Er benennt nur um.
+        if (firstClick.current === 'toggle') onToggle();
+        firstClick.current = null;
+        onStartRename();
       }}
       onContextMenu={(e) => {
         e.preventDefault();

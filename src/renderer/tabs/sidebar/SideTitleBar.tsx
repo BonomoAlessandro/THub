@@ -16,7 +16,7 @@ interface SideTitleBarProps extends TitleButtonsProps {
 }
 
 /**
- * Die Titelleiste neben der Seitenleiste (Ticket 77, Versuch): ganz links der Knopf, der die Seitenleiste auf
+ * Die Titelleiste über der Seitenleiste (Ticket 77): ganz links der Knopf, der die Seitenleiste auf
  * Symbolbreite zu- und wieder aufklappt, daneben der Umschalter der Fernsteuerung; rechts dieselben Knöpfe wie bei der
  * Tab-Leiste (`TitleButtons`) vor den nativen Fensterknöpfen. Dazwischen ist alles freie Fläche zum Verschieben des
  * Fensters; ein Doppelklick maximiert es.

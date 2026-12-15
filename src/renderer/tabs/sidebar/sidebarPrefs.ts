@@ -1,4 +1,4 @@
-// Breite und Zustand der Seitenleiste (Ticket 77, Versuch): Breite, auf Symbolbreite zugeklappt und welche Gruppen
+// Breite und Zustand der Seitenleiste (Ticket 77): Breite, auf Symbolbreite zugeklappt und welche Gruppen
 // zugeklappt sind. Sie gehören zur Oberfläche, nicht zum Kern: gespeichert im `localStorage` der Seite, also im
 // Datenordner der App (`userData`, im Testmodus unter `THUB_TEST_DATA_DIR`), und so über einen Neustart. Der Zustand
 // des Kerns (`state.json`) bleibt unverändert; eine ältere THub merkt davon nichts.

@@ -1,4 +1,4 @@
-// Was die Seitenleiste zeigt (Ticket 77, Versuch): reine Rechnungen ohne DOM, damit sie sich prüfen lassen.
+// Was die Seitenleiste zeigt (Ticket 77): reine Rechnungen ohne DOM, damit sie sich prüfen lassen.
 
 import { barEntries } from '../../../shared/barEntries';
 import type { GroupSnapshot, TabSnapshot } from '../../../shared/types';
@@ -27,6 +27,19 @@ export function sideItems(
     if (!group) return entry.tabs.map((tab) => ({ kind: 'tab', tab, entry: index }));
     return [{ kind: 'group', group, members: entry.tabs, entry: index, open: !closed.has(group.id) }];
   });
+}
+
+/**
+ * Was ein Klick auf die Kopfzeile einer Gruppe tut, wie ein Klick auf den Gruppen-Tab der Leiste: Zeigt das Fenster
+ * ihren gewählten Tab schon, klappt er die Gruppe auf bzw. zu (`toggle`, auch beim Zuschauen, denn das ist nur
+ * Ansicht); sonst zeigt er den gewählten Tab (`show`), beim Zuschauen nur, wenn er sich wählen lässt, sonst `denied`.
+ * Ein Doppelklick benennt die Gruppe um und nimmt ein `toggle` seines ersten Klicks zurück (`SideGroupHead`).
+ */
+export type HeadClick = 'toggle' | 'show' | 'denied';
+
+export function headClick(selectedTabId: string, activeTabId: string | null, activates: boolean): HeadClick {
+  if (selectedTabId === activeTabId) return 'toggle';
+  return activates ? 'show' : 'denied';
 }
 
 /**

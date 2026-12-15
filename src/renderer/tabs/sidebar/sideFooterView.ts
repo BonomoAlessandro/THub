@@ -1,6 +1,5 @@
-// Was der Fuss der Seitenleiste zeigt (Ticket 77, Ergänzung nach dem ersten Ausprobieren): welche Werte des Verbrauchs
-// er zeigt und, seit dem dritten Ausprobieren, Konto und Modell darüber, als reine Funktionen ohne DOM. Die Zeit kommt von
-// aussen (`now`, ms seit 1970), wie beim Verbrauchsbalken.
+// Was der Fuss der Seitenleiste zeigt (Ticket 77): welche Werte des Verbrauchs er zeigt und Konto und Modell darüber,
+// als reine Funktionen ohne DOM. Die Zeit kommt von aussen (`now`, ms seit 1970), wie beim Verbrauchsbalken.
 
 import { accountName, hasSeveralAccounts, type ClaudeAccountSettings } from '../../../shared/accounts';
 import type { AccountLimits, AccountLogin, TabSnapshot, TabUsage, UsageSnapshot } from '../../../shared/types';
@@ -9,7 +8,7 @@ import { formatTime, usageBarItems, type UsageBarItem } from '../../usage/usageI
 
 /**
  * Ein Limit, wie der Verbrauchsbalken es zeigt (Prozent, Mini-Balken, Reset, Warnung, abgelaufen), dazu der Reset als
- * Uhrzeit ohne „Reset“ davor, etwa „14:40“ oder „Mo 09:00“ (siebtes Ausprobieren); fehlt wie im Balken nach dem Reset
+ * Uhrzeit ohne „Reset“ davor, etwa „14:40“ oder „Mo 09:00“; fehlt wie im Balken nach dem Reset
  * und ohne bekannten Zeitpunkt.
  */
 export type FootLimit = Extract<UsageBarItem, { kind: 'limit' }> & { resetTime?: string };
@@ -35,9 +34,9 @@ export interface FootUsage {
 
 /**
  * Welche Werte der Fuss zeigt: in einem Claude-Tab die des angezeigten Tabs, also seines Kontos (während eines Wechsels
- * des neuen), genau wie der Verbrauchsbalken darunter (`usageBarTab`, `shownAccount`); sonst die zuletzt bekannten des
- * Standard-Kontos (`defaultId`, mit dem neue Sessions ohne Regel starten). Die Limits kommen aus dem Stand, den der Kern
- * schon für den Balken meldet (`UsageSnapshot.limits`); ein Reset, der vorbei ist, zählt wie im Balken mit 0 %, gedämpft.
+ * des neuen), wie früher der Verbrauchsbalken (`usageBarTab`, `shownAccount`). Ohne Claude-Tab fehlt `tab`, und der
+ * Fuss zeigt nichts; die Werte sind dann die des Standard-Kontos (`defaultId`). Die Limits kommen aus dem Stand, den der
+ * Kern je Konto meldet (`UsageSnapshot.limits`); ein Reset, der vorbei ist, zählt wie im Balken mit 0 %, gedämpft.
  */
 export function footUsage(
   usage: UsageSnapshot,
@@ -64,9 +63,9 @@ export function footUsage(
   return view;
 }
 
-/** Die Zeile über Session und Woche: welches Konto und welches Modell (nach dem dritten Ausprobieren). */
+/** Die Zeile über Session und Woche: welches Konto und welches Modell. */
 export interface FootClaude {
-  /** Name des Kontos, dessen Limits der Fuss zeigt; nur ab zwei Konten, wie im Verbrauchsbalken (sechstes Ausprobieren). */
+  /** Name des Kontos, dessen Limits der Fuss zeigt; nur ab zwei Konten, wie früher im Verbrauchsbalken. */
   account?: string;
   /** Das Konto ist nicht angemeldet. */
   loggedOut: boolean;

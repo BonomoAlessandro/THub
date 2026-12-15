@@ -9,7 +9,7 @@ import './styles/remote.css';
 import './styles/remoteTabs.css';
 // Gruppen per Ziehen bilden, ordnen und auflösen (Ticket 76).
 import './styles/groupDrag.css';
-// Versuch: Tabs in einer Seitenleiste (Ticket 77, nur im Branch `versuch/seitenleiste`).
+// Tabs in einer Seitenleiste (Ticket 77).
 import './styles/sidebar.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

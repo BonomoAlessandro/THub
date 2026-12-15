@@ -313,7 +313,7 @@ export function PanelOpenIcon() {
   );
 }
 
-/** Fenster mit Bereich links, Pfeil hinein: die Seitenleiste auf Symbolbreite zuklappen (Ticket 77, Versuch). */
+/** Fenster mit Bereich links, Pfeil hinein: die Seitenleiste auf Symbolbreite zuklappen (Ticket 77). */
 export function SidebarCloseIcon() {
   return (
     <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
@@ -324,7 +324,7 @@ export function SidebarCloseIcon() {
   );
 }
 
-/** Fenster mit Bereich links, Pfeil heraus: die Seitenleiste aufklappen (Ticket 77, Versuch). */
+/** Fenster mit Bereich links, Pfeil heraus: die Seitenleiste aufklappen (Ticket 77). */
 export function SidebarOpenIcon() {
   return (
     <svg className="i" viewBox="0 0 24 24" aria-hidden="true">

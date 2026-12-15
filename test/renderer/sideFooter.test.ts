@@ -7,10 +7,8 @@ import { footAccountText, footClaude, footClaudeText, footUsage } from '../../sr
 import { formatPercent, formatTime } from '../../src/renderer/usage/usageItems';
 import { fakeComputer } from '../support/fakeComputer';
 
-// Der Fuss der Seitenleiste (Ticket 77, Ergänzung nach dem ersten Ausprobieren) ohne Fenster: welche Werte des
-// Verbrauchs er zeigt, Konto und Modell darüber (nach dem dritten Ausprobieren), dazu das Markup aufgeklappt und auf
-// Symbolbreite. Aufgaben, Wachhalten und Zahnrad stehen nach
-// dem zweiten Ausprobieren wieder in der Titelleiste. Die Zeiten stehen in der Zeit des Rechners, auf dem die Tests laufen.
+// Der Fuss der Seitenleiste (Ticket 77) ohne Fenster: welche Werte des Verbrauchs er zeigt, Konto und Modell darüber,
+// dazu das Markup aufgeklappt und auf Symbolbreite. Die Zeiten stehen in der Zeit des Rechners, auf dem die Tests laufen.
 
 vi.stubGlobal('document', { body: {}, activeElement: null });
 vi.stubGlobal('window', { thub: {} satisfies Partial<THubApi> });

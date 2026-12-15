@@ -12,7 +12,7 @@ import {
   type SideRow,
 } from '../../src/renderer/tabs/sidebar/sideDrag';
 
-// Ziehen in der Seitenleiste (Ticket 77, Versuch): wohin ein Eintrag senkrecht fällt, welcher Befehl aus Ticket 76 daraus
+// Ziehen in der Seitenleiste (Ticket 77): wohin ein Eintrag senkrecht fällt, welcher Befehl aus Ticket 76 daraus
 // an den Kern geht, Verweilen, Einfügemarke und die Lage beim Loslassen.
 
 /**

@@ -46,7 +46,7 @@ function refreshedLogin(computer: Computer, accountId: string): string {
 /**
  * Den Anmeldestand des Kontos einmal holen, solange er seit dem Start unbekannt ist (Ticket 54), damit „· nicht
  * angemeldet“ von Anfang an stimmt; bleibt er unbekannt, fragt niemand immer wieder. Auch für den Fuss der Seitenleiste
- * (Ticket 77, Versuch). `enabled` aus heisst: Der Name ist gar nicht zu sehen.
+ * (Ticket 77). `enabled` aus heisst: Der Name ist gar nicht zu sehen.
  */
 export function useLoginRefreshOnce(
   computer: Computer,

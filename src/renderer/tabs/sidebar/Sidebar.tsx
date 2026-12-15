@@ -30,7 +30,7 @@ import { Tooltip } from '../Tooltip';
 import { useTooltip } from '../useTooltip';
 import type { SideDragged } from './sideDrag';
 import { clampWidth, SIDEBAR_ICON_WIDTH, SIDEBAR_WIDTH } from './sidebarPrefs';
-import { shownRow, sideItems, type SideItem } from './sidebarRows';
+import { headClick, shownRow, sideItems, type SideItem } from './sidebarRows';
 import { SideGroupHead, SideTabRow, type HeadRenaming, type MemberPlace } from './SideRows';
 import { useSideDrag } from './useSideDrag';
 
@@ -70,8 +70,8 @@ interface SidebarProps {
   closedGroups: ReadonlySet<string>;
   onToggleGroup(groupId: string): void;
   /**
-   * Der Fuss unten in der Seitenleiste (Ergänzung nach dem ersten Ausprobieren, `SideFooter`): Er bleibt stehen, die
-   * Liste scrollt darüber. Ohne Angabe reicht die Liste bis unten.
+   * Der Fuss unten in der Seitenleiste (`SideFooter`): Er bleibt stehen, die Liste scrollt darüber. Ohne Angabe (oder
+   * ohne Inhalt, etwa in einem normalen Terminal) reicht die Liste bis unten.
    */
   footer?: ReactNode;
 }
@@ -101,9 +101,9 @@ export function keepTerminalFocus(e: MouseEvent): void {
 }
 
 /**
- * Die Seitenleiste (Ticket 77, Versuch im Branch `versuch/seitenleiste`): die Tabs links unter der Titelleiste, bis zum
- * unteren Rand. Oben `+` und der Pfeil „Shell oder Ordner wählen“, darunter die Einträge in der Reihenfolge der Tab-Leiste:
- * einzelne Tabs als Zeilen mit zwei Textzeilen, Gruppen als Abschnitt mit Kopfzeile und ihren Tabs eingerückt darunter.
+ * Die Seitenleiste (Ticket 77): die Tabs links unter der Titelleiste, bis zum unteren Rand. Oben `+` und der Pfeil
+ * „Shell oder Ordner wählen“, darunter die Einträge in der Reihenfolge der früheren Tab-Leiste: einzelne Tabs als
+ * Zeilen, Gruppen als Abschnitt mit Kopfzeile und ihren Tabs eingerückt darunter.
  * Ziehen sortiert um, bildet Gruppen, schiebt in Gruppen und aus ihnen heraus (`useSideDrag`, mit den Befehlen aus
  * Ticket 76). Der rechte Rand lässt sich ziehen; auf Symbolbreite zugeklappt bleiben Symbol und Farbe, der Name steht
  * im Tooltip. Bei vielen Tabs scrollt die Liste, und der angezeigte Tab bleibt sichtbar.
@@ -372,9 +372,11 @@ export function Sidebar({
           dropTarget={group.id === drag.state.intoGroupId}
           // Ein Klick zeigt den gewählten Tab an; zeigt sie ihn schon, klappt er die Gruppe auf bzw. zu.
           onClick={() => {
-            if (group.selectedTabId === activeTabId) onToggleGroup(group.id);
-            else if (!activates(selected.id)) denied();
+            const action = headClick(group.selectedTabId, activeTabId, activates(selected.id));
+            if (action === 'toggle') onToggleGroup(group.id);
+            else if (action === 'denied') denied();
             else computer.send({ type: 'activateTab', tabId: selected.id });
+            return action;
           }}
           onToggle={() => {
             hideTooltip();
