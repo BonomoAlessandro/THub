@@ -1,6 +1,6 @@
 # 77 – Versuch: Tabs in einer Seitenleiste
 
-Status: `ready-for-human` · Typ: HITL (Versuch in einem eigenen Branch)
+Status: `in Arbeit` (Versuch im Branch `versuch/seitenleiste`) · Typ: HITL (Versuch in einem eigenen Branch)
 Blockiert durch: 75, 76
 Herkunft: [Ticket 74](74-umgang-mit-tabs-verbessern.md), Vorschlag G. Der Nutzer am 2026-12-15: „Was ich gerne einmal in einem separaten Branch probieren würde, ist, die Tabs in einer Seitenleiste zu organisieren.“
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), Implementierungsentscheidungen „Oberfläche (Renderer)“, besonders „Tab-Gruppen (Ticket 36)“ mit „Verworfen: … Seitenleiste mit Ordnern“
