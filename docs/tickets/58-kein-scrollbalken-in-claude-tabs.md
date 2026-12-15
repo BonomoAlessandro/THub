@@ -91,4 +91,4 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
   - Fernsteuerung, beim Gast hell und dunkel: Claude-Tab ohne Balken, normales Terminal mit Balken (14 px); ohne die Klasse erscheint er auch beim Claude-Tab.
   - Bildschirmfotos des Claude-Tabs, des Aufgaben-Tabs und eines normalen Terminals, je hell und dunkel, dazu die Ansicht beim Gast; nicht im Repository.
 - **Abweichung bei „Spalten und Zeilen bleiben gleich“:** Die Spalten bleiben, die Zeilen nicht ganz: Als Claude-Tab steht unter dem Terminal der Verbrauchsbalken (seit Ticket 54 in jedem Claude-Tab), und das Terminal hat eine Zeile weniger (43 → 42, 16 px); der Inhalt rückt um diese Zeile in den Verlauf und kommt nach dem Ende von Claude genau so zurück. Das kommt vom Verbrauchsbalken, nicht vom Scrollbalken: Im Claude-Tab mit und ohne die Klasse `claude` sind Breite, Höhe und Zeilen gleich (1165 × 672 px, 42 Zeilen). Am Verbrauchsbalken ändert dieses Ticket nichts.
-- **Review:** steht noch aus (`/code-review`, Stufe high).
+- **Review:** `/code-review`, Stufe high, über die Commits des Tickets: keine Befunde.
