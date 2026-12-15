@@ -71,6 +71,7 @@ Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, 
 | 75 | [Eine Farbe pro Projekt](75-farbe-pro-projekt.md) | AFK | – | erledigt |
 | 76 | [Gruppen per Ziehen bilden, ordnen und auflösen](76-gruppen-per-ziehen.md) | AFK | – | erledigt |
 | 77 | [Versuch: Tabs in einer Seitenleiste](77-seitenleiste-versuch.md) | HITL | 75, 76 | erledigt (übernommen) |
+| 78 | [Aufräumen nach der Seitenleiste: Tab-Leiste und Verbrauchsbalken entfernen](78-aufraeumen-nach-seitenleiste.md) | AFK | 77 | ready-for-agent |
 
 ```mermaid
 flowchart LR
@@ -114,7 +115,7 @@ flowchart LR
 
 Tickets, die gleichzeitig am Workspace-Kern arbeiten, sollten nacheinander zusammengeführt werden.
 
-**Tickets 75 bis 77** (aus Ticket 74, Wahl des Nutzers vom 2026-12-15):
+**Tickets 75 bis 78** (aus Ticket 74, Wahl des Nutzers vom 2026-12-15):
 
 ```mermaid
 flowchart LR
@@ -122,10 +123,12 @@ flowchart LR
   T74 --> T76[76 Gruppen per Ziehen]
   T75 --> T77[77 Versuch Seitenleiste]
   T76 --> T77
+  T77 --> T78[78 Aufräumen nach Seitenleiste]
 ```
 
 - **75 und 76** sind unabhängig voneinander und lassen sich nebeneinander umsetzen. Beide berühren Kern, Tab-Leiste und Fernsteuerung, deshalb nacheinander zusammenführen.
 - **77** war ein Versuch im eigenen Branch `versuch/seitenleiste`, abgezweigt nach 75 und 76. Der Nutzer hat ihn nach sieben Runden Ausprobieren am 2026-12-15 übernommen: Die Seitenleiste ersetzt die Tab-Leiste oben, nur links, und ihr Fuss den Verbrauchsbalken. Fernsteuerung, Doku und das Review über alle Commits des Versuchs gehören noch zu 77; danach kommt er nach `main`.
+- **78** räumt danach auf: Tab-Leiste, Liste einer Gruppe und Verbrauchsbalken, die das Fenster nicht mehr zeigt, samt ihren Tests und Hinweisen in der Entwicklungs-Doku.
 
 ## Aufgaben
 
