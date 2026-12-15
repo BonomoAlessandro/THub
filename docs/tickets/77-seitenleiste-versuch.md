@@ -280,3 +280,9 @@ Offen.
   - **Fuss nur in einem Claude-Tab** (angezeigter Tab mit Claude-Session oder im Wechsel des Kontos, wie früher der Balken): In einem normalen Terminal und ohne angezeigten Tab gibt es keinen Fuss, die Liste der Tabs reicht bis unten; ebenso auf Symbolbreite.
   - **Kontoname nur ab zwei Konten**, wie im Verbrauchsbalken: dann der Knopf mit Auswahl, dahinter gedämpft das Modell. Mit einem Konto steht vorne das Modell in voller Textfarbe; ohne Modell (noch nicht gemeldet) entfällt die Kopfzeile, und der Stern steht vor den Limits bzw. vor „Noch keine Angaben von Claude“. `FootClaude.byDefault` ist weg, neu `footAccountText`.
 - **Tests:** `sideFooter.test.ts` (kein Fuss in normalen Terminals, Kontoname nur ab zwei Konten, Stern ohne Kopfzeile). In der Vorschau geprüft: `notizen` ohne Fuss, `kundenportal` „Firma ▾ · Opus 5.5 · high“, `haushaltsbuch` „Privat ▾ · Sonnet 5.5 · medium“.
+
+## Nach dem siebten Ausprobieren (2026-12-15)
+
+- **Wunsch des Nutzers:** „Was noch fehlt, ist der Reset-Zeitpunkt der Limits.“
+- **Geändert:** Hinter den Prozenten von Session und Woche steht gedämpft der Zeitpunkt des Resets, wie im Balken, aber ohne „Reset“ davor: „19:03“, über einen Tag hinaus mit Wochentag („Sa 21:27“). Er fehlt wie im Balken nach dem Reset und ohne bekannten Zeitpunkt; der Titel nennt „Reset …“. Unter 200 px Breite fällt die Spalte weg, der Tooltip nennt den Reset weiter mit Restzeit. `FootLimit.resetTime` in `sideFooterView.ts`.
+- **Tests:** `sideFooter.test.ts` (Zeitpunkte im Markup, keiner nach dem Reset). In der Vorschau geprüft.

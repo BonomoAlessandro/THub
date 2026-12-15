@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { defaultAccountSettings, type ClaudeAccountSettings } from '../../src/shared/accounts';
 import type { AccountLimits, TabSnapshot, THubApi, UsageSnapshot } from '../../src/shared/types';
 import { footAccountText, footClaude, footClaudeText, footUsage } from '../../src/renderer/tabs/sidebar/sideFooterView';
-import { formatPercent } from '../../src/renderer/usage/usageItems';
+import { formatPercent, formatTime } from '../../src/renderer/usage/usageItems';
 import { fakeComputer } from '../support/fakeComputer';
 
 // Der Fuss der Seitenleiste (Ticket 77, Ergänzung nach dem ersten Ausprobieren) ohne Fenster: welche Werte des
@@ -99,6 +99,9 @@ describe('Fuss: welche Werte des Verbrauchs', () => {
     const [session, week] = footUsage(usage, TABS, 't1', defaultAccountSettings(), NOW).items;
     expect(session).toMatchObject({ percent: pct(93), warn: true, expired: false });
     expect(week).toMatchObject({ percent: pct(0), warn: false, expired: true, segments: 0 });
+    // Nach dem Reset kein Zeitpunkt mehr, wie im Balken.
+    expect(session.resetTime).toBe('14:40');
+    expect(week.resetTime).toBeUndefined();
   });
 
 });
@@ -168,6 +171,12 @@ describe('Fuss: Markup', () => {
     expect(html.indexOf('foot-claude')).toBeLessThan(html.indexOf('foot-limit'));
     expect(html).toMatch(/class="foot-limit foot-cost"><span class="foot-ic"><\/span><span class="foot-label">API<\/span><span><\/span><span class="foot-pct">\$4\.12<\/span>/);
     expect(html.indexOf('Woche')).toBeLessThan(html.indexOf('foot-cost'));
+    // Hinter den Prozenten der Zeitpunkt des Resets, ohne „Reset“ davor; der Titel nennt ihn ganz.
+    const session = formatTime(at(15, 14, 40), NOW);
+    const week = formatTime(at(21, 9), NOW);
+    expect(html).toContain(`<span class="foot-reset" title="Reset ${session}">${session}</span>`);
+    expect(html).toContain(`<span class="foot-reset" title="Reset ${week}">${week}</span>`);
+    expect([session, week]).toEqual(['14:40', 'Mo 09:00']);
     expect(html).toContain('aria-label="Claude-Verbrauch"');
     expect(text(html)).toContain(`Session${pct(38)}`);
     expect(text(html)).toContain(`Woche${pct(21)}`);

@@ -5,10 +5,14 @@
 import { accountName, hasSeveralAccounts, type ClaudeAccountSettings } from '../../../shared/accounts';
 import type { AccountLimits, AccountLogin, TabSnapshot, TabUsage, UsageSnapshot } from '../../../shared/types';
 import { shownAccount, usageBarTab } from '../../usage/accountBar';
-import { usageBarItems, type UsageBarItem } from '../../usage/usageItems';
+import { formatTime, usageBarItems, type UsageBarItem } from '../../usage/usageItems';
 
-/** Ein Limit, wie der Verbrauchsbalken es zeigt (Prozent, Mini-Balken, Reset, Warnung, abgelaufen). */
-export type FootLimit = Extract<UsageBarItem, { kind: 'limit' }>;
+/**
+ * Ein Limit, wie der Verbrauchsbalken es zeigt (Prozent, Mini-Balken, Reset, Warnung, abgelaufen), dazu der Reset als
+ * Uhrzeit ohne „Reset“ davor, etwa „14:40“ oder „Mo 09:00“ (siebtes Ausprobieren); fehlt wie im Balken nach dem Reset
+ * und ohne bekannten Zeitpunkt.
+ */
+export type FootLimit = Extract<UsageBarItem, { kind: 'limit' }> & { resetTime?: string };
 
 /** Was der Fuss zum Verbrauch zeigt. */
 export interface FootUsage {
@@ -47,7 +51,12 @@ export function footUsage(
   const limits = usage.limits[accountId] ?? null;
   const tabUsage = tab ? usage.tabs[tab.id] : undefined;
   const all = usageBarItems(tabUsage, limits, now);
-  const items = all.filter((item): item is FootLimit => item.kind === 'limit');
+  const items = all
+    .filter((item): item is Extract<UsageBarItem, { kind: 'limit' }> => item.kind === 'limit')
+    .map((item): FootLimit => {
+      const limit = item.label === 'Session' ? limits?.session : limits?.week;
+      return item.reset && limit?.resetsAt !== undefined ? { ...item, resetTime: formatTime(limit.resetsAt, now) } : item;
+    });
   const cost = all.find((item) => item.kind === 'cost');
   const view: FootUsage = tab ? { accountId, tab, limits, items } : { accountId, limits, items };
   if (tabUsage) view.tabUsage = tabUsage;

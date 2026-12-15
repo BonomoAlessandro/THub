@@ -35,7 +35,8 @@ interface SideFooterProps {
  * zeigt immer, auch in normalen Terminals:
  * - oben das Konto und, gedämpft, Modell und Effort-Level; in einem Claude-Tab ist das Konto ein Knopf mit derselben
  *   Auswahl und Rückfrage wie im Balken (Ticket 54);
- * - darunter Session und Woche mit Mini-Balken und Prozent, dann die Kosten der Session; im Tooltip die Resets.
+ * - darunter Session und Woche mit Mini-Balken, Prozent und, gedämpft, dem Zeitpunkt des Resets (siebtes Ausprobieren),
+ *   dann die Kosten der Session; im Tooltip die Resets mit Restzeit.
  *
  * Aufgaben, Wachhalten und Zahnrad bleiben nach dem zweiten Ausprobieren in der Titelleiste. Auf Symbolbreite stehen zwei
  * schmale senkrechte Balken; Konto, Modell und Kosten nennt dann der Tooltip rechts daneben, wechseln lässt sich dort nicht.
@@ -132,6 +133,9 @@ export function SideFooter({
                 <span className="foot-label">{item.label}</span>
                 <MiniBar filled={item.segments ?? 0} />
                 <span className="foot-pct">{item.percent}</span>
+                <span className="foot-reset" title={item.resetTime && `Reset ${item.resetTime}`}>
+                  {item.resetTime}
+                </span>
               </div>
             ))
           )}
@@ -141,6 +145,7 @@ export function SideFooter({
               <span className="foot-label">API</span>
               <span />
               <span className="foot-pct">{view.cost}</span>
+              <span />
             </div>
           )}
         </div>

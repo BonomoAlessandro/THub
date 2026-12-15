@@ -405,7 +405,7 @@
  */
 .foot-usage {
   display: grid;
-  grid-template-columns: 14px auto minmax(0, 1fr) auto;
+  grid-template-columns: 14px auto minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: 8px;
   row-gap: 3px;
@@ -515,12 +515,20 @@
 .foot-limit[data-expired] > * {
   opacity: 0.5;
 }
+/* Zeitpunkt des Resets hinter den Prozenten, gedämpft (siebtes Ausprobieren); die Spalte ist so breit wie der längste. */
+.foot-reset {
+  text-align: right;
+  color: var(--text-faint);
+}
 @container (max-width: 199px) {
   .foot-usage:not(.empty) {
     grid-template-columns: auto minmax(0, 1fr) auto;
     column-gap: 6px;
   }
-  .foot-usage:not(.empty) .foot-ic {
+  /* Schmal fallen Stern und Reset weg; der Tooltip nennt den Reset weiter. */
+  .foot-usage:not(.empty) .foot-ic,
+  .foot-usage:not(.empty) .foot-reset,
+  .foot-cost > span:last-child {
     display: none;
   }
   .foot-mini {
