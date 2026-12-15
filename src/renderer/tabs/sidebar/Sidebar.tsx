@@ -10,6 +10,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
 } from 'react';
 import type { ClaudeAccountSettings } from '../../../shared/accounts';
 import type { Computer, GroupSnapshot, RecentDir, ShellOption, TabSnapshot } from '../../../shared/types';
@@ -68,6 +69,11 @@ interface SidebarProps {
   /** Die zugeklappten Gruppen dieses Rechners. */
   closedGroups: ReadonlySet<string>;
   onToggleGroup(groupId: string): void;
+  /**
+   * Der Fuss unten in der Seitenleiste (Ergänzung nach dem ersten Ausprobieren, `SideFooter`): Er bleibt stehen, die
+   * Liste scrollt darüber. Ohne Angabe reicht die Liste bis unten.
+   */
+  footer?: ReactNode;
 }
 
 /** Das offene Pfeil-Menü: die beim Öffnen abgefragten Ordner, und ob es per Tastatur geöffnet wurde. */
@@ -103,7 +109,7 @@ export function keepTerminalFocus(e: MouseEvent): void {
  * im Tooltip. Bei vielen Tabs scrollt die Liste, und der angezeigte Tab bleibt sichtbar.
  *
  * Wie die Tab-Leiste zeigt sie nur an und schickt Befehle an ihren Rechner; Menüs, Tooltip, Umbenennen und Symbole sind
- * dieselben. Breite und zugeklappte Gruppen kommen von aussen (`useSidebarPrefs`).
+ * dieselben. Breite und zugeklappte Gruppen kommen von aussen (`useSidebarPrefs`), ebenso der Fuss unten (`footer`).
  */
 export function Sidebar({
   computer,
@@ -124,6 +130,7 @@ export function Sidebar({
   onResize,
   closedGroups,
   onToggleGroup,
+  footer,
 }: SidebarProps) {
   const asideRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -457,6 +464,7 @@ export function Sidebar({
         {/* Einfügemarke beim Ziehen: Hier landet der Eintrag beim Loslassen. */}
         {mark && <div className={mark.inGroup ? 'side-drop-mark in-group' : 'side-drop-mark'} style={{ top: mark.top }} />}
       </div>
+      {footer}
       {!collapsed && (
         <div
           className={dragWidth !== null ? 'side-resize dragging' : 'side-resize'}
