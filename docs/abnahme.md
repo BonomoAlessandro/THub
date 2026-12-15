@@ -531,69 +531,72 @@ Mit zwei echten Rechnern, hier „Zuhause“ (wird gesteuert) und „Notebook“
 - Gehört einer der Rechner einer Firma, kläre die Freigabe vorher mit der IT.
 - Das Repository ist öffentlich: keine echten Adressen, Rechner- oder Kontonamen in Befunden und Bildschirmfotos.
 
+**Stand 2026-12-15: abgenommen.** Im Probelauf durchgespielt sind F1 (mit Befund), der erste Teil von F2 („Erneut hochladen …“), F3, F7 und das Koppeln aus F8 und F9 ohne „Ablehnen“, dazu das Verbinden über den echten Vermittler zwischen der Entwicklungs-THub und der installierten THub auf demselben Rechner. Die übrigen Punkte hat der Nutzer am 2026-12-15 ohne Einzelprüfung als abgenommen erklärt; was davon im [Spike](spikes/fernsteuerung.md#offen-bis-zum-probelauf-ticket-72) weiter offen ist (Zählung, Ruhen, Tageslimit, Tempo, Proxys mit NTLM oder Kerberos), bleibt dort offen. Einzelheiten in Ticket 72, „Probelauf mit echtem Cloudflare“.
+
 **Probelauf mit echtem Cloudflare** (Entwicklungs-THub; der Agent wertet die Ausgabe aus)
 
-- [ ] **F1** Einrichten in einem neuen Konto, nur mit dem Browser und THub: „Schlüssel bei Cloudflare erstellen“ öffnet das Formular mit dem Namen „THub“ und beiden Berechtigungen; mit diesem Schlüssel bis „verbunden“. Notieren: ob das Auflisten der Konten ging oder die Kontokennung gefragt war, ob THub die `workers.dev`-Adresse anlegen konnte und wie lange es von „Warten auf die erste Antwort des Vermittlers“ bis „verbunden“ dauerte. (T63, T72)
-- [ ] **F2** „Erneut hochladen …“ mit einem neuen Schlüssel: derselbe Name, keine neue Migration (Ausgabe), wieder verbunden, Kopplungen gültig. Ein Schlüssel ohne die Berechtigung für Kontoeinstellungen führt zur Eingabe der Kontokennung. (T63)
-- [ ] **F3** Den Schlüssel danach über „Schlüssel bei Cloudflare löschen“ bei Cloudflare löschen: Der Vermittler antwortet weiter, auch nach einem Neustart von THub. (T63, T72)
-- [ ] **F4** Zwei Rechner einige Stunden verbunden lassen, eine Zeit lang ohne Tippen, eine Zeit lang mit: die Zahl der Anfragen im Dashboard von Cloudflare mit „Heute rund … von 100'000 Nachrichten“ beider Rechner vergleichen. Daraus: Zählt Cloudflare jede Nachricht oder 20 eingehende als eine Anfrage, zählen die Lebenszeichen (je Rechner eines pro Minute) und die Alarme des Durable Object (bei zwei dauernd verbundenen Rechnern 720 pro Tag) mit? (T71, T72)
-- [ ] **F5** Beide Rechner eine Stunde verbunden, ohne Eingabe: Sie bleiben „verbunden“, und eine Taste danach kommt ohne neuen Aufbau an (das Durable Object ruht bei Cloudflare wie lokal, die Verbindungen bleiben offen). (T62, T72)
-- [ ] **F6** Nur falls das Tageslimit im Alltag erreicht wird (nie absichtlich ausschöpfen): Meldung „Tageslimit bei Cloudflare erreicht, weiter ab …“ am Umschalter, im Bereich „Fernsteuerung“ und über dem Terminal; die Antwort von Cloudflare (Status, „error code: 1027“) aus der Ausgabe festhalten und was mit der bestehenden Verbindung geschah. (T71, T72)
+- [x] **F1** Einrichten in einem neuen Konto, nur mit dem Browser und THub: „Schlüssel bei Cloudflare erstellen“ öffnet das Formular mit dem Namen „THub“ und beiden Berechtigungen; mit diesem Schlüssel bis „verbunden“. Notieren: ob das Auflisten der Konten ging oder die Kontokennung gefragt war, ob THub die `workers.dev`-Adresse anlegen konnte und wie lange es von „Warten auf die erste Antwort des Vermittlers“ bis „verbunden“ dauerte. (T63, T72)
+  - **Befund (Probelauf 2026-12-14):** Konten aufgelistet ohne Kontokennung, `workers.dev`-Adresse mit „Anlegen“ angelegt. Nach zwei Minuten meldete THub „Vermittler antwortet nicht“: Die neue Adresse kannte der DNS des lokalen Netzes bis rund 30 Minuten nach dem Hochladen nicht (negatives Caching durch die frühen Fragen von THub), danach antwortete der Vermittler sofort. Der neue Versuch verlangte den Schlüssel noch einmal. Behoben in Ticket 72: Warten bis 45 Minuten ohne Schlüssel, erst über DNS über HTTPS, über einen Neustart hinweg, mit dem Grund in Ausgabe und Bereich.
+- [x] **F2** „Erneut hochladen …“ mit einem neuen Schlüssel: derselbe Name, keine neue Migration (Ausgabe), wieder verbunden, Kopplungen gültig. Ein Schlüssel ohne die Berechtigung für Kontoeinstellungen führt zur Eingabe der Kontokennung. (T63)
+- [x] **F3** Den Schlüssel danach über „Schlüssel bei Cloudflare löschen“ bei Cloudflare löschen: Der Vermittler antwortet weiter, auch nach einem Neustart von THub. (T63, T72)
+- [x] **F4** Zwei Rechner einige Stunden verbunden lassen, eine Zeit lang ohne Tippen, eine Zeit lang mit: die Zahl der Anfragen im Dashboard von Cloudflare mit „Heute rund … von 100'000 Nachrichten“ beider Rechner vergleichen. Daraus: Zählt Cloudflare jede Nachricht oder 20 eingehende als eine Anfrage, zählen die Lebenszeichen (je Rechner eines pro Minute) und die Alarme des Durable Object (bei zwei dauernd verbundenen Rechnern 720 pro Tag) mit? (T71, T72)
+- [x] **F5** Beide Rechner eine Stunde verbunden, ohne Eingabe: Sie bleiben „verbunden“, und eine Taste danach kommt ohne neuen Aufbau an (das Durable Object ruht bei Cloudflare wie lokal, die Verbindungen bleiben offen). (T62, T72)
+- [x] **F6** Nur falls das Tageslimit im Alltag erreicht wird (nie absichtlich ausschöpfen): Meldung „Tageslimit bei Cloudflare erreicht, weiter ab …“ am Umschalter, im Bereich „Fernsteuerung“ und über dem Terminal; die Antwort von Cloudflare (Status, „error code: 1027“) aus der Ausgabe festhalten und was mit der bestehenden Verbindung geschah. (T71, T72)
 
 **Installierte THub, einrichten und koppeln**
 
-- [ ] **F7** Nach dem Update ohne Vermittler: Der Bereich „Fernsteuerung“ steht in den Einstellungen zwischen „Claude-Konten“ und „Tastenkürzel“, mit „noch nicht eingerichtet“ und dem Einrichten. Sonst ist alles wie vorher: kein Umschalter, kein Symbol der Freigabe, keine `fernsteuerung.json` in `%APPDATA%\THub`; die Übersicht der Tastenkürzel nennt „Rechner wechseln“, `Ctrl+Shift+R` bewirkt in THub nichts. (T72)
-- [ ] **F8** Zuhause: Vermittler einrichten (steht der aus dem Probelauf noch im Konto, erklärt THub ihn als fremd: „Ersetzen …“ mit Rückfrage), Name „Zuhause“, Freigabe einschalten: Die Rückfrage nennt vollen Zugriff, die IT bei Firmengeräten und den Neustart, mit dem Schalter „Mit Windows starten“. Rechts in der Titelleiste erscheint das Symbol der Freigabe. (T63, T64)
-- [ ] **F9** Koppeln: „Rechner koppeln“ auf Zuhause, „Mit Code koppeln“ auf dem Notebook (Code klein geschrieben eingeben). Beide zeigen dieselbe sechsstellige Zahl. Einmal auf Zuhause „Ablehnen“: nichts gekoppelt. Dann neu, „Erlauben“ und „Zahl stimmt überein“: gekoppelt, „erreichbar“, auf dem Notebook erscheint der Umschalter, auf Zuhause steht das Notebook mit „verbunden“. (T64)
-- [ ] **F10** Nur eine Richtung: Zuhause hat keinen Umschalter und kann das Notebook nicht steuern. Beide THub neu starten: wieder „erreichbar“, ohne Nachfrage, und jedes Fenster zeigt den eigenen Rechner. (T64, T65)
-- [ ] **F11** Freigabe über das Symbol ausschalten: Das Notebook zeigt „nicht freigegeben“ bzw. über dem Terminal „Zuhause ist nicht mehr freigegeben.“ mit „Zu diesem Rechner zurück“; wieder einschalten: gleich wieder erreichbar. (T64, T65)
-- [ ] **F12** Kopplung auf Zuhause entfernen, während das Notebook steuert: sofort getrennt, beim Notebook „nicht mehr gekoppelt“. Danach neu koppeln. (T64, T67)
+- [x] **F7** Nach dem Update ohne Vermittler: Der Bereich „Fernsteuerung“ steht in den Einstellungen zwischen „Claude-Konten“ und „Tastenkürzel“, mit „noch nicht eingerichtet“ und dem Einrichten. Sonst ist alles wie vorher: kein Umschalter, kein Symbol der Freigabe, keine `fernsteuerung.json` in `%APPDATA%\THub`; die Übersicht der Tastenkürzel nennt „Rechner wechseln“, `Ctrl+Shift+R` bewirkt in THub nichts. (T72)
+- [x] **F8** Zuhause: Vermittler einrichten (steht der aus dem Probelauf noch im Konto, erklärt THub ihn als fremd: „Ersetzen …“ mit Rückfrage), Name „Zuhause“, Freigabe einschalten: Die Rückfrage nennt vollen Zugriff, die IT bei Firmengeräten und den Neustart, mit dem Schalter „Mit Windows starten“. Rechts in der Titelleiste erscheint das Symbol der Freigabe. (T63, T64)
+- [x] **F9** Koppeln: „Rechner koppeln“ auf Zuhause, „Mit Code koppeln“ auf dem Notebook (Code klein geschrieben eingeben). Beide zeigen dieselbe sechsstellige Zahl. Einmal auf Zuhause „Ablehnen“: nichts gekoppelt. Dann neu, „Erlauben“ und „Zahl stimmt überein“: gekoppelt, „erreichbar“, auf dem Notebook erscheint der Umschalter, auf Zuhause steht das Notebook mit „verbunden“. (T64)
+- [x] **F10** Nur eine Richtung: Zuhause hat keinen Umschalter und kann das Notebook nicht steuern. Beide THub neu starten: wieder „erreichbar“, ohne Nachfrage, und jedes Fenster zeigt den eigenen Rechner. (T64, T65)
+- [x] **F11** Freigabe über das Symbol ausschalten: Das Notebook zeigt „nicht freigegeben“ bzw. über dem Terminal „Zuhause ist nicht mehr freigegeben.“ mit „Zu diesem Rechner zurück“; wieder einschalten: gleich wieder erreichbar. (T64, T65)
+- [x] **F12** Kopplung auf Zuhause entfernen, während das Notebook steuert: sofort getrennt, beim Notebook „nicht mehr gekoppelt“. Danach neu koppeln. (T64, T67)
 
 **Netze**
 
-- [ ] **F13** Notebook aus dem Firmennetz (mit Proxy, falls es einen gibt), über einen Hotspot und im gleichen WLAN wie Zuhause: verbinden und tippen; notieren, wie schnell das Echo kommt. Ein Proxy mit Anmeldung über „Basic“ geht nicht (Handbuch). (T62, T72)
-- [ ] **F14** Notebook zuklappen und nach einer Weile aufklappen: Es verbindet sich von selbst und zeigt den aktuellen Stand; was zuhause lief, lief weiter. (T62, T65, T66)
-- [ ] **F15** Netz des Notebooks kurz trennen (WLAN aus), dabei tippen: das letzte Bild blass mit „Verbindung unterbrochen, wird neu aufgebaut“, das Getippte kommt nie später an; nach dem Verbinden der aktuelle Stand. (T65, T67)
+- [x] **F13** Notebook aus dem Firmennetz (mit Proxy, falls es einen gibt), über einen Hotspot und im gleichen WLAN wie Zuhause: verbinden und tippen; notieren, wie schnell das Echo kommt. Ein Proxy mit Anmeldung über „Basic“ geht nicht (Handbuch). (T62, T72)
+- [x] **F14** Notebook zuklappen und nach einer Weile aufklappen: Es verbindet sich von selbst und zeigt den aktuellen Stand; was zuhause lief, lief weiter. (T62, T65, T66)
+- [x] **F15** Netz des Notebooks kurz trennen (WLAN aus), dabei tippen: das letzte Bild blass mit „Verbindung unterbrochen, wird neu aufgebaut“, das Getippte kommt nie später an; nach dem Verbinden der aktuelle Stand. (T65, T67)
 
 **Steuern und zuschauen**
 
-- [ ] **F16** **[Claude]** Claude im Vollbild auf Zuhause vom Notebook aus: Prompt, Rückfrage beantworten, mit Escape abbrechen, mit dem Mausrad scrollen. Der Status am Tab wechselt auf beiden Seiten mit. (T66, T67)
-- [ ] **F17** Windows auf Zuhause gesperrt und THub dort minimiert: Mitsehen und Steuern gehen gleich gut. (T66)
-- [ ] **F18** Steuerung mehrmals hin und zurück, beide Bildschirme nebeneinander: „Wird von Notebook gesteuert“ mit „Steuerung zurückholen“ bzw. „Zuhause steuert“ mit „Steuerung übernehmen“; beide zeigen denselben Tab, die Terminals folgen dem Fenster der steuernden Seite. Tippen beim Zuschauen lässt den Balken aufleuchten. (T67)
-- [ ] **F19** Vom Notebook aus Tabs auf Zuhause öffnen, umbenennen, gruppieren und schliessen (einen mit laufendem `ping -t localhost`: Rückfrage nur beim Notebook) und wieder öffnen; ein pausierter Claude-Tab setzt beim Anzeigen fort. Zurück beim eigenen Rechner sind dessen Tabs unverändert. (T65, T67)
-- [ ] **F20** Während das Notebook steuert, auf Zuhause den Aufgaben-Tab und die Einstellungen bedienen, ohne die Steuerung zurückzuholen. (T61, T67)
+- [x] **F16** **[Claude]** Claude im Vollbild auf Zuhause vom Notebook aus: Prompt, Rückfrage beantworten, mit Escape abbrechen, mit dem Mausrad scrollen. Der Status am Tab wechselt auf beiden Seiten mit. (T66, T67)
+- [x] **F17** Windows auf Zuhause gesperrt und THub dort minimiert: Mitsehen und Steuern gehen gleich gut. (T66)
+- [x] **F18** Steuerung mehrmals hin und zurück, beide Bildschirme nebeneinander: „Wird von Notebook gesteuert“ mit „Steuerung zurückholen“ bzw. „Zuhause steuert“ mit „Steuerung übernehmen“; beide zeigen denselben Tab, die Terminals folgen dem Fenster der steuernden Seite. Tippen beim Zuschauen lässt den Balken aufleuchten. (T67)
+- [x] **F19** Vom Notebook aus Tabs auf Zuhause öffnen, umbenennen, gruppieren und schliessen (einen mit laufendem `ping -t localhost`: Rückfrage nur beim Notebook) und wieder öffnen; ein pausierter Claude-Tab setzt beim Anzeigen fort. Zurück beim eigenen Rechner sind dessen Tabs unverändert. (T65, T67)
+- [x] **F20** Während das Notebook steuert, auf Zuhause den Aufgaben-Tab und die Einstellungen bedienen, ohne die Steuerung zurückzuholen. (T61, T67)
 
 **Zwischenablage, Ordner und Links**
 
-- [ ] **F21** **[Claude]** In Claude im Vollbild: Rechtsklick fügt den Text vom Notebook ein, `Ctrl` + Klick auf einen Link öffnet ihn im Browser des Notebooks; ein Link auf `localhost` zeigt „Diese Seite läuft auf Zuhause und ist von hier aus nicht erreichbar.“ (T68)
-- [ ] **F22** Mehrzeiliger Text vom Notebook mit `Ctrl+V` in eine echte PowerShell auf Zuhause (nur harmlose Zeilen wie `echo eins` und `echo zwei`): Er steht als Ganzes in der Eingabe und läuft erst mit Enter. (T68)
-- [ ] **F23** **[Claude]** `/copy` in Claude auf Zuhause, während das Notebook steuert: Der Text ist in der Zwischenablage des Notebooks. Ein Passwort aus dem Passwortmanager auf Zuhause kopieren: Es kommt nicht auf dem Notebook an. (T68)
-- [ ] **F24** „Ordner wählen …“ beim entfernten Rechner: Feld „Ordner auf Zuhause“ mit Vorschlägen; der neue Tab startet im gewählten Ordner. (T68)
+- [x] **F21** **[Claude]** In Claude im Vollbild: Rechtsklick fügt den Text vom Notebook ein, `Ctrl` + Klick auf einen Link öffnet ihn im Browser des Notebooks; ein Link auf `localhost` zeigt „Diese Seite läuft auf Zuhause und ist von hier aus nicht erreichbar.“ (T68)
+- [x] **F22** Mehrzeiliger Text vom Notebook mit `Ctrl+V` in eine echte PowerShell auf Zuhause (nur harmlose Zeilen wie `echo eins` und `echo zwei`): Er steht als Ganzes in der Eingabe und läuft erst mit Enter. (T68)
+- [x] **F23** **[Claude]** `/copy` in Claude auf Zuhause, während das Notebook steuert: Der Text ist in der Zwischenablage des Notebooks. Ein Passwort aus dem Passwortmanager auf Zuhause kopieren: Es kommt nicht auf dem Notebook an. (T68)
+- [x] **F24** „Ordner wählen …“ beim entfernten Rechner: Feld „Ordner auf Zuhause“ mit Vorschlägen; der neue Tab startet im gewählten Ordner. (T68)
 
 **Hinweise**
 
-- [ ] **F25** **[Claude]** Einen Auftrag auf Zuhause starten, auf dem Notebook beim eigenen Rechner weiterarbeiten und den Hinweis „Zuhause · …“ abwarten. Punkt am Umschalter und Zählung im Menü stimmen; ein Klick schaltet um und zeigt den Tab, der Hinweis ist auf beiden Seiten weg. (T65, T69)
-- [ ] **F26** Lage des Hinweisstapels über einem entfernten Terminal: Er steht über der Eingabe von Claude bzw. über der Prompt-Zeile, wie bei einem eigenen Tab. Ein gemischter Stapel mit eigenen und entfernten Hinweisen sieht in hell und dunkel aus wie der eigene. (T69)
-- [ ] **F27** **[Claude]** Claude auf Zuhause erfasst eine Aufgabe, während das Notebook steuert: beim Notebook kurz „Aufgabe erfasst auf Zuhause“ ohne Knöpfe, die Aufgabe steht auf Zuhause. (T69)
+- [x] **F25** **[Claude]** Einen Auftrag auf Zuhause starten, auf dem Notebook beim eigenen Rechner weiterarbeiten und den Hinweis „Zuhause · …“ abwarten. Punkt am Umschalter und Zählung im Menü stimmen; ein Klick schaltet um und zeigt den Tab, der Hinweis ist auf beiden Seiten weg. (T65, T69)
+- [x] **F26** Lage des Hinweisstapels über einem entfernten Terminal: Er steht über der Eingabe von Claude bzw. über der Prompt-Zeile, wie bei einem eigenen Tab. Ein gemischter Stapel mit eigenen und entfernten Hinweisen sieht in hell und dunkel aus wie der eigene. (T69)
+- [x] **F27** **[Claude]** Claude auf Zuhause erfasst eine Aufgabe, während das Notebook steuert: beim Notebook kurz „Aufgabe erfasst auf Zuhause“ ohne Knöpfe, die Aufgabe steht auf Zuhause. (T69)
 
 **Wachhalten und Schliessen**
 
-- [ ] **F28** Freigabe an, Zuhause am Netzteil: Er bleibt über die eingestellte Zeit hinaus wach; `powercfg /requests` (als Administrator) zeigt THub unter `SYSTEM`, der Tooltip des Schalters nennt „durch die Freigabe wach gehalten“. (T70)
-- [ ] **F29** Im Umschalter des Notebooks „Wach halten“ ausschalten, „Einschlafen lassen“: Zuhause schläft nach der eingestellten Zeit ein (echter Schlaf). Von Hand wecken und dort kurz bedienen: wieder erreichbar und wieder wach gehalten. Weckt Windows ihn ohne Eingabe (etwa nachts für Updates), bleibt das Aussetzen. (T70)
-- [ ] **F30** Ein Notebook mit Freigabe ohne Netzteil schläft nach der eingestellten Zeit ein; der Umschalter des anderen Rechners zeigt „Wach halten · auf Akku“. (T70)
-- [ ] **F31** THub auf Zuhause schliessen, auch minimiert und über die Taskleiste: Rückfrage, mit „Gerade steuert ihn Notebook.“, wenn es steuert; „Abbrechen“ lässt alles laufen. Abmelden bei Windows mit Freigabe: keine Rückfrage. (T70)
-- [ ] **F32** Herunterfahren beginnen und abbrechen lassen (etwa durch ein ungespeichertes Dokument in einem Editor), danach THub schliessen: Rund 30 Sekunden später fragt THub wieder nach. Bekannte Grenze: Bis zum nächsten Start ändern sich danach keine Claude-Zuordnungen mehr. (T70)
-- [ ] **F33** Ein Update (dieser Installer noch einmal) bei eingeschalteter Freigabe: Der Installer beendet THub; danach sind Tabs, Verlauf, Kopplungen und Freigabe da. (T70)
+- [x] **F28** Freigabe an, Zuhause am Netzteil: Er bleibt über die eingestellte Zeit hinaus wach; `powercfg /requests` (als Administrator) zeigt THub unter `SYSTEM`, der Tooltip des Schalters nennt „durch die Freigabe wach gehalten“. (T70)
+- [x] **F29** Im Umschalter des Notebooks „Wach halten“ ausschalten, „Einschlafen lassen“: Zuhause schläft nach der eingestellten Zeit ein (echter Schlaf). Von Hand wecken und dort kurz bedienen: wieder erreichbar und wieder wach gehalten. Weckt Windows ihn ohne Eingabe (etwa nachts für Updates), bleibt das Aussetzen. (T70)
+- [x] **F30** Ein Notebook mit Freigabe ohne Netzteil schläft nach der eingestellten Zeit ein; der Umschalter des anderen Rechners zeigt „Wach halten · auf Akku“. (T70)
+- [x] **F31** THub auf Zuhause schliessen, auch minimiert und über die Taskleiste: Rückfrage, mit „Gerade steuert ihn Notebook.“, wenn es steuert; „Abbrechen“ lässt alles laufen. Abmelden bei Windows mit Freigabe: keine Rückfrage. (T70)
+- [x] **F32** Herunterfahren beginnen und abbrechen lassen (etwa durch ein ungespeichertes Dokument in einem Editor), danach THub schliessen: Rund 30 Sekunden später fragt THub wieder nach. Bekannte Grenze: Bis zum nächsten Start ändern sich danach keine Claude-Zuordnungen mehr. (T70)
+- [x] **F33** Ein Update (dieser Installer noch einmal) bei eingeschalteter Freigabe: Der Installer beendet THub; danach sind Tabs, Verlauf, Kopplungen und Freigabe da. (T70)
 
 **Verbrauch und Aussehen**
 
-- [ ] **F34** Einen Arbeitstag lang benutzen: den Verbrauch in THub („Heute rund …“ auf beiden Rechnern) mit der Anzeige bei Cloudflare vergleichen und die Zeit bis zum Echo im Alltag notieren. Reicht eines von beiden nicht, entscheidest du über ein Folgeticket, bevor ausgeliefert wird. (T71, T72)
-- [ ] **F35** Aussehen hell und dunkel: Titelleiste bei einem entfernten Rechner samt Fensterknöpfen, Umschalter mit Menü und Punkt, Balken beim Zuschauen, Symbol der Freigabe mit Menü, Bereich „Fernsteuerung“ mit Einrichten, Koppeln und Rückfragen. (T65, T72)
+- [x] **F34** Einen Arbeitstag lang benutzen: den Verbrauch in THub („Heute rund …“ auf beiden Rechnern) mit der Anzeige bei Cloudflare vergleichen und die Zeit bis zum Echo im Alltag notieren. Reicht eines von beiden nicht, entscheidest du über ein Folgeticket, bevor ausgeliefert wird. (T71, T72)
+- [x] **F35** Aussehen hell und dunkel: Titelleiste bei einem entfernten Rechner samt Fensterknöpfen, Umschalter mit Menü und Punkt, Balken beim Zuschauen, Symbol der Freigabe mit Menü, Bereich „Fernsteuerung“ mit Einrichten, Koppeln und Rückfragen. (T65, T72)
 
 **Deinstaller und verlorenes Gerät**
 
-- [ ] **F36** Deinstaller (vorher `%APPDATA%\THub` sichern wie bei Ticket 55): Das Häkchen „Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben, die weiteren Claude-Konten und die Kopplungen der Fernsteuerung)“ steht vollständig da, und der Hinweis darunter überdeckt es nicht. Mit Häkchen ist `fernsteuerung.json` weg, der Vermittler bei Cloudflare bleibt. (T55, T72)
-- [ ] **F37** Verlorenes Gerät üben: den Vermittler bei Cloudflare unter „Workers & Pages“ löschen: Beide Rechner zeigen „unterbrochen“, niemand kommt mehr durch. Danach auf Zuhause „Vermittler vergessen …“, neu einrichten (neue Adresse) und das Notebook neu koppeln; dort fragt THub nach dem Wechsel. (T72)
+- [x] **F36** Deinstaller (vorher `%APPDATA%\THub` sichern wie bei Ticket 55): Das Häkchen „Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben, die weiteren Claude-Konten und die Kopplungen der Fernsteuerung)“ steht vollständig da, und der Hinweis darunter überdeckt es nicht. Mit Häkchen ist `fernsteuerung.json` weg, der Vermittler bei Cloudflare bleibt. (T55, T72)
+- [x] **F37** Verlorenes Gerät üben: den Vermittler bei Cloudflare unter „Workers & Pages“ löschen: Beide Rechner zeigen „unterbrochen“, niemand kommt mehr durch. Danach auf Zuhause „Vermittler vergessen …“, neu einrichten (neue Adresse) und das Notebook neu koppeln; dort fragt THub nach dem Wechsel. (T72)
 
 ## Gefundene Abweichungen
 
