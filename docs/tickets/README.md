@@ -67,7 +67,10 @@ Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, 
 | 56 | [Einstellungen nach Bereichen ordnen](56-einstellungen-nach-bereichen.md) | AFK | – | erledigt |
 | 57 | [Effort-Level im Verbrauchsbalken](57-effort-level-im-verbrauchsbalken.md) | AFK | – | erledigt |
 | 58 | [Kein Scrollbalken in Claude-Tabs](58-kein-scrollbalken-in-claude-tabs.md) | AFK | – | erledigt |
-| 74 | [Umgang mit Tabs verbessern](74-umgang-mit-tabs-verbessern.md) | HITL | – | offen |
+| 74 | [Umgang mit Tabs verbessern](74-umgang-mit-tabs-verbessern.md) | HITL | – | erledigt (geschnitten in 75 bis 77) |
+| 75 | [Eine Farbe pro Projekt](75-farbe-pro-projekt.md) | AFK | – | offen |
+| 76 | [Gruppen per Ziehen bilden, ordnen und auflösen](76-gruppen-per-ziehen.md) | AFK | – | offen |
+| 77 | [Versuch: Tabs in einer Seitenleiste](77-seitenleiste-versuch.md) | HITL | 75, 76 | offen |
 
 ```mermaid
 flowchart LR
@@ -110,6 +113,19 @@ flowchart LR
 - 14 neben 15, danach 16 und 17
 
 Tickets, die gleichzeitig am Workspace-Kern arbeiten, sollten nacheinander zusammengeführt werden.
+
+**Tickets 75 bis 77** (aus Ticket 74, Wahl des Nutzers vom 2026-12-15):
+
+```mermaid
+flowchart LR
+  T74[74 Umgang mit Tabs] --> T75[75 Farbe pro Projekt]
+  T74 --> T76[76 Gruppen per Ziehen]
+  T75 --> T77[77 Versuch Seitenleiste]
+  T76 --> T77
+```
+
+- **75 und 76** sind unabhängig voneinander und lassen sich nebeneinander umsetzen. Beide berühren Kern, Tab-Leiste und Fernsteuerung, deshalb nacheinander zusammenführen.
+- **77** ist ein Versuch im eigenen Branch `versuch/seitenleiste`, abgezweigt nach 75 und 76. Er kommt nicht nach `main`, solange der Nutzer ihn nicht übernimmt. Ein Review gibt es erst im Folgeticket, falls er übernommen wird.
 
 ## Aufgaben
 

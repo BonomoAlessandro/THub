@@ -1,6 +1,6 @@
 # 74 – Umgang mit Tabs verbessern
 
-Status: `ready-for-human` · Typ: HITL
+Status: `erledigt` (2026-12-15, geschnitten in die Tickets 75 bis 77) · Typ: HITL
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers am 2026-12-15: Das Handling der Tabs soll besser werden. Wie genau, erarbeiten wir im Rahmen dieses Tickets.
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), User Stories „Terminals öffnen“, „Tabs benennen und ordnen“, „Rechtsklick-Menü am Tab“, „Schliessen und wieder öffnen“, „Befehlspalette und Tastenkürzel“, „Tab-Gruppen“; Implementierungsentscheidungen „Tab-Namen“ und „Oberfläche (Renderer)“, dazu „Ausserhalb des Umfangs“
@@ -89,20 +89,35 @@ Zu klären je Vorschlag:
 
 ## Entscheidungen
 
-Noch offen; entstehen im ersten Schritt aus den Vorschlägen oben.
+Der Nutzer hat am 2026-12-15 aus den Vorschlägen gewählt:
+
+- **Kommt sicher:**
+  - **D, eine Farbe pro Projekt** → [Ticket 75](75-farbe-pro-projekt.md).
+  - **Aus F nur das Ziehen** → [Ticket 76](76-gruppen-per-ziehen.md):
+    - Tabs per Ziehen zu einer Gruppe zusammenführen;
+    - Tabs aus einer Gruppe herausziehen;
+    - die Reihenfolge in einer Gruppe durch Ziehen ändern.
+- **Als Versuch in einem eigenen Branch:** G, die Tabs in einer Seitenleiste → [Ticket 77](77-seitenleiste-versuch.md). Er kommt nur nach `main`, wenn der Nutzer ihn nach dem Ausprobieren übernimmt.
+- **Vorerst nicht:**
+  - A (Namen aus Claude), B (Springen zu wartenden Tabs), C (Übersicht aller Tabs) und E (Anheften); sie stehen oben und können später eigene Tickets werden;
+  - aus F „Nach Projekt ordnen“ und „neuer Tab in die aktive Gruppe“.
+
+**Schnitt:** D und F sind je mittelgross und unabhängig. Beide berühren Kern, gespeicherten Zustand und Fernsteuerung, deshalb je ein Ticket mit eigenem Review; sie lassen sich nebeneinander umsetzen und nacheinander zusammenführen. Der Versuch G baut auf beiden auf und bleibt in seinem Branch.
+
+Einzelheiten zu D und F (Darstellung, Palette, Vergabe, Verweilen beim Ziehen, Befehle im Kern) sind beim Schreiben der Tickets festgelegt und stehen dort unter „Entscheidung“. User Stories 116 bis 121 in der Spezifikation.
 
 ## Akzeptanzkriterien
 
-- [ ] Die Entscheidungen sind mit dem Nutzer erarbeitet und oben festgehalten, samt dem, was bewusst nicht kommt.
-- [ ] Die Spezifikation `termhub-v2.md` enthält die neuen User Stories und Präzisierungen.
-- [ ] Die Umsetzung ist entweder:
+- [x] Die Entscheidungen sind mit dem Nutzer erarbeitet und oben festgehalten, samt dem, was bewusst nicht kommt.
+- [x] Die Spezifikation `termhub-v2.md` enthält die neuen User Stories und Präzisierungen.
+- [x] Die Umsetzung ist entweder:
   - in diesem Ticket erledigt, mit Tests, Handbuch, Abnahme und Changelog, und Typecheck, `npm test` und Build sind grün;
-  - oder in eigene Tickets geschnitten, die in der Übersicht stehen.
-- [ ] Jede Änderung an Tabs gilt auch für die Tabs eines entfernten Rechners (Fernsteuerung), oder das Ticket sagt, warum nicht. Neue Befehle stehen dann in der Liste der erlaubten Befehle des Gasts (`GUEST_COMMANDS` in `src/main/remote/guestCommands.ts`), mit Test.
+  - oder in eigene Tickets geschnitten, die in der Übersicht stehen. Erfüllt: Tickets 75 bis 77.
+- [x] Jede Änderung an Tabs gilt auch für die Tabs eines entfernten Rechners (Fernsteuerung), oder das Ticket sagt, warum nicht. Neue Befehle stehen dann in der Liste der erlaubten Befehle des Gasts (`GUEST_COMMANDS` in `src/main/remote/guestCommands.ts`), mit Test. Erfüllt: 75 und 76 verlangen beides. 77 nennt als Versuch, was dort fehlt.
 
 ## Abnahme von Hand
 
-Folgt aus den Entscheidungen.
+Keine eigene; sie steht in den Tickets 75 bis 77.
 
 ## Hinweise
 

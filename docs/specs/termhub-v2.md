@@ -189,6 +189,15 @@ THub wird zu einem modernen Terminal-Fenster mit Tabs, das Claude-Code-Sessions 
 102. Als Nutzer möchte ich am Gruppen-Tab den Status des gewählten Tabs sehen und an einem kleinen Punkt am Pfeil erkennen, ob ein anderer Tab der Gruppe auf mich wartet oder fertig ist, damit das Symbol zur gewählten Konsole passt und ich trotzdem nichts übersehe (geändert mit Ticket 40; bis dahin: der dringendste Status aller Tabs).
 103. Als Nutzer möchte ich, dass Gruppen einen Neustart überleben und geschlossene Tabs beim Wiederöffnen in ihre Gruppe zurückkehren, damit meine Ordnung erhalten bleibt.
 104. Als Nutzer möchte ich Tabs in Gruppen auch über die Befehlspalette und die Hinweise erreichen, damit ich nicht erst die Liste öffnen muss.
+116. Als Nutzer möchte ich einen Tab auf einen anderen einzelnen Tab ziehen, damit beide ohne Umweg über das Rechtsklick-Menü eine neue Gruppe bilden; ein kurzes Verweilen verhindert, dass beim Umsortieren aus Versehen eine Gruppe entsteht. (Ticket 76)
+117. Als Nutzer möchte ich einen Tab aus der Liste einer Gruppe in die Tab-Leiste ziehen, damit er einzeln an der Stelle steht, an der ich ihn loslasse, oder in der Gruppe, auf die ich ihn ziehe. (Ticket 76)
+118. Als Nutzer möchte ich die Tabs in der Liste einer Gruppe durch Ziehen umsortieren, damit die Reihenfolge zu meiner Arbeit passt. (Ticket 76)
+
+### Projekt-Farben
+
+119. Als Nutzer möchte ich an einer feinen farbigen Linie am Tab erkennen, zu welchem Projekt er gehört, damit ich die Tabs eines Projekts in der Leiste sofort zusammen sehe. (Ticket 75)
+120. Als Nutzer möchte ich, dass jedes Projekt seine Farbe von selbst bekommt und sie behält, auch nach einem Neustart, damit ich nichts einrichten muss und mich auf die Farben verlassen kann. (Ticket 75)
+121. Als Nutzer möchte ich die Farbe eines Projekts im Rechtsklick-Menü von Hand ändern können, damit ich zwei ähnliche Farben auseinanderhalte oder einem Projekt seine gewohnte Farbe gebe. (Ticket 75)
 
 ### Verbrauchsbalken
 
@@ -1083,10 +1092,11 @@ Umsetzung: Tickets 48 und 55. Der Deinstaller ist der von electron-builder mit e
 - Zusätzliche Claude-Startoptionen oder Claude-Profile.
 - Windows-Benachrichtigungen und Blinken in der Taskleiste für den Claude-Status. Erinnerungen an Aufgaben kommen seit Ticket 47 als Windows-Benachrichtigung (Spezifikation [Aufgaben](aufgaben.md#erinnerungen)).
 - Geteilte Ansicht (mehrere Terminals nebeneinander) und mehrere Fenster.
-- Bei Tab-Gruppen: Gruppen in Gruppen, Farben für Gruppen und automatische Gruppen nach Ordner (Ticket 36).
+- Bei Tab-Gruppen: Gruppen in Gruppen und automatische Gruppen nach Ordner (Ticket 36). Farben gibt es seit Ticket 75 pro Projekt, nicht pro Gruppe; ein Gruppen-Tab trägt die Farbe seines gewählten Tabs.
+- Tabs in einer Seitenleiste: Seit Ticket 77 gibt es dazu einen Versuch im Branch `versuch/seitenleiste`. Auf `main` kommt er nur, wenn der Nutzer ihn übernimmt.
 - Abgleich von Tabs zwischen Rechnern. Die Fernsteuerung (Tickets 59 bis 72, [Spezifikation](fernsteuerung.md)) zeigt und steuert die Tabs eines anderen Rechners, gleicht aber nichts ab; was sie ausschliesst, steht dort unter „Ausserhalb des Umfangs“.
 - Ein globaler Hook in `~/.claude/settings.json`.
-- Weitere Einstellungen wie Terminal-Schriftart. Eine Akzentfarbe gibt es bewusst nicht.
+- Weitere Einstellungen wie Terminal-Schriftart. Eine Akzentfarbe gibt es bewusst nicht. Die Projekt-Farben aus Ticket 75 sind ein Kennzeichen am Tab, keine Akzentfarbe der Oberfläche.
 - Auto-Update und Code-Signing.
 - Ein Autostart, den THub von sich aus einrichtet. Seit Ticket 48 gibt es nur die Option „Mit Windows starten“ für die Erinnerungen an Aufgaben, standardmässig aus (Spezifikation [Aufgaben](aufgaben.md#überblick)).
 - Beim Wachhalten: simulierte Eingaben (etwa Tastendrücke gegen Sperre oder „Abwesend“-Status), eine Zeitbegrenzung („für 2 Stunden“) und ein automatisches Wachhalten nur, solange Claude arbeitet oder Prozesse laufen. Automatisch wach hält seit Ticket 70 nur die Freigabe der Fernsteuerung; einen Rechner aufwecken oder sofort schlafen legen gehört nicht dazu ([Spezifikation](fernsteuerung.md#ausserhalb-des-umfangs)).
