@@ -256,3 +256,9 @@ Offen.
   - **Konto und Modell im Fuss**, über Session und Woche: Stern, Name des Kontos, dahinter gedämpft Modell und Effort-Level wie im Verbrauchsbalken („Standard · Opus 5.5 · high“). Das Konto steht anders als im Balken auch mit nur einem Konto da. Ohne Claude-Tab: „Privat (Standard-Konto)“ ohne Modell; nicht angemeldet: „· nicht angemeldet“. Reine Funktionen `footClaude` und `footClaudeText` in `sideFooterView.ts`; `footUsageTitle` ist weg, der Tooltip trägt denselben Text als Titel.
   - **Auf Symbolbreite** nennt der Tooltip und das `aria-label` der Balken Konto und Modell.
 - **Tests:** `sideFooter.test.ts` (Konto und Modell, Markup), `sidebar.test.ts` (eine Zeile pro Tab). Geprüft in einer versteckten Test-App: Zeilenhöhe 32 px, keine zweite Zeile, Fuss mit „Standard (Standard-Konto)“.
+
+## Nach dem vierten Ausprobieren (2026-12-15)
+
+- **Wunsch des Nutzers:** „Mach die Schrift der Tabs ein wenig grösser.“
+- **Geändert:** Die Zeilen der Seitenleiste (Tabs und Kopfzeilen der Gruppen) und das Abbild beim Ziehen haben 13,5 px statt 12,5 px.
+- **Vorschau mit Beispieldaten** (nicht im Repository): eigener Datenordner unter `C:\tmp`, zwei Konten („Firma“ als heutiges, „Privat“ mit Regel für einen Ordner), zwei Claude-Tabs mit nachgemachtem `claude`, Modell und Limits über `/hooks/SessionStart` und `/claude/statusline` der Vorschau, zwei Aufgaben mit fälliger Erinnerung über `/mcp`.

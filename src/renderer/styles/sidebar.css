@@ -107,7 +107,7 @@
   justify-content: center;
   border-radius: var(--r-sm);
   color: var(--tab-fg);
-  font-size: 12.5px;
+  font-size: 13.5px;
   transition:
     background var(--dur-fast),
     color var(--dur-fast),
@@ -370,7 +370,7 @@
     inset 0 0 0 1px var(--border-strong),
     var(--shadow-lg);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 /* ---------- Fuss (Ergänzung nach dem ersten Ausprobieren) ---------- */
