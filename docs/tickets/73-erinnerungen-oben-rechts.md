@@ -1,6 +1,6 @@
 # 73 – Erinnerungen an Aufgaben oben rechts
 
-Status: `in Arbeit` · Typ: AFK
+Status: `erledigt` (2026-12-15, Abnahme von Hand siehe `docs/abnahme.md`) · Typ: AFK
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers am 2026-12-15: Die Erinnerungen an Aufgaben erscheinen heute in der rechten unteren Ecke; sie sollen künftig in der rechten oberen Ecke erscheinen.
 Spezifikation: [aufgaben.md](../specs/aufgaben.md), User Story 34 und die Abschnitte „Erinnerungen“ und „Kurzmeldung „Aufgabe erfasst““; Implementierungsentscheidungen „Erinnerungen“ und „Oberfläche“
@@ -67,17 +67,17 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
 
 ## Akzeptanzkriterien
 
-- [ ] Tests für die Aufteilung: Erinnerungen stehen nur in der Spalte oben, über den Kurzmeldungen, in der Reihenfolge ihres Erscheinens. Die übrigen Hinweise stehen nur unten.
-- [ ] In der Test-App über CDP (Aufbau „Erinnerungen prüfen“ und „Kurzmeldung prüfen“ in `docs/entwicklung.md`, Spielregeln in [`README.md`](README.md)):
+- [x] Tests für die Aufteilung: Erinnerungen stehen nur in der Spalte oben, über den Kurzmeldungen, in der Reihenfolge ihres Erscheinens. Die übrigen Hinweise stehen nur unten.
+- [x] In der Test-App über CDP (Aufbau „Erinnerungen prüfen“ und „Kurzmeldung prüfen“ in `docs/entwicklung.md`, Spielregeln in [`README.md`](README.md)):
   - **Lage:** Eine fällige Aufgabe ergibt eine Erinnerung oben rechts, unter der Titelleiste, im Abstand `--toast-edge` zum rechten Rand.
   - **Unten bleibt unten:** Ein Hinweis von Claude, etwa „fertig“, steht gleichzeitig weiter unten rechts.
   - **Mit Kurzmeldung:** Eine Kurzmeldung „Aufgabe erfasst“ erscheint unter der Erinnerung. Kommt und geht sie, bleibt die Erinnerung auf den Pixel an ihrem Platz.
   - **Später ▾:** Das Menü öffnet sich ganz im Fenster, auch in einem kleinen Fenster.
   - **Viele Karten:** Mit drei Erinnerungen, drei Kurzmeldungen und mehreren Hinweisen unten in einem niedrigen Fenster überdecken sich Spalte und Stapel nicht.
   - **Bildschirmfotos** hell und dunkel: eine Erinnerung allein, eine zusammen mit einer Kurzmeldung, ein Sammelhinweis.
-- [ ] Die bisherigen Tests laufen weiter, darunter Fokus, Quittieren und „Hinweise im Fenster“ aus.
-- [ ] Handbuch, Spezifikation, Abnahme und Changelog beschreiben die Änderung.
-- [ ] Typecheck, `npm test` und der Build sind grün.
+- [x] Die bisherigen Tests laufen weiter, darunter Fokus, Quittieren und „Hinweise im Fenster“ aus.
+- [x] Handbuch, Spezifikation, Abnahme und Changelog beschreiben die Änderung.
+- [x] Typecheck, `npm test` und der Build sind grün.
 
 ## Abnahme von Hand
 
@@ -110,3 +110,31 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
     - die Regel zu Ticket 50 in `app.css`;
     - `--toast-edge` in `src/renderer/styles/tokens.css`.
   - Menü „Später ▾“: `src/renderer/popup/Menu.tsx`.
+
+## Hinweise aus der Umsetzung
+
+- **Umgesetzt wie festgelegt:**
+  - **Aufteilung:** `placeToasts` (`src/renderer/toasts/toastPlaces.ts`, rein) nimmt aus den Hinweisen des eigenen Rechners die Erinnerungen (`reminder`, auch zur Frist, und `reminderBatch`, auch „verpasst“) für oben; alles andere bleibt im Stapel unten (`Toasts.tsx`). Hinweise entfernter Rechner sind nie Erinnerungen.
+  - **Spalte oben:** `TopColumn.tsx` (`.top-column`) enthält die Gruppe `.reminders` mit den Karten aus `ReminderCards.tsx` in der Reihenfolge ihres Erscheinens (Hinausgleiten wie unten über `useShownToasts`, jetzt aus `Toasts.tsx` exportiert) und darunter `TaskCapturedNotes` (`.captures`) unverändert. Ihre Befehle gehen wie bisher an den eigenen Rechner (`toastComputer`); „Öffnen“ schaltet zurück, wenn das Fenster einen anderen zeigt.
+  - **CSS:** `.top-column` steht an der Titelleiste und rechts am Fensterrand, mit `--toast-edge` als Rand oben und rechts (die Karten stehen also wie bisher die Kurzmeldung 62 px oben, 18 px rechts) und 32 px links für die Schatten wie bei `.toasts`; Stapelebene 45 wie bisher die Kurzmeldung. Erinnerungen 320 px breit wie unten, Kurzmeldungen 296 px rechtsbündig darunter; 10 px zwischen den Gruppen, ohne Erinnerung kein Abstand (`.reminders:empty`). Eine Erinnerung gleitet mit `capture-in` herein; die Regel für reduzierte Bewegung gilt wie überall.
+  - **Kern und Erinnerungslogik** sind unverändert. Geändert sind dort nur zwei Kommentare, die die Hinweise „unten rechts“ nannten (`taskReminders.ts`, `ToastSnapshot` in `types.ts`).
+- **Grenze zwischen Spalte und Stapel (Entscheidung der Umsetzung):** `shareHeight` in `stackPlacement.ts`. Der Stapel behält sein Band aus Ticket 32 und 35 (frei, unter oder über der Eingabe); geteilt wird der Platz zwischen der ersten Karte oben und der Unterkante des Stapels unten.
+  - Passen beide, bekommt jeder, was er braucht. Der Bereich des Stapels beginnt trotzdem erst 10 px (`COLUMN_GAP`) und seinen Rand unter der Spalte, damit ein neuer Hinweis unten nie in die Spalte hineinwächst, bevor neu gerechnet ist; seine Karten stehen unten und bewegen sich dabei nicht.
+  - Passen sie nicht, bekommt jeder mindestens die Hälfte, solange er sie braucht, und was einer weniger braucht, bekommt der andere. Begründung: Erinnerungen bleiben bis zur Reaktion stehen, „wartet“ von Claude ebenso; beide sind wichtig, und keiner soll den anderen in einem niedrigen Fenster ganz verdrängen. Wer nicht ganz Platz hat, scrollt in sich (Mausrad, ohne Balken), wie bisher der Stapel unten.
+  - Die Spalte oben bekommt nur mit Grenze `max-height` und `data-scroll` (dann `overflow-y: auto`); ohne Grenze ist sie so hoch wie ihre Karten und schneidet auch keinen Schatten ab. Ohne Hinweise unten reicht sie bis 18 px über den Fensterrand bzw. den Verbrauchsbalken.
+- **Auch zwischendurch kein Überdecken:** `useStackPlacement` hält jetzt beide Orte und liegt deshalb in `App.tsx`; `Toasts` bekommt `stack`, `TopColumn` bekommt `column`, beide melden sich nach jedem Zeichnen (`drawn`). Ändert sich die Höhe der Spalte, rechnet er sofort im Layout-Effekt, nicht erst im nächsten Bild. Die Grenze gilt sofort und ohne Übergang; die Ruhe von 100 ms gilt weiter nur für das Band. Die Spalte endet immer über der Oberkante, die der Stapel wirklich hat: Hält die Maus den Stapel (Ticket 32) und rückten seine Karten mit der neuen Grenze, bleibt er stehen, und die Spalte bekommt vorerst nur den Platz darüber; gleitet er gerade nach unten, gilt bis zum Ende des Übergangs (`--dur`) seine alte Oberkante.
+- **Abweichungen im Detail:**
+  - `Toasts` hat keine Eigenschaft `reminderTime` mehr; sie geht an `TopColumn`. `placement` bleibt für entfernte Hinweise zum aktiven Tab.
+  - **„Später ▾“** brauchte keine Änderung: `Menu.tsx` geht unter dem Knopf auf und hält das Menü im Fenster (seit Ticket 47). In der Test-App ging es auch im kleinsten Fenster unter dem Knopf auf, weil die Spalte oben dort höchstens bis zur Mitte reicht. Der Kommentar dazu nennt jetzt Ticket 73.
+- **Tests:** `test/renderer/topColumn.test.ts` (12, neu: Aufteilung samt verpasstem Sammelhinweis; Stapel unten ohne Erinnerung, die übrigen in der bisherigen Reihenfolge; Spalte oben mit den Erinnerungen in der Reihenfolge ihres Erscheinens über den Kurzmeldungen, mit „+1 weitere“; dieselben Karten wie bisher; Lage, Scrollen, Abstand und Bewegung im CSS), `test/renderer/stackPlacement.test.ts` (+8 für `shareHeight`: ohne Karte oben oder unten, beide passen, je eine Seite braucht weniger als die Hälfte, beide mehr, über der Eingabe, und eine Schleife über Fensterhöhen von 360 bis 1100 px, drei Lagen der Eingabe und je fünf bis sechs Höhen oben und unten: nie ein Überdecken, Band und Unterkante unten bleiben, jeder mindestens die Hälfte, soweit er sie braucht). Angepasst: `taskCaptured.test.ts` (Lage und Stapelebene jetzt an `.top-column`), `remoteToasts.test.ts` (`stack` statt `reminderTime`), `computers.test.ts` (`TopColumn.tsx` in der Liste ohne `window.thub`). `reminderCards.test.ts` und die Kern-Tests der Erinnerungen und der Kurzmeldung laufen unverändert, darunter Fokus, Quittieren und „Hinweise im Fenster“ aus. `npm test`: 3635 Tests in 158 Dateien grün.
+- **In der Test-App geprüft** (Testmodus mit eigenem Datenordner, `cmd` als Standard-Shell, eigenes harmloses `claude.cmd` vorne im PATH und der Ordner von `claude.exe` heraus, zufälliger Debug-Port, `--disable-features=CalculateNativeWinOcclusion`, `Emulation.setFocusEmulationEnabled`, CDP nur auf der eigenen Seite, Aufgaben über MCP an die Test-App, „wartet“ über `/claude/launch` und Hooks an ihre Schnittstelle, harte Zeitgrenze, danach nur der eigene Prozess; Skalierung 150 %). Ein Wächter in der Seite las in jedem Bild die Lage der Karten, beschnitten auf den sichtbaren Bereich ihrer Spalte. Im normalen Fenster drei Läufe: im ersten vier Fehlschläge am Prüfskript (rechter Rand an der gerundeten `innerWidth` gemessen, Lage während des Hereingleitens gemessen, „quittiert“ falsch erwartet, die Maus hielt nach `×` die nachrückende Kurzmeldung), danach zweimal alle 28 Prüfungen bestanden. Im niedrigen Fenster drei Läufe (zweimal 410, einmal 370 px hoch), alle bestanden:
+  - **Lage:** Fenster 1219 × 810 CSS-px. Eine fällige Aufgabe ergab die Erinnerung 62 px oben (Titelleiste 44 + 18) und 18 px vom rechten Rand, 320 px breit, und in der Ausgabe die Zeile der Windows-Benachrichtigung; im Stapel unten keine Erinnerung.
+  - **Unten bleibt unten:** „wartet“ eines anderen Tabs stand gleichzeitig unten rechts, Unterkante 792 px (810 − 18), 18 px vom rechten Rand; die Erinnerung blieb, wo sie war.
+  - **Mit Kurzmeldung:** Sie erschien 10 px unter der Erinnerung, rechtsbündig, 296 px breit. Während zwei Kurzmeldungen kamen und gingen (einmal unter der Maus gehalten), stand die Erinnerung in allen 714 Bildern auf den Pixel gleich (62 / 881,3 / 166,4 / 1201,3).
+  - **Später ▾:** Das Menü (131 px hoch) ging 4 px unter dem Knopf auf, ganz im Fenster, im normalen Fenster wie bei 919 × 410 und 919 × 370; der Fokus lag vorher und nach Escape in der Textarea des Terminals. „In 1 Stunde“ ersetzte den Termin durch jetzt + 1 Stunde, die Erinnerung verschwand, in der Ausgabe „… „Aufgabe fällig“ geschlossen“.
+  - **Fokus und Quittieren:** Zwei Erinnerungen standen in der Reihenfolge ihres Erscheinens untereinander. „Erledigt“ hakte die erste ab und quittierte sie, der Fokus blieb im Terminal, die zweite rückte an ihren Platz (62 px); `×` quittierte die zweite, die Aufgabe blieb offen, Fokus unverändert.
+  - **„Hinweise im Fenster“ aus:** „wartet“ verschwand; eine neue Erinnerung kam trotzdem an dieselbe Stelle oben rechts, samt Zeile der Windows-Benachrichtigung.
+  - **Sammelhinweis:** Vier Aufgaben mit Termin heute ohne Uhrzeit und danach `reminderTime` 00:01 ergaben „4 Aufgaben fällig“ oben rechts (62 px), nicht unten.
+  - **Viele Karten im niedrigen Fenster:** drei Erinnerungen, drei Kurzmeldungen und drei Hinweise „wartet“. Bei 919 × 410 mit dem Prompt oben (Stapel im Band unter der Eingabe) endete die Spalte bei 213 px (`max-height` 169 px: 151 px Karten, die Hälfte von 302 px), der Stapel begann bei 223 px; bei 919 × 370 mit dem Prompt in der letzten Zeile (Stapel über der Eingabe) endete die Spalte bei 176 px, der Stapel stand von 186 bis 328,7 px, die Eingabe blieb frei. Das Mausrad scrollte die Spalte (120 px). Danach gingen die Kurzmeldungen, ein Hinweis unten ging, eine vierte Erinnerung kam: In keinem der rund 750 bis 790 Bilder je Lauf überdeckten sich Karten oben und unten; der kleinste Abstand zwischen sichtbaren Karten war 20 px. Gegenprobe: Ohne die Grenze an der Spalte (von Hand weggenommen) meldete der Wächter in 20 Bildern ein Überdecken.
+  - **Bildschirmfotos** hell und dunkel: eine Erinnerung allein, eine zusammen mit einer Kurzmeldung, das offene Menü „Später“, ein Sammelhinweis und die vielen Karten im niedrigen Fenster; alles lesbar. Nicht im Repository.
+- **Grenzen:** Echte Mausbewegungen, ein Touchpad, eine echte Windows-Benachrichtigung und die Wirkung bei echter Arbeit (Ort, Grösse, ob die Spalte oben in einem kleinen Fenster stört) zeigt nur die Abnahme von Hand. Das Review (`/code-review`, Stufe high) steht noch aus.

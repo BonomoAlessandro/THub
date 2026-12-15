@@ -140,7 +140,7 @@ Die Tickets 41 bis 48 setzen die [Spezifikation der Aufgaben](../specs/aufgaben.
 | 48 | [Einstellungen für Aufgaben und Start mit Windows](48-einstellungen-und-autostart.md) | AFK | 47 | erledigt |
 | 50 | [Kurzmeldung oben rechts, wenn eine Aufgabe erfasst wurde](50-kurzmeldung-aufgabe-erfasst.md) | AFK | 47 | erledigt |
 | 51 | [Mehrere Termine pro Aufgabe](51-mehrere-termine.md) | AFK | – | erledigt |
-| 73 | [Erinnerungen an Aufgaben oben rechts](73-erinnerungen-oben-rechts.md) | AFK | – | in Arbeit |
+| 73 | [Erinnerungen an Aufgaben oben rechts](73-erinnerungen-oben-rechts.md) | AFK | – | erledigt |
 
 ```mermaid
 flowchart LR
