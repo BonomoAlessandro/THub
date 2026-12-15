@@ -139,6 +139,7 @@ Die Tickets 41 bis 48 setzen die [Spezifikation der Aufgaben](../specs/aufgaben.
 | 48 | [Einstellungen für Aufgaben und Start mit Windows](48-einstellungen-und-autostart.md) | AFK | 47 | erledigt |
 | 50 | [Kurzmeldung oben rechts, wenn eine Aufgabe erfasst wurde](50-kurzmeldung-aufgabe-erfasst.md) | AFK | 47 | erledigt |
 | 51 | [Mehrere Termine pro Aufgabe](51-mehrere-termine.md) | AFK | – | erledigt |
+| 73 | [Erinnerungen an Aufgaben oben rechts](73-erinnerungen-oben-rechts.md) | AFK | – | offen |
 
 ```mermaid
 flowchart LR
@@ -151,11 +152,13 @@ flowchart LR
   T46 --> T47[47 Erinnerungen]
   T47 --> T48[48 Einstellungen + Autostart]
   T47 --> T50[50 Kurzmeldung „erfasst“]
+  T50 --> T73[73 Erinnerungen oben rechts]
 ```
 
 - **Parallel möglich:** 43 neben 44 und 45. Alle arbeiten am Workspace-Kern; nacheinander zusammenführen.
 - **Ticket 50** (Kurzmeldung, Wunsch vom 2026-12-01) kommt nach 47 und kann neben 48 laufen; beide nacheinander zusammenführen.
 - **Ticket 51** (mehrere Termine, Wunsch vom 2026-12-02) baut auf 41–50 auf, die alle erledigt sind. Es ändert Datenmodell, Erinnerungen, Werkzeuge und Übersicht; neben 49 möglich, nacheinander zusammenführen.
+- **Ticket 73** (Erinnerungen oben rechts, Wunsch vom 2026-12-15) baut auf 47 und 50 auf, die erledigt sind. Es ändert nur die Oberfläche der Hinweise.
 - **Ticket 49** (API-Fehler) ist unabhängig von den Aufgaben. Es berührt Hinweise und Status im Kern; neben 47 nacheinander zusammenführen.
 - **Ab Ticket 42** lässt sich über Claude erfassen und abfragen, **ab 45** gibt es die Übersicht, **ab 47** die Erinnerungen.
 - **Abweichungen von der Reihenfolge der Spezifikation:**
