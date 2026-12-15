@@ -59,9 +59,37 @@ Ausführlich im [Handbuch](../handbuch.md#tabs), Abschnitte „Tabs“ bis „Gr
    - Sonst entstehen eigene AFK-Tickets, jedes ein durchgehender Schnitt (Kern, Oberfläche, Tests), mit Abhängigkeiten in der [Übersicht](README.md). Dieses Ticket ist dann mit dem Schneiden erledigt.
 4. **Umsetzen** nach den Spielregeln: Agent, danach Review (`/code-review`, Stufe high), Nacharbeit, Zusammenführen.
 
+## Vorschläge (2026-12-15)
+
+Grundlage für die Befragung, noch nichts davon ist entschieden. Als Kern empfohlen sind A, B und C: Sie lösen, was bei mehreren Claude-Sessions am meisten Zeit kostet, nämlich einen Tab erkennen, ihn finden und sehen, wo der Nutzer gebraucht wird.
+
+| | Vorschlag | Aufwand | Berührt |
+|---|---|---|---|
+| A | **Claude-Tabs heissen wie ihr Thema.** Claude Code setzt den Titel des Terminals auf das Thema der Session (abschaltbar mit `CLAUDE_CODE_DISABLE_TERMINAL_TITLE`). THub übernimmt ihn als Namen, solange der Tab nicht von Hand umbenannt ist. Nach dem Ende von Claude heisst der Tab wieder wie sein Ordner. | klein bis mittel | gespeicherter Name (automatisch oder von Hand); Palette, Hinweise und Fernsteuerung zeigen ihn mit |
+| B | **Mit einer Taste dorthin, wo Claude wartet.** Ein Kürzel (etwa `Ctrl+Shift+J`) zeigt den nächsten Tab, der den Nutzer braucht: wartet, dann API-Fehler, dann fertig, auch in Gruppen. Rechts in der Titelleiste steht dann „2 warten“, ein Klick öffnet die Liste. Dazu ein Befehl in der Palette. | klein | nur Oberfläche |
+| C | **Alle Tabs auf einen Blick.** Ein Knopf am Ende der Leiste und ein Kürzel (etwa `Ctrl+Shift+O`) öffnen eine Übersicht nach Gruppe und Projekt. Pro Zeile: Status, Name, Ordner und „ruht seit …“. Tippen filtert. Mehrere lassen sich markieren und gemeinsam schliessen. | mittel | Zeitpunkt der letzten Anzeige pro Tab; Befehl der Fernsteuerung zum gemeinsamen Schliessen |
+| D | **Eine Farbe pro Projekt.** Jeder Tab erhält eine feine Linie in der Farbe seines Projekts (Git-Repository, sonst Ordner, wie bei den Aufgaben-Listen). Die Farbe kommt automatisch und bleibt fest; auf Wunsch lässt sie sich von Hand wählen. | klein bis mittel | streicht „keine Akzentfarbe“ und „Farben für Gruppen“ aus „Ausserhalb des Umfangs“ |
+| E | **Feste Tabs anheften.** Angeheftete Tabs stehen ganz links, sind nur so breit wie ihr Symbol und haben kein `×`. „Andere Tabs schliessen“ lässt sie stehen, `Ctrl+1` trifft sie zuerst. | mittel | Workspace-Kern und gespeicherter Zustand (neues Feld; eine ältere THub muss ihn noch lesen); Fernsteuerung |
+| F | **Gruppen leichter pflegen**, in Teilen wählbar. „Nach Projekt ordnen“ legt einmal auf Knopfdruck Gruppen an, mit Vorschau und nie automatisch (Entscheidung aus Ticket 36). In der Liste lässt sich ziehen und herausziehen. `Ctrl+Shift+T` legt einen Tab in die aktive Gruppe. | mittel | Workspace-Kern; Fernsteuerung |
+| G | **Tabs als Seitenleiste.** Die Tabs stehen links untereinander, in zwei Zeilen (Name sowie Status oder Ordner). Gruppen lassen sich aufklappen, die Leiste lässt sich einklappen. In Ticket 36 als zu grosser Umbau verworfen; G ersetzt Teile von C und F. | gross | fast die ganze Oberfläche |
+
+Bewusst nicht vorgeschlagen:
+- geteilte Ansicht und mehrere Fenster;
+- Gruppen, die sich ohne Zutun des Nutzers bilden;
+- Gruppen in Gruppen.
+
+Zu klären je Vorschlag:
+- **A:** ob Claude den Titel auch mit `-n` setzt; Zeichen wie „✳“ am Anfang; was nach `/clear` passiert.
+- **B:** welche Taste; ob „fertig“ mitzählt.
+- **C:** ob die letzte Zeile eines Terminals mit hineinkommt; ob C eine Ergänzung oder ein Teil der Befehlspalette ist.
+- **D:** Lage der Linie; Tabs ohne Projekt.
+- **E:** angeheftete Gruppen; ob der Aufgaben-Tab von selbst angeheftet ist.
+- **F:** welche Teile.
+- **G:** wie viele Tabs gleichzeitig offen sind; ob es eine Wahl zwischen oben und links gibt.
+
 ## Entscheidungen
 
-Noch offen; entstehen im ersten Schritt.
+Noch offen; entstehen im ersten Schritt aus den Vorschlägen oben.
 
 ## Akzeptanzkriterien
 
@@ -78,16 +106,6 @@ Folgt aus den Entscheidungen.
 
 ## Hinweise
 
-- **Ideen als Einstieg**, nichts davon ist entschieden:
-  - Tabs anheften;
-  - automatische Gruppen nach Projekt;
-  - Farben;
-  - Umsortieren in der Liste einer Gruppe;
-  - schnelleres Springen zu einem Tab, etwa zum nächsten wartenden Claude;
-  - Namen aus der Claude-Session;
-  - eine andere Lage der Leiste;
-  - eine geteilte Ansicht.
-
-  Ob und was davon kommt, entscheidet allein die Befragung.
+- **Vorschläge:** Die Ideen vom Anfang sind in den Abschnitt „Vorschläge“ eingeflossen. Ob und was davon kommt, entscheidet allein die Befragung.
 - **Workspace-Kern:** Änderungen an Reihenfolge, Gruppen oder Schliessen betreffen den Kern und den gespeicherten Zustand. Ein neues Feld braucht dann eine Übernahme des alten Zustands und einen Test, dass eine ältere THub den neuen Zustand noch liest (wie bei den Gruppen, Ticket 36).
 - **Spielregeln** aus [`README.md`](README.md); für die Befragung braucht es keine Test-App.
