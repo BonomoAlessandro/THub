@@ -3,7 +3,8 @@
 // übergangen. Geheimnisse (Zugangsschlüssel, privater Schlüssel) stehen darin nur über den Port Geheimnisse
 // verschlüsselt. Ticket 64 ergänzt, ohne neue Schema-Version (eine ältere THub übergeht die Felder): Name dieses
 // Rechners, Freigabe, das Schlüsselpaar der Sitzungen und die beiden Listen der Kopplungen; Ticket 71 die Zählung der
-// Nachrichten des Tages. Lädt nie Electron.
+// Nachrichten des Tages; Ticket 72 einen hochgeladenen Vermittler, der noch auf seine erste Antwort wartet. Lädt nie
+// Electron.
 
 import { isId } from '../../relay/protocol';
 import { cleanMachineName } from '../../shared/remoteMachines';
@@ -22,6 +23,30 @@ export interface RemoteRelayEntry {
   version: number | null;
   /** Zugangsschlüssel, verschlüsselt. */
   accessKey: string;
+}
+
+/**
+ * Ticket 72: ein hochgeladener und freigeschalteter Vermittler, der noch nie geantwortet hat. Auf ihn wartet THub ohne den
+ * Cloudflare-Schlüssel weiter, auch nach einem Neustart; mit der ersten Antwort wird er zu `relay`.
+ */
+export interface RemotePendingRelayEntry {
+  /** Adresse wie bei `relay`. */
+  address: string;
+  /** Name des Workers bei Cloudflare. */
+  name: string;
+  /** Kontokennung bei Cloudflare: Ein neuer Versuch mit Schlüssel im selben Konto benutzt ihn weiter. */
+  accountId: string;
+  /** Zugangsschlüssel, verschlüsselt. */
+  accessKey: string;
+  /** Aus „Ersetzen“ bzw. „Neu einrichten“: Mit der ersten Antwort vergisst THub den bisherigen Vermittler. */
+  replacing: boolean;
+  /** Hochgeladen und freigeschaltet am (ms seit 1970). */
+  since: number;
+  /**
+   * Nacharbeit nach dem Review: Das Warten ist angehalten (abgebrochen oder gescheitert); nach einem Neustart wartet THub
+   * dann nicht von selbst weiter; `false`, solange es läuft.
+   */
+  paused: boolean;
 }
 
 /** Das Ed25519-Paar für die Anmeldung beim Vermittler; die Kennung des Rechners ist der Hash des öffentlichen. */
@@ -56,6 +81,8 @@ export interface RemotePeerEntry {
 export interface RemoteFile {
   version: typeof REMOTE_FILE_VERSION;
   relay?: RemoteRelayEntry;
+  /** Ticket 72: ein hochgeladener Vermittler, der noch auf seine erste Antwort wartet. */
+  pendingRelay?: RemotePendingRelayEntry;
   identity?: RemoteIdentityEntry;
   /** Ticket 64: Name dieses Rechners, wenn er geändert wurde; sonst gilt der Windows-Name. */
   name?: string;
@@ -94,6 +121,27 @@ export function readRemoteFile(raw: unknown): RemoteFile {
       name: nonEmpty(relay.name) ? relay.name : null,
       version: typeof relay.version === 'number' && Number.isInteger(relay.version) ? relay.version : null,
       accessKey: relay.accessKey,
+    };
+  }
+  // Ticket 72, ohne neue Schema-Version (eine ältere THub übergeht das Feld).
+  const pending = raw.pendingRelay;
+  if (
+    isRecord(pending) &&
+    nonEmpty(pending.address) &&
+    nonEmpty(pending.name) &&
+    nonEmpty(pending.accountId) &&
+    nonEmpty(pending.accessKey) &&
+    typeof pending.since === 'number' &&
+    Number.isFinite(pending.since)
+  ) {
+    file.pendingRelay = {
+      address: pending.address,
+      name: pending.name,
+      accountId: pending.accountId,
+      accessKey: pending.accessKey,
+      replacing: pending.replacing === true,
+      since: pending.since,
+      paused: pending.paused === true,
     };
   }
   const identity = raw.identity;

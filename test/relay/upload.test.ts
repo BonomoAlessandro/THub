@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Miniflare } from 'miniflare';
 import { afterAll, describe, expect, it } from 'vitest';
 import { RELAY_SCRIPT } from '../../scripts/relayRuntime.mjs';
-import { CLOUDFLARE_API, createCloudflarePort, type FetchLike } from '../../src/main/cloudflare';
+import { CLOUDFLARE_API, createCloudflarePort, DNS_OVER_HTTPS, type FetchLike } from '../../src/main/cloudflare';
 import { createScenarioFetch, readScenario } from '../../src/main/cloudflareTestMode';
 import { loginHeaders, newIdentity } from '../../src/main/remote/identity';
 import { createRelaySetup } from '../../src/main/remote/relaySetup';
@@ -81,6 +81,11 @@ describe('Einrichten gegen das hochgeladene Programm', () => {
         }
         return cloudflare(url, init);
       }
+      // Ticket 72: DNS über HTTPS, nachgemacht: Der Name löst auf.
+      if (url.startsWith(`${DNS_OVER_HTTPS}?`)) {
+        const name = new URL(url).searchParams.get('name');
+        return new Response(JSON.stringify({ Status: 0, Answer: [{ name: `${name}.`, type: 1, TTL: 300, data: '192.0.2.1' }] }));
+      }
       // Der Vermittler auf workers.dev: die Anfrage mit derselben Adresse direkt an den Worker, damit Host und Pfad der
       // Unterschrift stimmen.
       asked.push(url);
@@ -98,12 +103,19 @@ describe('Einrichten gegen das hochgeladene Programm', () => {
           configured.push(s);
           return true;
         },
-        forget: () => {},
+        // Ticket 72: der wartende Vermittler.
+        savePendingRelay: async () => true,
+        pendingRelay: async () => null,
+        setPendingRelayPaused: () => {},
+        clearPendingRelay: () => {},
+        onRelayChanged: () => () => {},
       },
       workerSource: async () => readFileSync(RELAY_SCRIPT, 'utf8'),
       clock: realClock,
       openBrowser: () => {},
       log: () => {},
+      // Ticket 72: DNS über HTTPS in kurzen Abständen, damit der Test nicht 20 s wartet.
+      waitTiming: () => ({ dnsPollMs: 20 }),
     });
     setup.command({ type: 'start', key: 'cfat_Schluessel0123456789abcdefABCDEF' });
     for (let i = 0; i < 400 && !['done', 'failed'].includes(setup.view().phase.kind); i++) {
@@ -125,7 +137,7 @@ describe('Einrichten gegen das hochgeladene Programm', () => {
 
     // Gefragt wurde der hochgeladene Vermittler, gespeichert seine Adresse mit dem hochgeladenen Zugangsschlüssel.
     const accessKey = upload!.metadata.bindings[1].text!;
-    expect(configured).toEqual([{ address: expect.stringMatching(/^https:\/\/thub-[a-z0-9]{6}\.testkonto\.workers\.dev$/), accessKey, name: expect.any(String) }]);
+    expect(configured).toEqual([{ address: expect.stringMatching(/^https:\/\/thub-[a-z0-9]{6}\.testkonto\.workers\.dev$/), accessKey, name: expect.any(String), replace: false }]);
     expect(asked.every((url) => url === `${configured[0].address}${CONNECT_PATH}`)).toBe(true);
 
     // Der Vermittler aus dem Upload prüft den hochgeladenen Zugangsschlüssel.

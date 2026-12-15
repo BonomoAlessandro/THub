@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createScenarioFetch } from '../../src/main/cloudflareTestMode';
-import { ACCESS_GRACE_MS, WAIT_LIMIT_MS, WAIT_POLL_MS } from '../../src/main/remote/relaySetup';
+import { WAIT_TIMING } from '../../src/main/remote/relayWait';
 import { tokenListUrl, tokenTemplateUrl, workersPageUrl } from '../../src/main/remote/relayDeployment';
 import type { RelaySetup } from '../../src/main/remote/remoteControl';
 import { RELAY_COMPATIBILITY_DATE, RELAY_VERSION } from '../../src/relay/protocol';
@@ -11,8 +11,13 @@ import { FakeSecrets, MemoryRemoteStorage } from './remoteFakes';
 // Einrichten des Vermittlers bei Cloudflare (Ticket 63): der Ablauf mit dem echten Port über dem nachgemachten
 // Cloudflare, nach den sechs Schritten der Spezifikation. Erstes Einrichten; fehlende workers.dev-Adresse, anlegbar und
 // abgelehnt; kein, ein und mehrere Konten; Auflisten abgelehnt; Aktualisieren ohne zweite Migration; fremder
-// Vermittler; halb fertiger Vermittler; jeder Fehler; Abbrechen in jedem Schritt; Warten auf die erste Antwort.
+// Vermittler; halb fertiger Vermittler; jeder Fehler; Abbrechen in jedem Schritt; Warten auf die erste Antwort. Seit
+// Ticket 72 fragt THub einen neuen Namen zuerst bei DNS über HTTPS, bis er mehrmals hintereinander auflöst
+// (`settleDns`); das Warten selbst prüft relaySetupWait.test.ts.
 
+const WAIT_LIMIT_MS = WAIT_TIMING.limitMs;
+const WAIT_POLL_MS = WAIT_TIMING.pollMs;
+const ACCESS_GRACE_MS = WAIT_TIMING.accessGraceMs;
 const OTHER = 'fedcba9876543210fedcba9876543210';
 const ADDRESS = 'https://thub-abc123.testkonto.workers.dev';
 const ALL_STEPS = ['verify', 'subdomain', 'inspect', 'upload', 'enable', 'wait', 'save'];
@@ -21,6 +26,11 @@ describe('Einrichten: erstes Mal', () => {
   it('ein Konto mit workers.dev-Adresse: prüfen, hochladen, freischalten, warten, speichern, verbinden', async () => {
     const t = await harness();
     await t.start();
+    // Ticket 72: Den neuen Namen fragt THub erst bei DNS über HTTPS, den Vermittler noch nicht.
+    expect(t.phase()).toEqual({ kind: 'running', step: 'wait' });
+    expect(t.relay.asks).toBe(0);
+    expect(t.dns.names).toEqual(['thub-abc123.testkonto.workers.dev']);
+    await t.settleDns();
     expect(t.phase()).toEqual({ kind: 'done', address: ADDRESS });
     expect(t.setup.view()).toEqual({ mode: 'setup', phase: { kind: 'done', address: ADDRESS }, done: ALL_STEPS });
     expect(t.routes()).toEqual([
@@ -56,6 +66,7 @@ describe('Einrichten: erstes Mal', () => {
   it('zeigt jeden Schritt, während er läuft, und danach als gelungen', async () => {
     const t = await harness();
     await t.start();
+    await t.settleDns();
     const running = t.views.filter((v) => v.phase.kind === 'running').map((v) => (v.phase as { step: string }).step);
     expect([...new Set(running)]).toEqual(ALL_STEPS);
     expect(t.views.at(-1)?.phase.kind).toBe('done');
@@ -66,6 +77,7 @@ describe('Einrichten: erstes Mal', () => {
     await t.send({ type: 'openTokenPage' });
     expect(t.opened).toEqual([tokenTemplateUrl()]);
     await t.start();
+    await t.settleDns();
     await t.send({ type: 'openTokenList' });
     expect(t.opened.at(-1)).toBe(tokenListUrl(ACCOUNT));
     await t.send({ type: 'dismiss' });
@@ -105,6 +117,7 @@ describe('Einrichten: Konten', () => {
     await t.send({ type: 'chooseAccount', accountId: 'gibt-es-nicht' });
     expect(t.phase().kind).toBe('chooseAccount');
     await t.send({ type: 'chooseAccount', accountId: OTHER });
+    await t.settleDns();
     expect(t.phase().kind).toBe('done');
     expect(t.routes().slice(1)).toContain(`PUT /accounts/${OTHER}/workers/scripts/thub-abc123`);
     expect(t.routes().some((r) => r.includes(ACCOUNT))).toBe(false);
@@ -117,6 +130,7 @@ describe('Einrichten: Konten', () => {
     await t.send({ type: 'enterAccountId', accountId: 'nicht-hex' });
     expect(t.phase()).toEqual({ kind: 'enterAccountId', reason: 'none', invalid: true });
     await t.send({ type: 'enterAccountId', accountId: `  ${OTHER.toUpperCase()} ` });
+    await t.settleDns();
     expect(t.phase().kind).toBe('done');
     expect(t.routes()[1]).toBe(`GET /accounts/${OTHER}/tokens/verify`);
   });
@@ -126,6 +140,7 @@ describe('Einrichten: Konten', () => {
     await t.start();
     expect(t.phase()).toEqual({ kind: 'enterAccountId', reason: 'refused', invalid: false });
     await t.send({ type: 'enterAccountId', accountId: ACCOUNT });
+    await t.settleDns();
     expect(t.phase().kind).toBe('done');
   });
 });
@@ -139,6 +154,7 @@ describe('Einrichten: workers.dev-Adresse', () => {
     expect(t.phase()).toEqual({ kind: 'nameSubdomain', proposal: '-ungültig', invalid: true });
     expect(t.routes()).not.toContain(`PUT /accounts/${ACCOUNT}/workers/subdomain`);
     await t.send({ type: 'createSubdomain', name: 'Mein-Konto' });
+    await t.settleDns();
     expect(t.phase()).toEqual({ kind: 'done', address: 'https://thub-abc123.mein-konto.workers.dev' });
     expect(t.routes()).toContain(`PUT /accounts/${ACCOUNT}/workers/subdomain`);
     expect(t.setup.view().done).toEqual(['verify', 'createSubdomain', 'inspect', 'upload', 'enable', 'wait', 'save']);
@@ -159,6 +175,7 @@ describe('Einrichten: workers.dev-Adresse', () => {
     expect(t.phase()).toEqual({ kind: 'subdomainByHand', message: null, stillMissing: true });
     t.changeScenario({ subdomain: 'von-hand' });
     await t.send({ type: 'continue' });
+    await t.settleDns();
     expect(t.phase()).toEqual({ kind: 'done', address: 'https://thub-abc123.von-hand.workers.dev' });
   });
 });
@@ -171,6 +188,9 @@ describe('Aktualisieren', () => {
     });
     await t.start();
     expect(t.setup.view()).toMatchObject({ mode: 'update', phase: { kind: 'done', address: ADDRESS } });
+    // Ticket 72: Die eingerichtete Adresse kennt der DNS schon; gespeichert ist alles, nichts wartet.
+    expect(t.dns.asks).toBe(0);
+    expect(t.file()?.pendingRelay).toBeUndefined();
     expect(t.uploads).toHaveLength(1);
     expect(t.uploads[0].scriptName).toBe('thub-abc123');
     expect(t.uploads[0].metadata).not.toHaveProperty('migrations');
@@ -216,6 +236,7 @@ describe('Fremder Vermittler', () => {
     await t.start();
     expect(t.phase()).toEqual({ kind: 'foreignRelay', name: 'thub-zzz999' });
     await t.send({ type: 'replaceRelay' });
+    await t.settleDns();
     expect(t.phase()).toEqual({ kind: 'done', address: 'https://thub-zzz999.testkonto.workers.dev' });
     expect(t.uploads).toHaveLength(1);
     expect(t.uploads[0].scriptName).toBe('thub-zzz999');
@@ -251,6 +272,7 @@ describe('Halb fertiger Vermittler', () => {
     // Cloudflare kennt ihn jetzt.
     t.changeScenario({ relays: [{ name: 'thub-abc123', migrationTag: 'v1' }] });
     await t.start();
+    await t.settleDns();
     expect(t.phase()).toEqual({ kind: 'done', address: ADDRESS });
     expect(t.uploads.map((u) => u.scriptName)).toEqual(['thub-abc123', 'thub-abc123']);
     expect(t.uploads[1].metadata).not.toHaveProperty('migrations');
@@ -266,6 +288,7 @@ describe('Halb fertiger Vermittler', () => {
     expect(t.phase()).toEqual({ kind: 'idle' });
     t.relay.answers = true;
     await t.start();
+    await t.settleDns();
     expect(t.phase()).toEqual({ kind: 'done', address: ADDRESS });
     expect(t.uploads.map((u) => [u.scriptName, u.metadata.bindings[1].text])).toEqual([
       ['thub-abc123', 'zugang-eins-0123456789'],
@@ -306,22 +329,25 @@ describe('Fehler', () => {
     // Danach geht es mit einem neuen Versuch.
     t.changeScenario({});
     await t.start();
+    await t.settleDns();
     expect(t.phase().kind).toBe('done');
   });
 
-  it('der Vermittler antwortet zwei Minuten nicht: „Vermittler antwortet nicht“, alle drei Sekunden gefragt', async () => {
+  it('der Vermittler antwortet 45 Minuten nicht: „Vermittler antwortet nicht“ mit dem letzten Grund, alle drei Sekunden gefragt', async () => {
     const t = await harness();
     t.relay.answers = false;
     await t.start();
+    await t.settleDns();
     expect(t.phase()).toEqual({ kind: 'running', step: 'wait' });
     expect(t.relay.asks).toBe(1);
     await t.advance(WAIT_POLL_MS);
     expect(t.relay.asks).toBe(2);
-    await t.advance(WAIT_LIMIT_MS - WAIT_POLL_MS - 1000);
+    await t.advance(WAIT_LIMIT_MS - 30 * 1000);
     expect(t.phase()).toEqual({ kind: 'running', step: 'wait' });
-    await t.advance(2000);
-    expect(t.phase()).toEqual({ kind: 'failed', step: 'wait', failure: { kind: 'relayNotResponding' } });
-    expect(t.relay.asks).toBe(WAIT_LIMIT_MS / WAIT_POLL_MS + 1);
+    await t.advance(30 * 1000);
+    expect(t.phase()).toEqual({ kind: 'failed', step: 'wait', failure: { kind: 'relayNotResponding', reason: { kind: 'http', status: 404 } } });
+    // Ab der ersten Frage nach 20 s alle 3 s, bis die nächste nach der Frist käme.
+    expect(t.relay.asks).toBe(Math.floor((WAIT_LIMIT_MS - 20 * 1000) / WAIT_POLL_MS) + 1);
     expect(await t.remote.configuredRelay()).toBeNull();
   });
 
@@ -329,6 +355,7 @@ describe('Fehler', () => {
     const t = await harness();
     t.relay.answers = false;
     await t.start();
+    await t.settleDns();
     await t.advance(60 * 1000);
     t.relay.answers = true;
     await t.advance(WAIT_POLL_MS);
@@ -340,6 +367,7 @@ describe('Fehler', () => {
     const t = await harness({ secrets });
     secrets.sealFails = true;
     await t.start();
+    await t.settleDns();
     expect(t.phase()).toEqual({
       kind: 'failed',
       step: 'save',
@@ -358,6 +386,7 @@ describe('Fehler', () => {
       failure: { kind: 'unexpected', message: 'Die Adresse http://anderswo.example:80 taugt nicht.' },
     });
     expect(t.relay.asks).toBe(0);
+    expect(t.dns.asks).toBe(0);
   });
 });
 
@@ -432,6 +461,7 @@ describe('Abbrechen', () => {
       { type: 'continue' },
       { type: 'replaceRelay' },
       { type: 'cancel' },
+      { type: 'keepWaiting' },
       { type: 'dismiss' },
       { type: 'unbekannt' },
       null,
@@ -483,6 +513,7 @@ describe('Nach dem Review', () => {
     const t = await harness();
     t.relay.answer = (ask) => (ask <= 2 ? ready(RELAY_VERSION - 1) : null);
     await t.start();
+    await t.settleDns();
     expect(t.phase()).toEqual({ kind: 'running', step: 'wait' });
     await t.advance(WAIT_POLL_MS);
     expect(t.phase()).toEqual({ kind: 'running', step: 'wait' });
@@ -491,12 +522,16 @@ describe('Nach dem Review', () => {
     expect(t.relay.asks).toBe(3);
   });
 
-  it('antwortet nur ein älterer, ist es nach zwei Minuten „Vermittler antwortet nicht“', async () => {
+  it('antwortet nur ein älterer, ist es nach 45 Minuten „Vermittler antwortet nicht“', async () => {
     const t = await harness();
     t.relay.answer = () => ready(RELAY_VERSION - 1);
     await t.start();
     await t.advance(WAIT_LIMIT_MS + 1000);
-    expect(t.phase()).toEqual({ kind: 'failed', step: 'wait', failure: { kind: 'relayNotResponding' } });
+    expect(t.phase()).toEqual({
+      kind: 'failed',
+      step: 'wait',
+      failure: { kind: 'relayNotResponding', reason: { kind: 'otherVersion', version: RELAY_VERSION - 1 } },
+    });
     expect(await t.remote.configuredRelay()).toBeNull();
   });
 
@@ -504,6 +539,7 @@ describe('Nach dem Review', () => {
     const t = await harness();
     t.relay.answer = () => json(429, { thubRelay: 1, reason: 'dailyLimit', version: RELAY_VERSION });
     await t.start();
+    await t.settleDns();
     expect(t.phase()).toEqual({ kind: 'failed', step: 'wait', failure: { kind: 'dailyLimit' } });
     expect(t.relay.asks).toBe(1);
   });
@@ -513,6 +549,7 @@ describe('Nach dem Review', () => {
     const t = await harness();
     t.relay.answer = denied;
     await t.start();
+    await t.settleDns();
     await t.advance(ACCESS_GRACE_MS - WAIT_POLL_MS);
     expect(t.phase()).toEqual({ kind: 'running', step: 'wait' });
     await t.advance(WAIT_POLL_MS);
@@ -522,6 +559,7 @@ describe('Nach dem Review', () => {
     const u = await harness();
     u.relay.answer = (ask) => (ask <= 5 ? denied() : null);
     await u.start();
+    await u.settleDns();
     await u.advance(5 * WAIT_POLL_MS);
     expect(u.phase()).toEqual({ kind: 'done', address: ADDRESS });
   });
@@ -537,9 +575,12 @@ describe('Nach dem Review', () => {
     expect(await t.remote.configuredRelay()).toEqual(OLD);
     expect(t.remote.view().status).toEqual({ kind: 'connected' });
     await t.advance(WAIT_LIMIT_MS + 1000);
-    expect(t.phase()).toEqual({ kind: 'failed', step: 'wait', failure: { kind: 'relayNotResponding' } });
+    expect(t.phase()).toEqual({ kind: 'failed', step: 'wait', failure: { kind: 'relayNotResponding', reason: { kind: 'http', status: 404 } } });
     expect(await t.remote.configuredRelay()).toEqual(OLD);
-    expect(t.remote.view()).toEqual({ address: OLD.address, status: { kind: 'connected' } });
+    // Ticket 72: Der neue wartet gespeichert weiter, ohne den bisherigen zu stören. In den 45 Minuten hat die nachgemachte
+    // Verbindung keine Lebenszeichen beantwortet; die Fernsteuerung verbindet sich deshalb neu, mit dem bisherigen.
+    expect(t.remote.view()).toEqual({ address: OLD.address, status: { kind: 'connecting' }, waiting: 'https://thub-zzz999.testkonto.workers.dev' });
+    expect(t.connector.last.target.wsUrl).toBe('wss://thub-alt111.anders.workers.dev/connect');
     expect(t.logs).not.toContain('Fernsteuerung: Vermittler vergessen.');
 
     // Abgebrochen beim Warten ebenso.
@@ -554,6 +595,7 @@ describe('Nach dem Review', () => {
     // direkt vor dem Speichern.
     t.relay.answer = null;
     await t.start();
+    await t.settleDns();
     expect(t.phase()).toEqual({ kind: 'done', address: 'https://thub-zzz999.testkonto.workers.dev' });
     expect(t.uploads.map((u) => u.scriptName)).toEqual(['thub-zzz999', 'thub-zzz999', 'thub-zzz999']);
     expect(t.logs).toContain('Fernsteuerung: Vermittler vergessen.');
@@ -566,7 +608,11 @@ describe('Nach dem Review', () => {
     const t = await harness({
       wrapRemote: (remote) => ({
         configuredRelay: () => remote.configuredRelay(),
-        forget: () => remote.forget(),
+        savePendingRelay: (pending) => remote.savePendingRelay(pending),
+        pendingRelay: () => remote.pendingRelay(),
+        setPendingRelayPaused: (address, paused) => remote.setPendingRelayPaused(address, paused),
+        clearPendingRelay: () => remote.clearPendingRelay(),
+        onRelayChanged: (listener) => remote.onRelayChanged(listener),
         configure: async (setup) => {
           await gate;
           return remote.configure(setup);
@@ -574,6 +620,7 @@ describe('Nach dem Review', () => {
       }),
     });
     await t.start();
+    await t.settleDns();
     expect(t.phase()).toEqual({ kind: 'running', step: 'save' });
     await t.send({ type: 'cancel' });
     expect(t.phase()).toEqual({ kind: 'running', step: 'save' });

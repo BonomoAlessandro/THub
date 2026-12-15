@@ -21,6 +21,10 @@
 // keine Antwort „nicht erreichbar“, alles andere „unerwartete Antwort“ mit der Meldung von Cloudflare. Kennt Cloudflare
 // das Konto zu einem Benutzerschlüssel nicht, heisst das „Konto unbekannt“. Der Schlüssel steht nur in der Kopfzeile
 // `Authorization`, nie in der Adresse, und nie in einem Fehler.
+//
+// Ticket 72 (Probelauf): Das Warten auf die erste Antwort fragt DNS über HTTPS bei Cloudflare (`cloudflare-dns.com`,
+// JSON) und den Vermittler; beides ohne den Schlüssel, und die Frage an den Vermittler nennt den Grund, wenn er nicht
+// antwortet.
 
 import * as crypto from 'node:crypto';
 import { parseRelayReply } from '../relay/protocol';
@@ -31,6 +35,8 @@ import {
   type CloudflareFailure,
   type CloudflarePort,
   type CloudflareSession,
+  type DnsLookup,
+  type RelayAsk,
   type RelayScript,
   type RelayUpload,
 } from './remote/cloudflarePort';
@@ -45,6 +51,14 @@ export const REQUEST_TIMEOUT_MS = 30 * 1000;
 export const UPLOAD_TIMEOUT_MS = 90 * 1000;
 /** Zeitgrenze für eine Frage an den Vermittler. */
 export const ASK_RELAY_TIMEOUT_MS = 10 * 1000;
+
+/**
+ * DNS über HTTPS bei Cloudflare, im JSON-Format (Ticket 72). Fragt den Namen bei Cloudflare statt beim DNS dieses
+ * Netzes, der eine noch fehlende Adresse bis zu einer halben Stunde lang als „gibt es nicht“ merkt.
+ */
+export const DNS_OVER_HTTPS = 'https://cloudflare-dns.com/dns-query';
+/** Zeitgrenze für eine Frage an DNS über HTTPS. */
+export const DNS_TIMEOUT_MS = 10 * 1000;
 
 /** Konten pro Seite (das Höchste, das die Doku erlaubt) und höchstens so viele Seiten. */
 const ACCOUNTS_PER_PAGE = 50;
@@ -77,12 +91,14 @@ export interface CloudflarePortOptions {
   requestTimeoutMs?: number;
   uploadTimeoutMs?: number;
   askRelayTimeoutMs?: number;
+  dnsTimeoutMs?: number;
 }
 
 export function createCloudflarePort(options: CloudflarePortOptions): CloudflarePort {
   return {
     open: (apiKey, signal) => new Session(apiKey, signal, options),
     askRelay: (httpUrl, headers, signal) => askRelay(httpUrl, headers, signal, options),
+    lookupName: (hostname, signal) => lookupName(hostname, signal, options),
     workersDevAddress: (scriptName, subdomain) => `https://${scriptName}.${subdomain}.workers.dev`,
   };
 }
@@ -276,25 +292,80 @@ class Session implements CloudflareSession {
 }
 
 /**
- * Fragt den Vermittler mit einer gewöhnlichen Anfrage nach seinem Zustand (Ticket 62: `/connect` ohne Aufbau). Eine
- * Antwort ohne seine Kennzeichnung, ein Fehler des Netzes oder die Zeitgrenze ergeben `null`.
+ * Fragt den Vermittler mit einer gewöhnlichen Anfrage nach seinem Zustand (Ticket 62: `/connect` ohne Aufbau). Kam
+ * keine Antwort von ihm, sagt das Ergebnis, warum (Ticket 72): Name nicht auflösbar, keine Verbindung, TLS oder eine
+ * Antwort ohne seine Kennzeichnung mit ihrem Status. Der Fehler des Netzes kommt ohne die Werte der Kopfzeilen zurück.
  */
 async function askRelay(
   httpUrl: string,
   headers: Record<string, string>,
   signal: AbortSignal,
   options: CloudflarePortOptions,
-): Promise<ReturnType<typeof parseRelayReply>> {
+): Promise<RelayAsk> {
+  const timeoutMs = options.askRelayTimeoutMs ?? ASK_RELAY_TIMEOUT_MS;
+  const timeout = AbortSignal.timeout(timeoutMs);
+  let response: Response;
+  let text: string;
   try {
-    const response = await options.fetch(httpUrl, {
+    response = await options.fetch(httpUrl, {
       method: 'GET',
       headers,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(options.askRelayTimeoutMs ?? ASK_RELAY_TIMEOUT_MS)]),
+      signal: AbortSignal.any([signal, timeout]),
       cache: 'no-store',
     });
-    return parseRelayReply(await response.text());
-  } catch {
-    return null;
+    text = await response.text();
+  } catch (err) {
+    if (!signal.aborted && timeout.aborted) {
+      return { kind: 'connection', detail: `keine Antwort nach ${Math.round(timeoutMs / 1000)} s` };
+    }
+    let detail = errorDetail(err);
+    for (const value of Object.values(headers)) if (value.length >= 8) detail = scrubKey(detail, value);
+    return { kind: networkFailure(detail), detail };
+  }
+  const reply = parseRelayReply(text);
+  return reply ? { kind: 'reply', reply } : { kind: 'http', status: response.status };
+}
+
+/**
+ * Was ein Fehler des Netzes über den Grund sagt, nur über Muster (Chromium bzw. Node, kein festes Format): Name nicht
+ * auflösbar, TLS, sonst keine Verbindung.
+ */
+export function networkFailure(detail: string): 'dns' | 'tls' | 'connection' {
+  if (/ERR_NAME_NOT_RESOLVED|ERR_NAME_RESOLUTION_FAILED|ERR_DNS_|ENOTFOUND|EAI_AGAIN|EAI_NONAME/.test(detail)) return 'dns';
+  if (/ERR_CERT_|ERR_SSL_|ERR_BAD_SSL|CERT_|UNABLE_TO_VERIFY|SELF_SIGNED|EPROTO|\bTLS\b|\bSSL\b/i.test(detail)) return 'tls';
+  return 'connection';
+}
+
+/**
+ * Ticket 72: fragt DNS über HTTPS bei Cloudflare nach den A-Einträgen eines Namens (`accept: application/dns-json`).
+ * Gefunden heisst Status 0 mit mindestens einem A-Eintrag; NXDOMAIN, SERVFAIL oder keine Einträge heissen „noch nicht“;
+ * keine oder eine unbrauchbare Antwort heisst „nicht erreichbar“.
+ */
+async function lookupName(hostname: string, signal: AbortSignal, options: CloudflarePortOptions): Promise<DnsLookup> {
+  const timeoutMs = options.dnsTimeoutMs ?? DNS_TIMEOUT_MS;
+  const timeout = AbortSignal.timeout(timeoutMs);
+  try {
+    const response = await options.fetch(`${DNS_OVER_HTTPS}?name=${encodeURIComponent(hostname)}&type=A`, {
+      method: 'GET',
+      headers: { accept: 'application/dns-json' },
+      signal: AbortSignal.any([signal, timeout]),
+      cache: 'no-store',
+    });
+    const text = await response.text();
+    if (response.status !== 200) return { kind: 'unreachable', detail: `HTTP ${response.status}` };
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return { kind: 'unreachable', detail: 'Antwort ist kein JSON' };
+    }
+    if (!isRecord(body) || typeof body.Status !== 'number') return { kind: 'unreachable', detail: 'Antwort ohne Status' };
+    const answers = Array.isArray(body.Answer) ? body.Answer : [];
+    if (body.Status === 0 && answers.some((a) => isRecord(a) && a.type === 1)) return { kind: 'found' };
+    return { kind: 'missing', status: body.Status };
+  } catch (err) {
+    if (!signal.aborted && timeout.aborted) return { kind: 'unreachable', detail: `keine Antwort nach ${Math.round(timeoutMs / 1000)} s` };
+    return { kind: 'unreachable', detail: errorDetail(err) };
   }
 }
 

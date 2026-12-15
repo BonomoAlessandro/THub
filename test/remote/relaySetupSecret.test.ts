@@ -3,8 +3,9 @@ import * as path from 'node:path';
 import { inspect } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ScenarioFailure, ScenarioStep } from '../../src/main/cloudflareTestMode';
-import { WAIT_LIMIT_MS } from '../../src/main/remote/relaySetup';
+import { CLOUDFLARE_API } from '../../src/main/cloudflare';
 import type { Secrets } from '../../src/main/remote/ports';
+import { WAIT_TIMING } from '../../src/main/remote/relayWait';
 import { REMOTE_FILE_NAME, RemoteFileStore } from '../../src/main/remoteStore';
 import { makeTempDir } from '../support/tempDir';
 import { harness, KEY } from './relaySetupHarness';
@@ -13,7 +14,9 @@ import { harness, KEY } from './relaySetupHarness';
 // einmal mit jedem Grund, dazu das Warten auf den Vermittler, ein Abbruch und ein Erfolg. Danach steht der Schlüssel in
 // keiner Ausgabe (eigene Zeilen und die Konsole), keinem Fehler, keinem Ereignis an die Oberfläche (Einrichten und
 // Fernsteuerung) und keiner Datei im Datenordner, auch nicht in der Datei der Fernsteuerung mit unverschlüsselten
-// Geheimnissen. Meldungen von Cloudflare, die ihn wiederholen, kommen ohne ihn an.
+// Geheimnissen. Meldungen von Cloudflare, die ihn wiederholen, kommen ohne ihn an. Seit Ticket 72 auch beim Warten ohne
+// Schlüssel: gespeichert als „wartet“, abgebrochen, „Weiter warten“, neu gestartet und vergessen; dazu gehen weder die
+// Fragen an DNS über HTTPS noch die an den Vermittler mit ihm hinaus.
 
 /** Geheimnisse ohne Verschlüsselung: Gelangte der Schlüssel je dorthin, stünde er im Klartext in der Datei. */
 class PlainSecrets implements Secrets {
@@ -54,6 +57,9 @@ async function run(scenario: Record<string, unknown>, options: { relayAnswers?: 
   const dir = makeTempDir();
   const storage = new RemoteFileStore(path.join(dir, REMOTE_FILE_NAME), (message, err) => texts.push(`${message} ${inspect(err)}`));
   const t = await harness({ scenario, storage, secrets: new PlainSecrets(), log: (line) => texts.push(line) });
+  const waitUntilOver = async () => {
+    for (let left = WAIT_TIMING.limitMs + 5000; left > 0 && t.phase().kind === 'running'; left -= 10 * 1000) await t.advance(10 * 1000);
+  };
   t.relay.answers = options.relayAnswers ?? true;
   const errors: unknown[] = [];
   const onRejection = (err: unknown) => errors.push(err);
@@ -73,7 +79,7 @@ async function run(scenario: Record<string, unknown>, options: { relayAnswers?: 
         if (phase.stillMissing) await t.send({ type: 'cancel' });
         else await t.send({ type: 'continue' });
       } else if (phase.kind === 'foreignRelay') await t.send({ type: 'replaceRelay' });
-      else if (phase.kind === 'running' && phase.step === 'wait') await t.advance(WAIT_LIMIT_MS + 5000);
+      else if (phase.kind === 'running' && phase.step === 'wait') await waitUntilOver();
       else break;
     }
     await t.send({ type: 'openTokenList' });
@@ -82,6 +88,7 @@ async function run(scenario: Record<string, unknown>, options: { relayAnswers?: 
   } finally {
     process.off('unhandledRejection', onRejection);
   }
+  texts.push(...requestTexts(t.recorder.requests));
   texts.push(
     ...t.logs,
     ...t.views.map((v) => JSON.stringify(v)),
@@ -93,6 +100,11 @@ async function run(scenario: Record<string, unknown>, options: { relayAnswers?: 
     inspect(t.setup, { depth: 10, showHidden: true }),
   );
   return { texts, dir };
+}
+
+/** Ticket 72: Adresse und Kopfzeilen der Anfragen an DNS über HTTPS und an den Vermittler (nicht an die API). */
+function requestTexts(requests: { url: string; headers: Record<string, string> }[]): string[] {
+  return requests.filter((r) => !r.url.startsWith(CLOUDFLARE_API)).map((r) => `${r.url} ${JSON.stringify(r.headers)}`);
 }
 
 /** Alle Dateien im Datenordner, auch in Unterordnern, als Text. */
@@ -139,6 +151,44 @@ describe('Der Cloudflare-Schlüssel kommt nirgends vor', () => {
 
   it('abgebrochen beim Warten auf den Vermittler', async () => {
     expectNoKey(await run({}, { relayAnswers: false, cancelAt: 'running' }), 'cancel');
+  });
+
+  it('Ticket 72: wartend gespeichert, abgebrochen, „Weiter warten“, neu gestartet, eingerichtet und vergessen', async () => {
+    const texts: string[] = [];
+    captureConsole(texts);
+    const dir = makeTempDir();
+    const file = path.join(dir, REMOTE_FILE_NAME);
+    const store = () => new RemoteFileStore(file, (message, err) => texts.push(`${message} ${inspect(err)}`));
+    const log = (line: string) => texts.push(line);
+    const storage = store();
+    const t = await harness({ storage, secrets: new PlainSecrets(), log });
+    t.dns.reply = () => 'nxdomain';
+    await t.start();
+    await t.advance(60 * 1000);
+    await t.send({ type: 'cancel' });
+    await t.send({ type: 'keepWaiting' });
+    await t.advance(60 * 1000);
+    storage.flush();
+    // Gespeichert als „wartet“: Adresse und Zugangsschlüssel (hier im Klartext der Geheimnisse), nie der Schlüssel.
+    const waiting = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(waiting.pendingRelay).toMatchObject({ address: 'https://thub-abc123.testkonto.workers.dev', name: 'thub-abc123' });
+    expectNoKey({ texts: [JSON.stringify(waiting)], dir }, 'gespeichert');
+    t.setup.shutdown();
+    t.remote.shutdown();
+    texts.push(...requestTexts(t.recorder.requests), ...t.views.map((v) => JSON.stringify(v)), inspect(t.setup, { depth: 10, showHidden: true }));
+
+    t.dns.reply = () => 'found';
+    const restarted = store();
+    const u = await harness({ storage: restarted, world: t.world, secrets: new PlainSecrets(), log });
+    await u.settleDns();
+    expect(u.phase().kind).toBe('done');
+    u.remote.forget();
+    restarted.flush();
+    u.setup.shutdown();
+    u.remote.shutdown();
+    texts.push(...requestTexts(u.recorder.requests), ...u.views.map((v) => JSON.stringify(v)), ...u.remoteViews.map((v) => JSON.stringify(v)));
+    expectNoKey({ texts, dir }, 'warten');
+    expect(texts.join('\n')).toContain('Weiter warten');
   });
 
   it('eingerichtet: Die Datei hält Adresse, Name und Zugangsschlüssel, nie den Cloudflare-Schlüssel', async () => {

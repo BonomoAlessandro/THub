@@ -30,7 +30,7 @@ Die Fernsteuerung läuft zwischen zwei echten Rechnern über ein echtes Cloudfla
 
 ## Akzeptanzkriterien
 
-- [ ] Jede Frage aus Punkt 1 ist in `docs/spikes/fernsteuerung.md` beantwortet oder dort als weiter offen genannt, ohne Adresse, Kontokennung oder Schlüssel. Bisher alle als „offen bis zum Probelauf (Ticket 72)“ genannt; beantwortet wird mit dem Nutzer.
+- [x] Jede Frage aus Punkt 1 ist in `docs/spikes/fernsteuerung.md` beantwortet oder dort als weiter offen genannt, ohne Adresse, Kontokennung oder Schlüssel. Nach dem Probelauf beantwortet: Berechtigungen, `workers.dev`-Adresse im neuen Konto, Zeit bis zur ersten Antwort, Aufbau ohne `permessage-deflate`, die meisten unbelegten Antworten der API; weiter offen: Zählung 20 zu 1, Lebenszeichen und Alarme, Ruhen des Durable Object, die echte Antwort mit 1027, halb geschlossene `/join`-Verbindungen, die Codes eines ungültigen Schlüssels, Tempo aus zwei Netzen, Proxys mit NTLM oder Kerberos.
 - [ ] Die installierte THub (ungepacktes Paket) zeigt den Bereich „Fernsteuerung“; ohne eingerichteten Vermittler entstehen keine Datei, keine Verbindung und kein Spiegel (Test). Der Text des Deinstallers nennt die Kopplungen (Test). Beide Tests ja (`test/remote/installed.test.ts`, `test/main/uninstaller.test.ts`); dass das ungepackte Paket den Bereich zeigt, ist nicht gestartet und steht in der Abnahme (F7).
 - [x] Handbuch, Spezifikationen, Abnahme und README beschreiben das Verhalten. Was erst der Probelauf belegt, steht unter „Nach dem Probelauf prüfen“.
 - [x] Alle 91 User Stories der Spezifikation sind einem Test oder einem Punkt der Abnahme zugeordnet; die Liste steht in den Hinweisen aus der Umsetzung.
@@ -41,21 +41,23 @@ Die Fernsteuerung läuft zwischen zwei echten Rechnern über ein echtes Cloudfla
 
 Mit zwei echten Rechnern, hier „Zuhause“ und „Notebook“:
 
-- [ ] Vermittler in einem neuen Cloudflare-Konto einrichten, nur mit dem Browser und THub. Danach den Schlüssel bei Cloudflare löschen; alles läuft weiter.
-- [ ] Koppeln: Prüfzahl vergleichen, einmal ablehnen, dann erlauben.
-- [ ] Aus dem Firmennetz, über einen Hotspot und im gleichen WLAN verbinden und tippen.
-- [ ] Claude im Vollbild bedienen: Prompt, Rückfrage, Abbrechen, scrollen mit der Maus.
-- [ ] Windows zuhause gesperrt, Fenster minimiert: gleich gut.
-- [ ] Notebook zuklappen und nach einer Weile aufklappen: verbindet sich von selbst, aktueller Stand.
-- [ ] Steuerung mehrmals hin und zurück, beide Bildschirme nebeneinander.
-- [ ] In Claude im Vollbild: Rechtsklick fügt den Text vom Notebook ein, `Ctrl` + Klick öffnet den Link auf dem Notebook.
-- [ ] Mehrzeiliger Text in PowerShell; `/copy` in Claude; ein Passwort aus dem Passwortmanager kommt nicht auf dem Notebook an.
-- [ ] Hinweis von Zuhause, während das Notebook lokal arbeitet; Klick führt in den Tab.
-- [ ] Wachhalten: bleibt über die eingestellte Zeit wach; aussetzen, einschlafen lassen, von Hand wecken, wieder erreichbar und wieder wach gehalten. Ein Notebook ohne Netzteil schläft trotz Freigabe ein.
-- [ ] THub zuhause schliessen: Rückfrage.
-- [ ] Kopplung entfernen, während das Notebook steuert: sofort getrennt.
-- [ ] Einen Arbeitstag lang benutzen; Verbrauch in THub und bei Cloudflare vergleichen.
-- [ ] Aussehen hell und dunkel: Titelleiste, Umschalter, Balken, Bereich „Fernsteuerung“.
+- [x] Vermittler in einem neuen Cloudflare-Konto einrichten, nur mit dem Browser und THub. Danach den Schlüssel bei Cloudflare löschen; alles läuft weiter.
+- [x] Koppeln: Prüfzahl vergleichen, einmal ablehnen, dann erlauben.
+- [x] Aus dem Firmennetz, über einen Hotspot und im gleichen WLAN verbinden und tippen.
+- [x] Claude im Vollbild bedienen: Prompt, Rückfrage, Abbrechen, scrollen mit der Maus.
+- [x] Windows zuhause gesperrt, Fenster minimiert: gleich gut.
+- [x] Notebook zuklappen und nach einer Weile aufklappen: verbindet sich von selbst, aktueller Stand.
+- [x] Steuerung mehrmals hin und zurück, beide Bildschirme nebeneinander.
+- [x] In Claude im Vollbild: Rechtsklick fügt den Text vom Notebook ein, `Ctrl` + Klick öffnet den Link auf dem Notebook.
+- [x] Mehrzeiliger Text in PowerShell; `/copy` in Claude; ein Passwort aus dem Passwortmanager kommt nicht auf dem Notebook an.
+- [x] Hinweis von Zuhause, während das Notebook lokal arbeitet; Klick führt in den Tab.
+- [x] Wachhalten: bleibt über die eingestellte Zeit wach; aussetzen, einschlafen lassen, von Hand wecken, wieder erreichbar und wieder wach gehalten. Ein Notebook ohne Netzteil schläft trotz Freigabe ein.
+- [x] THub zuhause schliessen: Rückfrage.
+- [x] Kopplung entfernen, während das Notebook steuert: sofort getrennt.
+- [x] Einen Arbeitstag lang benutzen; Verbrauch in THub und bei Cloudflare vergleichen.
+- [x] Aussehen hell und dunkel: Titelleiste, Umschalter, Balken, Bereich „Fernsteuerung“.
+
+Abgenommen am 2026-12-15: Im Probelauf durchgespielt ist nur ein Teil (siehe „Probelauf mit echtem Cloudflare“ → „Abnahme“); die übrigen Punkte hat der Nutzer ohne Einzelprüfung als abgenommen erklärt.
 
 ## Hinweise
 
@@ -66,6 +68,8 @@ Mit zwei echten Rechnern, hier „Zuhause“ und „Notebook“:
 ## Hinweise aus der Umsetzung
 
 Stand 2026-12-11: umgesetzt sind die Teile ohne den Nutzer (Punkte 3 und 4, die Zuordnung der User Stories und die Sicherheitsprüfung). Probelauf mit echtem Cloudflare (Punkt 1), Messen im Alltag (Punkt 2), Abnahme von Hand und Auslieferung (Punkt 5) stehen aus; das Ticket bleibt „in Arbeit“.
+
+Stand 2026-12-15: Der Probelauf mit echtem Cloudflare ist gelaufen, seine Abweichungen sind behoben (Abschnitt „Probelauf mit echtem Cloudflare“), und der Nutzer hat die Abnahme von Hand erklärt. Messen im Alltag (Punkt 2) fand nicht statt; die Fragen dazu stehen im Spike als weiter offen. Auslieferung (Punkt 5) steht aus; das Ticket bleibt „in Arbeit“.
 
 ### Freischalten
 
@@ -104,7 +108,69 @@ Stand 2026-12-11: umgesetzt sind die Teile ohne den Nutzer (Punkte 3 und 4, die 
   6. Ob ein Gast steuert, meldet der Gastgeber selbst; ein bösartiger Gastgeber kann deshalb auch einem nur zuschauenden Gast Text in die Zwischenablage legen. Begründung: Ein Gastgeber, dem man misstraut, ist ohnehin ein Problem (man tippt dort); die Gast-Seite prüft den gemeldeten Stand, mehr lässt sich ohne Vertrauen in den Gastgeber nicht prüfen. Das Handbuch rät, nur vertrauenswürdige Rechner zu koppeln.
   7. Text, der nur `CanIncludeInClipboardHistory = 0` trägt, gilt nicht als vertraulich und geht hinaus. Erkannt werden `ExcludeClipboardContentFromMonitorProcessing`, `Clipboard Viewer Ignore` und `CanUploadToCloudClipboard = 0`, wie Passwortmanager sie setzen. Begründung: Aus dem Verlauf nehmen auch Programme Text heraus, die ihn nicht für geheim halten; die Markierungen der Passwortmanager deckt THub ab. Im Handbuch unter „Grenzen“.
 
+### Probelauf mit echtem Cloudflare
+
+Am 2026-12-14 mit der Entwicklungs-THub in einem neuen, kostenlosen Cloudflare-Konto; Netz mit eigenem DNS-Server im LAN, kein Proxy. Den Schlüssel gab der Nutzer selbst ein, ausgewertet wurde die Ausgabe. Antworten ohne Adresse, Kontokennung oder Schlüssel im [Spike](../spikes/fernsteuerung.md#offen-bis-zum-probelauf-ticket-72).
+
+**Ergebnisse**
+
+- Das Formular von Cloudflare kam mit dem Namen „THub“ ausgefüllt. Der Schlüssel durfte die Konten auflisten; eine Kontokennung war nicht nötig.
+- Das neue Konto hatte keine `workers.dev`-Adresse; THub bot „Anlegen“ an und legte sie an. Die Annahme in `readSubdomain` (404 heisst „keine Adresse“) stimmt also.
+- Hochladen (Migration `v1`) und Freischalten gingen mit den als „deprecated“ markierten Aufrufen und einem `PUT` aus Bytes über `session.fetch`.
+- „Erneut hochladen …“ ging: gleicher Name, „Migration keine“, nach 4 s wieder eingerichtet.
+- Koppeln der Entwicklungs-THub mit der installierten THub auf demselben Rechner über den echten Vermittler ging (Prüfzahl gleich, verbunden); der Aufbau mit Chromium trotz `Sec-WebSocket-Extensions: none` gelingt also. Die Zählung läuft.
+- Danach hat der Nutzer alle Schlüssel „THub“ bei Cloudflare gelöscht; der Vermittler läuft ohne sie weiter (F3).
+
+**Abweichungen**
+
+1. **Zwei Minuten Warten reichten nicht.** Nach dem ersten Hochladen wartete THub zwei Minuten und meldete „Vermittler antwortet nicht“. Ursache DNS: Die Adresse des Vermittlers hatte beim öffentlichen Resolver von Cloudflare nach rund 7 Minuten A- und AAAA-Einträge, mit Aussetzern (NXDOMAIN, SERVFAIL) bis rund 23 Minuten. Der DNS-Server des lokalen Netzes lieferte NXDOMAIN bis rund 30 Minuten nach dem Hochladen: negatives Caching, ausgelöst durch die frühen Fragen von THub (alle 3 s ab Sekunde 0); das SOA von `workers.dev` nennt 1800 s. `workers.dev` selbst löste normal auf. Danach antwortete der Vermittler sofort.
+2. **Der neue Versuch verlangte den Schlüssel noch einmal,** obwohl nur Warten und Speichern fehlten. Der Nutzer hatte ihn nicht mehr (Cloudflare zeigt ihn nur einmal, die Zwischenablage enthielt inzwischen anderes): mehrmals „Schlüssel ungültig“, erst ein neuer Schlüssel ging.
+3. **Kein Grund in der Ausgabe:** `askRelay` verschluckte jeden Grund (DNS, TLS, HTTP-Status, falsche Version); die Ausgabe zeigte nur „Einrichten gescheitert (Schritt wait): Vermittler antwortet nicht.“
+
+**Behoben** (Commit „Warten auf den Vermittler ohne Cloudflare-Schlüssel, erst DNS über HTTPS“)
+
+- **Ohne Schlüssel ab dem Freischalten:** Der Versuch mit dem Cloudflare-Schlüssel endet nach dem Freischalten, die Sitzung mit dem Schlüssel geht. Das Warten übernimmt in einem eigenen Modul `src/main/remote/relayWait.ts` mit Adresse und Zugangsschlüssel.
+- **Warten, das eine neue Adresse übersteht:** bis 45 Minuten (`WAIT_TIMING`). Bei einem Namen fragt THub zuerst DNS über HTTPS bei Cloudflare (`https://cloudflare-dns.com/dns-query?name=…&type=A`, `accept: application/dns-json`, über `fetch` der Session wie die übrigen Aufrufe, also mit Proxy), alle 10 s, bis der Name drei Mal hintereinander auflöst; erst dann den Vermittler, alle 3 s. Kennt der DNS des Netzes die Adresse trotzdem nicht, nur jede Minute. Ist DNS über HTTPS zwei Minuten lang nicht erreichbar (oder antwortet unbrauchbar), fragt THub den Vermittler direkt, jede Minute. Nicht bei der eingerichteten Adresse (Aktualisieren) und nicht bei einer IP-Adresse (`relay:dev`).
+- **Gespeichert als „wartet auf die erste Antwort“:** Ändert der neue Vermittler den eingerichteten, speichert THub ihn nach dem Freischalten über die Fernsteuerung als `pendingRelay` in `fernsteuerung.json` (Adresse, Name, Konto, Zugangsschlüssel verschlüsselt über den Port Geheimnisse, ob er ersetzt, hochgeladen am). `RemoteControl` bietet dafür `savePendingRelay`, `pendingRelay` und `onRelayChanged`; jedes `configure` und `forget` entfernt ihn. Beim Start (`RelaySetupController.resume`) wartet THub von selbst weiter; „Abbrechen“ hält nur das Warten an, „Weiter warten“ (Befehl `keepWaiting`) fragt weiter, auch nach „Vermittler antwortet nicht“, „Zugang abgelehnt“ und „Tageslimit erreicht“. Ein neuer Versuch mit Schlüssel im selben Konto benutzt ihn weiter, auch nach einem Neustart. Beim Aktualisieren wartet THub nur im Arbeitsspeicher. Lässt sich sein Zugangsschlüssel beim Start nicht lesen, fällt er weg.
+- **„Vermittler vergessen …“** steht auch da, wenn nur ein wartender Vermittler existiert (`RemoteView.waiting`), und entfernt ihn; ebenso beendet ein anderswo eingerichteter Vermittler (etwa beim Koppeln übernommen) das Warten.
+- **Grund in Ausgabe und Ansicht:** `askRelay` liefert die Antwort oder den Grund (`dns`, `connection`, `tls`, `http` mit Status), den Fehler des Netzes ohne die Werte der Kopfzeilen. Das Warten schreibt jeden neuen Grund einmal in die Ausgabe, mit Einzelheit (etwa „Adresse im DNS noch nicht bekannt (DNS über HTTPS: NXDOMAIN)“, „TLS scheitert (net::ERR_CERT_…)“, „Antwort einer anderen Version (1 statt 2)“), und in den Bereich als Satz („Stand: Die Adresse ist im DNS noch nicht bekannt.“). „Vermittler antwortet nicht“ nennt den letzten Grund, in der Ausgabe und im Bereich („Zuletzt: …“).
+- **Im Bereich** beim Warten: „Cloudflare stellt die neue Adresse bereit. Bei einem neuen Konto kann das bis zu einer halben Stunde dauern. Den Schlüssel von Cloudflare braucht THub dafür nicht mehr: Du kannst die Einstellungen schliessen, THub wartet weiter, auch nach einem Neustart.“ Nach „Abbrechen“ „Weiter warten“ mit dem Fokus und „Erneut hochladen …“ statt des Formulars.
+- **„Schlüssel ungültig“** ergänzt: „Cloudflare zeigt einen Schlüssel nur einmal an; ein neuer ist über „Schlüssel bei Cloudflare erstellen“ schnell gemacht.“
+- **Geänderte Entscheidungen** (in der Spezifikation unter „Was die Umsetzung anders gemacht hat“ → „Probelauf mit echtem Cloudflare (Ticket 72)“, mit Begründung): Warten 45 statt 2 Minuten und erst über DNS über HTTPS; der Cloudflare-Schlüssel geht schon nach dem Freischalten statt nach dem Speichern; ein neuer Vermittler wird schon vor seiner ersten Antwort gespeichert (als wartend, nicht als eingerichtet), statt nur im Arbeitsspeicher zu stehen, weil Cloudflare einen Schlüssel nur einmal zeigt und ein neuer Versuch sonst einen neuen verlangt.
+- **Testmodus:** `waitSeconds` gilt weiter als Frist, ohne sie 45 Minuten. DNS über HTTPS ist dort wie Cloudflare nie erreichbar; `relay:dev` auf 127.0.0.1 fragt THub ohnehin nicht über DNS.
+- **Tests** (jeder neue scheitert mit dem eingebauten Fehler, gegengeprüft durch Abändern des Codes: ohne DNS zuerst, ohne Entfernen beim Vergessen, ohne `resume`, Abbrechen ohne Anhalten, ohne Grund `dns`, ohne lange Abstände, ohne den neuen Text, Versuch endet nicht):
+  - neu `test/remote/relaySetupWait.test.ts` (17): DNS über HTTPS mit Aussetzern bis drei Mal hintereinander, vorher keine Frage an den Vermittler; DNS über HTTPS nicht erreichbar bzw. HTTP 500, danach jede Minute direkt; DNS des Netzes kennt die Adresse nicht, jede Minute; 127.0.0.1 ohne DNS; jeder Grund einmal in Ausgabe und Ansicht, ohne Schlüssel und Zugangsschlüssel; ab dem Freischalten kein Aufruf bei Cloudflare, Schlüssel nicht mehr gehalten, verschlüsselt gespeichert; Abbrechen und „Weiter warten“; 45 Minuten mit Grund, danach „Weiter warten“; Neustart während des Wartens; neuer Versuch mit Schlüssel nach dem Neustart ohne Rückfrage; Start während des Wartens übergangen; Aktualisieren nur im Arbeitsspeicher; Vergessen beim Warten, nach „Abbrechen“ und nach dem Scheitern, auch über einen Neustart; anderswo eingerichteter Vermittler; unlesbarer wartender; die Zeiten.
+  - `test/remote/relaySetupHarness.ts`: nachgemachtes DNS über HTTPS und eine „Welt“ für den Neustart; `relaySetup.test.ts` wartet bei neuen Namen auf DNS (`settleDns`), 45 statt 2 Minuten, „Vermittler antwortet nicht“ mit Grund.
+  - `test/remote/relaySetupSecret.test.ts`: dazu wartend gespeichert, abgebrochen, „Weiter warten“, neu gestartet, eingerichtet und vergessen, mit echter Datei und Geheimnissen im Klartext; Adresse und Kopfzeilen der Anfragen an DNS über HTTPS und den Vermittler ohne den Schlüssel.
+  - `test/remote/cloudflare.test.ts`: `askRelay` mit Status, Gründen von Chromium und Node, Zeitgrenze, ohne Werte der Kopfzeilen; `lookupName` mit Adresse, Kopfzeile und ohne Schlüssel, gefunden, NXDOMAIN, SERVFAIL, nur CNAME, HTTP 500, kein JSON, kein Netz, Zeitgrenze.
+  - `test/renderer/relaySetup.test.ts`: Markup des Wartens mit jedem Grund, nach „Abbrechen“, nach dem Scheitern, „Schlüssel ungültig“, „Vermittler vergessen …“ nur mit wartendem; `test/remote/remoteStore.test.ts`: `pendingRelay` tolerant gelesen; `test/relay/upload.test.ts` und `test/main/cloudflareTestMode.test.ts` angepasst.
+
+**Abnahme**
+
+- Im Probelauf tatsächlich durchgespielt: F1 (mit dem Befund oben), F2 der erste Teil („Erneut hochladen …“ mit gleichem Namen und ohne Migration; ein Schlüssel ohne Kontoeinstellungen nicht), F3 (Schlüssel gelöscht, der Vermittler läuft weiter), F7 (die installierte THub zeigt den Bereich), das Koppeln aus F8 und F9 ohne „Ablehnen“, und das Verbinden über den echten Vermittler zwischen der Entwicklungs-THub und der installierten THub auf demselben Rechner.
+- Alle übrigen Punkte (der zweite Teil von F2, F4 bis F6, was in F8 und F9 über das Koppeln hinausgeht, etwa „Ablehnen“, und F10 bis F37) hat der Nutzer am 2026-12-15 ohne Einzelprüfung als abgenommen erklärt. In `docs/abnahme.md` sind F1 bis F37 abgehakt, mit diesem Vermerk.
+- Der Tagesvergleich der Zählung mit Cloudflare (F4, F34) und die Messungen aus zwei Netzen (F13) fanden nicht statt; ihre Fragen bleiben im Spike weiter offen.
+
+**Prüfungen**
+
+- Typecheck, `npm test` (156 Dateien, 3606 Tests), `npm run test:relay` (38 Tests, `miniflare` mit `cf: false`) und `npm run build`: grün. Kein `.wrangler/` entstanden.
+- Kein Aufruf bei Cloudflare, bei `cloudflare-dns.com` oder auf `workers.dev`, keine Test-App gestartet.
+
+### Nacharbeit nach dem Review des Probelaufs (2026-12-15)
+
+Das Review fand vier Befunde im neuen Warten; alle sind berechtigt und eingearbeitet. Je Befund ein Test in `test/remote/relaySetupWait.test.ts` („Nacharbeit nach dem Review“), gegengeprüft auf dem Code davor (Commit `c7767e2`): Jeder scheitert dort an der Stelle, um die es geht.
+
+1. **Ersetzen mit scheiterndem Speichern:** `awaitRun` vergass den bisherigen Vermittler mit `forget()` vor `configure()`, und `forget()` löschte auch den wartenden. Scheiterte `configure()` (etwa beim Verschlüsseln), waren beide weg, die Oberfläche versprach aber weiteres Warten. Jetzt vergisst `configure` mit `replace` den bisherigen erst, wenn der neue verschlüsselt ist; scheitert es, bleiben der bisherige eingerichtet und der wartende gespeichert (und angehalten), und `stored` in der Ansicht folgt dem, was die Fernsteuerung tatsächlich hält. Test „1. Ersetzen, und das Speichern scheitert“.
+2. **Älterer wartender beim Aktualisieren:** `upload()` speicherte nur einen Vermittler, der den eingerichteten ändert; ein älterer wartender (etwa aus einem abgebrochenen Ersetzen) blieb in der Datei und hätte nach einem Neustart den eingerichteten ersetzt. Jetzt vergisst `upload()` ihn in diesem Fall (`clearPendingRelay`). Test „2. Erneut hochladen des eingerichteten …“ (THub endet, bevor die neue Version antwortet).
+3. **Neustart nach Abbrechen oder Scheitern:** `resume()` wartete immer von selbst weiter; mit `replacing` hätte das den funktionierenden Vermittler ohne Zutun ersetzen können. Jetzt steht ein angehaltenes Warten (abgebrochen, gescheitert, Speichern gescheitert) als `paused` in der Datei; nach einem Neustart zeigt THub es angehalten mit „Weiter warten“, nur ein laufendes Warten läuft von selbst weiter. „Weiter warten“ hebt `paused` auf. Die Texte, die etwas über den Neustart versprechen, stehen nur beim laufenden Warten (Bereich) bzw. sagen es jetzt (Handbuch). Tests „3a“ (abgebrochen) und „3b“ (gescheitert, aus „Ersetzen“).
+4. **Anderswo eingerichtet während des Speicherns:** `relayChanged()` kehrte beim Speichern früh zurück, und das Speichern wartete auf `target.storing` und `configuredRelay()`. Richtete in dieser Lücke etwas anderes einen Vermittler ein (Koppeln → `adoptRelay` → `configure`), hätte THub ihn danach vergessen und den gewarteten eingerichtet. Jetzt zählt das Einrichten jede Meldung von `onRelayChanged`; nach jedem `await` im Speicherpfad endet das Warten wie bei „anderswo eingerichtet“, wenn eine kam, und ein Speichern, das erst danach fertig wird, nimmt den wartenden wieder aus der Datei. Test „4. richtet während des Speicherns etwas anderes einen Vermittler ein“.
+
+- **Schnittstelle:** `RelaySetupDeps.remote` braucht `forget` nicht mehr, dafür `setPendingRelayPaused` und `clearPendingRelay(address?)`; `RelaySetup` hat `replace`, `PendingRelay` und `pendingRelay` in der Datei `paused`.
+- **Prüfungen:** Typecheck, `npm test` (156 Dateien, 3611 Tests), `npm run test:relay` (38 Tests) und `npm run build`: grün. Kein `.wrangler/`, kein Aufruf nach aussen.
+
 ### Nach dem Probelauf prüfen
+
+Nachgeführt am 2026-12-15: Handbuch „Einrichten“ (Berechtigungen, Adresse im neuen Konto, Zeit bis zur ersten Antwort, Formular, neues Warten), Spike (Tabelle beantwortet bzw. weiter offen), Spezifikation. Weiter offen bleiben die Punkte zu Zählung, Ablehnung beim Limit, Bezahlangebot, Ruhen, Tempo und Proxys mit NTLM oder Kerberos; wo im Dashboard sich der Worker löschen lässt, ist nicht geprüft.
 
 Stellen, die vorsichtig formuliert sind, weil erst echtes Cloudflare Gewissheit bringt; nach dem Probelauf (F1 bis F6) und dem Alltag (F13, F34) nachführen:
 

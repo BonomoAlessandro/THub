@@ -4,7 +4,8 @@
 // nachgemachtes Cloudflare (cloudflareTestMode.ts).
 //
 // Der Cloudflare-Schlüssel lebt nur in einer Sitzung (`open`), die für einen Versuch gilt und danach verworfen wird. Er
-// steht nie in einem Fehler: Meldungen von Cloudflare und Fehler des Netzes gehen vorher durch `scrubKey`.
+// steht nie in einem Fehler: Meldungen von Cloudflare und Fehler des Netzes gehen vorher durch `scrubKey`. Das Warten auf
+// die erste Antwort des Vermittlers (`askRelay`, `lookupName`) braucht ihn nicht (Ticket 72).
 
 import type { RelayReply } from '../../relay/protocol';
 
@@ -111,6 +112,30 @@ export interface CloudflareSession {
   enableWorkersDev(accountId: string, scriptName: string): Promise<void>;
 }
 
+/**
+ * Was eine Frage an den Vermittler ergab (Ticket 72): seine Antwort oder, warum keine kam. `detail` ist der Fehler des
+ * Netzes, wie er für die Ausgabe taugt; er enthält nie einen Wert der Kopfzeilen (Zugangsschlüssel).
+ */
+export type RelayAsk =
+  | { kind: 'reply'; reply: RelayReply }
+  /** Der Name der Adresse lässt sich mit dem DNS dieses Netzes nicht auflösen. */
+  | { kind: 'dns'; detail: string }
+  /** Keine Verbindung: kein Netz, abgewiesen, Proxy, Zeitgrenze. */
+  | { kind: 'connection'; detail: string }
+  /** Die sichere Verbindung scheitert (Zertifikat, Handshake). */
+  | { kind: 'tls'; detail: string }
+  /** Eine Antwort ohne Kennzeichnung des Vermittlers, etwa eine Seite von Cloudflare, solange er noch nicht läuft. */
+  | { kind: 'http'; status: number };
+
+/** Was DNS über HTTPS bei Cloudflare zu einem Namen sagt (Ticket 72), ohne den DNS dieses Netzes zu fragen. */
+export type DnsLookup =
+  /** Der Name löst auf: mindestens ein A-Eintrag. */
+  | { kind: 'found' }
+  /** Noch nicht: NXDOMAIN, SERVFAIL oder keine Einträge; `status` ist der Status der DNS-Antwort (3 für NXDOMAIN). */
+  | { kind: 'missing'; status: number }
+  /** DNS über HTTPS ist nicht erreichbar oder antwortet unbrauchbar. */
+  | { kind: 'unreachable'; detail: string };
+
 export interface CloudflarePort {
   /**
    * Eine Sitzung für einen Versuch; der Schlüssel lebt nur in ihr. `signal` bricht laufende Aufrufe ab (Abbrechen);
@@ -119,9 +144,15 @@ export interface CloudflarePort {
   open(apiKey: string, signal: AbortSignal): CloudflareSession;
   /**
    * Fragt den Vermittler mit einer gewöhnlichen Anfrage und den Kopfzeilen der Anmeldung nach seinem Zustand, nicht
-   * Cloudflare. `null`, wenn keine Antwort des Vermittlers kam (keine Antwort, eine von Cloudflare selbst, Zeitgrenze).
+   * Cloudflare. Wirft nie; kam keine Antwort des Vermittlers, sagt das Ergebnis, warum (Ticket 72).
    */
-  askRelay(httpUrl: string, headers: Record<string, string>, signal: AbortSignal): Promise<RelayReply | null>;
+  askRelay(httpUrl: string, headers: Record<string, string>, signal: AbortSignal): Promise<RelayAsk>;
+  /**
+   * Ticket 72: Fragt DNS über HTTPS bei Cloudflare, ob ein Name auflöst. So fragt THub den DNS dieses Netzes erst, wenn
+   * es die Adresse gibt: Eine frühe Frage liesse ihn die fehlende Adresse bis zu einer halben Stunde lang merken. Wirft
+   * nie, braucht keinen Schlüssel und geht über denselben `fetch` wie die übrigen Aufrufe (Proxy der Session).
+   */
+  lookupName(hostname: string, signal: AbortSignal): Promise<DnsLookup>;
   /** Die Adresse eines Workers auf `workers.dev`. */
   workersDevAddress(scriptName: string, subdomain: string): string;
 }

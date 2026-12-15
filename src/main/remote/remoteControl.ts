@@ -21,6 +21,10 @@
 //   Ab 70 % des Limits gilt die Sparstufe. Lehnt der Vermittler oder Cloudflare (Fehler 1027) wegen des Tageslimits ab,
 //   versucht es THub erst nach 00:00 UTC wieder, dazu einmal auf „Erneut versuchen“; auch nach dem Aufwachen und bei
 //   wiederkehrendem Netz nicht vorher.
+// - Ticket 72 (Probelauf mit echtem Cloudflare): Ein hochgeladener Vermittler, der noch nie geantwortet hat, steht als
+//   `pendingRelay` in der Datei, sein Zugangsschlüssel verschlüsselt wie die übrigen Geheimnisse. Das Einrichten wartet
+//   auf ihn ohne den Cloudflare-Schlüssel, auch nach einem Neustart. Jedes Einrichten eines Vermittlers (`configure`) und
+//   „Vermittler vergessen“ entfernen ihn und melden es über `onRelayChanged`.
 
 import {
   CLOSE_CODES,
@@ -57,6 +61,30 @@ export interface RelaySetup {
   accessKey: string;
   /** Name des Workers bei Cloudflare; aus `THUB_TEST_RELAY` keiner. */
   name?: string | null;
+  /**
+   * Ticket 72, Nacharbeit nach dem Review: Ersetzen. Was dieser Rechner bisher eingerichtet hatte, vergisst THub wie mit
+   * „Vermittler vergessen“, aber erst, wenn der neue verschlüsselt ist; scheitert das, bleibt alles, wie es war.
+   */
+  replace?: boolean;
+}
+
+/** Ticket 72: ein hochgeladener Vermittler, der noch auf seine erste Antwort wartet, mit lesbarem Zugangsschlüssel. */
+export interface PendingRelay {
+  address: string;
+  /** Name des Workers bei Cloudflare. */
+  name: string;
+  /** Kontokennung bei Cloudflare. */
+  accountId: string;
+  accessKey: string;
+  /** Aus „Ersetzen“ bzw. „Neu einrichten“: Mit der ersten Antwort vergisst THub den bisherigen Vermittler. */
+  replacing: boolean;
+  /** Hochgeladen und freigeschaltet am (ms seit 1970). */
+  since: number;
+  /**
+   * Nacharbeit nach dem Review: Das Warten ist angehalten (abgebrochen oder gescheitert). Nach einem Neustart wartet THub
+   * dann nicht von selbst weiter, sondern bietet „Weiter warten“ an.
+   */
+  paused: boolean;
 }
 
 /** Der gespeicherte Vermittler, wie das Einrichten bei Cloudflare ihn braucht (Ticket 63). */
@@ -101,8 +129,28 @@ export interface RemoteControl {
   command(command: RemoteCommand): void;
   /** Richtet einen Vermittler ein und verbindet sich; `false`, wenn die Adresse nicht taugt oder das Speichern scheitert. */
   configure(setup: RelaySetup): Promise<boolean>;
-  /** „Vermittler vergessen“: Adresse, Name und Zugangsschlüssel verschwinden, die Verbindung endet. */
+  /**
+   * „Vermittler vergessen“: Adresse, Name und Zugangsschlüssel verschwinden, die Verbindung endet; seit Ticket 72 auch ein
+   * Vermittler, der noch auf seine erste Antwort wartet.
+   */
   forget(): void;
+  /**
+   * Ticket 72: Merkt sich einen hochgeladenen Vermittler, der noch nicht geantwortet hat, mit verschlüsseltem
+   * Zugangsschlüssel; ersetzt einen bisher gemerkten. `false`, wenn das Verschlüsseln scheitert oder währenddessen ein
+   * Vermittler eingerichtet bzw. vergessen wurde.
+   */
+  savePendingRelay(pending: PendingRelay): Promise<boolean>;
+  /** Ticket 72: der gemerkte, sobald der Start die Geheimnisse gelesen hat; `null` ohne. */
+  pendingRelay(): Promise<PendingRelay | null>;
+  /** Nacharbeit nach dem Review: Merkt, ob das Warten auf den gemerkten mit dieser Adresse angehalten ist. */
+  setPendingRelayPaused(address: string, paused: boolean): void;
+  /**
+   * Nacharbeit nach dem Review: Vergisst den gemerkten, mit `address` nur diesen (etwa wenn das Einrichten auf einen
+   * anderen wartet oder nicht mehr wartet).
+   */
+  clearPendingRelay(address?: string): void;
+  /** Ticket 72: Meldet, dass ein Vermittler eingerichtet (`configure`) oder vergessen wurde. */
+  onRelayChanged(listener: () => void): () => void;
   /** Kennung dieses Rechners, sobald es sie gibt. */
   identityId(): string | null;
   /**
@@ -137,6 +185,8 @@ interface StoredSecrets {
   readable: boolean;
   relay: ActiveRelay | null;
   identity: Identity | null;
+  /** Ticket 72: der wartende Vermittler; `unreadable`, wenn sich sein Zugangsschlüssel nicht lesen lässt. */
+  pending: PendingRelay | 'unreadable' | null;
 }
 
 const NOT_CONFIGURED: RemoteStatus = { kind: 'notConfigured', unreadable: false };
@@ -189,6 +239,9 @@ class RemoteControlImpl implements RemoteControl {
   private readonly connector: RelayConnector;
   /** Ticket 71: Tageslimit erreicht; bis dahin (00:00 UTC) kein Versuch ausser „Erneut versuchen“. */
   private limitUntil: number | null = null;
+  /** Ticket 72: der wartende Vermittler mit lesbarem Zugangsschlüssel. */
+  private pending: PendingRelay | null = null;
+  private readonly relayListeners = new Set<() => void>();
 
   constructor(private readonly deps: RemoteControlDeps) {
     this.log = deps.log ?? ((line) => console.log(line));
@@ -280,6 +333,15 @@ class RemoteControlImpl implements RemoteControl {
       this.setStatus(NOT_CONFIGURED);
       return;
     }
+    // Ticket 72: Ein wartender Vermittler, dessen Zugangsschlüssel sich nicht lesen lässt, taugt nicht mehr zum Warten.
+    if (stored.pending === 'unreadable') {
+      this.log('Fernsteuerung: Der Zugangsschlüssel des wartenden Vermittlers lässt sich nicht lesen; THub vergisst ihn.');
+      delete this.file.pendingRelay;
+      this.deps.storage.save(this.file);
+      this.emit();
+    } else {
+      this.pending = stored.pending;
+    }
     // Ticket 64: Schlüssel der Sitzungen; liessen sich die Geheimnisse nicht lesen, gelten die Kopplungen als verloren.
     await this.rechner.load(stored.readable);
     if (this.stopped || forgets !== this.forgets) return;
@@ -321,7 +383,8 @@ class RemoteControlImpl implements RemoteControl {
   }
 
   view(): RemoteView {
-    return { address: this.relay?.target.address ?? this.loadingAddress, status: this.status };
+    const waiting = this.file.pendingRelay?.address;
+    return { address: this.relay?.target.address ?? this.loadingAddress, status: this.status, ...(waiting ? { waiting } : {}) };
   }
 
   usage(): RemoteUsage {
@@ -374,6 +437,9 @@ class RemoteControlImpl implements RemoteControl {
       return false;
     }
     if (this.stopped || generation !== this.generation) return false;
+    // Ticket 72, Nacharbeit nach dem Review: Beim Ersetzen vergisst THub den bisherigen erst jetzt, wo der neue
+    // verschlüsselt ist; scheiterte das Verschlüsseln, blieben bisheriger und wartender stehen.
+    if (setup.replace && this.file.relay) this.forget();
     const previous = this.file.relay;
     // Ticket 64: Ein anderer Vermittler trennt alle Sitzungen und Kopplungen dieses Rechners, die Freigabe geht aus.
     if (previous && previous.address !== target.address) this.rechner.relayGone();
@@ -383,6 +449,10 @@ class RemoteControlImpl implements RemoteControl {
       version: previous?.address === target.address ? previous.version : null,
       accessKey: sealedKey,
     };
+    // Ticket 72: Ein wartender Vermittler ist jetzt eingerichtet oder, wenn es ein anderer ist (etwa beim Koppeln
+    // übernommen), überholt; er würde sonst später diesen ersetzen.
+    delete this.file.pendingRelay;
+    this.pending = null;
     this.deps.storage.save(this.file);
     this.relay = { target, accessKey: setup.accessKey };
     this.attempt = 0;
@@ -391,7 +461,62 @@ class RemoteControlImpl implements RemoteControl {
     this.limitUntil = null;
     this.log(`Fernsteuerung: Vermittler ${target.address} eingerichtet.`);
     this.connectNow();
+    this.relayChanged();
     return true;
+  }
+
+  async savePendingRelay(pending: PendingRelay): Promise<boolean> {
+    if (!parseRelayAddress(pending.address, this.deps.allowLocalRelay) || pending.accessKey === '') return false;
+    await this.started;
+    const generation = this.generation;
+    let sealedKey: string;
+    try {
+      sealedKey = await this.deps.secrets.seal(pending.accessKey);
+    } catch (err) {
+      this.log(`Fernsteuerung: Wartender Vermittler nicht gespeichert: ${errorText(err)}`);
+      return false;
+    }
+    if (this.stopped || generation !== this.generation) return false;
+    const { address, name, accountId, replacing, since, paused } = pending;
+    this.file.pendingRelay = { address, name, accountId, accessKey: sealedKey, replacing, since, paused };
+    this.pending = { ...pending };
+    this.deps.storage.save(this.file);
+    this.log(`Fernsteuerung: Vermittler ${address} gespeichert; er wartet auf seine erste Antwort.`);
+    this.emit();
+    return true;
+  }
+
+  async pendingRelay(): Promise<PendingRelay | null> {
+    await this.started;
+    return this.pending ? { ...this.pending } : null;
+  }
+
+  setPendingRelayPaused(address: string, paused: boolean): void {
+    const stored = this.file.pendingRelay;
+    if (!stored || stored.address !== address || stored.paused === paused) return;
+    stored.paused = paused;
+    if (this.pending?.address === address) this.pending.paused = paused;
+    this.deps.storage.save(this.file);
+  }
+
+  clearPendingRelay(address?: string): void {
+    const stored = this.file.pendingRelay;
+    if (address !== undefined && stored?.address !== address) return;
+    this.pending = null;
+    if (!stored) return;
+    this.log(`Fernsteuerung: Der wartende Vermittler ${stored.address} ist vergessen.`);
+    delete this.file.pendingRelay;
+    this.deps.storage.save(this.file);
+    this.emit();
+  }
+
+  onRelayChanged(listener: () => void): () => void {
+    this.relayListeners.add(listener);
+    return () => this.relayListeners.delete(listener);
+  }
+
+  private relayChanged(): void {
+    for (const listener of [...this.relayListeners]) listener();
   }
 
   forget(): void {
@@ -405,12 +530,16 @@ class RemoteControlImpl implements RemoteControl {
     this.limitUntil = null;
     // Ticket 64: auch alle Sitzungen und Kopplungen; die Freigabe geht aus.
     this.rechner.relayGone();
-    if (this.file.relay) {
+    // Ticket 72: auch ein Vermittler, der noch auf seine erste Antwort wartet.
+    this.pending = null;
+    if (this.file.relay || this.file.pendingRelay) {
       delete this.file.relay;
+      delete this.file.pendingRelay;
       this.deps.storage.save(this.file);
     }
     this.log('Fernsteuerung: Vermittler vergessen.');
     this.setStatus(NOT_CONFIGURED);
+    this.relayChanged();
   }
 
   identityId(): string | null {
@@ -480,8 +609,22 @@ class RemoteControlImpl implements RemoteControl {
       }
       if (!identity) readable = false;
     }
+    // Ticket 72: Der wartende Vermittler zählt nicht zu „lesbar“; lässt er sich nicht lesen, fällt nur er weg.
+    let pending: StoredSecrets['pending'] = null;
+    const waiting = this.file.pendingRelay;
+    if (waiting) {
+      try {
+        const accessKey = await this.deps.secrets.open(waiting.accessKey);
+        const { address, name, accountId, replacing, since, paused } = waiting;
+        pending = parseRelayAddress(address, this.deps.allowLocalRelay)
+          ? { address, name, accountId, accessKey, replacing, since, paused }
+          : 'unreadable';
+      } catch {
+        pending = 'unreadable';
+      }
+    }
     // Lässt sich eines nicht lesen, gilt der Vermittler als nicht eingerichtet; ein neues Einrichten ersetzt beides.
-    return readable ? { readable, relay, identity } : { readable, relay: null, identity: null };
+    return readable ? { readable, relay, identity, pending } : { readable, relay: null, identity: null, pending };
   }
 
   /** Erzeugt das Schlüsselpaar beim ersten Gebrauch und speichert den privaten Schlüssel verschlüsselt. */

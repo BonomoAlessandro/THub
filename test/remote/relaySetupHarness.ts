@@ -1,13 +1,16 @@
 // Gerüst für die Tests des Einrichtens bei Cloudflare (Ticket 63): das Einrichten mit dem echten Port Cloudflare über
 // dem nachgemachten Cloudflare des Testmodus (Ablauf im Arbeitsspeicher), der echten Fernsteuerung mit nachgemachter
 // Verbindung, Speicher und Geheimnissen, der steuerbaren Uhr und einem Vermittler, der erst nach dem Hochladen antwortet
-// und die Anmeldung mit dem hochgeladenen Zugangsschlüssel prüft.
+// und die Anmeldung mit dem hochgeladenen Zugangsschlüssel prüft. Seit Ticket 72 dazu ein nachgemachtes DNS über HTTPS
+// (Vorgabe: Der Name löst auf) und eine „Welt“ (Hochgeladenes, Vermittler, DNS), die ein zweites Gerüst mit demselben
+// Speicher übernimmt: So lässt sich THub neu starten, ohne dass Cloudflare vergisst, was hochgeladen ist.
 
 import * as crypto from 'node:crypto';
-import { CLOUDFLARE_API, createCloudflarePort } from '../../src/main/cloudflare';
+import { CLOUDFLARE_API, createCloudflarePort, DNS_OVER_HTTPS } from '../../src/main/cloudflare';
 import { createScenarioFetch, readScenario, type CloudflareScenario } from '../../src/main/cloudflareTestMode';
 import type { CloudflarePort } from '../../src/main/remote/cloudflarePort';
 import { createRelaySetup, type RelaySetupDeps } from '../../src/main/remote/relaySetup';
+import { WAIT_TIMING, type RelayWaitTiming } from '../../src/main/remote/relayWait';
 import { createRemoteControl, type RelaySetup } from '../../src/main/remote/remoteControl';
 import type { RemoteStorage, Secrets } from '../../src/main/remote/ports';
 import type { RelaySetupView } from '../../src/shared/relaySetup';
@@ -22,6 +25,21 @@ export const ACCOUNT = '0123456789abcdef0123456789abcdef';
 export const NOW = Date.UTC(2026, 11, 9, 10, 0, 0);
 /** Das Programm des Vermittlers, wie es `workerSource` liefert. */
 export const SOURCE = 'export default {}; export class Relay {}\n';
+/**
+ * Ticket 72: So lange dauert es mindestens, bis THub einen neuen Namen den Vermittler fragt: Er muss bei DNS über HTTPS
+ * mehrmals hintereinander auflösen, im Abstand der Fragen.
+ */
+export const DNS_SETTLE_MS = (WAIT_TIMING.dnsStableAnswers - 1) * WAIT_TIMING.dnsPollMs;
+
+/** Was DNS über HTTPS zu einer Frage antwortet. */
+export type DnsReply = 'found' | 'nxdomain' | 'servfail' | 'unreachable' | 'http500';
+
+/** Was über einen Neustart von THub bleibt: was bei Cloudflare hochgeladen ist, der Vermittler und DNS. */
+export interface World {
+  uploads: Upload[];
+  relay: { answers: boolean; asks: number; answer: ((ask: number) => Response | null) | null };
+  dns: { asks: number; names: string[]; reply: (ask: number) => DnsReply };
+}
 
 /** Was hochgeladen wurde. */
 export interface Upload {
@@ -52,6 +70,12 @@ export interface HarnessOptions {
   loading?: boolean;
   /** Was das Einrichten von der Fernsteuerung sieht, etwa um das Speichern anzuhalten. */
   wrapRemote?: (remote: RelaySetupDeps['remote']) => RelaySetupDeps['remote'];
+  /** Ticket 72: die Welt eines früheren Gerüsts, für einen Neustart von THub. */
+  world?: World;
+  /** Ticket 72: eigene Zeiten des Wartens. */
+  waitTiming?: Partial<RelayWaitTiming>;
+  /** Ticket 72: Uhrzeit beim Start (bei einem Neustart später als beim ersten). */
+  now?: number;
 }
 
 export async function harness(options: HarnessOptions = {}) {
@@ -61,15 +85,17 @@ export async function harness(options: HarnessOptions = {}) {
     logs.push(line);
     options.log?.(line);
   };
-  const clock = new FakeClock(NOW);
-  const uploads: Upload[] = [];
-  /** Ob der Vermittler schon antwortet; `false`: Cloudflare liefert noch seine eigene Seite. */
-  const relay: { answers: boolean; asks: number; answer: ((ask: number) => Response | null) | null } = {
-    answers: true,
-    asks: 0,
-    /** Eine eigene Antwort für die n-te Frage (ab 1), etwa die eines älteren Vermittlers; `null`: die übliche. */
-    answer: null,
+  const clock = new FakeClock(options.now ?? NOW);
+  const world: World = options.world ?? {
+    uploads: [],
+    /**
+     * Ob der Vermittler schon antwortet (`false`: Cloudflare liefert noch seine eigene Seite) und eine eigene Antwort für
+     * die n-te Frage (ab 1), etwa die eines älteren Vermittlers; `null`: die übliche. Wirft sie, scheitert die Frage.
+     */
+    relay: { answers: true, asks: 0, answer: null },
+    dns: { asks: 0, names: [], reply: () => 'found' },
   };
+  const { uploads, relay, dns } = world;
 
   const cloudflareFetch = createScenarioFetch({
     scenario: () => scenario,
@@ -81,8 +107,29 @@ export async function harness(options: HarnessOptions = {}) {
       if (request.method === 'PUT' && /\/workers\/scripts\/[^/]+$/.test(request.path)) uploads.push(readUpload(request));
       return cloudflareFetch(request.url, init);
     }
+    if (request.url.startsWith(`${DNS_OVER_HTTPS}?`)) return dnsAnswer(request);
     return relayAnswer(request);
   });
+
+  /** DNS über HTTPS bei Cloudflare, wie die Doku es beschreibt (JSON). */
+  function dnsAnswer(request: RecordedRequest): Response {
+    dns.asks++;
+    const name = new URL(request.url).searchParams.get('name') ?? '';
+    dns.names.push(name);
+    const question = [{ name: `${name}.`, type: 1 }];
+    switch (dns.reply(dns.asks)) {
+      case 'found':
+        return json(200, { Status: 0, Question: question, Answer: [{ name: `${name}.`, type: 1, TTL: 300, data: '192.0.2.1' }] });
+      case 'nxdomain':
+        return json(200, { Status: 3, Question: question, Authority: [{ name: 'workers.dev.', type: 6, TTL: 1800, data: 'soa' }] });
+      case 'servfail':
+        return json(200, { Status: 2, Question: question });
+      case 'http500':
+        return new Response('kaputt', { status: 500 });
+      case 'unreachable':
+        throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
+    }
+  }
 
   /** Der hochgeladene Vermittler: antwortet erst nach dem Hochladen und prüft die Anmeldung. */
   async function relayAnswer(request: RecordedRequest): Promise<Response> {
@@ -101,6 +148,7 @@ export async function harness(options: HarnessOptions = {}) {
   }
 
   const realPort = createCloudflarePort({ fetch: recorder.fetch });
+  const timing = options.waitTiming;
   const cloudflare = options.cloudflare ? options.cloudflare(realPort) : realPort;
   const connector = new FakeConnector();
   // Seit Ticket 64 verbindet sich die Fernsteuerung nur mit einem Grund (Freigabe, Kopplung, Koppeln): Die Freigabe ist an.
@@ -129,15 +177,23 @@ export async function harness(options: HarnessOptions = {}) {
     openBrowser: (url) => opened.push(url),
     log,
     testRelay: options.testRelay,
+    waitTiming: timing ? () => timing : undefined,
     newRelayName: () => names.shift()!,
     newAccessKey: () => accessKeys.shift()!,
     proposeSubdomain: () => 'thub-vorschlg',
   });
   const views: RelaySetupView[] = [];
   setup.subscribe((view) => views.push(view));
+  // Ticket 72: wie beim Start von THub; wartet ein gespeicherter Vermittler, wartet THub weiter.
+  if (!options.loading) {
+    await setup.resume();
+    await settle();
+  }
 
   return {
     setup,
+    world,
+    dns,
     remote,
     secrets,
     release,
@@ -166,6 +222,10 @@ export async function harness(options: HarnessOptions = {}) {
     async start(key = KEY) {
       setup.command({ type: 'start', key });
       await settle();
+    },
+    /** Ticket 72: lässt die Zeit laufen, bis ein neuer Name bei DNS über HTTPS stabil auflöst. */
+    async settleDns() {
+      await this.advance(DNS_SETTLE_MS);
     },
     /** Lässt die Zeit beim Warten auf den Vermittler laufen. */
     async advance(ms: number) {

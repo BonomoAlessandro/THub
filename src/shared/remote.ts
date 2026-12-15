@@ -54,6 +54,11 @@ export interface RemoteView {
   /** Adresse des Vermittlers, `null` ohne eingerichteten. */
   address: string | null;
   status: RemoteStatus;
+  /**
+   * Ticket 72: Adresse eines hochgeladenen Vermittlers, der noch auf seine erste Antwort wartet und gespeichert ist;
+   * fehlt ohne. „Vermittler vergessen …“ entfernt auch ihn.
+   */
+  waiting?: string;
   /** Ticket 64: Name, Freigabe, gekoppelte Rechner und das laufende Koppeln. */
   machines?: MachinesView;
   /** Ticket 71: die Nachrichten des Tages, wie dieser Rechner sie kennt (gerundet), und ob THub sparsamer überträgt. */
@@ -64,7 +69,7 @@ export interface RemoteView {
 export type RemoteCommand =
   /**
    * „Vermittler vergessen“: Adresse, Name und Zugangsschlüssel verschwinden, die Verbindung endet; seit Ticket 64 auch
-   * alle Sitzungen und Kopplungen, und die Freigabe geht aus.
+   * alle Sitzungen und Kopplungen, und die Freigabe geht aus; seit Ticket 72 auch ein Vermittler, der noch wartet.
    */
   | { type: 'forgetRelay' }
   /** Ticket 71: „Erneut versuchen“ nach dem Tageslimit: ein Versuch jetzt statt erst um 00:00 UTC. */

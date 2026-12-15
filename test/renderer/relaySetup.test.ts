@@ -1,12 +1,13 @@
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { RelaySetupFailure, RelaySetupPhase, RelaySetupStep, RelaySetupView } from '../../src/shared/relaySetup';
+import type { RelaySetupFailure, RelaySetupPhase, RelaySetupStep, RelaySetupView, RelayWaitReason, RelayWaitView } from '../../src/shared/relaySetup';
 import type { THubApi } from '../../src/shared/types';
 
 // Einrichten bei Cloudflare im Bereich „Fernsteuerung“ (Ticket 63), als Markup ohne Fenster: das Formular mit den zwei
 // Schritten, jeder Schritt laufend, gelungen und gescheitert, jede Wahl, jeder Fehler, „eingerichtet“, „Erneut
 // hochladen“ und „Vermittler aktualisieren“, der fremde Vermittler mit Rückfrage. Dialoge zeichnen an Ort und Stelle.
+// Seit Ticket 72 das Warten auf die erste Antwort mit Grund, „Weiter warten“ und „Vermittler vergessen …“ dabei.
 
 vi.mock('react-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-dom')>();
@@ -30,8 +31,13 @@ const text = await import('../../src/renderer/settings/relaySetupText');
 const STEPS: RelaySetupStep[] = ['verify', 'subdomain', 'createSubdomain', 'inspect', 'upload', 'enable', 'wait', 'save'];
 const ADDRESS = 'https://thub-k3x9qa.beispiel.workers.dev';
 
-function view(phase: RelaySetupPhase, done: RelaySetupStep[] = [], mode: RelaySetupView['mode'] = 'setup'): RelaySetupView {
-  return { mode, phase, done };
+function view(
+  phase: RelaySetupPhase,
+  done: RelaySetupStep[] = [],
+  mode: RelaySetupView['mode'] = 'setup',
+  waiting?: RelayWaitView,
+): RelaySetupView {
+  return { mode, phase, done, ...(waiting ? { waiting } : {}) };
 }
 
 function render(
@@ -248,7 +254,7 @@ describe('Jeder Fehler', () => {
     { kind: 'invalidKey' },
     { kind: 'permission', message: 'Authentication error (10000)' },
     { kind: 'unreachable' },
-    { kind: 'relayNotResponding' },
+    { kind: 'relayNotResponding', reason: { kind: 'dnsUnknown' } },
     { kind: 'unexpected', message: 'Boom (10013)' },
     { kind: 'unknownAccount', message: 'Unauthorized to access requested resource (9109)' },
     { kind: 'relayAccessDenied' },
@@ -283,10 +289,23 @@ describe('Jeder Fehler', () => {
     expect(text.failureText({ kind: 'permission', message: 'X' }).message).toBe('Cloudflare meldet: X');
     expect(text.failureText({ kind: 'permission', message: null }).message).toBeNull();
     expect(text.failureText({ kind: 'unexpected', message: 'Y' }).message).toBe('Y');
+    // Ticket 72: der letzte Grund beim Warten; ohne keiner.
+    expect(text.failureText({ kind: 'relayNotResponding', reason: { kind: 'dnsUnknown' } }).message).toBe(
+      'Zuletzt: Die Adresse ist im DNS noch nicht bekannt.',
+    );
+    expect(text.failureText({ kind: 'relayNotResponding', reason: null }).message).toBeNull();
+    expect(text.failureText({ kind: 'relayNotResponding', reason: null }).text).toContain('45 Minuten');
+  });
+
+  it('Ticket 72: „Schlüssel ungültig“ sagt, dass Cloudflare einen Schlüssel nur einmal zeigt und ein neuer schnell gemacht ist', () => {
+    const { text: body } = text.failureText({ kind: 'invalidKey' });
+    expect(body).toContain('Cloudflare zeigt einen Schlüssel nur einmal an');
+    expect(body).toContain('ein neuer ist über „Schlüssel bei Cloudflare erstellen“ schnell gemacht');
+    expect(render(view({ kind: 'failed', step: 'verify', failure: { kind: 'invalidKey' } }))).toContain(body);
   });
 
   it('beim Aktualisieren steht der erneute Versuch als „Hochladen“ bzw. „Aktualisieren“ da', () => {
-    const failed = view({ kind: 'failed', step: 'wait', failure: { kind: 'relayNotResponding' } }, [], 'update');
+    const failed = view({ kind: 'failed', step: 'wait', failure: { kind: 'relayNotResponding', reason: null } }, [], 'update');
     expect(render(failed, { configured: true })).toContain('>Hochladen</button>');
     expect(render(failed, { configured: true, tooOld: true })).toContain('>Aktualisieren</button>');
   });
@@ -305,5 +324,97 @@ describe('Eingerichtet', () => {
 
   it('aktualisiert', () => {
     expect(render(view({ kind: 'done', address: ADDRESS }, [], 'update'), { configured: true })).toContain('Vermittler aktualisiert');
+  });
+});
+
+describe('Warten auf die erste Antwort (Ticket 72)', () => {
+  const REASONS: RelayWaitReason[] = [
+    { kind: 'dnsUnknown' },
+    { kind: 'dnsSettling' },
+    { kind: 'dnsUnchecked' },
+    { kind: 'localDns' },
+    { kind: 'connection' },
+    { kind: 'tls' },
+    { kind: 'http', status: 404 },
+    { kind: 'otherVersion', version: 1 },
+    { kind: 'access' },
+    { kind: 'clock' },
+    { kind: 'relayError' },
+  ];
+  const UPLOADED: RelaySetupStep[] = ['verify', 'subdomain', 'inspect', 'upload', 'enable'];
+  const waiting = (reason: RelayWaitReason | null, active = true, stored = true): RelayWaitView => ({ address: ADDRESS, active, reason, stored });
+
+  it('erklärt, dass Cloudflare die neue Adresse bereitstellt, bis zu einer halben Stunde, ohne Schlüssel; dazu der Grund', () => {
+    const html = render(view({ kind: 'running', step: 'wait' }, UPLOADED, 'setup', waiting({ kind: 'dnsUnknown' })));
+    expect(progress(html).at(-1)).toEqual(['running', 'Warten auf die erste Antwort des Vermittlers …']);
+    expect(text.waitText(true)).toContain('Cloudflare stellt die neue Adresse bereit');
+    expect(text.waitText(true)).toContain('bis zu einer halben Stunde');
+    expect(text.waitText(true)).toContain('auch nach einem Neustart');
+    expect(html).toContain(`<div class="relay-wait"><p class="set-desc">${text.waitText(true)}</p>`);
+    expect(html).toContain('<p class="set-desc relay-wait-reason" role="status">Stand: Die Adresse ist im DNS noch nicht bekannt.</p>');
+    expect(html).toContain('<button type="button" class="btn sm" data-setup-focus="true">Abbrechen</button>');
+    expect(html).not.toContain('Schlüssel einfügen');
+    // Noch ohne Grund und nicht gespeichert (Aktualisieren): ohne „Stand“ und ohne Neustart.
+    const plain = render(view({ kind: 'running', step: 'wait' }, [], 'update', waiting(null, true, false)));
+    expect(plain).toContain(text.waitText(false));
+    expect(text.waitText(false)).not.toContain('Neustart');
+    expect(plain).not.toContain('Stand:');
+  });
+
+  it.each(REASONS)('Grund $kind: ein eigener Satz', (reason) => {
+    const html = render(view({ kind: 'running', step: 'wait' }, [], 'setup', waiting(reason)));
+    expect(html).toContain(`Stand: ${text.waitReasonText(reason)}</p>`);
+  });
+
+  it('jeder Grund hat seinen Satz; Status und Version stehen darin', () => {
+    const texts = REASONS.map((r) => text.waitReasonText(r));
+    expect(new Set(texts).size).toBe(REASONS.length);
+    expect(text.waitReasonText({ kind: 'http', status: 522 })).toBe('Cloudflare antwortet mit HTTP 522, der Vermittler noch nicht.');
+    expect(text.waitReasonText({ kind: 'otherVersion', version: 3 })).toBe('Es antwortet noch eine andere Version des Vermittlers (3).');
+  });
+
+  it('nach „Abbrechen“: „Weiter warten“ mit dem Fokus und „Erneut hochladen …“, kein Feld für den Schlüssel', () => {
+    const html = render(view({ kind: 'idle' }, [], 'setup', waiting({ kind: 'dnsUnknown' }, false)));
+    expect(html).toBe(
+      '<div class="relay-setup" data-phase="idle"><div class="relay-form relay-wait">' +
+        `<p class="set-desc">${escaped(text.WAIT_PAUSED_TEXT)}</p>` +
+        '<p class="set-desc relay-wait-reason">Zuletzt: Die Adresse ist im DNS noch nicht bekannt.</p>' +
+        '<div class="relay-actions"><button type="button" class="btn sm primary" data-setup-focus="true">Weiter warten</button>' +
+        '<button type="button" class="btn sm">Erneut hochladen …</button></div></div></div>',
+    );
+    expect(text.WAIT_PAUSED_TEXT).toContain('den Schlüssel von Cloudflare braucht THub dafür nicht');
+    // Auch mit eingerichtetem Vermittler statt „Erneut hochladen …“ allein.
+    expect(render(view({ kind: 'idle' }, [], 'setup', waiting(null, false)), { configured: true })).toContain('>Weiter warten</button>');
+    // „Erneut hochladen …“ öffnet das Formular mit „Abbrechen“.
+    const open = render(view({ kind: 'idle' }, [], 'setup', waiting(null, false)), { initialOpen: true });
+    expect(open).toContain('Schlüssel einfügen');
+    expect(open).toContain('<button type="button" class="btn sm">Abbrechen</button>');
+    expect(open).not.toContain('Weiter warten');
+  });
+
+  it('gescheitertes Warten: der Fehler mit dem letzten Grund, „Weiter warten“ vor dem Formular', () => {
+    const failure: RelaySetupFailure = { kind: 'relayNotResponding', reason: { kind: 'localDns' } };
+    const html = render(view({ kind: 'failed', step: 'wait', failure }, UPLOADED, 'setup', waiting({ kind: 'localDns' }, false)));
+    expect(html).toContain('<div class="relay-error-title">Vermittler antwortet nicht</div>');
+    expect(html).toContain(`<p class="set-desc relay-message">Zuletzt: ${text.waitReasonText({ kind: 'localDns' })}</p>`);
+    expect(html.indexOf('>Weiter warten</button>')).toBeGreaterThan(html.indexOf('relay-error'));
+    expect(html.indexOf('>Weiter warten</button>')).toBeLessThan(html.indexOf('Schlüssel einfügen'));
+    expect(html).toContain('<button type="button" class="btn sm primary" data-setup-focus="true">Weiter warten</button>');
+    // Ohne wartenden Vermittler kein „Weiter warten“.
+    expect(render(view({ kind: 'failed', step: 'wait', failure }))).not.toContain('>Weiter warten</button>');
+    for (const kind of ['relayAccessDenied', 'dailyLimit'] as const) expect(text.failureText({ kind }).text).toContain('„Weiter warten“');
+  });
+
+  it('„Vermittler vergessen …“ steht auch da, wenn nur ein hochgeladener Vermittler wartet', () => {
+    const area = (waitingAddress?: string) =>
+      renderToStaticMarkup(
+        createElement(RemoteSettings, {
+          view: { address: null, status: { kind: 'notConfigured', unreadable: false }, ...(waitingAddress ? { waiting: waitingAddress } : {}) },
+          send: vi.fn(),
+          copy: () => Promise.resolve(),
+        }),
+      );
+    expect(area(ADDRESS)).toContain('<button type="button" class="btn sm remote-forget">Vermittler vergessen …</button>');
+    expect(area()).not.toContain('Vermittler vergessen');
   });
 });

@@ -123,7 +123,8 @@ export function RemoteSettings({
       )}
       {/* Einrichten bei Cloudflare (Ticket 63): ohne Vermittler das Formular, mit ihm „Erneut hochladen …“. */}
       <RelaySetupArea remote={view} />
-      {address && (
+      {/* Ticket 72: auch, wenn ein hochgeladener Vermittler noch auf seine erste Antwort wartet. */}
+      {(address || view.waiting) && (
         <button type="button" ref={forgetButton} className="btn sm remote-forget" onClick={() => setAsking(true)}>
           Vermittler vergessen …
         </button>
