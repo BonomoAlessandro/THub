@@ -247,3 +247,12 @@ Offen.
   - Entfernt: die Zeile der Aufgaben und die nächste Aufgabe im Fuss (`tasksLine`, `nextTask`), die Knöpfe im Fuss, `KeepAwakeSwitch` und das CSS dazu.
 - **Tests:** `test/renderer/sideFooter.test.ts` prüft nur noch den Verbrauch (Werte und Markup aufgeklappt und auf Symbolbreite), `test/renderer/sidebar.test.ts` wieder die Knöpfe in der Titelleiste.
 - **Bei einer Übernahme** gelten die Punkte oben, soweit sie den Verbrauch betreffen. Was dort zu Aufgaben, Wachhalten und Zahnrad im Fuss steht, entfällt.
+
+## Nach dem dritten Ausprobieren (2026-12-15)
+
+- **Wunsch des Nutzers:** „Wo in der Seitenleiste kann ich jetzt sehen, welcher Claude-Account aktiv ist und mit welchem Modell gearbeitet wird? Ausserdem ist es nicht notwendig, bei den Tabs die URL anzuzeigen.“ Und auf die Rückfrage: „Die Claude-Informationen sollten jeweils auch beim Session- und Wochenlimit angezeigt werden, und die Tabs brauchen keine zweite Zeile.“
+- **Geändert:**
+  - **Tabs einzeilig:** nur Symbol und Name (Zeile 32 px statt 42 px). Status als Text und Ordner stehen im Tooltip wie bei der Tab-Leiste. `statusLine` und `folderParts` sind weg.
+  - **Konto und Modell im Fuss**, über Session und Woche: Stern, Name des Kontos, dahinter gedämpft Modell und Effort-Level wie im Verbrauchsbalken („Standard · Opus 5.5 · high“). Das Konto steht anders als im Balken auch mit nur einem Konto da. Ohne Claude-Tab: „Privat (Standard-Konto)“ ohne Modell; nicht angemeldet: „· nicht angemeldet“. Reine Funktionen `footClaude` und `footClaudeText` in `sideFooterView.ts`; `footUsageTitle` ist weg, der Tooltip trägt denselben Text als Titel.
+  - **Auf Symbolbreite** nennt der Tooltip und das `aria-label` der Balken Konto und Modell.
+- **Tests:** `sideFooter.test.ts` (Konto und Modell, Markup), `sidebar.test.ts` (eine Zeile pro Tab). Geprüft in einer versteckten Test-App: Zeilenhöhe 32 px, keine zweite Zeile, Fuss mit „Standard (Standard-Konto)“.

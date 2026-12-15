@@ -12,7 +12,7 @@ import {
   SIDEBAR_WIDTH,
   toggleGroup,
 } from '../../src/renderer/tabs/sidebar/sidebarPrefs';
-import { folderParts, shownRow, sideItems, statusLine } from '../../src/renderer/tabs/sidebar/sidebarRows';
+import { shownRow, sideItems } from '../../src/renderer/tabs/sidebar/sidebarRows';
 import { fakeComputer } from '../support/fakeComputer';
 
 // Die Seitenleiste (Ticket 77, Versuch) ohne Fenster: Einträge in der Reihenfolge der Tab-Leiste, die zweite Zeile mit
@@ -111,35 +111,13 @@ describe('Seitenleiste: Einträge', () => {
   });
 });
 
-describe('Seitenleiste: zweite Zeile', () => {
-  it('der Status als Text, wenn etwas los ist', () => {
-    expect(statusLine('waiting')).toBe('wartet auf dich');
-    expect(statusLine('working')).toBe('arbeitet');
-    expect(statusLine('finished')).toBe('fertig');
-    expect(statusLine('error')).toBe('API-Fehler');
-    expect(statusLine('processes')).toBe('Prozesse laufen');
-    expect(statusLine('paused')).toBe('pausiert');
-    expect(statusLine('idle')).toBeNull();
-  });
-
-  it('sonst der Ordner, in der Mitte gekürzt: vorne der Weg, hinten der letzte Ordner', () => {
-    expect(folderParts('C:\\workspace\\custom\\termhub')).toEqual({ head: 'C:\\workspace\\custom', tail: '\\termhub' });
-    expect(folderParts('C:\\workspace\\termhub\\')).toEqual({ head: 'C:\\workspace', tail: '\\termhub' });
-    expect(folderParts('C:\\termhub')).toEqual({ head: 'C:', tail: '\\termhub' });
-    expect(folderParts('C:\\')).toEqual({ head: '', tail: 'C:\\' });
-    expect(folderParts('D:')).toEqual({ head: '', tail: 'D:' });
-    expect(folderParts('/home/kunde/web')).toEqual({ head: '/home/kunde', tail: '/web' });
-    expect(folderParts('/web')).toEqual({ head: '', tail: '/web' });
-    expect(folderParts('termhub')).toEqual({ head: '', tail: 'termhub' });
-  });
-
-  it('im Markup: Status bei Claude-Tabs, Ordner bei ruhenden Tabs', () => {
+describe('Seitenleiste: eine Zeile pro Tab', () => {
+  it('nur Symbol und Name, ohne zweite Zeile mit Status oder Ordner (die stehen im Tooltip)', () => {
     const html = sidebar();
-    expect(html).toContain('<span class="side-status">wartet auf dich</span>');
-    expect(html).toContain('<span class="side-status">arbeitet</span>');
-    expect(html).toContain(
-      '<span class="side-folder-head">C:\\kunde</span><span class="side-folder-tail">\\web</span>',
-    );
+    expect(html).not.toContain('side-sub');
+    expect(html).not.toContain('wartet auf dich');
+    expect(html).not.toContain('C:\\kunde');
+    expect(html).toContain('<span class="side-name">web</span>');
   });
 });
 

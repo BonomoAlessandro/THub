@@ -4,7 +4,6 @@ import type { GroupSnapshot, TabProject, TabSnapshot } from '../../../shared/typ
 import { ChevronIcon, CloseIcon, GroupTypeIcon } from '../../icons';
 import { RenameInput } from '../Tab';
 import { GroupIcon, TabIcon } from '../TabIcon';
-import { folderParts, statusLine } from './sidebarRows';
 
 /** Ein Tab in einer aufgeklappten Gruppe: seine Gruppe, seine Stelle darin und ob er ihr letzter ist. */
 export interface MemberPlace {
@@ -53,8 +52,8 @@ interface SideTabRowProps {
 }
 
 /**
- * Eine Zeile der Seitenleiste für einen Tab (Ticket 77, Versuch): oben Symbol (Status bzw. Typ wie am Tab) und Name,
- * darunter gedämpft der Status als Text, wenn etwas los ist, sonst der aktuelle Ordner, in der Mitte gekürzt. Links der
+ * Eine Zeile der Seitenleiste für einen Tab (Ticket 77, Versuch): Symbol (Status bzw. Typ wie am Tab) und Name in einer
+ * Zeile; Status als Text und Ordner stehen im Tooltip (nach dem dritten Ausprobieren ohne zweite Zeile). Links der
  * Streifen in der Farbe des Projekts, `×` beim Überfahren. Doppelklick benennt um, die mittlere Maustaste schliesst,
  * Rechtsklick öffnet das Menü des Tabs, wie am Tab der Leiste.
  */
@@ -87,8 +86,6 @@ export function SideTabRow({
   ]
     .filter(Boolean)
     .join(' ');
-  const status = statusLine(tab.status);
-  const folder = folderParts(tab.cwd);
 
   const onMouseDown = (e: MouseEvent) => {
     onHover(null);
@@ -148,16 +145,6 @@ export function SideTabRow({
                 <CloseIcon />
               </button>
             )}
-          </>
-        )}
-      </div>
-      <div className="side-sub" data-status={status === null ? undefined : tab.status}>
-        {status !== null ? (
-          <span className="side-status">{status}</span>
-        ) : (
-          <>
-            {folder.head && <span className="side-folder-head">{folder.head}</span>}
-            <span className="side-folder-tail">{folder.tail}</span>
           </>
         )}
       </div>

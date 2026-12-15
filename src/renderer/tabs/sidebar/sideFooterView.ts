@@ -1,8 +1,9 @@
 // Was der Fuss der Seitenleiste zeigt (Ticket 77, Ergänzung nach dem ersten Ausprobieren): welche Werte des Verbrauchs
-// er zeigt, als reine Funktionen ohne DOM. Die Zeit kommt von aussen (`now`, ms seit 1970), wie beim Verbrauchsbalken.
+// er zeigt und, seit dem dritten Ausprobieren, Konto und Modell darüber, als reine Funktionen ohne DOM. Die Zeit kommt von
+// aussen (`now`, ms seit 1970), wie beim Verbrauchsbalken.
 
-import { accountName, hasSeveralAccounts, type ClaudeAccountSettings } from '../../../shared/accounts';
-import type { AccountLimits, TabSnapshot, UsageSnapshot } from '../../../shared/types';
+import { accountName, type ClaudeAccountSettings } from '../../../shared/accounts';
+import type { AccountLimits, AccountLogin, TabSnapshot, UsageSnapshot } from '../../../shared/types';
 import { shownAccount, usageBarTab } from '../../usage/accountBar';
 import { usageBarItems, type UsageBarItem } from '../../usage/usageItems';
 
@@ -44,12 +45,43 @@ export function footUsage(
   return tab ? { accountId, tab, limits, items } : { accountId, limits, items };
 }
 
+/** Die Zeile über Session und Woche: welches Konto und welches Modell (nach dem dritten Ausprobieren). */
+export interface FootClaude {
+  /** Name des Kontos, dessen Limits der Fuss zeigt, auch mit nur einem Konto. */
+  account: string;
+  /** Kein Claude-Tab angezeigt: Es ist das Standard-Konto, mit dem neue Sessions ohne Regel starten. */
+  byDefault: boolean;
+  /** Das Konto ist nicht angemeldet. */
+  loggedOut: boolean;
+  /** Anzeigename des Modells mit Effort-Level, etwa „Opus 5.5 · high“; fehlt ohne Claude-Tab und bevor Claude es meldet. */
+  model?: string;
+}
+
 /**
- * Titel des Tooltips: „Verbrauch“ mit einem Konto; ab zwei Konten mit seinem Namen wie beim Balken, in einem normalen
- * Terminal mit dem Zusatz „Standard-Konto“, weil dort kein Tab sagt, welches Konto gemeint ist.
+ * Konto und Modell zu den Werten des Fusses: das Konto aus `footUsage`, das Modell mit Effort-Level vom angezeigten
+ * Claude-Tab, wie der Verbrauchsbalken sie nennt (Effort-Level nie ohne Modell). Anders als im Balken steht das Konto
+ * auch mit nur einem Konto da, damit die Seitenleiste immer sagt, welches arbeitet.
  */
-export function footUsageTitle(accounts: ClaudeAccountSettings, view: Pick<FootUsage, 'accountId' | 'tab'>): string {
-  if (!hasSeveralAccounts(accounts)) return 'Verbrauch';
-  const name = accountName(accounts, view.accountId);
-  return view.tab ? `Verbrauch · ${name}` : `Verbrauch · ${name} (Standard-Konto)`;
+export function footClaude(
+  view: Pick<FootUsage, 'accountId' | 'tab'>,
+  usage: UsageSnapshot,
+  accounts: ClaudeAccountSettings,
+  logins: Readonly<Record<string, AccountLogin>>,
+): FootClaude {
+  const tabUsage = view.tab ? usage.tabs[view.tab.id] : undefined;
+  const model = tabUsage?.modelName && (tabUsage.effort ? `${tabUsage.modelName} · ${tabUsage.effort}` : tabUsage.modelName);
+  const result: FootClaude = {
+    account: accountName(accounts, view.accountId),
+    byDefault: view.tab === undefined,
+    loggedOut: logins[view.accountId]?.state === 'loggedOut',
+  };
+  return model ? { ...result, model } : result;
+}
+
+/** Als ein Text für Tooltip und Screenreader: „Privat · Opus 5.5 · high“, „Privat (Standard-Konto)“. */
+export function footClaudeText(claude: FootClaude): string {
+  const account = claude.loggedOut ? `${claude.account} · nicht angemeldet` : claude.account;
+  const parts = [claude.byDefault ? `${account} (Standard-Konto)` : account];
+  if (claude.model) parts.push(claude.model);
+  return parts.join(' · ');
 }

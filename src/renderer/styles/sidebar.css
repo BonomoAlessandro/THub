@@ -96,8 +96,8 @@
 
 /* ---------- Zeilen ---------- */
 /*
- * Eine Zeile pro Tab mit zwei Textzeilen: oben Symbol und Name, darunter gedämpft Status oder Ordner. Ruhend ohne Fläche;
- * überfahren wie ein überfahrener Tab, der angezeigte wie der aktive Tab der Leiste (Fläche, Rand, fetter Name).
+ * Eine Zeile pro Tab mit Symbol und Name; Status als Text und Ordner stehen im Tooltip. Ruhend ohne Fläche; überfahren
+ * wie ein überfahrener Tab, der angezeigte wie der aktive Tab der Leiste (Fläche, Rand, fetter Name).
  */
 .side-row {
   position: relative;
@@ -131,8 +131,8 @@
 }
 
 .side-tab {
-  min-height: 42px;
-  padding: 4px 4px 5px 12px;
+  min-height: 32px;
+  padding: 4px 4px 4px 12px;
   animation: tab-in var(--dur) var(--ease);
 }
 /* Die Tabs einer Gruppe stehen eingerückt unter ihrer Kopfzeile. */
@@ -154,37 +154,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Zweite Zeile unter dem Namen, bündig mit ihm: der Status als Text oder der Ordner, in der Mitte gekürzt. */
-.side-sub {
-  display: flex;
-  min-width: 0;
-  padding: 0 4px 0 22px;
-  font-size: 11.5px;
-  line-height: 16px;
-  color: var(--text-faint);
-  white-space: nowrap;
-  overflow: hidden;
-}
-.side-row:hover .side-sub,
-.side-row.active .side-sub {
-  color: var(--text-muted);
-}
-/* Erst wird der vordere Teil des Ordners gekürzt („C:\wor…\termhub“), erst danach der letzte Ordner. */
-.side-status,
-.side-folder-head,
-.side-folder-tail {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.side-folder-head {
-  flex: 0 1000 auto;
-  min-width: 1.5em;
-}
-.side-folder-tail {
-  flex: 0 1 auto;
-}
-
 /* Die Farbe des Projekts (Ticket 75) als schmaler Streifen am linken Rand: ein Kennzeichen, keine Hervorhebung. */
 .side-stripe {
   position: absolute;
@@ -356,12 +325,10 @@
 /* ---------- Auf Symbolbreite zugeklappt ---------- */
 /* Nur Symbol und Farbe; Name, Status und Ordner stehen im Tooltip. */
 .sidebar.collapsed .side-name,
-.sidebar.collapsed .side-sub,
 .sidebar.collapsed .side-close,
 .sidebar.collapsed .grp-count,
 .sidebar.collapsed .grp-prefix,
 .side-ghost.icon-only .side-name,
-.side-ghost.icon-only .side-sub,
 .side-ghost.icon-only .side-close,
 .side-ghost.icon-only .grp-count {
   display: none;
@@ -452,6 +419,27 @@
 }
 .foot-usage.empty {
   grid-template-columns: 14px minmax(0, 1fr);
+}
+/* Konto und Modell über den Limits (nach dem dritten Ausprobieren): über die ganze Breite, zu Langes endet mit „…“. */
+.foot-claude {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 1px;
+  font-size: 12px;
+}
+.foot-claude-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.foot-account {
+  color: var(--text);
+}
+.foot-model {
+  color: var(--text-muted);
 }
 .foot-limit {
   display: contents;

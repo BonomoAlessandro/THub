@@ -606,6 +606,7 @@ export function App() {
               tabs={shown.tabs}
               activeTabId={shown.activeTabId}
               accounts={shown.settings.claudeAccounts}
+              logins={shown.accountLogins}
             />
           }
         />
