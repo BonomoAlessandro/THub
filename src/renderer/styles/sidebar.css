@@ -1,0 +1,407 @@
+/*
+ * Versuch „Seitenleiste“ (Ticket 77, nur im Branch `versuch/seitenleiste`): die Tabs links in einer Seitenleiste unter der
+ * Titelleiste, bis zum unteren Rand; rechts davon Terminal-Fläche und Verbrauchsbalken. Farben, Masse und Symbole aus
+ * tokens.css und app.css; eigene Werte nur für die Seitenleiste. Die Tab-Leiste (app.css) bleibt unverändert.
+ */
+
+/* ---------- Aufbau des Fensters ---------- */
+.workbench {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.workpane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Die Hinweise unten und die Spalte oben rechts bleiben rechts der Seitenleiste (`--side-w` setzt Sidebar.tsx). */
+.toasts,
+.top-column {
+  max-width: calc(100% - var(--side-w, 0px));
+}
+
+/* ---------- Titelleiste ---------- */
+/* Der Knopf ganz links klappt die Seitenleiste zu und auf; der Umschalter rückt daneben. */
+.titlebar.with-sidebar .side-toggle {
+  margin-right: 6px;
+}
+
+/* ---------- Seitenleiste ---------- */
+.sidebar {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: var(--side-w);
+  min-height: 0;
+  padding: 0 0 7px 7px;
+  user-select: none;
+}
+/* Ein entfernter Rechner: dieselbe Farbe wie seine Titelleiste (Ticket 65). */
+.sidebar.remote {
+  background: var(--titlebar-remote);
+}
+
+/* Oben `+` und der Pfeil „Shell oder Ordner wählen“ als geteilter Knopf, wie neben der Tab-Leiste. */
+.side-top {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 36px;
+  padding: 0 0 4px 1px;
+}
+.side-top .newtab {
+  margin-left: 0;
+}
+.sidebar.collapsed .side-top {
+  justify-content: center;
+  padding-left: 0;
+}
+
+/* Die Liste scrollt senkrecht; bei Überlauf weiche Kanten wie bei der Tab-Leiste. */
+.side-list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 1px 1px 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.side-list::-webkit-scrollbar {
+  display: none;
+}
+.side-list.fade-t {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px);
+  mask-image: linear-gradient(to bottom, transparent, #000 20px);
+}
+.side-list.fade-b {
+  -webkit-mask-image: linear-gradient(to top, transparent, #000 20px);
+  mask-image: linear-gradient(to top, transparent, #000 20px);
+}
+.side-list.fade-t.fade-b {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+}
+/* Verbindung unterbrochen: der letzte Stand blass. */
+.side-list.faded {
+  opacity: 0.5;
+}
+
+/* ---------- Zeilen ---------- */
+/*
+ * Eine Zeile pro Tab mit zwei Textzeilen: oben Symbol und Name, darunter gedämpft Status oder Ordner. Ruhend ohne Fläche;
+ * überfahren wie ein überfahrener Tab, der angezeigte wie der aktive Tab der Leiste (Fläche, Rand, fetter Name).
+ */
+.side-row {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: var(--r-sm);
+  color: var(--tab-fg);
+  font-size: 12.5px;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast),
+    box-shadow var(--dur-fast);
+}
+.side-row:hover {
+  background: var(--tab-hover);
+  color: var(--text);
+}
+.side-row.active {
+  background: var(--tab-active-bg);
+  color: var(--tab-active-fg);
+  box-shadow: var(--tab-active-shadow);
+}
+.side-row.active .side-name {
+  font-weight: 600;
+}
+.side-row:hover .st[data-s='idle'],
+.side-row.active .st[data-s='idle'] {
+  color: var(--text-muted);
+}
+
+.side-tab {
+  min-height: 42px;
+  padding: 4px 4px 5px 12px;
+  animation: tab-in var(--dur) var(--ease);
+}
+/* Die Tabs einer Gruppe stehen eingerückt unter ihrer Kopfzeile. */
+.side-tab.member {
+  margin-left: 14px;
+}
+
+.side-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 20px;
+}
+.side-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Zweite Zeile unter dem Namen, bündig mit ihm: der Status als Text oder der Ordner, in der Mitte gekürzt. */
+.side-sub {
+  display: flex;
+  min-width: 0;
+  padding: 0 4px 0 22px;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.side-row:hover .side-sub,
+.side-row.active .side-sub {
+  color: var(--text-muted);
+}
+/* Erst wird der vordere Teil des Ordners gekürzt („C:\wor…\termhub“), erst danach der letzte Ordner. */
+.side-status,
+.side-folder-head,
+.side-folder-tail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.side-folder-head {
+  flex: 0 1000 auto;
+  min-width: 1.5em;
+}
+.side-folder-tail {
+  flex: 0 1 auto;
+}
+
+/* Die Farbe des Projekts (Ticket 75) als schmaler Streifen am linken Rand: ein Kennzeichen, keine Hervorhebung. */
+.side-stripe {
+  position: absolute;
+  left: 3px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--project);
+  pointer-events: none;
+}
+
+/* `×` erscheint beim Überfahren. */
+.side-close {
+  display: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: var(--r-xs);
+  opacity: 0.65;
+  transition:
+    opacity var(--dur-fast),
+    background var(--dur-fast);
+}
+.side-close svg.i {
+  width: 13px;
+  height: 13px;
+}
+.side-row:hover .side-close {
+  display: grid;
+}
+.side-close:hover {
+  opacity: 1;
+  background: var(--hover-strong);
+}
+
+/* Umbenennen: Der Name wird in der Zeile zum Eingabefeld (`.tab-rename` aus app.css). */
+.side-row.renaming {
+  background: var(--tab-active-bg);
+  color: var(--tab-active-fg);
+  box-shadow:
+    inset 0 0 0 1px var(--border-strong),
+    var(--tab-active-shadow);
+}
+
+/* ---------- Gruppen ---------- */
+.side-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/*
+ * Kopfzeile: Pfeil zum Auf- und Zuklappen, Ordner-Symbol, Name, gedämpft die Zahl der Tabs. Zugeklappt wie der
+ * Gruppen-Tab der Leiste: Status und Name des gewählten Tabs, der Punkt für die anderen und der Streifen seines Projekts.
+ */
+.side-head {
+  min-height: 30px;
+  padding: 0 6px 0 4px;
+}
+.side-head .side-line {
+  gap: 6px;
+}
+.side-head.closed {
+  min-height: 34px;
+}
+.side-fold {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: var(--r-xs);
+  color: var(--text-muted);
+  transition:
+    background var(--dur-fast),
+    transform var(--dur-fast);
+}
+.side-fold svg.i {
+  width: 13px;
+  height: 13px;
+}
+.side-fold:hover {
+  background: var(--hover-strong);
+  color: var(--text);
+}
+.side-head.closed .side-fold {
+  transform: rotate(-90deg);
+}
+.side-head .grp-count {
+  margin-left: auto;
+}
+/* Punkt für die anderen Tabs einer zugeklappten Gruppe (Ticket 40): orange, rot bzw. grün, ruhig. */
+.side-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.side-dot[data-s='waiting'] {
+  background: var(--st-waiting);
+}
+.side-dot[data-s='error'] {
+  background: var(--st-error);
+}
+.side-dot[data-s='finished'] {
+  background: var(--st-finished);
+}
+
+/* ---------- Ziehen (mit den Befehlen aus Ticket 76) ---------- */
+.side-row.dragging,
+.side-group.dragging {
+  opacity: 0.4;
+}
+/* Ein gezogener Tab käme hinein bzw. bildete mit diesem Tab eine Gruppe: neutral hervorgehoben, wie in der Leiste. */
+.side-row.drop-into {
+  background: var(--tab-hover);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+/* Waagrechte Einfügemarke; zwischen den Tabs einer Gruppe eingerückt wie diese. */
+.side-drop-mark {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.side-drop-mark.in-group {
+  left: 18px;
+}
+/* Das Abbild einer Zeile beim Ziehen (`.tab-ghost` aus app.css) ohne die Animation beim Erscheinen. */
+.tab-ghost.side-ghost {
+  display: flex;
+  border-radius: var(--r-sm);
+  animation: none;
+}
+
+/* ---------- Breite ---------- */
+/* Der rechte Rand lässt sich ziehen (160 bis 400 px); er liegt in der Lücke zur Terminal-Karte. */
+.side-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -6px;
+  z-index: 2;
+  width: 8px;
+  cursor: col-resize;
+  outline: none;
+}
+.side-resize::after {
+  content: '';
+  position: absolute;
+  top: 40px;
+  bottom: 10px;
+  left: 3px;
+  width: 2px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background var(--dur-fast);
+}
+.side-resize:hover::after,
+.side-resize.dragging::after,
+.side-resize:focus-visible::after {
+  background: var(--border-strong);
+}
+
+/* ---------- Auf Symbolbreite zugeklappt ---------- */
+/* Nur Symbol und Farbe; Name, Status und Ordner stehen im Tooltip. */
+.sidebar.collapsed .side-name,
+.sidebar.collapsed .side-sub,
+.sidebar.collapsed .side-close,
+.sidebar.collapsed .grp-count,
+.sidebar.collapsed .grp-prefix,
+.side-ghost.icon-only .side-name,
+.side-ghost.icon-only .side-sub,
+.side-ghost.icon-only .side-close,
+.side-ghost.icon-only .grp-count {
+  display: none;
+}
+.sidebar.collapsed .side-tab,
+.side-ghost.icon-only.side-tab {
+  min-height: 34px;
+  padding: 0;
+  align-items: center;
+}
+.sidebar.collapsed .side-tab.member {
+  margin-left: 6px;
+}
+.sidebar.collapsed .side-head {
+  padding: 0;
+  align-items: center;
+}
+.sidebar.collapsed .side-head .side-line {
+  gap: 2px;
+}
+.sidebar.collapsed .side-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+/* Umbenennen auf Symbolbreite: ein Feld rechts neben der Zeile, über der Terminal-Fläche. */
+.side-rename-float {
+  position: absolute;
+  left: calc(100% + 2px);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  width: 220px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  background: var(--dialog-bg);
+  box-shadow:
+    inset 0 0 0 1px var(--border-strong),
+    var(--shadow-lg);
+  color: var(--text);
+  font-size: 12.5px;
+}

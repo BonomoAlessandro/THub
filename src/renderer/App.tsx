@@ -37,7 +37,10 @@ import { FIRST_SETTINGS_SECTION, type SettingsSectionId } from './settings/setti
 import { resolveShortcut, resolveWheel, type ShortcutAction } from './shortcuts';
 import { CloseDialog } from './tabs/CloseDialog';
 import type { CloseQuestion } from './useWorkspace';
-import { TabBar, type RenameTarget } from './tabs/TabBar';
+import type { RenameTarget } from './tabs/TabBar';
+import { SideTitleBar } from './tabs/sidebar/SideTitleBar';
+import { Sidebar } from './tabs/sidebar/Sidebar';
+import { closedGroupsOf, useSidebarPrefs } from './tabs/sidebar/sidebarPrefs';
 import { tasksDue } from './tasks/tasksOverview';
 import { useTasksOverview } from './tasks/useTasksOverview';
 import { TerminalArea } from './terminal/TerminalArea';
@@ -75,6 +78,10 @@ const NO_TABS: ShownView = {
  * bei Bedarf die Befehlspalette, die Einstellungen, die Übersicht der Tastenkürzel oder die Rückfrage vor dem Schliessen.
  * Was Tabs zeigt oder bedient, bekommt den Rechner hineingereicht, dessen Tabs das Fenster zeigt (Ticket 60).
  *
+ * Versuch „Seitenleiste“ (Ticket 77, nur im Branch `versuch/seitenleiste`): Statt der Tab-Leiste stehen die Tabs links
+ * in einer Seitenleiste unter der Titelleiste, bis zum unteren Rand; rechts davon Terminal-Fläche und Verbrauchsbalken.
+ * Die Titelleiste behält ihre Knöpfe, der Rest ist freie Fläche zum Verschieben. Die Tab-Leiste bleibt im Code.
+ *
  * Fernsteuerung (Ticket 65): Ganz links in der Titelleiste wählt der Umschalter, welchen Rechner das Fenster zeigt; THub
  * startet immer mit dem eigenen. Die Terminal-Fläche des eigenen Rechners bleibt beim Umschalten bestehen und wird nur
  * verdeckt; ein entfernter hat eine eigene Fläche. Rechts in der Titelleiste, Einstellungen, Aufgaben, Hinweise, Design
@@ -109,6 +116,8 @@ export function App() {
   );
   // Fernsteuerung (Ticket 62): `null`, wenn es sie nicht gibt; dann fehlt ihr Bereich in den Einstellungen.
   const remote = useRemote();
+  // Breite und Zustand der Seitenleiste (Ticket 77, Versuch), gespeichert von der Oberfläche.
+  const sidebar = useSidebarPrefs();
   // Die Rechner, die dieser steuern kann (Ticket 65); `null` ohne Fernsteuerung.
   const computers = useComputers();
 
@@ -482,6 +491,9 @@ export function App() {
   // Zählung des eigenen Rechners für Menü und Punkt des Umschalters.
   const ownTabs = ownView?.tabs;
   const ownCounts = useMemo(() => tabCounts(ownTabs ?? []), [ownTabs]);
+  // Die zugeklappten Gruppen des angezeigten Rechners in der Seitenleiste (Ticket 77).
+  const sidebarPrefs = sidebar.prefs;
+  const closedGroups = useMemo(() => closedGroupsOf(sidebarPrefs, computer.id), [sidebarPrefs, computer.id]);
   if (!ownView || !shown) return null;
 
   // Ein inzwischen geschlossener Tab, eine verschwundene Gruppe wird nicht mehr umbenannt.
@@ -535,17 +547,13 @@ export function App() {
   // Terminal-Fläche des eigenen Rechners bleibt bestehen und ist nur verdeckt, solange ein anderer angezeigt wird.
   return (
     <>
-      <TabBar
-        key={`${computer.id}:tabs`}
+      <SideTitleBar
+        key={`${computer.id}:titlebar`}
         computer={computer}
-        tabs={shown.tabs}
-        groups={shown.groups}
         activeTabId={shown.activeTabId}
-        shells={shown.shells}
-        defaultShellId={shown.defaultShellId}
-        renaming={renamingNow}
-        onStartRename={startRename}
-        onFinishRename={finishRename}
+        collapsed={sidebar.prefs.collapsed}
+        onToggleSidebar={sidebar.toggleCollapsed}
+        switcher={switcher}
         onOpenSettings={openSettings}
         tasksActive={tasksActive && !shownRemote}
         tasksDue={tasksDue(tasksTimeline)}
@@ -553,67 +561,93 @@ export function App() {
         keepAwake={ownView.settings.keepAwake}
         keepAwakeMode={ownView.settings.keepAwakeMode}
         keepAwakeState={ownView.keepAwake}
-        accounts={shown.settings.claudeAccounts}
         sharing={sharingIndicator(remote?.machines)}
         onTurnOffSharing={turnOffSharing}
         onOpenRemoteSettings={openRemoteSettings}
-        switcher={switcher}
-        viewOnly={viewOnly}
-        canActivate={canActivate}
-        faded={remoteState !== null && remoteState.kind !== 'live'}
       />
-      <TerminalArea
-        key={`${ownComputer.id}:terminals`}
-        computer={ownComputer}
-        tabs={ownView.tabs}
-        activeTabId={ownView.activeTabId}
-        fontSize={ownView.settings.fontSize}
-        hidden={shownRemote !== null}
-        watched={ownBar ? { bar: ownBar, onReclaim: () => ownComputer.send({ type: 'takeControl' }) } : null}
-        tasks={
-          tasksActive
-            ? {
-                view: ownView.tasks.view,
-                onChange: changeTasksView,
-                timeline: tasksTimeline,
-                now: tasksNow,
-                reminderTime,
-                lists: ownView.tasks.lists,
-                tasks: ownView.tasks.tasks,
-                generalListId: ownView.tasks.generalListId,
-                actions: taskActions,
-                overview: tasksOverview,
-              }
-            : null
-        }
-      />
-      {remoteComputerShown && remoteState && (
-        <RemoteArea
-          key={`${remoteComputerShown.id}:remote`}
-          computer={remoteComputerShown}
-          fontSize={ownView.settings.fontSize}
-          name={remoteName}
-          view={remoteView}
-          shown={remoteState}
-          onBack={showOwn}
-          controlling={controlling}
-          bar={remoteBar}
-          onTake={() => remoteComputerShown.send({ type: 'takeControl' })}
-        />
-      )}
-      {barTab && (
-        <UsageBar
-          key={`${computer.id}:usage`}
+      <div className="workbench">
+        <Sidebar
+          key={`${computer.id}:sidebar`}
           computer={computer}
-          usage={shown.usage}
-          tab={barTab}
           tabs={shown.tabs}
+          groups={shown.groups}
+          activeTabId={shown.activeTabId}
+          shells={shown.shells}
+          defaultShellId={shown.defaultShellId}
+          renaming={renamingNow}
+          onStartRename={startRename}
+          onFinishRename={finishRename}
           accounts={shown.settings.claudeAccounts}
-          logins={shown.accountLogins}
-          onManageAccounts={manageAccounts}
-          viewOnly={viewOnly && barTab.special === undefined}
+          viewOnly={viewOnly}
+          canActivate={canActivate}
+          faded={remoteState !== null && remoteState.kind !== 'live'}
+          width={sidebar.prefs.width}
+          collapsed={sidebar.prefs.collapsed}
+          onResize={sidebar.setWidth}
+          closedGroups={closedGroups}
+          onToggleGroup={(groupId) =>
+            sidebar.toggleGroup(
+              computer.id,
+              groupId,
+              shown.groups.map((g) => g.id),
+            )
+          }
         />
-      )}
+        <div className="workpane">
+          <TerminalArea
+            key={`${ownComputer.id}:terminals`}
+            computer={ownComputer}
+            tabs={ownView.tabs}
+            activeTabId={ownView.activeTabId}
+            fontSize={ownView.settings.fontSize}
+            hidden={shownRemote !== null}
+            watched={ownBar ? { bar: ownBar, onReclaim: () => ownComputer.send({ type: 'takeControl' }) } : null}
+            tasks={
+              tasksActive
+                ? {
+                    view: ownView.tasks.view,
+                    onChange: changeTasksView,
+                    timeline: tasksTimeline,
+                    now: tasksNow,
+                    reminderTime,
+                    lists: ownView.tasks.lists,
+                    tasks: ownView.tasks.tasks,
+                    generalListId: ownView.tasks.generalListId,
+                    actions: taskActions,
+                    overview: tasksOverview,
+                  }
+                : null
+            }
+          />
+          {remoteComputerShown && remoteState && (
+            <RemoteArea
+              key={`${remoteComputerShown.id}:remote`}
+              computer={remoteComputerShown}
+              fontSize={ownView.settings.fontSize}
+              name={remoteName}
+              view={remoteView}
+              shown={remoteState}
+              onBack={showOwn}
+              controlling={controlling}
+              bar={remoteBar}
+              onTake={() => remoteComputerShown.send({ type: 'takeControl' })}
+            />
+          )}
+          {barTab && (
+            <UsageBar
+              key={`${computer.id}:usage`}
+              computer={computer}
+              usage={shown.usage}
+              tab={barTab}
+              tabs={shown.tabs}
+              accounts={shown.settings.claudeAccounts}
+              logins={shown.accountLogins}
+              onManageAccounts={manageAccounts}
+              viewOnly={viewOnly && barTab.special === undefined}
+            />
+          )}
+        </div>
+      </div>
       <Toasts
         key={`${toastComputer.id}:toasts`}
         computer={toastComputer}

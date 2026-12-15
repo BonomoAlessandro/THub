@@ -382,9 +382,9 @@ function entryInfo(el: HTMLElement): EntryInfo {
 
 /**
  * Ein Abbild des Eintrags, das beim Ziehen der Maus folgt, wie das Ziehbild im Prototyp; aus der Liste einer Gruppe ein
- * Abbild ihres Eintrags (Ticket 76).
+ * Abbild ihres Eintrags (Ticket 76), seit Ticket 77 auch eine Zeile der Seitenleiste.
  */
-function createGhost(el: HTMLElement, rect: DOMRect): HTMLElement {
+export function createGhost(el: HTMLElement, rect: DOMRect): HTMLElement {
   const ghost = el.cloneNode(true) as HTMLElement;
   for (const attr of [
     'id',
@@ -412,7 +412,7 @@ function createGhost(el: HTMLElement, rect: DOMRect): HTMLElement {
  * Der Klick, den der Browser nach dem Loslassen noch schickt, gehört zum Ziehen: Er aktiviert den Tab nicht und wählt
  * keinen Eintrag der Liste. Er kommt gleich nach dem pointerup, noch vor dem nächsten Zeitgeber.
  */
-function swallowNextClick(): void {
+export function swallowNextClick(): void {
   const swallow = (e: MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
