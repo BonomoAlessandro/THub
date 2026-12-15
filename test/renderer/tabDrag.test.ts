@@ -4,6 +4,7 @@ import {
   AUTO_SCROLL_EDGE_PX,
   AUTO_SCROLL_MAX_STEP_PX,
   autoScrollStep,
+  BarAimTracker,
   dropPoint,
   dropSlot,
   dropTarget,
@@ -164,6 +165,25 @@ describe('Umsortieren per Ziehen', () => {
       expect(aimInBar(520, TABS, IDS, SINGLES, overC.dwell, 750).drop).toEqual({ kind: 'tab', index: 2 });
       expect(nextDwell({ id: 'b', since: 0 }, 'b', 99)).toEqual({ id: 'b', since: 0 });
       expect(nextDwell({ id: 'b', since: 0 }, null, 99)).toBeNull();
+    });
+
+    it('Loslassen gilt für das angezeigte Ziel, nie allein für die verstrichene Zeit (Nacharbeit nach dem Review)', () => {
+      const tracker = new BarAimTracker();
+      // Die Maus kam vor etwas mehr als 400 ms über die Mitte von b; der Zeitgeber fürs Verweilen ist noch nicht gelaufen
+      // (unter Last arbeitet Chromium das Loslassen vor ihm ab). Die Leiste zeigt noch die Einfügemarke.
+      const arrived = performance.now() - (DWELL_MS + 10);
+      expect(tracker.update(300, TABS, IDS, SINGLES, arrived).drop).toEqual({ kind: 'slot', slot: 1 });
+      expect(tracker.release(300, TABS, IDS, SINGLES)).toEqual({ kind: 'slot', slot: 1 });
+
+      // Hat der Zeitgeber b als Ziel angezeigt, gilt es auch beim Loslassen, solange die Maus über seiner Mitte steht.
+      expect(tracker.update(300, TABS, IDS, SINGLES, arrived + DWELL_MS).drop).toEqual({ kind: 'tab', index: 1 });
+      expect(tracker.release(310, TABS, IDS, SINGLES)).toEqual({ kind: 'tab', index: 1 });
+      expect(tracker.release(250, TABS, IDS, SINGLES)).toEqual({ kind: 'slot', slot: 1 });
+      expect(tracker.release(520, TABS, IDS, SINGLES)).toEqual({ kind: 'slot', slot: 2 });
+
+      // Verlässt die Maus die Leiste, gilt nichts mehr davon.
+      tracker.clear();
+      expect(tracker.release(300, TABS, IDS, SINGLES)).toEqual({ kind: 'slot', slot: 1 });
     });
 
     it('ein Gruppen-Tab nimmt sofort auf, ohne Verweilen', () => {

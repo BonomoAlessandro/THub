@@ -196,3 +196,14 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
   - `test/renderer/groupEntries.test.ts`: Die Tabs der Liste tragen `dragId`, „Neues Terminal“ nicht.
 - **Gegenproben** mit absichtlich eingebauten Fehlern: Verweilen übergangen (ein einzelner Tab sofort Ziel) lässt 4 Tests in `tabDrag.test.ts` scheitern; die neue Gruppe am Ende statt an der Stelle des Ziels 1 in `groupDrag.test.ts`; ein Gast, der mit dem Aufgaben-Tab zählt, 1 in `guests.test.ts`; die Stelle beim Gast ungeprüft 2 in `guestCommands.test.ts` (erst nach der Korrektur der Schleife oben, vorher keiner).
 - Typecheck, `npm test` (160 Dateien, 3704 Tests) und der Build sind grün.
+- **Review:** `/code-review`, Stufe high, über die Commits des Tickets: ein Befund, berechtigt und behoben, siehe unten.
+
+## Nacharbeit nach dem Review (2026-12-15)
+
+Aus dem unabhängigen Review der Commits des Tickets (`/code-review`, Stufe high). Zum Befund ein Test, der mit dem alten Verhalten scheitert; geprüft, indem die alte Logik vorübergehend wieder eingesetzt wurde (der neue Test scheiterte, mit der Nacharbeit alle grün).
+
+- **Gruppe beim Loslassen, ohne dass das Ziel angezeigt war:** `finish` in `useTabDrag.ts` rechnete das Ziel beim Loslassen neu aus der Uhr (`aimInBar` mit `performance.now()`). Chromium arbeitet Eingaben vor Zeitgebern ab; war die Oberfläche beschäftigt (etwa viel Ausgabe im Terminal) und kam das Loslassen kurz nach 400 ms, aber vor dem Zeitgeber fürs Verweilen an, zeigte die Leiste noch die Einfügemarke, und trotzdem entstand eine Gruppe. Genau dieses Versehen soll das Verweilen verhindern.
+  - Jetzt merkt sich `BarAimTracker` (`tabDrag.ts`, ohne DOM) beim Verweilen den einzelnen Tab, den `update` (nach einer Bewegung, einem Scrollen oder dem Zeitgeber) zuletzt als Ziel angezeigt hat. Beim Loslassen (`release`) gilt ein einzelner Tab nur, wenn er angezeigt war und die Maus noch über seiner Mitte steht; sonst die Einfügestelle, wie angezeigt. Gruppen-Tabs nehmen wie bisher sofort auf.
+  - Dasselbe Muster galt beim Ziehen aus der Liste über der Leiste (derselbe Weg über `aim`); es ist mit derselben Änderung behoben. In der Liste selbst gibt es kein Verweilen.
+  - Test in `test/renderer/tabDrag.test.ts`: Die Maus kam vor 410 ms über die Mitte eines Tabs, der Zeitgeber lief noch nicht: Loslassen ergibt die Einfügestelle. Nachdem er das Ziel angezeigt hat: die neue Gruppe, aber nur über der Mitte dieses Tabs. Mit der alten Logik (Uhr statt angezeigtem Ziel) scheitert er.
+- **Ergebnisse:** Typecheck und Build grün; `npm test` 3705 Tests in 160 Dateien (vorher 3704). Die Prüfung in den Test-Apps ist nicht noch einmal gelaufen; dort wurde jeweils erst nach 600 ms Verweilen und angezeigtem Ziel losgelassen, also derselbe Weg wie jetzt.

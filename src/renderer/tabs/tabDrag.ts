@@ -203,6 +203,41 @@ export function aimInBar(
 }
 
 /**
+ * Das Ziel in der Leiste während eines Ziehens (Ticket 76, Nacharbeit nach dem Review): Verweilen und der einzelne Tab,
+ * der gerade als Ziel angezeigt ist. Beim Loslassen gilt nur, was angezeigt war, nie allein die verstrichene Zeit: Ist der
+ * Zeitgeber fürs Verweilen noch nicht gelaufen (Chromium arbeitet Eingaben vor Zeitgebern ab, unter Last also auch nach
+ * 400 ms), zeigt die Leiste noch die Einfügemarke, und so wird auch abgelegt.
+ */
+export class BarAimTracker {
+  private dwell: Dwell | null = null;
+  /** Kennung des einzelnen Tabs, den `update` zuletzt als Ziel angezeigt hat. */
+  private shownTab: string | null = null;
+
+  /** Nach einer Bewegung, einem Scrollen oder dem Zeitgeber: was die Leiste jetzt anzeigt (wie `aimInBar`). */
+  update(x: number, entries: Span[], ids: readonly string[], targets: readonly EntryTarget[] | null, now: number): BarAim {
+    const aim = aimInBar(x, entries, ids, targets, this.dwell, now);
+    this.dwell = aim.dwell;
+    this.shownTab = aim.drop.kind === 'tab' ? ids[aim.drop.index] : null;
+    return aim;
+  }
+
+  /**
+   * Wohin der Tab beim Loslassen an `x` fällt: ein einzelner Tab nur, wenn er schon als Ziel angezeigt war und die Maus
+   * noch über seiner Mitte steht; sonst wie ohne Verweilen.
+   */
+  release(x: number, entries: Span[], ids: readonly string[], targets: readonly EntryTarget[] | null): DropPoint {
+    const index = middleIndex(x, entries);
+    return dropPoint(x, entries, targets, index >= 0 && ids[index] === this.shownTab);
+  }
+
+  /** Die Maus ist nicht mehr über der Leiste: kein Verweilen, kein Ziel. */
+  clear(): void {
+    this.dwell = null;
+    this.shownTab = null;
+  }
+}
+
+/**
  * Die Position in der Leiste, an der ein Tab aus der Liste seiner Gruppe steht, wenn er an der Einfügestelle `slot`
  * abgelegt wird (Ticket 76; `removeTabFromGroup` mit Stelle zählt wie `moveTab` danach). Ist er der letzte Tab der
  * Gruppe, verschwindet ihr Eintrag `groupIndex`; was dahinter liegt, rückt eine Stelle vor.

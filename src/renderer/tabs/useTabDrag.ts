@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import {
-  aimInBar,
   autoScrollStep,
+  BarAimTracker,
   dropTarget,
   entryTargets,
   inBox,
@@ -13,7 +13,6 @@ import {
   startsDrag,
   type Dragged,
   type DropPoint,
-  type Dwell,
   type EntryInfo,
   type Point,
 } from './tabDrag';
@@ -149,32 +148,36 @@ export function useTabDrag(
       let ghost: HTMLElement | null = null;
       let grab: Point = { x: 0, y: 0 };
       let frame = 0;
-      /** Über der Mitte welches einzelnen Tabs die Maus seit wann steht, und der Zeitgeber bis es gilt (Ticket 76). */
-      let dwell: Dwell | null = null;
+      /**
+       * Verweilen und angezeigtes Ziel in der Leiste, und der Zeitgeber bis das Verweilen gilt (Ticket 76). Abgelegt wird
+       * auf das zuletzt angezeigte Ziel (Nacharbeit nach dem Review).
+       */
+      const tracker = new BarAimTracker();
       let dwellTimer = 0;
 
       const entryEls = () => [...strip.querySelectorAll<HTMLElement>(':scope > .tab')];
       const listItems = () => (list ? [...list.list.querySelectorAll<HTMLElement>('[data-drag-id]')] : []);
 
       // Wohin der Tab an der Stelle der Maus fiele. Steht sie über der Mitte eines einzelnen Tabs, läuft das Verweilen,
-      // und ein Zeitgeber bestimmt die Lage neu, sobald es gilt.
-      const aim = (): Aim => {
+      // und ein Zeitgeber bestimmt die Lage neu, sobald es gilt. Beim Loslassen (`release`) gilt das zuletzt angezeigte
+      // Ziel, nicht die verstrichene Zeit; das gilt auch für einen Tab aus der Liste über der Leiste.
+      const aim = (release = false): Aim => {
         window.clearTimeout(dwellTimer);
         if (list && inBox(pointer, list.list.getBoundingClientRect())) {
-          dwell = null;
+          tracker.clear();
           const items = listItems();
           return { zone: 'list', slot: listSlot(pointer.y, items.map((item) => item.getBoundingClientRect())), items };
         }
         if (!overStrip(pointer, strip.getBoundingClientRect())) {
-          dwell = null;
+          tracker.clear();
           return { zone: 'none' };
         }
         const els = entryEls();
         const targets = entryTargets(els.map(entryInfo), dragged);
         const spans = els.map((x) => x.getBoundingClientRect());
         const ids = els.map((x) => x.dataset.entryId ?? '');
-        const result = aimInBar(pointer.x, spans, ids, targets, dwell, performance.now());
-        dwell = result.dwell;
+        if (release) return { zone: 'bar', drop: tracker.release(pointer.x, spans, ids, targets), els };
+        const result = tracker.update(pointer.x, spans, ids, targets, performance.now());
         if (result.wait !== null) dwellTimer = window.setTimeout(update, result.wait);
         return { zone: 'bar', drop: result.drop, els };
       };
@@ -290,8 +293,8 @@ export function useTabDrag(
         ghost?.remove();
         if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId);
         cancelRef.current = null;
-        // Wohin es beim Loslassen zielt, mit dem Verweilen bis jetzt; danach läuft kein Zeitgeber mehr.
-        const target: Aim = dragging && drop ? aim() : { zone: 'none' };
+        // Wohin es beim Loslassen zielt: auf das zuletzt angezeigte Ziel; danach läuft kein Zeitgeber mehr.
+        const target: Aim = dragging && drop ? aim(true) : { zone: 'none' };
         window.clearTimeout(dwellTimer);
         if (!dragging) return;
         setState(IDLE);
