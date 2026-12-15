@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultAccountSettings, type ClaudeAccountSettings } from '../../src/shared/accounts';
 import type { AccountLimits, TabSnapshot, THubApi, UsageSnapshot } from '../../src/shared/types';
-import { footClaude, footClaudeText, footUsage } from '../../src/renderer/tabs/sidebar/sideFooterView';
+import { footAccountText, footClaude, footClaudeText, footUsage } from '../../src/renderer/tabs/sidebar/sideFooterView';
 import { formatPercent } from '../../src/renderer/usage/usageItems';
 import { fakeComputer } from '../support/fakeComputer';
 
@@ -108,28 +108,30 @@ describe('Fuss: Konto und Modell', () => {
   const claude = (activeTabId: string | null, accounts = TWO_ACCOUNTS, logins = {}) =>
     footClaude(footUsage(MODEL_USAGE, TABS, activeTabId, accounts, NOW), MODEL_USAGE, accounts, logins);
 
-  it('in einem Claude-Tab sein Konto mit Modell und Effort-Level, wie der Verbrauchsbalken', () => {
-    expect(claude('c1')).toEqual({ account: 'Standard', byDefault: false, loggedOut: false, model: 'Opus 5.5 · high' });
+  it('ab zwei Konten das Konto des Claude-Tabs mit Modell und Effort-Level, wie der Verbrauchsbalken', () => {
+    expect(claude('c1')).toEqual({ account: 'Standard', loggedOut: false, model: 'Opus 5.5 · high' });
     expect(footClaudeText(claude('c1'))).toBe('Standard · Opus 5.5 · high');
     // Während eines Wechsels das neue Konto; ein Modell ohne Effort-Level nur mit Namen.
     expect(footClaudeText(claude('c2'))).toBe('Privat · Haiku 5.5');
   });
 
-  it('das Konto steht auch mit nur einem Konto da', () => {
-    expect(footClaudeText(claude('c1', defaultAccountSettings()))).toBe('Standard · Opus 5.5 · high');
+  it('mit nur einem Konto kein Kontoname, nur das Modell', () => {
+    expect(claude('c1', defaultAccountSettings())).toEqual({ loggedOut: false, model: 'Opus 5.5 · high' });
+    expect(footAccountText(claude('c1', defaultAccountSettings()))).toBeUndefined();
+    expect(footClaudeText(claude('c1', defaultAccountSettings()))).toBe('Opus 5.5 · high');
   });
 
-  it('ohne Claude-Tab das Standard-Konto ohne Modell; bevor Claude etwas meldet, ohne Modell', () => {
-    expect(claude('t1')).toEqual({ account: 'Privat', byDefault: true, loggedOut: false });
-    expect(footClaudeText(claude('t1'))).toBe('Privat (Standard-Konto)');
-    expect(footClaudeText(claude(null))).toBe('Privat (Standard-Konto)');
+  it('bevor Claude etwas meldet, ohne Modell; ohne beides „Claude“', () => {
     const fresh = footClaude(footUsage(USAGE, TABS, 'c1', TWO_ACCOUNTS, NOW), USAGE, TWO_ACCOUNTS, {});
     expect(footClaudeText(fresh)).toBe('Standard');
+    const nothing = footClaude(footUsage(USAGE, TABS, 'c1', defaultAccountSettings(), NOW), USAGE, defaultAccountSettings(), {});
+    expect(footClaudeText(nothing)).toBe('Claude');
   });
 
   it('ein nicht angemeldetes Konto heisst so', () => {
     const loggedOut = claude('c2', TWO_ACCOUNTS, { k1: { state: 'loggedOut' } });
     expect(loggedOut.loggedOut).toBe(true);
+    expect(footAccountText(loggedOut)).toBe('Privat · nicht angemeldet');
     expect(footClaudeText(loggedOut)).toBe('Privat · nicht angemeldet · Haiku 5.5');
   });
 });
@@ -154,10 +156,13 @@ describe('Fuss: Markup', () => {
   }
   const text = (html: string) => html.replace(/<[^>]+>/g, '');
 
-  it('aufgeklappt: Konto als Knopf und Modell, darunter Session, Woche und Kosten; keine Aufgaben, kein Wachhalten', () => {
-    const html = footer({ usage: { ...USAGE, tabs: { c1: { modelName: 'Opus 5.5', effort: 'high', costUsd: 4.123 } } } });
+  it('aufgeklappt: ab zwei Konten das Konto als Knopf, Modell, darunter Session, Woche und Kosten', () => {
+    const html = footer({
+      accounts: TWO_ACCOUNTS,
+      usage: { ...USAGE, tabs: { c1: { modelName: 'Opus 5.5', effort: 'high', costUsd: 4.123 } } },
+    });
     expect(html).toMatch(/^<div class="side-foot">/);
-    // In einem Claude-Tab ist das Konto ein Knopf mit Auswahl, wie im Verbrauchsbalken, auch mit nur einem Konto.
+    // Das Konto ist ein Knopf mit Auswahl, wie im Verbrauchsbalken.
     expect(html).toMatch(/<button type="button" class="usage-account" aria-haspopup="menu" aria-expanded="false" aria-label="Claude-Konto: Standard">/);
     expect(html).toContain('<span class="foot-model">Opus 5.5 · high</span>');
     expect(html.indexOf('foot-claude')).toBeLessThan(html.indexOf('foot-limit'));
@@ -173,18 +178,28 @@ describe('Fuss: Markup', () => {
     expect(html).not.toContain('aria-label="Einstellungen"');
   });
 
-  it('ohne Angaben gedämpft „Noch keine Angaben von Claude“, auch in einem normalen Terminal', () => {
-    const html = footer({ usage: { tabs: {}, limits: {} }, activeTabId: 't1' });
-    expect(html).toContain('class="foot-usage empty"');
-    // Ohne Claude-Tab gibt es nichts zu wechseln: das Standard-Konto als Text.
-    expect(html).toContain('<span class="foot-account">Standard<span class="foot-model"> (Standard-Konto)</span></span>');
+  it('mit nur einem Konto ohne Kontoname: das Modell vorne', () => {
+    const html = footer({ usage: { ...USAGE, tabs: { c1: { modelName: 'Opus 5.5', effort: 'high' } } } });
     expect(html).not.toContain('usage-account');
-    expect(html).not.toContain('foot-cost');
-    expect(html).toContain('<span class="foot-note">Noch keine Angaben von Claude</span>');
+    expect(html).toContain('<div class="foot-claude"><span class="foot-ic"><svg');
+    expect(html).toContain('<span class="foot-model">Opus 5.5 · high</span>');
+  });
+
+  it('in einem normalen Terminal und ohne angezeigten Tab gibt es keinen Fuss', () => {
+    expect(footer({ activeTabId: 't1' })).toBe('');
+    expect(footer({ activeTabId: null })).toBe('');
+    expect(footer({ activeTabId: 't1', collapsed: true })).toBe('');
+  });
+
+  it('ohne Angaben gedämpft „Noch keine Angaben von Claude“; ohne Kopfzeile steht der Stern davor', () => {
+    const html = footer({ usage: { tabs: {}, limits: {} } });
+    expect(html).not.toContain('foot-claude');
+    expect(html).toContain('class="foot-usage empty"');
+    expect(html).toMatch(/<span class="foot-ic"><svg class="spark"[^]*<\/svg><\/span><span class="foot-note">Noch keine Angaben von Claude<\/span>/);
   });
 
   it('beim Zuschauen steht das Konto ohne Auswahl da', () => {
-    const html = footer({ viewOnly: true });
+    const html = footer({ viewOnly: true, accounts: TWO_ACCOUNTS });
     expect(html).toContain('data-view-only="true"');
     expect(html).not.toContain('aria-haspopup="menu"');
   });
@@ -192,7 +207,7 @@ describe('Fuss: Markup', () => {
   it('auf Symbolbreite: zwei senkrechte Balken, sonst nichts', () => {
     const html = footer({ collapsed: true });
     expect(html).toMatch(/^<div class="side-foot collapsed">/);
-    expect(html).toContain(`aria-label="Standard – Claude-Verbrauch: Session ${pct(38)}, Woche ${pct(21)}"`);
+    expect(html).toContain(`aria-label="Claude – Claude-Verbrauch: Session ${pct(38)}, Woche ${pct(21)}"`);
     expect(html).not.toContain('foot-claude');
     expect(html.match(/class="foot-vbar"/g)).toHaveLength(2);
     expect(html).not.toContain('foot-mini');
@@ -204,6 +219,6 @@ describe('Fuss: Markup', () => {
     const html = footer({ collapsed: true, usage: { tabs: {}, limits: {} } });
     expect(html).toContain('class="foot-vbars empty"');
     expect(html.match(/class="foot-vbar" data-none="true"/g)).toHaveLength(2);
-    expect(html).toContain('aria-label="Standard – Claude-Verbrauch: Noch keine Angaben von Claude"');
+    expect(html).toContain('aria-label="Claude – Claude-Verbrauch: Noch keine Angaben von Claude"');
   });
 });

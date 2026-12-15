@@ -2,7 +2,7 @@
 // er zeigt und, seit dem dritten Ausprobieren, Konto und Modell darüber, als reine Funktionen ohne DOM. Die Zeit kommt von
 // aussen (`now`, ms seit 1970), wie beim Verbrauchsbalken.
 
-import { accountName, type ClaudeAccountSettings } from '../../../shared/accounts';
+import { accountName, hasSeveralAccounts, type ClaudeAccountSettings } from '../../../shared/accounts';
 import type { AccountLimits, AccountLogin, TabSnapshot, TabUsage, UsageSnapshot } from '../../../shared/types';
 import { shownAccount, usageBarTab } from '../../usage/accountBar';
 import { usageBarItems, type UsageBarItem } from '../../usage/usageItems';
@@ -57,20 +57,17 @@ export function footUsage(
 
 /** Die Zeile über Session und Woche: welches Konto und welches Modell (nach dem dritten Ausprobieren). */
 export interface FootClaude {
-  /** Name des Kontos, dessen Limits der Fuss zeigt, auch mit nur einem Konto. */
-  account: string;
-  /** Kein Claude-Tab angezeigt: Es ist das Standard-Konto, mit dem neue Sessions ohne Regel starten. */
-  byDefault: boolean;
+  /** Name des Kontos, dessen Limits der Fuss zeigt; nur ab zwei Konten, wie im Verbrauchsbalken (sechstes Ausprobieren). */
+  account?: string;
   /** Das Konto ist nicht angemeldet. */
   loggedOut: boolean;
-  /** Anzeigename des Modells mit Effort-Level, etwa „Opus 5.5 · high“; fehlt ohne Claude-Tab und bevor Claude es meldet. */
+  /** Anzeigename des Modells mit Effort-Level, etwa „Opus 5.5 · high“; fehlt, bevor Claude es meldet. */
   model?: string;
 }
 
 /**
- * Konto und Modell zu den Werten des Fusses: das Konto aus `footUsage`, das Modell mit Effort-Level vom angezeigten
- * Claude-Tab, wie der Verbrauchsbalken sie nennt (Effort-Level nie ohne Modell). Anders als im Balken steht das Konto
- * auch mit nur einem Konto da, damit die Seitenleiste immer sagt, welches arbeitet.
+ * Konto und Modell zu den Werten des Fusses: das Konto aus `footUsage` (ab zwei Konten), das Modell mit Effort-Level vom
+ * angezeigten Claude-Tab, wie der Verbrauchsbalken sie nennt (Effort-Level nie ohne Modell).
  */
 export function footClaude(
   view: Pick<FootUsage, 'accountId' | 'tab'>,
@@ -80,18 +77,20 @@ export function footClaude(
 ): FootClaude {
   const tabUsage = view.tab ? usage.tabs[view.tab.id] : undefined;
   const model = tabUsage?.modelName && (tabUsage.effort ? `${tabUsage.modelName} · ${tabUsage.effort}` : tabUsage.modelName);
-  const result: FootClaude = {
-    account: accountName(accounts, view.accountId),
-    byDefault: view.tab === undefined,
-    loggedOut: logins[view.accountId]?.state === 'loggedOut',
-  };
-  return model ? { ...result, model } : result;
+  const result: FootClaude = { loggedOut: logins[view.accountId]?.state === 'loggedOut' };
+  if (hasSeveralAccounts(accounts)) result.account = accountName(accounts, view.accountId);
+  if (model) result.model = model;
+  return result;
 }
 
-/** Als ein Text für Tooltip und Screenreader: „Privat · Opus 5.5 · high“, „Privat (Standard-Konto)“. */
+/** Das Konto, wie der Fuss es nennt: „Privat“ bzw. „Privat · nicht angemeldet“; ohne Konto `undefined`. */
+export function footAccountText(claude: FootClaude): string | undefined {
+  if (claude.account === undefined) return undefined;
+  return claude.loggedOut ? `${claude.account} · nicht angemeldet` : claude.account;
+}
+
+/** Als ein Text für Tooltip und Screenreader: „Privat · Opus 5.5 · high“, mit einem Konto „Opus 5.5 · high“. */
 export function footClaudeText(claude: FootClaude): string {
-  const account = claude.loggedOut ? `${claude.account} · nicht angemeldet` : claude.account;
-  const parts = [claude.byDefault ? `${account} (Standard-Konto)` : account];
-  if (claude.model) parts.push(claude.model);
-  return parts.join(' · ');
+  const parts = [footAccountText(claude), claude.model].filter((part): part is string => part !== undefined);
+  return parts.length > 0 ? parts.join(' · ') : 'Claude';
 }

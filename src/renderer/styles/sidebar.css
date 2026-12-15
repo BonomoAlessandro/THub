@@ -421,8 +421,8 @@
   grid-template-columns: 14px minmax(0, 1fr);
 }
 /*
- * Konto und Modell über den Limits (nach dem dritten Ausprobieren): Stern, Konto (in einem Claude-Tab der Knopf mit
- * Auswahl aus dem Verbrauchsbalken), dahinter gedämpft Modell und Effort-Level; zu Langes endet mit „…“.
+ * Konto und Modell über den Limits (nach dem dritten Ausprobieren): Stern, ab zwei Konten das Konto als Knopf mit Auswahl
+ * aus dem Verbrauchsbalken, dahinter Modell und Effort-Level; zu Langes endet mit „…“.
  */
 .foot-claude {
   display: flex;
@@ -433,17 +433,15 @@
   font-size: 12px;
   white-space: nowrap;
 }
-.foot-account {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text);
-}
 .foot-model {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--text-muted);
+}
+/* Mit nur einem Konto steht das Modell vorne, in voller Textfarbe. */
+.foot-claude .foot-ic + .foot-model {
+  color: var(--text);
 }
 .foot-claude .usage-account {
   flex: 0 1 auto;
@@ -472,7 +470,8 @@
 .foot-claude .foot-ic {
   height: 16px;
 }
-.foot-claude svg.spark {
+.foot-claude svg.spark,
+.foot-usage svg.spark {
   width: 12px;
   height: 12px;
   stroke: currentColor;

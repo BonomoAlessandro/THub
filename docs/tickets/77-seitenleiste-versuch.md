@@ -272,3 +272,11 @@ Offen.
   - **Höhere Zeilen:** Tabs 38 px (vorher 32), Kopfzeilen der Gruppen 36 px, zugeklappt 38 px; auf Symbolbreite ebenfalls 38 px.
 - **Tests:** `sideFooter.test.ts` (Knopf des Kontos auch mit einem Konto, Kosten unter der Woche, Zuschauen ohne Auswahl, ohne Claude-Tab nur Text). In der Vorschau geprüft: Zeilen 38 px, kein `.usage-bar`, Fuss „Firma ▾ · Opus 5.5 · high“, Session 38 %, Woche 21 %, API $4.12.
 - **Bei einer Übernahme** fällt der Punkt „ob der Fuss den Verbrauchsbalken teilweise ersetzt“ weg: Er ersetzt ihn ganz. Ein Folgeticket muss dann `UsageBar` samt Tests und Handbuch entfernen oder bei „wählbar“ beide pflegen.
+
+## Nach dem sechsten Ausprobieren (2026-12-15)
+
+- **Wunsch des Nutzers:** „Die Claude-Informationen sollen nur angezeigt werden, wenn auch ein Claude-Tab offen ist. Wenn zum Beispiel eine PowerShell-Konsole offen ist, ergibt es keinen Sinn, das Sessionlimit anzuzeigen. Ausserdem sollte der Name des ausgewählten Kontos nur angezeigt werden, wenn mindestens zwei Konten hinterlegt sind.“
+- **Geändert:**
+  - **Fuss nur in einem Claude-Tab** (angezeigter Tab mit Claude-Session oder im Wechsel des Kontos, wie früher der Balken): In einem normalen Terminal und ohne angezeigten Tab gibt es keinen Fuss, die Liste der Tabs reicht bis unten; ebenso auf Symbolbreite.
+  - **Kontoname nur ab zwei Konten**, wie im Verbrauchsbalken: dann der Knopf mit Auswahl, dahinter gedämpft das Modell. Mit einem Konto steht vorne das Modell in voller Textfarbe; ohne Modell (noch nicht gemeldet) entfällt die Kopfzeile, und der Stern steht vor den Limits bzw. vor „Noch keine Angaben von Claude“. `FootClaude.byDefault` ist weg, neu `footAccountText`.
+- **Tests:** `sideFooter.test.ts` (kein Fuss in normalen Terminals, Kontoname nur ab zwei Konten, Stern ohne Kopfzeile). In der Vorschau geprüft: `notizen` ohne Fuss, `kundenportal` „Firma ▾ · Opus 5.5 · high“, `haushaltsbuch` „Privat ▾ · Sonnet 5.5 · medium“.

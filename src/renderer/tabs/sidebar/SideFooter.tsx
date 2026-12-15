@@ -7,7 +7,7 @@ import { AccountSwitcher, UsageTooltipContent, useLoginRefreshOnce } from '../..
 import { NO_DATA_TEXT, SEGMENTS, usageTooltip } from '../../usage/usageItems';
 import { Tooltip } from '../Tooltip';
 import { useTooltip } from '../useTooltip';
-import { footClaude, footClaudeText, footUsage, type FootClaude, type FootLimit } from './sideFooterView';
+import { footAccountText, footClaude, footClaudeText, footUsage, type FootClaude, type FootLimit } from './sideFooterView';
 
 interface SideFooterProps {
   /** Der angezeigte Rechner: Anmeldestand holen und Konto wechseln gehen an ihn, wie beim Verbrauchsbalken. */
@@ -56,16 +56,24 @@ export function SideFooter({
   const hide = tooltip.hide;
   const view = footUsage(usage, tabs, activeTabId, accounts, now);
   const claude = footClaude(view, usage, accounts, logins);
-  // Den Anmeldestand einmal holen, wie der Verbrauchsbalken; hier steht das Konto immer da.
-  useLoginRefreshOnce(computer, view.accountId, logins, true);
+  const accountText = footAccountText(claude);
+  // Den Anmeldestand einmal holen, wie der Verbrauchsbalken, sobald der Name zu sehen ist.
+  useLoginRefreshOnce(computer, view.accountId, logins, view.tab !== undefined && accountText !== undefined);
   const usageHandlers = {
     onMouseEnter: (e: { currentTarget: HTMLElement }) => tooltip.schedule(e.currentTarget, { usage: true }),
     onMouseLeave: hide,
   };
 
+  // Nur in einem Claude-Tab (sechstes Ausprobieren): In einem normalen Terminal ergeben Limits und Modell keinen Sinn; die
+  // Liste der Tabs reicht dann bis unten.
+  const tab = view.tab;
+  if (!tab) return null;
+
   const tip = tooltip.state;
   const placement = collapsed ? 'right' : 'above';
   const fromTab = view.limits ? tabs.find((t) => t.id === view.limits?.tabId)?.name : undefined;
+  // Ohne Kontoname (ein Konto) und ohne Modell (noch nicht gemeldet) gibt es keine Kopfzeile; der Stern steht dann vorne.
+  const header = accountText !== undefined || claude.model !== undefined;
 
   return (
     <div className={collapsed ? 'side-foot collapsed' : 'side-foot'}>
@@ -82,26 +90,25 @@ export function SideFooter({
         </div>
       ) : (
         <>
-        <ClaudeLine
-          claude={claude}
-          switcher={
-            view.tab && (
-              <AccountSwitcher
-                computer={computer}
-                tab={view.tab}
-                label={{
-                  text: claude.loggedOut ? `${claude.account} · nicht angemeldet` : claude.account,
-                  loggedOut: claude.loggedOut,
-                }}
-                accountId={view.accountId}
-                accounts={accounts}
-                logins={logins}
-                onManageAccounts={onManageAccounts}
-                viewOnly={viewOnly && view.tab.special === undefined}
-              />
-            )
-          }
-        />
+        {header && (
+          <ClaudeLine
+            claude={claude}
+            switcher={
+              accountText !== undefined && (
+                <AccountSwitcher
+                  computer={computer}
+                  tab={tab}
+                  label={{ text: accountText, loggedOut: claude.loggedOut }}
+                  accountId={view.accountId}
+                  accounts={accounts}
+                  logins={logins}
+                  onManageAccounts={onManageAccounts}
+                  viewOnly={viewOnly && tab.special === undefined}
+                />
+              )
+            }
+          />
+        )}
         <div
           className={view.items.length === 0 && !view.cost ? 'foot-usage empty' : 'foot-usage'}
           role="group"
@@ -110,18 +117,18 @@ export function SideFooter({
         >
           {view.items.length === 0 && !view.cost ? (
             <>
-              <span className="foot-ic" />
+              <span className="foot-ic">{!header && <SparkIcon />}</span>
               <span className="foot-note">{NO_DATA_TEXT}</span>
             </>
           ) : (
-            view.items.map((item) => (
+            view.items.map((item, i) => (
               <div
                 key={item.label}
                 className="foot-limit"
                 data-warn={item.warn || undefined}
                 data-expired={item.expired || undefined}
               >
-                <span className="foot-ic" />
+                <span className="foot-ic">{!header && i === 0 && <SparkIcon />}</span>
                 <span className="foot-label">{item.label}</span>
                 <MiniBar filled={item.segments ?? 0} />
                 <span className="foot-pct">{item.percent}</span>
@@ -154,9 +161,8 @@ export function SideFooter({
 }
 
 /**
- * Konto und Modell über Session und Woche: Stern, das Konto (in einem Claude-Tab als Knopf mit Auswahl, `switcher`; sonst
- * als Text mit gedämpftem „(Standard-Konto)“ bzw. „· nicht angemeldet“), dahinter gedämpft Modell und Effort-Level. Zu
- * Langes endet mit „…“.
+ * Konto und Modell über Session und Woche: Stern, ab zwei Konten das Konto als Knopf mit Auswahl (`switcher`), dahinter
+ * Modell und Effort-Level, gedämpft, wenn das Konto davor steht. Zu Langes endet mit „…“.
  */
 function ClaudeLine({ claude, switcher }: { claude: FootClaude; switcher: ReactNode }) {
   return (
@@ -164,13 +170,7 @@ function ClaudeLine({ claude, switcher }: { claude: FootClaude; switcher: ReactN
       <span className="foot-ic">
         <SparkIcon />
       </span>
-      {switcher || (
-        <span className="foot-account" data-logged-out={claude.loggedOut || undefined}>
-          {claude.account}
-          {claude.loggedOut && <span className="foot-model"> · nicht angemeldet</span>}
-          {claude.byDefault && <span className="foot-model"> (Standard-Konto)</span>}
-        </span>
-      )}
+      {switcher}
       {claude.model && <span className="foot-model">{claude.model}</span>}
     </div>
   );
