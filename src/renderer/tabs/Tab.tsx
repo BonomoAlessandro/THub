@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import type { TabSnapshot } from '../../shared/types';
 import { CloseIcon } from '../icons';
+import { ProjectLine } from './projectColor';
 import { TabIcon } from './TabIcon';
 
 interface TabProps {
@@ -27,7 +28,10 @@ interface TabProps {
   closable?: boolean;
 }
 
-/** Ein Tab der Tab-Leiste, wie im Prototyp: Symbol-Platz, Name, Schliessen-Knopf. */
+/**
+ * Ein Tab der Tab-Leiste, wie im Prototyp: Symbol-Platz, Name, Schliessen-Knopf; seit Ticket 75 unten die Linie in der
+ * Farbe seines Projekts.
+ */
 export function Tab({
   tab,
   active,
@@ -42,7 +46,13 @@ export function Tab({
   onContextMenu,
   closable = true,
 }: TabProps) {
-  const className = ['tab', active && 'active', renaming && 'renaming', dragging && 'dragging']
+  const className = [
+    'tab',
+    active && 'active',
+    renaming && 'renaming',
+    dragging && 'dragging',
+    tab.project && 'has-project',
+  ]
     .filter(Boolean)
     .join(' ');
 
@@ -100,6 +110,7 @@ export function Tab({
           )}
         </>
       )}
+      <ProjectLine project={tab.project} />
     </div>
   );
 }

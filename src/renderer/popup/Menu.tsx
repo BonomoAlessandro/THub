@@ -29,6 +29,13 @@ export type MenuEntry =
        * gewöhnlicher Eintrag.
        */
       checked?: boolean;
+      /**
+       * Der Eintrag öffnet ein weiteres Menü an derselben Stelle (Ticket 75: „Farbe des Projekts“); rechts steht ein
+       * Pfeil. Untermenüs, die neben dem Menü aufgehen, kennt das Menü nicht.
+       */
+      submenu?: boolean;
+      /** Eine kleine farbige Marke am linken Rand des Eintrags, als CSS-Farbe (Ticket 75: Projekt eines Tabs). */
+      mark?: string;
       run(): void;
       /**
        * Rechtsklick auf den Eintrag, etwa auf einen Tab in der Liste einer Gruppe (Ticket 36): Das Menü schliesst sich,
@@ -184,6 +191,7 @@ export function Menu({ label, entries, anchor, highlightFirst = false, onClose }
             type="button"
             role={entry.checked === undefined ? 'menuitem' : 'menuitemradio'}
             aria-checked={entry.checked}
+            aria-haspopup={entry.submenu ? 'menu' : undefined}
             tabIndex={-1}
             className={own === highlighted ? 'mi focus' : 'mi'}
             onMouseMove={() => setHighlighted(own)}
@@ -195,6 +203,7 @@ export function Menu({ label, entries, anchor, highlightFirst = false, onClose }
               entry.context({ x: e.clientX, y: e.clientY });
             }}
           >
+            {entry.mark && <span className="mi-mark" style={{ background: entry.mark }} aria-hidden="true" />}
             <span className="mi-ic">{entry.icon}</span>
             <span className="mi-label">
               {entry.label}
@@ -202,6 +211,11 @@ export function Menu({ label, entries, anchor, highlightFirst = false, onClose }
             </span>
             {entry.badge && <span className="mi-badge">{entry.badge}</span>}
             {entry.kbd && <span className="mi-kbd">{entry.kbd}</span>}
+            {entry.submenu && (
+              <span className="mi-sub" aria-hidden="true">
+                ›
+              </span>
+            )}
             {entry.checked !== undefined && <span className="mi-check">{entry.checked && <CheckIcon />}</span>}
           </button>
         );

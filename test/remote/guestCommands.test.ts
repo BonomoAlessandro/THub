@@ -63,6 +63,8 @@ const DECISIONS: Record<WorkspaceCommand['type'], Decision> = {
   reopenClosedTab: 'mitSteuerung',
   restartTab: 'mitSteuerung',
   accountSwitch: 'mitSteuerung',
+  // Ticket 75: die Farbe des Projekts eines Tabs, wie alles zu Tabs nur mit Steuerung.
+  setProjectColor: 'mitSteuerung',
   viewReady: 'ohneSteuerung',
   resizeTab: 'ohneSteuerung',
   takeControl: 'ohneSteuerung',
@@ -446,6 +448,20 @@ const ALLOWED: Record<string, Allowed> = {
       ...foreignTabs(s).map((tabId) => ({ type: 'accountSwitch', tabId, accountId: 'standard' })),
       { type: 'accountSwitch', tabId: s.b, accountId: 'k-unbekannt' },
       { type: 'accountSwitch', tabId: s.b, accountId: '__proto__' },
+    ],
+  },
+  // Ticket 75: eine Nummer der Palette (0 bis 7) oder null für „Automatisch“, nur für einen Tab, den der Gast bekommt.
+  setProjectColor: {
+    method: 'setProjectColor',
+    own: (s) => ({ type: 'setProjectColor', tabId: s.b, color: 5 }),
+    foreign: (s) => [
+      ...foreignTabs(s).map((tabId) => ({ type: 'setProjectColor', tabId, color: 5 })),
+      { type: 'setProjectColor', tabId: s.b, color: 8 },
+      { type: 'setProjectColor', tabId: s.b, color: -1 },
+      { type: 'setProjectColor', tabId: s.b, color: 1.5 },
+      { type: 'setProjectColor', tabId: s.b, color: '5' },
+      { type: 'setProjectColor', tabId: s.b, color: 'Türkis' },
+      { type: 'setProjectColor', tabId: s.b },
     ],
   },
   viewReady: {

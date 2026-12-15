@@ -194,6 +194,26 @@ svg.i {
   white-space: nowrap;
 }
 
+/*
+ * Farbe pro Projekt (Ticket 75): eine feine Linie am unteren Rand des Tabs in der Farbe seines Projekts (`--project` aus
+ * `ProjectLine`), über die volle Breite seiner Fläche. Sie ist der untere Rand eines Elements mit dem Radius des Tabs
+ * und läuft so an den runden Ecken mit ihm hoch. Ein Kennzeichen, keine Hervorhebung: aktiv, überfahren und gezogen gleich.
+ * Beim Gruppen-Tab die Farbe seines gewählten Tabs. Der neutrale Balken des aktiven Tabs rückt darüber, mit Abstand.
+ */
+.tab-project {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--r-sm);
+  border-bottom: 2.5px solid var(--project);
+  border-radius: 0 0 var(--r-sm) var(--r-sm);
+  pointer-events: none;
+}
+.tab.has-project.active::after {
+  bottom: 5px;
+}
+
 /* Umbenennen: Der Tab bleibt in Form und Grösse gleich, nur der Name wird editierbar. */
 .tab.renaming {
   padding-right: 10px;
@@ -1544,6 +1564,7 @@ kbd {
 }
 
 .mi {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1583,6 +1604,41 @@ kbd {
   border-radius: 99px;
   background: var(--hover);
   color: var(--text-muted);
+}
+/* Pfeil rechts an einem Eintrag, der ein weiteres Menü an derselben Stelle öffnet (Ticket 75). */
+.mi-sub {
+  font-size: 13px;
+  line-height: 1;
+  color: var(--text-faint);
+}
+/*
+ * Marke in der Farbe des Projekts am linken Rand eines Eintrags (Ticket 75, Liste einer Gruppe): schmal und abgerundet,
+ * im Polster des Eintrags, damit Einträge mit und ohne Marke gleich stehen.
+ */
+.mi-mark {
+  position: absolute;
+  left: 2px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+/*
+ * Farbfeld einer Farbe der Palette (Ticket 75): im Menü „Farbe des Projekts“ und in der Befehlspalette, mit Rand so breit
+ * wie ein Symbol (16 px), damit die Namen bündig stehen. „Automatisch“ hat ein leeres, gestricheltes Feld.
+ */
+.project-swatch {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 2px;
+  border-radius: 3px;
+  background: var(--project);
+}
+.project-swatch.auto {
+  background: none;
+  border: 1.5px dashed var(--text-muted);
 }
 
 /* ---------- Dialoge ---------- */

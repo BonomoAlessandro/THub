@@ -4,7 +4,8 @@
 // Schnappschuss erreicht einen Gast also erst, wenn es hier steht. Die Gast-Seite liest den Stand wie Daten von aussen
 // und baut daraus den Schnappschuss eines Rechners für ihre Oberfläche.
 //
-// Erlaubt: Tabs und Gruppen ohne den Aufgaben-Tab, der gemeinsame aktive Tab, wer steuert, Shells und Standard-Shell,
+// Erlaubt: Tabs (seit Ticket 75 mit Projekt und Farbe) und Gruppen ohne den Aufgaben-Tab, der gemeinsame aktive Tab, wer
+// steuert, Shells und Standard-Shell,
 // Verbrauch ohne den Aufgaben-Tab, Namen und Anmeldestand der Konten für den Verbrauchsbalken, seit Ticket 70 ob und warum
 // der Rechner wach gehalten wird (ohne den Namen dessen, der ausgesetzt hat). Nie: Aufgaben, Listen,
 // Erinnerungen, Einstellungen, Regeln der Konten, gespeicherte Verläufe, Hinweise (die kommen seit Ticket 69 als eigene Nachricht), Benutzerordner, Token
@@ -17,6 +18,7 @@ import {
   type AccountEntry,
   type ClaudeAccountSettings,
 } from '../../shared/accounts';
+import { isProjectColor } from '../../shared/projectColors';
 import type { HostKeepAwake } from '../../shared/remoteComputers';
 import type {
   AccountLimits,
@@ -26,6 +28,7 @@ import type {
   Controller,
   GroupSnapshot,
   ShellOption,
+  TabProject,
   TabSnapshot,
   TabUsage,
   UsageExtraLimit,
@@ -106,6 +109,11 @@ function pickTab(tab: TabSnapshot): TabSnapshot {
   if (tab.accountId !== undefined) picked.accountId = tab.accountId;
   if (tab.chosenAccountId !== undefined) picked.chosenAccountId = tab.chosenAccountId;
   if (tab.switchingTo !== undefined) picked.switchingTo = tab.switchingTo;
+  // Projekt und Farbe bestimmt der Gastgeber (Ticket 75); der Gast zeigt sie mit seiner Palette.
+  if (tab.project) {
+    const { folder, name, color, manual } = tab.project;
+    picked.project = { folder, name, color, manual };
+  }
   return picked;
 }
 
@@ -287,7 +295,18 @@ function readTab(raw: unknown): TabSnapshot | null {
     const value = text(raw[key]);
     if (value) tab[key] = value;
   }
+  const project = readProject(raw.project);
+  if (project) tab.project = project;
   return tab;
+}
+
+/** Projekt und Farbe eines Tabs (Ticket 75); eine Farbe ausserhalb der Palette oder ein leerer Ordner taugt nicht. */
+function readProject(raw: unknown): TabProject | null {
+  if (!isObject(raw)) return null;
+  const folder = text(raw.folder);
+  const name = text(raw.name);
+  if (!folder || name === undefined || !isProjectColor(raw.color) || typeof raw.manual !== 'boolean') return null;
+  return { folder, name, color: raw.color, manual: raw.manual };
 }
 
 function readError(raw: unknown): ClaudeError | null {

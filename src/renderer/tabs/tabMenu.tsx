@@ -14,6 +14,7 @@ import {
 import { ownApi } from '../ownComputer';
 import type { MenuEntry } from '../popup/Menu';
 import { shortcutHint } from '../shortcuts';
+import { projectColorMenuEntry } from './projectColor';
 
 /**
  * Einträge des Rechtsklick-Menüs am Tab, wie im Prototyp. Ordner und Pfad sind der aktuelle Ordner des Tabs, wie im
@@ -28,16 +29,19 @@ import { shortcutHint } from '../shortcuts';
  * Befehle zum Tab gehen an seinen Rechner (Ticket 60); „Pfad kopieren“ legt den Pfad in die eigene Zwischenablage.
  * „Ordner im Explorer öffnen“ gibt es nur beim eigenen Rechner; der Hauptprozess kennt nur dessen Tabs.
  * Lassen sich die Tabs nur ansehen (Ticket 65: die eines entfernten Rechners), bleibt allein „Pfad kopieren“.
+ * „Farbe des Projekts ▸“ (Ticket 75) steht nach „Duplizieren“, nur bei einem Tab mit Projekt und nie beim Aufgaben-Tab.
  * @param computer der Rechner, zu dem der Tab gehört
  * @param groups alle Gruppen, in der Reihenfolge der Leiste
  * @param onRename startet das Umbenennen des Tabs, wie Doppelklick oder F2
+ * @param options.onProjectColor öffnet an derselben Stelle das Menü mit den Farben des Projekts; ohne Angabe fehlt der
+ *   Eintrag
  */
 export function tabMenuEntries(
   computer: Computer,
   tab: TabSnapshot,
   groups: readonly GroupSnapshot[],
   onRename: () => void,
-  options: { viewOnly?: boolean } = {},
+  options: { viewOnly?: boolean; onProjectColor?: () => void } = {},
 ): MenuEntry[] {
   const copyPath: MenuEntry = {
     kind: 'item',
@@ -46,6 +50,7 @@ export function tabMenuEntries(
     run: () => void ownApi.writeClipboard(tab.cwd),
   };
   if (options.viewOnly) return [copyPath];
+  const projectColor = options.onProjectColor ? projectColorMenuEntry(tab, options.onProjectColor) : null;
   const own: MenuEntry[] = tab.special
     ? []
     : [
@@ -56,6 +61,7 @@ export function tabMenuEntries(
           icon: <DuplicateIcon />,
           run: () => computer.send({ type: 'duplicateTab', tabId: tab.id }),
         },
+        ...(projectColor ? [projectColor] : []),
         { kind: 'separator' },
         ...groupEntries(computer, tab, groups),
         { kind: 'separator' },

@@ -2,6 +2,7 @@ import type { MouseEvent, PointerEvent } from 'react';
 import type { GroupSnapshot, TabSnapshot } from '../../shared/types';
 import { ChevronIcon } from '../icons';
 import { groupListLabel } from './groupLabels';
+import { ProjectLine } from './projectColor';
 import { RenameInput } from './Tab';
 import { GroupIcon } from './TabIcon';
 
@@ -73,6 +74,8 @@ export function GroupTab({
     dragging && 'dragging',
     dropTarget && 'drop-into',
     listOpen && 'open',
+    // Ticket 75: die Farbe des Projekts des gewählten Tabs.
+    selected.project && 'has-project',
   ]
     .filter(Boolean)
     .join(' ');
@@ -138,6 +141,7 @@ export function GroupTab({
           </button>
         </>
       )}
+      <ProjectLine project={selected.project} />
     </div>
   );
 }

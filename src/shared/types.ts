@@ -310,6 +310,27 @@ export interface TabSnapshot {
    * bleibt der Verbrauchsbalken stehen und nennt dieses Konto; fehlt sonst.
    */
   switchingTo?: string;
+  /**
+   * Das Projekt des Tabs und seine Farbe (Ticket 75). Fehlt bei einem Tab ohne Projekt (Benutzerordner, Laufwerkswurzel,
+   * Aufgaben-Ordner) und beim Aufgaben-Tab.
+   */
+  project?: TabProject;
+}
+
+/**
+ * Das Projekt eines Tabs (Ticket 75): dieselbe Regel wie bei den Aufgaben-Listen (Spezifikation „Aufgaben“,
+ * „Listen-Zuordnung“), also das Git-Repository vom Ordner der Claude-Session bzw. vom letzten Ordner des Tabs aus, sonst
+ * dieser Ordner selbst. Alle Tabs eines Projekts tragen seine Farbe.
+ */
+export interface TabProject {
+  /** Der Projektordner in Windows-Schreibweise, ohne abschliessenden Trenner. */
+  folder: string;
+  /** Anzeigename: der letzte Teil des Projektordners, etwa „termhub“. */
+  name: string;
+  /** Die Farbe: Nummer in der Palette, ab 0 (`PROJECT_COLOR_NAMES` in src/shared/projectColors.ts). */
+  color: number;
+  /** Die Farbe ist von Hand gewählt; sonst hat THub sie vergeben. */
+  manual: boolean;
 }
 
 /**
@@ -941,6 +962,11 @@ export type WorkspaceCommand =
    * Claude nicht innert der Frist, bleibt alles, wie es war (Hinweis `accountNotice`).
    */
   | { type: 'accountSwitch'; tabId: string; accountId: string }
+  /**
+   * „Farbe des Projekts“ (Ticket 75, Rechtsklick-Menü am Tab, Befehlspalette): Das Projekt dieses Tabs bekommt die Farbe
+   * mit dieser Nummer, von Hand gewählt; `null` heisst „Automatisch“ und vergibt sie neu. Gilt für alle Tabs des Projekts.
+   */
+  | { type: 'setProjectColor'; tabId: string; color: number | null }
   /**
    * Die Seite, die den Befehl gibt, übernimmt die Steuerung (Ticket 67): am eigenen Rechner „Steuerung zurückholen“, an
    * einem entfernten Rechner „Steuerung übernehmen“ und das Umschalten auf ihn.

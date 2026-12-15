@@ -2,6 +2,7 @@ import type { Computer, GroupSnapshot, TabSnapshot } from '../../shared/types';
 import { dissolveGroup, newTabInGroup, showTab } from '../commands';
 import { CloseIcon, PencilIcon, PlusIcon, UngroupIcon } from '../icons';
 import type { MenuEntry, MenuPoint } from '../popup/Menu';
+import { projectMark } from './projectColor';
 import { TabIcon } from './TabIcon';
 
 /**
@@ -27,6 +28,7 @@ export function groupListEntries(
         kind: 'item',
         label: tab.name,
         icon: <TabIcon kind={tab.kind} status={tab.status} />,
+        mark: projectMark(tab),
         checked: tab.id === group.selectedTabId,
         run: () => showTab(computer, tab.id, activeTabId),
         context: (at) => onTabMenu(tab.id, at),

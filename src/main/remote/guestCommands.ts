@@ -19,6 +19,7 @@
 //   bekommt. Die Kennungen sind fortlaufend: Eine erratene Kennung einer Erinnerung bleibt so ohne Wirkung, und der Kern
 //   prüft es noch einmal.
 
+import { isProjectColor } from '../../shared/projectColors';
 import type { Workspace } from '../workspace/workspace';
 import type { GuestState } from './guestState';
 
@@ -46,6 +47,8 @@ export type GuestCommandWorkspace = Pick<
   | 'reopenClosedTab'
   | 'restartTab'
   | 'accountSwitch'
+  // Ticket 75
+  | 'setProjectColor'
   | 'viewReady'
   | 'resizeTab'
   | 'takeControl'
@@ -261,6 +264,16 @@ export const GUEST_COMMANDS: Readonly<Record<string, GuestCommandSpec>> = {
       const accountId = raw.accountId;
       if (tabId === null || !text(accountId, MAX_ID) || !targets.accounts.has(accountId)) return null;
       return (ws, side) => ws.accountSwitch(tabId, accountId, side);
+    },
+  },
+  // Farbe des Projekts (Ticket 75): eine Nummer der Palette oder `null` für „Automatisch“, nur mit Steuerung.
+  setProjectColor: {
+    control: true,
+    read: (raw, targets) => {
+      const tabId = tabOf(raw, targets);
+      const color = raw.color;
+      if (tabId === null || (color !== null && !isProjectColor(color))) return null;
+      return (ws, side) => ws.setProjectColor(tabId, color, side);
     },
   },
   // Ohne Steuerung: Der Kern merkt sich Ansicht und Grösse jeder Seite; wirksam ist die der steuernden.
