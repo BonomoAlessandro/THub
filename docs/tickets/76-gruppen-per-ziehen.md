@@ -1,6 +1,6 @@
 # 76 – Gruppen per Ziehen bilden, ordnen und auflösen
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: –
 Herkunft: [Ticket 74](74-umgang-mit-tabs-verbessern.md), aus Vorschlag F; vom Nutzer am 2026-12-15 so gewählt: „Tabs sollen per Drag and Drop zu Gruppen zusammengeführt werden können. Tabs sollen ebenfalls per Drag and Drop aus Gruppen gezogen werden, und natürlich soll auch die Reihenfolge innerhalb der Gruppe per Drag and Drop angepasst werden können.“
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), User Stories 116 bis 118 („Tab-Gruppen“); Implementierungsentscheidungen „Oberfläche (Renderer)“ mit „Tab-Gruppen (Ticket 36)“ und den Präzisierungen dazu; dazu „Gespeicherter Zustand“

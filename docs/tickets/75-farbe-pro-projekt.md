@@ -1,6 +1,6 @@
 # 75 – Eine Farbe pro Projekt
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: –
 Herkunft: [Ticket 74](74-umgang-mit-tabs-verbessern.md), Vorschlag D; vom Nutzer am 2026-12-15 gewählt („D soll bestimmt kommen“).
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), User Stories 119 bis 121 („Projekt-Farben“); Implementierungsentscheidungen „Oberfläche (Renderer)“ und „Gespeicherter Zustand“; dazu „Ausserhalb des Umfangs“. Für das Projekt eines Tabs die Spezifikation [Aufgaben](../specs/aufgaben.md), „Listen-Zuordnung“.
