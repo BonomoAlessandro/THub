@@ -175,9 +175,11 @@ describe('fernsteuerung.json', () => {
   });
 
   it('Ticket 72: liest den wartenden Vermittler tolerant; ohne Adresse, Name, Konto, Schlüssel oder Zeit fällt er weg', () => {
-    const pending = { address: 'https://a.example', name: 'thub-abc123', accountId: 'k1', accessKey: 'v', replacing: true, since: 5 };
+    const pending = { address: 'https://a.example', name: 'thub-abc123', accountId: 'k1', accessKey: 'v', replacing: true, since: 5, paused: true };
     expect(readRemoteFile({ pendingRelay: { ...pending, extra: 1 } })).toEqual({ version: 1, pendingRelay: pending });
     expect(readRemoteFile({ pendingRelay: { ...pending, replacing: 'ja' } }).pendingRelay?.replacing).toBe(false);
+    // Nacharbeit nach dem Review: ohne „angehalten“ läuft das Warten.
+    expect(readRemoteFile({ pendingRelay: { ...pending, paused: undefined } }).pendingRelay?.paused).toBe(false);
     for (const field of ['address', 'name', 'accountId', 'accessKey', 'since'] as const) {
       expect(readRemoteFile({ pendingRelay: { ...pending, [field]: undefined } }), field).toEqual({ version: 1 });
     }

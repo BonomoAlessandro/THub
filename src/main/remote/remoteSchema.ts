@@ -42,6 +42,11 @@ export interface RemotePendingRelayEntry {
   replacing: boolean;
   /** Hochgeladen und freigeschaltet am (ms seit 1970). */
   since: number;
+  /**
+   * Nacharbeit nach dem Review: Das Warten ist angehalten (abgebrochen oder gescheitert); nach einem Neustart wartet THub
+   * dann nicht von selbst weiter; `false`, solange es läuft.
+   */
+  paused: boolean;
 }
 
 /** Das Ed25519-Paar für die Anmeldung beim Vermittler; die Kennung des Rechners ist der Hash des öffentlichen. */
@@ -136,6 +141,7 @@ export function readRemoteFile(raw: unknown): RemoteFile {
       accessKey: pending.accessKey,
       replacing: pending.replacing === true,
       since: pending.since,
+      paused: pending.paused === true,
     };
   }
   const identity = raw.identity;

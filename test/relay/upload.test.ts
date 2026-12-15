@@ -103,10 +103,11 @@ describe('Einrichten gegen das hochgeladene Programm', () => {
           configured.push(s);
           return true;
         },
-        forget: () => {},
         // Ticket 72: der wartende Vermittler.
         savePendingRelay: async () => true,
         pendingRelay: async () => null,
+        setPendingRelayPaused: () => {},
+        clearPendingRelay: () => {},
         onRelayChanged: () => () => {},
       },
       workerSource: async () => readFileSync(RELAY_SCRIPT, 'utf8'),
@@ -136,7 +137,7 @@ describe('Einrichten gegen das hochgeladene Programm', () => {
 
     // Gefragt wurde der hochgeladene Vermittler, gespeichert seine Adresse mit dem hochgeladenen Zugangsschlüssel.
     const accessKey = upload!.metadata.bindings[1].text!;
-    expect(configured).toEqual([{ address: expect.stringMatching(/^https:\/\/thub-[a-z0-9]{6}\.testkonto\.workers\.dev$/), accessKey, name: expect.any(String) }]);
+    expect(configured).toEqual([{ address: expect.stringMatching(/^https:\/\/thub-[a-z0-9]{6}\.testkonto\.workers\.dev$/), accessKey, name: expect.any(String), replace: false }]);
     expect(asked.every((url) => url === `${configured[0].address}${CONNECT_PATH}`)).toBe(true);
 
     // Der Vermittler aus dem Upload prüft den hochgeladenen Zugangsschlüssel.

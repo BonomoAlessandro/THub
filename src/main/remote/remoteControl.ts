@@ -61,6 +61,11 @@ export interface RelaySetup {
   accessKey: string;
   /** Name des Workers bei Cloudflare; aus `THUB_TEST_RELAY` keiner. */
   name?: string | null;
+  /**
+   * Ticket 72, Nacharbeit nach dem Review: Ersetzen. Was dieser Rechner bisher eingerichtet hatte, vergisst THub wie mit
+   * „Vermittler vergessen“, aber erst, wenn der neue verschlüsselt ist; scheitert das, bleibt alles, wie es war.
+   */
+  replace?: boolean;
 }
 
 /** Ticket 72: ein hochgeladener Vermittler, der noch auf seine erste Antwort wartet, mit lesbarem Zugangsschlüssel. */
@@ -75,6 +80,11 @@ export interface PendingRelay {
   replacing: boolean;
   /** Hochgeladen und freigeschaltet am (ms seit 1970). */
   since: number;
+  /**
+   * Nacharbeit nach dem Review: Das Warten ist angehalten (abgebrochen oder gescheitert). Nach einem Neustart wartet THub
+   * dann nicht von selbst weiter, sondern bietet „Weiter warten“ an.
+   */
+  paused: boolean;
 }
 
 /** Der gespeicherte Vermittler, wie das Einrichten bei Cloudflare ihn braucht (Ticket 63). */
@@ -132,6 +142,13 @@ export interface RemoteControl {
   savePendingRelay(pending: PendingRelay): Promise<boolean>;
   /** Ticket 72: der gemerkte, sobald der Start die Geheimnisse gelesen hat; `null` ohne. */
   pendingRelay(): Promise<PendingRelay | null>;
+  /** Nacharbeit nach dem Review: Merkt, ob das Warten auf den gemerkten mit dieser Adresse angehalten ist. */
+  setPendingRelayPaused(address: string, paused: boolean): void;
+  /**
+   * Nacharbeit nach dem Review: Vergisst den gemerkten, mit `address` nur diesen (etwa wenn das Einrichten auf einen
+   * anderen wartet oder nicht mehr wartet).
+   */
+  clearPendingRelay(address?: string): void;
   /** Ticket 72: Meldet, dass ein Vermittler eingerichtet (`configure`) oder vergessen wurde. */
   onRelayChanged(listener: () => void): () => void;
   /** Kennung dieses Rechners, sobald es sie gibt. */
@@ -420,6 +437,9 @@ class RemoteControlImpl implements RemoteControl {
       return false;
     }
     if (this.stopped || generation !== this.generation) return false;
+    // Ticket 72, Nacharbeit nach dem Review: Beim Ersetzen vergisst THub den bisherigen erst jetzt, wo der neue
+    // verschlüsselt ist; scheiterte das Verschlüsseln, blieben bisheriger und wartender stehen.
+    if (setup.replace && this.file.relay) this.forget();
     const previous = this.file.relay;
     // Ticket 64: Ein anderer Vermittler trennt alle Sitzungen und Kopplungen dieses Rechners, die Freigabe geht aus.
     if (previous && previous.address !== target.address) this.rechner.relayGone();
@@ -457,8 +477,8 @@ class RemoteControlImpl implements RemoteControl {
       return false;
     }
     if (this.stopped || generation !== this.generation) return false;
-    const { address, name, accountId, replacing, since } = pending;
-    this.file.pendingRelay = { address, name, accountId, accessKey: sealedKey, replacing, since };
+    const { address, name, accountId, replacing, since, paused } = pending;
+    this.file.pendingRelay = { address, name, accountId, accessKey: sealedKey, replacing, since, paused };
     this.pending = { ...pending };
     this.deps.storage.save(this.file);
     this.log(`Fernsteuerung: Vermittler ${address} gespeichert; er wartet auf seine erste Antwort.`);
@@ -469,6 +489,25 @@ class RemoteControlImpl implements RemoteControl {
   async pendingRelay(): Promise<PendingRelay | null> {
     await this.started;
     return this.pending ? { ...this.pending } : null;
+  }
+
+  setPendingRelayPaused(address: string, paused: boolean): void {
+    const stored = this.file.pendingRelay;
+    if (!stored || stored.address !== address || stored.paused === paused) return;
+    stored.paused = paused;
+    if (this.pending?.address === address) this.pending.paused = paused;
+    this.deps.storage.save(this.file);
+  }
+
+  clearPendingRelay(address?: string): void {
+    const stored = this.file.pendingRelay;
+    if (address !== undefined && stored?.address !== address) return;
+    this.pending = null;
+    if (!stored) return;
+    this.log(`Fernsteuerung: Der wartende Vermittler ${stored.address} ist vergessen.`);
+    delete this.file.pendingRelay;
+    this.deps.storage.save(this.file);
+    this.emit();
   }
 
   onRelayChanged(listener: () => void): () => void {
@@ -576,8 +615,10 @@ class RemoteControlImpl implements RemoteControl {
     if (waiting) {
       try {
         const accessKey = await this.deps.secrets.open(waiting.accessKey);
-        const { address, name, accountId, replacing, since } = waiting;
-        pending = parseRelayAddress(address, this.deps.allowLocalRelay) ? { address, name, accountId, accessKey, replacing, since } : 'unreadable';
+        const { address, name, accountId, replacing, since, paused } = waiting;
+        pending = parseRelayAddress(address, this.deps.allowLocalRelay)
+          ? { address, name, accountId, accessKey, replacing, since, paused }
+          : 'unreadable';
       } catch {
         pending = 'unreadable';
       }

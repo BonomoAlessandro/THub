@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { WAIT_TIMING } from '../../src/main/remote/relayWait';
 import { RELAY_VERSION } from '../../src/relay/protocol';
 import type { RelayWaitReason } from '../../src/shared/relaySetup';
-import { json } from './cloudflareSupport';
+import { json, settle } from './cloudflareSupport';
 import { ACCOUNT, DNS_SETTLE_MS, harness, KEY, NOW } from './relaySetupHarness';
 import { FakeSecrets, MemoryRemoteStorage, sharedStorage } from './remoteFakes';
 
@@ -13,6 +13,8 @@ import { FakeSecrets, MemoryRemoteStorage, sharedStorage } from './remoteFakes';
 // DNS über HTTPS und der steuerbaren Uhr: erst DNS über HTTPS, dann der Vermittler; ohne DNS über HTTPS nur jede Minute;
 // jeder Grund in Ausgabe und Ansicht; ab dem Freischalten ohne Cloudflare-Schlüssel, gespeichert als „wartet auf die
 // erste Antwort“, über „Abbrechen“, „Weiter warten“ und einen Neustart hinweg; „Vermittler vergessen“ entfernt ihn.
+// Dazu die Befunde des Reviews: Ersetzen mit scheiterndem Speichern, ein älterer wartender beim Aktualisieren, ein
+// angehaltenes Warten über einen Neustart und ein anderswo eingerichteter Vermittler während des Speicherns.
 
 const ADDRESS = 'https://thub-abc123.testkonto.workers.dev';
 const HOST = 'thub-abc123.testkonto.workers.dev';
@@ -370,7 +372,7 @@ describe('Vergessen und ein anderer Vermittler', () => {
   it('ein wartender, dessen Zugangsschlüssel sich nicht lesen lässt, fällt beim Start weg', async () => {
     const storage = new MemoryRemoteStorage({
       version: 1,
-      pendingRelay: { address: ADDRESS, name: 'thub-abc123', accountId: ACCOUNT, accessKey: await new FakeSecrets().seal(ACCESS), replacing: false, since: NOW },
+      pendingRelay: { address: ADDRESS, name: 'thub-abc123', accountId: ACCOUNT, accessKey: await new FakeSecrets().seal(ACCESS), replacing: false, since: NOW, paused: false },
     });
     const secrets = new FakeSecrets();
     secrets.broken = true;
@@ -394,5 +396,143 @@ describe('Zeiten', () => {
       accessGraceMs: MINUTE,
     });
     expect(DNS_SETTLE_MS).toBe(20 * 1000);
+  });
+});
+
+describe('Nacharbeit nach dem Review', () => {
+  const OLD = { address: 'https://thub-alt111.anders.workers.dev', accessKey: 'alter-zugang-0123456789', name: 'thub-alt111' };
+  const NEW = 'https://thub-zzz999.testkonto.workers.dev';
+  const FOREIGN = { relays: [{ name: 'thub-zzz999', migrationTag: 'v1' }] };
+
+  it('1. Ersetzen, und das Speichern scheitert: Der bisherige bleibt eingerichtet, der wartende gespeichert und angehalten', async () => {
+    const secrets = new FakeSecrets();
+    const t = await harness({ configured: OLD, secrets, scenario: FOREIGN });
+    await t.start();
+    await t.send({ type: 'replaceRelay' });
+    expect(t.file()?.pendingRelay).toMatchObject({ address: NEW, replacing: true, paused: false });
+    secrets.sealFails = true;
+    await t.settleDns();
+    expect(t.phase()).toEqual({ kind: 'failed', step: 'save', failure: { kind: 'unexpected', message: 'THub konnte den Vermittler nicht speichern.' } });
+    expect(await t.remote.configuredRelay()).toEqual(OLD);
+    expect(t.file()?.pendingRelay).toMatchObject({ address: NEW, replacing: true, paused: true });
+    expect(t.setup.view().waiting).toMatchObject({ address: NEW, active: false, stored: true });
+    expect(t.logs).not.toContain('Fernsteuerung: Vermittler vergessen.');
+    // Geht das Verschlüsseln wieder, ersetzt „Weiter warten“ den bisherigen.
+    secrets.sealFails = false;
+    await t.send({ type: 'keepWaiting' });
+    await t.settleDns();
+    expect(t.phase()).toEqual({ kind: 'done', address: NEW });
+    expect((await t.remote.configuredRelay())?.name).toBe('thub-zzz999');
+    expect(t.logs).toContain('Fernsteuerung: Vermittler vergessen.');
+  });
+
+  it('2. „Erneut hochladen“ des eingerichteten vergisst einen älteren wartenden aus einem abgebrochenen Ersetzen', async () => {
+    const storage = sharedStorage();
+    const t = await harness({ storage, configured: OLD, scenario: FOREIGN });
+    t.dns.reply = () => 'nxdomain';
+    await t.start();
+    await t.send({ type: 'replaceRelay' });
+    await t.send({ type: 'cancel' });
+    expect(storage.file?.pendingRelay?.address).toBe(NEW);
+    // Der eingerichtete steht im Konto unter seiner workers.dev-Adresse; seine neue Version antwortet noch nicht.
+    t.changeScenario({ subdomain: 'anders', relays: [{ name: 'thub-alt111', migrationTag: 'v1' }] });
+    t.relay.answers = false;
+    await t.start();
+    expect(t.setup.view()).toMatchObject({ mode: 'update', phase: { kind: 'running', step: 'wait' }, waiting: { address: OLD.address, stored: false } });
+    expect(storage.file?.pendingRelay).toBeUndefined();
+    expect(t.remote.view().waiting).toBeUndefined();
+    // THub endet, bevor er antwortet. Nach dem Neustart wartet THub auf nichts und ersetzt nichts, auch wenn jetzt alles
+    // antwortet.
+    t.setup.shutdown();
+    t.remote.shutdown();
+    t.dns.reply = () => 'found';
+    t.relay.answers = true;
+    const u = await harness({ storage, world: t.world, secrets: new FakeSecrets() });
+    await u.advance(5 * MINUTE);
+    expect(u.setup.view()).toEqual({ mode: 'setup', phase: { kind: 'idle' }, done: [] });
+    expect(await u.remote.configuredRelay()).toEqual(OLD);
+    expect(u.logs).not.toContain('Fernsteuerung: Vermittler vergessen.');
+  });
+
+  it('3a. ein abgebrochenes Warten bleibt nach einem Neustart angehalten, mit „Weiter warten“', async () => {
+    const storage = sharedStorage();
+    const t = await harness({ storage });
+    t.dns.reply = () => 'nxdomain';
+    await t.start();
+    await t.send({ type: 'cancel' });
+    expect(storage.file?.pendingRelay?.paused).toBe(true);
+    t.setup.shutdown();
+    t.remote.shutdown();
+    t.dns.reply = () => 'found';
+    const asks = t.dns.asks;
+    const u = await harness({ storage, world: t.world, secrets: new FakeSecrets() });
+    expect(u.setup.view()).toEqual({
+      mode: 'setup',
+      phase: { kind: 'idle' },
+      done: [],
+      waiting: { address: ADDRESS, active: false, reason: null, stored: true },
+    });
+    expect(u.logs).toContain(`Fernsteuerung: Der Vermittler ${ADDRESS} hat noch nie geantwortet; das Warten ist angehalten („Weiter warten“).`);
+    await u.advance(5 * MINUTE);
+    expect(u.dns.asks).toBe(asks);
+    await u.send({ type: 'keepWaiting' });
+    expect(storage.file?.pendingRelay?.paused).toBe(false);
+    await u.settleDns();
+    expect(u.phase()).toEqual({ kind: 'done', address: ADDRESS });
+  });
+
+  it('3b. ein gescheitertes Warten aus „Ersetzen“ ersetzt nach einem Neustart den eingerichteten nicht von selbst', async () => {
+    const storage = sharedStorage();
+    const t = await harness({ storage, configured: OLD, scenario: FOREIGN });
+    t.dns.reply = () => 'nxdomain';
+    await t.start();
+    await t.send({ type: 'replaceRelay' });
+    await t.advance(WAIT_TIMING.limitMs);
+    expect(t.phase()).toMatchObject({ kind: 'failed', step: 'wait' });
+    expect(storage.file?.pendingRelay).toMatchObject({ address: NEW, replacing: true, paused: true });
+    t.setup.shutdown();
+    t.remote.shutdown();
+    // Inzwischen antwortet der neue; nach dem Neustart fragt THub ihn trotzdem nicht von selbst.
+    t.dns.reply = () => 'found';
+    const u = await harness({ storage, world: t.world, secrets: new FakeSecrets() });
+    await u.advance(10 * MINUTE);
+    expect(u.setup.view().waiting).toEqual({ address: NEW, active: false, reason: null, stored: true });
+    expect(await u.remote.configuredRelay()).toEqual(OLD);
+    expect(u.logs).not.toContain('Fernsteuerung: Vermittler vergessen.');
+  });
+
+  it('4. richtet während des Speicherns etwas anderes einen Vermittler ein (Koppeln), gilt dieser, und das Warten endet', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const t = await harness({
+      configured: OLD,
+      scenario: FOREIGN,
+      wrapRemote: (remote) => ({
+        configuredRelay: () => remote.configuredRelay(),
+        savePendingRelay: async (pending) => {
+          await gate;
+          return remote.savePendingRelay(pending);
+        },
+        pendingRelay: () => remote.pendingRelay(),
+        setPendingRelayPaused: (address, paused) => remote.setPendingRelayPaused(address, paused),
+        clearPendingRelay: () => remote.clearPendingRelay(),
+        onRelayChanged: (listener) => remote.onRelayChanged(listener),
+        configure: (setup) => remote.configure(setup),
+      }),
+    });
+    await t.start();
+    await t.send({ type: 'replaceRelay' });
+    await t.settleDns();
+    expect(t.phase()).toEqual({ kind: 'running', step: 'save' });
+    // Beim Koppeln übernommen (`adoptRelay` → `configure`).
+    const other = { address: 'https://thub-koppel.irgendwo.workers.dev', accessKey: 'zugang-vom-koppeln-0123', name: null };
+    expect(await t.remote.configure(other)).toBe(true);
+    release();
+    await settle();
+    expect(await t.remote.configuredRelay()).toEqual(other);
+    expect(t.setup.view()).toEqual({ mode: 'setup', phase: { kind: 'idle' }, done: [] });
+    expect(t.file()?.pendingRelay).toBeUndefined();
+    expect(t.logs).not.toContain('Fernsteuerung: Vermittler vergessen.');
+    expect(t.logs).toContain(`Fernsteuerung: THub wartet nicht mehr auf ${NEW}; der Vermittler wurde vergessen oder ein anderer eingerichtet.`);
   });
 });

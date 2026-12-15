@@ -19,9 +19,11 @@
 //   und das Warten übernimmt mit Adresse und Zugangsschlüssel. Ändert der neue Vermittler den eingerichteten (erstes
 //   Einrichten, Ersetzen, Neu einrichten), speichert THub ihn über die Fernsteuerung als „wartet auf die erste Antwort“,
 //   verschlüsselt wie die übrigen Geheimnisse. So übersteht das Warten „Abbrechen“ („Weiter warten“), das Schliessen der
-//   Einstellungen und einen Neustart von THub (`resume`), ohne den Schlüssel noch einmal zu verlangen. Beim
-//   Aktualisieren steht schon alles gespeichert; dort wartet THub nur im Arbeitsspeicher. „Vermittler vergessen“ und ein
-//   anderswo eingerichteter Vermittler (etwa beim Koppeln übernommen) beenden das Warten (`onRelayChanged`).
+//   Einstellungen und einen Neustart von THub (`resume`), ohne den Schlüssel noch einmal zu verlangen. Ein angehaltenes
+//   Warten (abgebrochen oder gescheitert) bleibt nach einem Neustart angehalten; von selbst weiter wartet THub nur, wenn
+//   es beim Beenden lief. Beim Aktualisieren steht schon alles gespeichert; dort wartet THub nur im Arbeitsspeicher und
+//   vergisst einen älteren wartenden. „Vermittler vergessen“ und ein anderswo eingerichteter Vermittler (etwa beim
+//   Koppeln übernommen) beenden das Warten (`onRelayChanged`), auch noch während des Speicherns.
 // - Der eigene Vermittler ist der eingerichtete (gleicher Name) oder einer, den dieser Rechner schon hochzuladen begonnen
 //   hat („halb eingerichtet“; seit Ticket 72 nach dem Freischalten auch über einen Neustart): Er wird mit demselben Namen
 //   und Zugangsschlüssel weiter benutzt, statt einen zweiten anzulegen. Aktualisieren läuft genauso; alle Kopplungen
@@ -65,7 +67,10 @@ import type { RemoteControl } from './remoteControl';
 
 export interface RelaySetupDeps {
   cloudflare: CloudflarePort;
-  remote: Pick<RemoteControl, 'configuredRelay' | 'configure' | 'forget' | 'savePendingRelay' | 'pendingRelay' | 'onRelayChanged'>;
+  remote: Pick<
+    RemoteControl,
+    'configuredRelay' | 'configure' | 'savePendingRelay' | 'pendingRelay' | 'setPendingRelayPaused' | 'clearPendingRelay' | 'onRelayChanged'
+  >;
   /** Das Programm des Vermittlers: der Inhalt von `dist/relay/worker.js`, wie THub ihn mitliefert. */
   workerSource(): Promise<string>;
   clock: Clock;
@@ -176,6 +181,8 @@ class RelaySetupImpl implements RelaySetupController {
   private run: WaitRun | null = null;
   /** Ticket 72: warum der Vermittler zuletzt nicht antwortete. */
   private reason: RelayWaitReason | null = null;
+  /** Nacharbeit nach dem Review: zählt, wie oft anderswo ein Vermittler eingerichtet oder vergessen wurde. */
+  private relayEvents = 0;
   private stopped = false;
   /** Konto des letzten Versuchs, für die Links zu Cloudflare danach. */
   private lastAccountId: string | null = null;
@@ -248,7 +255,7 @@ class RelaySetupImpl implements RelaySetupController {
     const configured = await this.deps.remote.configuredRelay();
     const stored = await this.deps.remote.pendingRelay();
     if (!stored || this.stopped || this.target || this.attempt || this.run) return;
-    const { address, name, accountId, accessKey, replacing } = stored;
+    const { address, name, accountId, accessKey, replacing, paused } = stored;
     this.pending = { accountId, name, accessKey, replacing };
     this.lastAccountId = accountId;
     const target: WaitTarget = {
@@ -263,6 +270,13 @@ class RelaySetupImpl implements RelaySetupController {
       checkDns: configured?.address !== address,
     };
     this.target = target;
+    if (paused) {
+      // Nacharbeit nach dem Review: abgebrochen oder gescheitert; erst „Weiter warten“ wartet wieder. Sonst könnte ein
+      // wartender aus „Ersetzen“ später ohne Zutun den eingerichteten samt Kopplungen ersetzen.
+      this.log(`Fernsteuerung: Der Vermittler ${address} hat noch nie geantwortet; das Warten ist angehalten („Weiter warten“).`);
+      this.emit();
+      return;
+    }
     this.log(`Fernsteuerung: Der Vermittler ${address} hat noch nie geantwortet; THub wartet weiter, ohne Schlüssel von Cloudflare.`);
     this.startRun(target, false);
   }
@@ -410,7 +424,14 @@ class RelaySetupImpl implements RelaySetupController {
     this.log('Fernsteuerung: Warten auf den Vermittler abgebrochen; „Weiter warten“ braucht keinen Schlüssel von Cloudflare.');
     this.run = null;
     run.wait.stop();
+    this.pause();
     this.reset();
+  }
+
+  /** Nacharbeit nach dem Review: Das Warten ist angehalten, auch über einen Neustart. */
+  private pause(): void {
+    const target = this.target;
+    if (target?.stored) this.deps.remote.setPendingRelayPaused(target.address, true);
   }
 
   /** Ticket 72: „Weiter warten“, ohne Cloudflare-Schlüssel. */
@@ -426,17 +447,28 @@ class RelaySetupImpl implements RelaySetupController {
    * entfernt auch den wartenden, und ein anderswo eingerichteter (etwa beim Koppeln übernommen) gilt statt seiner.
    */
   private relayChanged(): void {
+    this.relayEvents++;
+    // Beim Speichern prüft das Speichern selbst (auch das eigene `configure` meldet sich).
+    if (!this.target || this.run?.saving) return;
+    this.dropTarget();
+  }
+
+  /** Der Vermittler wurde vergessen oder ein anderer eingerichtet: THub wartet nicht mehr auf diesen. */
+  private dropTarget(): void {
     const target = this.target;
-    if (!target || this.run?.saving) return;
+    if (!target) return;
     this.log(`Fernsteuerung: THub wartet nicht mehr auf ${target.address}; der Vermittler wurde vergessen oder ein anderer eingerichtet.`);
     this.target = null;
+    // Meist schon entfernt; ein Speichern, das erst danach fertig wurde, hätte ihn wieder in die Datei gelegt.
+    this.deps.remote.clearPendingRelay(target.address);
     this.pending = null;
     this.reason = null;
     const run = this.run;
     this.run = null;
     run?.wait.stop();
     const phase = this.phase;
-    if (run || (phase.kind === 'failed' && (phase.step === 'wait' || phase.step === 'save'))) this.reset();
+    const waitStep = (phase.kind === 'failed' || phase.kind === 'running') && (phase.step === 'wait' || phase.step === 'save');
+    if (run || waitStep) this.reset();
     else this.emit();
   }
 
@@ -580,21 +612,29 @@ class RelaySetupImpl implements RelaySetupController {
     this.target = wait;
     this.endAttempt();
     this.log(`Fernsteuerung: Den Schlüssel von Cloudflare braucht THub nicht mehr; es wartet auf die erste Antwort von ${address}.`);
-    // Ändert der neue den eingerichteten, wird er gespeichert; beim Aktualisieren steht schon alles da.
+    // Ändert der neue den eingerichteten, wird er gespeichert; beim Aktualisieren steht schon alles da, und ein älterer
+    // wartender (etwa aus einem abgebrochenen Ersetzen) gilt nicht mehr: Er ersetzte sonst nach einem Neustart diesen.
     if (configured?.address !== address || configured.accessKey !== accessKey) wait.storing = this.store(wait, this.deps.clock.now());
+    else this.deps.remote.clearPendingRelay();
     this.startRun(wait, true);
   }
 
   /** Ticket 72: speichert den wartenden Vermittler über die Fernsteuerung, verschlüsselt. */
   private async store(target: WaitTarget, since: number): Promise<void> {
     const { address, name, accountId, accessKey, replacing } = target;
-    const saved = await this.deps.remote.savePendingRelay({ address, name, accountId, accessKey, replacing, since });
-    if (this.target !== target) return;
+    const saved = await this.deps.remote.savePendingRelay({ address, name, accountId, accessKey, replacing, since, paused: false });
+    if (this.target !== target) {
+      // Inzwischen vergessen oder ein anderer eingerichtet: Gespeichert bliebe er sonst und wartete nach einem Neustart.
+      if (saved && this.target?.address !== address) this.deps.remote.clearPendingRelay(address);
+      return;
+    }
     if (!saved) {
       this.log('Fernsteuerung: Der wartende Vermittler liess sich nicht speichern; THub wartet nur, bis es beendet wird.');
       return;
     }
     target.stored = true;
+    // Inzwischen abgebrochen oder gescheitert: angehalten speichern.
+    if (!this.run) this.pause();
     this.emit();
   }
 
@@ -603,6 +643,7 @@ class RelaySetupImpl implements RelaySetupController {
     if (!keepDone) this.done = [];
     this.mode = target.mode;
     this.reason = null;
+    if (target.stored) this.deps.remote.setPendingRelayPaused(target.address, false);
     const run: WaitRun = {
       wait: new RelayWait(
         { address: target.address, accessKey: target.accessKey, checkDns: target.checkDns },
@@ -630,6 +671,7 @@ class RelaySetupImpl implements RelaySetupController {
     if (this.run !== run || result.kind === 'stopped') return;
     if (result.kind === 'failed') {
       this.run = null;
+      this.pause();
       this.log(`Fernsteuerung: Einrichten gescheitert (Schritt wait): ${failureLine(result.failure)}.`);
       this.setPhase({ kind: 'failed', step: 'wait', failure: result.failure });
       return;
@@ -637,18 +679,25 @@ class RelaySetupImpl implements RelaySetupController {
     if (!this.done.includes('wait')) this.done.push('wait');
     // Ab hier kein Abbrechen mehr: Gibt `configure` true zurück, ist der Vermittler eingerichtet und verbunden.
     run.saving = true;
+    const events = this.relayEvents;
     this.setPhase({ kind: 'running', step: 'save' });
     let saved = false;
     try {
       await target.storing;
       if (this.run !== run) return;
-      if (target.replacing) {
-        // Erst jetzt, wo der neue antwortet, vergisst THub den bisherigen wie mit „Vermittler vergessen“.
-        const previous = await this.deps.remote.configuredRelay();
-        if (this.run !== run) return;
-        if (previous) this.deps.remote.forget();
+      // Nacharbeit nach dem Review: Hat inzwischen etwas anderes einen Vermittler eingerichtet oder vergessen (etwa
+      // beim Koppeln übernommen), gilt das; der gewartete ersetzte ihn sonst.
+      if (this.relayEvents !== events) {
+        this.dropTarget();
+        return;
       }
-      saved = await this.deps.remote.configure({ address: target.address, accessKey: target.accessKey, name: target.name });
+      // Beim Ersetzen vergisst `configure` den bisherigen erst, wenn der neue verschlüsselt ist.
+      saved = await this.deps.remote.configure({
+        address: target.address,
+        accessKey: target.accessKey,
+        name: target.name,
+        replace: target.replacing,
+      });
     } catch (err) {
       this.log(`Fernsteuerung: Vermittler nicht gespeichert: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -660,6 +709,14 @@ class RelaySetupImpl implements RelaySetupController {
     if (this.run !== run) return;
     this.run = null;
     if (!saved) {
+      if (this.relayEvents !== events) {
+        this.dropTarget();
+        return;
+      }
+      // Was jetzt noch gespeichert ist, sagt die Fernsteuerung; die Ansicht verspricht nur das.
+      const stored = await this.deps.remote.pendingRelay();
+      target.stored = stored?.address === target.address;
+      this.pause();
       const failure: RelaySetupFailure = { kind: 'unexpected', message: 'THub konnte den Vermittler nicht speichern.' };
       this.log(`Fernsteuerung: Einrichten gescheitert (Schritt save): ${failureLine(failure)}.`);
       this.setPhase({ kind: 'failed', step: 'save', failure });

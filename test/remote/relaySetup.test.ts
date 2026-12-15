@@ -608,9 +608,10 @@ describe('Nach dem Review', () => {
     const t = await harness({
       wrapRemote: (remote) => ({
         configuredRelay: () => remote.configuredRelay(),
-        forget: () => remote.forget(),
         savePendingRelay: (pending) => remote.savePendingRelay(pending),
         pendingRelay: () => remote.pendingRelay(),
+        setPendingRelayPaused: (address, paused) => remote.setPendingRelayPaused(address, paused),
+        clearPendingRelay: () => remote.clearPendingRelay(),
         onRelayChanged: (listener) => remote.onRelayChanged(listener),
         configure: async (setup) => {
           await gate;
