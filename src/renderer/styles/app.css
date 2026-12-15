@@ -2345,7 +2345,8 @@ kbd {
 /* ---------- Hinweise ---------- */
 /*
  * Unten rechts über der Terminal-Fläche, `--toast-edge` (18 px) vom rechten und unteren Fensterrand, gestapelt wie im
- * Prototyp, der neueste oben. Die Spalte beginnt erst unter der Titelleiste und überdeckt deren Zieh-Fläche nie; stehen
+ * Prototyp, der neueste oben. Die Erinnerungen an Aufgaben stehen seit Ticket 73 oben rechts (`.top-column`); mit
+ * dieser Spalte teilt sich der Stapel die Höhe, `useStackPlacement` setzt dafür seine Oberkante unter sie. Die Spalte beginnt erst unter der Titelleiste und überdeckt deren Zieh-Fläche nie; stehen
  * mehr Hinweise, als Platz ist, lässt sie sich mit dem Mausrad scrollen. Ihr Rand lässt Platz für Schatten und Bewegung
  * der Karten, die der Scrollbereich sonst abschnitte. Nur die Karten nehmen die Maus an, daneben geht alles ans
  * Terminal.
@@ -2634,7 +2635,8 @@ kbd {
 /*
  * Erinnerung (Ticket 47): Glocke, „Aufgabe fällig · Liste“, der Titel und die Knöpfe „Erledigt“, „Später ▾“ und
  * „Öffnen“. Wie die gelöschte Aufgabe ist die Karte selbst nicht anklickbar und rückt beim Überfahren nicht. Zur Frist
- * orange (--task-today, wie die Frist heute in der Übersicht): Rand, Glocke und „Frist erreicht“.
+ * orange (--task-today, wie die Frist heute in der Übersicht): Rand, Glocke und „Frist erreicht“. Seit Ticket 73 steht
+ * sie oben rechts in `.top-column` (weiter unten).
  */
 .toast.reminder {
   cursor: default;
@@ -2703,25 +2705,70 @@ kbd {
   background: var(--btn-hover);
 }
 
+/* ---------- Spalte oben rechts: Erinnerungen und Kurzmeldung „Aufgabe erfasst“ ---------- */
+/*
+ * Ticket 73: oben rechts unter der Titelleiste, die Karten mit dem Abstand der Hinweise unten rechts zum Rand
+ * (`--toast-edge`) zur Titelleiste und zum rechten Fensterrand, wie seit Ticket 50 die Kurzmeldung. Oben die
+ * Erinnerungen (320 px breit wie die Hinweise unten), in der Reihenfolge ihres Erscheinens; darunter rechtsbündig die
+ * Kurzmeldungen. Über den Hinweisen (40), unter Menüs (50), Dialogen (60) und dem Tooltip (70): Was aus der Tab-Leiste
+ * aufgeht, liegt darüber. Die Titelleiste selbst bleibt frei. Nur die Karten nehmen die Maus an, daneben geht alles ans
+ * Terminal.
+ *
+ * Die Spalte weicht nichts aus. Mit dem Stapel unten teilt sie sich die Höhe: Reicht der Platz nicht, setzt
+ * `useStackPlacement` eine `max-height` und `data-scroll`, und sie scrollt in sich (mit dem Mausrad, ohne Balken). Nur
+ * dann schneidet sie ab; ihr Rand links und rechts lässt Platz für die Schatten der Karten wie bei `.toasts`.
+ */
+.top-column {
+  position: fixed;
+  top: var(--titlebar-h);
+  right: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: calc(320px + 32px + var(--toast-edge));
+  max-width: 100%;
+  padding: var(--toast-edge) var(--toast-edge) 0 32px;
+  scrollbar-width: none;
+  pointer-events: none;
+}
+.top-column[data-scroll] {
+  overflow-y: auto;
+}
+.top-column::-webkit-scrollbar {
+  display: none;
+}
+.reminders {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.reminders:empty {
+  display: none;
+}
+/* Eine Erinnerung gleitet von oben herein wie die Kurzmeldung, hinaus nach rechts wie bisher. */
+.reminders > .toast:not(.out) {
+  animation: capture-in 200ms var(--ease);
+}
+.reminders:not(:empty) + .captures:not(:empty) {
+  margin-top: 10px;
+}
+
 /* ---------- Kurzmeldung „Aufgabe erfasst“ ---------- */
 /*
- * Ticket 50: oben rechts unter der Titelleiste, mit dem Abstand der Hinweise unten rechts zum Rand (`--toast-edge`) zur
- * Titelleiste und zum rechten Fensterrand; die neueste oben, darunter höchstens zwei weitere und „+2 weitere Aufgaben
- * erfasst“. Über den Hinweisen (40), unter Menüs (50), Dialogen (60) und dem Tooltip (70): Was aus der Tab-Leiste
- * aufgeht, liegt darüber. Die Titelleiste selbst bleibt frei. Kleiner und ruhiger als die Hinweise: schmaler, kleinere
- * Schrift, rückt beim Überfahren nicht. Nur die Karten nehmen die Maus an, daneben geht alles ans Terminal.
+ * Ticket 50: in der Spalte oben rechts (seit Ticket 73 unter den Erinnerungen); die neueste oben, darunter höchstens
+ * zwei weitere und „+2 weitere Aufgaben erfasst“. Kleiner und ruhiger als die Hinweise: schmaler, kleinere Schrift,
+ * rückt beim Überfahren nicht.
  */
 .captures {
-  position: fixed;
-  top: calc(var(--titlebar-h) + var(--toast-edge));
-  right: var(--toast-edge);
-  z-index: 45;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: 296px;
-  max-width: calc(100% - 2 * var(--toast-edge));
-  pointer-events: none;
+  max-width: 100%;
 }
 .capture {
   position: relative;

@@ -52,9 +52,10 @@ const TAB_MODULES = [
   'terminal',
   // Verbrauchsbalken
   'usage',
-  // Hinweise zu Tabs und die übrigen Karten im selben Stapel
+  // Hinweise zu Tabs und die übrigen Karten im selben Stapel; die Erinnerungen oben rechts (Ticket 73)
   'toasts/Toasts.tsx',
   'toasts/ReminderCards.tsx',
+  'toasts/TopColumn.tsx',
   'toasts/useStackPlacement.ts',
   // Gleichstand mit dem Kern eines Rechners
   'useWorkspace.ts',

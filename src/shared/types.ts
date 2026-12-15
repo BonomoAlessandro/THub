@@ -432,7 +432,8 @@ interface ToastBase {
 }
 
 /**
- * Ein Hinweis unten rechts im Fenster. Den Text und den Namen des Tabs setzt die Oberfläche ein; offene Punkte bringen
+ * Ein Hinweis im Fenster: unten rechts im Stapel, die Erinnerungen an Aufgaben seit Ticket 73 oben rechts unter der
+ * Titelleiste. Den Text und den Namen des Tabs setzt die Oberfläche ein; offene Punkte bringen
  * ihre Punkte mit, alle, in der Reihenfolge der Antwort (die Oberfläche zeigt davon höchstens vier).
  */
 export type ToastSnapshot =

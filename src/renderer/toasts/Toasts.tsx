@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import type { Computer, GroupSnapshot, TabSnapshot, ToastCountdown, ToastSnapshot } from '../../shared/types';
 import { AlertIcon, ArrowRightIcon, CloseIcon, ListIcon, TrashIcon } from '../icons';
 import { TabIcon } from '../tabs/TabIcon';
@@ -7,7 +16,6 @@ import { focusTerminal } from '../terminal/terminalViews';
 import { CLAUDE_ERROR_TITLE, claudeErrorText } from './claudeErrorText';
 import { accountNoticeText } from '../settings/accountsText';
 import { keepAwakeErrorText } from './keepAwakeErrorText';
-import { ReminderBatchToastCard, ReminderToastCard } from './ReminderCards';
 import {
   remoteTabName,
   remoteTitle,
@@ -18,32 +26,38 @@ import {
 } from './remoteToasts';
 import { taskDeletedText } from './taskDeletedText';
 import { tasksLoadErrorText } from './tasksLoadErrorText';
-import { useStackPlacement } from './useStackPlacement';
+import { placeToasts, type ReminderToast } from './toastPlaces';
+import type { StackProps } from './useStackPlacement';
 
 interface ToastsProps {
   /**
-   * Der Rechner, von dem Hinweise und Tabs kommen (Ticket 60): Jeder Hinweis schickt seine Befehle an ihn, und der Stapel
-   * weicht der Eingabe in seinem sichtbaren Tab aus.
+   * Der Rechner, von dem Hinweise und Tabs kommen (Ticket 60): Jeder Hinweis schickt seine Befehle an ihn.
    */
   computer: Computer;
-  /** Die Hinweise, wie der Kern sie meldet: in der Reihenfolge ihres Erscheinens, ältester zuerst. */
+  /**
+   * Die Hinweise, wie der Kern sie meldet: in der Reihenfolge ihres Erscheinens, ältester zuerst. Die Erinnerungen darin
+   * stehen seit Ticket 73 nicht hier, sondern oben rechts (`TopColumn`).
+   */
   toasts: ToastSnapshot[];
   tabs: TabSnapshot[];
   /** Die Gruppen (Ticket 36): Ein Hinweis nennt einen Tab in einer Gruppe „Gruppenname › Tabname“. */
   groups: GroupSnapshot[];
   activeTabId: string | null;
-  /** Uhrzeit für Termine ohne Uhrzeit, für die Zeiten im Menü „Später“ einer Erinnerung (Ticket 47). */
-  reminderTime: string;
   /**
    * Ticket 69: die Hinweise entfernter Rechner, je mit dem Rechner, an den ihre Befehle gehen; einen Klick, der einen Tab
    * zeigen soll, leitet App.tsx um (umschalten, übernehmen, zeigen).
    */
   remote?: readonly RemoteToastSource[];
   /**
-   * Ticket 69: der Rechner, dessen Tabs das Fenster zeigt, und sein aktiver Tab: Der Stapel weicht der Eingabe in dessen
-   * Terminal aus, auch bei einem entfernten. Ohne Angabe der eigene mit `activeTabId`.
+   * Ticket 69: der Rechner, dessen Tabs das Fenster zeigt, und sein aktiver Tab: Ein entfernter Hinweis zu diesem Tab
+   * gilt als der des aktiven. Der Eingabe in dessen Terminal weicht der Stapel über `stack` aus.
    */
   placement?: { computer: Computer; activeTabId: string | null };
+  /**
+   * Lage des Stapels (`useStackPlacement`, in App.tsx gehalten): Er weicht der Eingabe im sichtbaren Tab aus und teilt
+   * sich seit Ticket 73 die Höhe mit der Spalte oben rechts.
+   */
+  stack: StackProps;
   /** Ticket 69: Ein Rechner war beim Klick auf seinen Hinweis nicht mehr erreichbar; das steht da, bis ein Klick schliesst. */
   unreachable?: { name: string; onDismiss(): void } | null;
 }
@@ -58,7 +72,8 @@ export interface RemoteToastSource extends RemoteToastList {
  * hier gleitet ein neuer herein und ein verschwindender hinaus. Ein Hinweis, den ein neuer desselben Tabs ersetzt,
  * verschwindet ohne Animation. Hinweise nehmen dem Terminal nie den Fokus. Der Stapel weicht der Eingabe im sichtbaren
  * Tab aus und steht dann über ihr (Ticket 32, `useStackPlacement`). Ein Klick zeigt den Tab an, auch einen Tab in einer
- * Gruppe, der dabei ihr gewählter Tab wird (Ticket 36).
+ * Gruppe, der dabei ihr gewählter Tab wird (Ticket 36). Die Erinnerungen an Aufgaben stehen seit Ticket 73 nicht hier,
+ * sondern oben rechts mit den Kurzmeldungen (`TopColumn`).
  *
  * Seit Ticket 69 stehen die Hinweise entfernter Rechner im selben Stapel, in der Reihenfolge des Eintreffens, mit dem
  * Namen des Rechners vor dem Tab („Zuhause · projekt“).
@@ -69,14 +84,18 @@ export function Toasts({
   tabs,
   groups,
   activeTabId,
-  reminderTime,
   remote = NO_REMOTE,
   placement,
+  stack,
   unreachable = null,
 }: ToastsProps) {
-  const items = useMemo(() => stackToasts(computer.id, toasts, remote), [computer.id, toasts, remote]);
+  const items = useMemo(
+    () => stackToasts(computer.id, placeToasts(toasts).bottom, remote),
+    [computer.id, toasts, remote],
+  );
   const [shown, forget] = useShownToasts(items);
-  const stack = useStackPlacement(placement?.computer ?? computer, placement ? placement.activeTabId : activeTabId);
+  // Nach jedem Zeichnen: Ein Hinweis kam dazu oder ging, oder eine Karte hat ihre Höhe geändert.
+  useLayoutEffect(() => stack.drawn());
   // Ein Hinweis, der hinausgleitet, nachdem sein Rechner verschwand, behält den zuletzt bekannten.
   const sources = useRef(new Map<string, RemoteToastSource>());
   for (const source of remote) sources.current.set(source.computerId, source);
@@ -130,29 +149,8 @@ export function Toasts({
               <TaskDeletedToastCard key={item.key} computer={computer} toast={toast} leaving={leaving} onLeft={left} />
             );
           }
-          if (toast.kind === 'reminder') {
-            return (
-              <ReminderToastCard
-                key={item.key}
-                computer={computer}
-                toast={toast}
-                leaving={leaving}
-                onLeft={left}
-                reminderTime={reminderTime}
-              />
-            );
-          }
-          if (toast.kind === 'reminderBatch') {
-            return (
-              <ReminderBatchToastCard
-                key={item.key}
-                computer={computer}
-                toast={toast}
-                leaving={leaving}
-                onLeft={left}
-              />
-            );
-          }
+          // Erinnerungen stehen oben rechts (Ticket 73); `placeToasts` hat sie schon herausgenommen.
+          if (toast.kind === 'reminder' || toast.kind === 'reminderBatch') return null;
           const tab = tabs.find((t) => t.id === toast.tabId);
           if (!tab) return null;
           if (toast.kind === 'claudeError') {
@@ -195,9 +193,9 @@ export interface ShownToast {
 
 /**
  * Die angezeigten Hinweise: die der Kerne, dazu die verschwindenden, bis ihre Animation zu Ende ist. Liefert dazu, wie
- * ein verschwundener vergessen wird (nach seinem Schlüssel, Ticket 69).
+ * ein verschwundener vergessen wird (nach seinem Schlüssel, Ticket 69). Auch für die Erinnerungen oben rechts (Ticket 73).
  */
-function useShownToasts(items: StackToast[]): [ShownToast[], (key: string) => void] {
+export function useShownToasts(items: StackToast[]): [ShownToast[], (key: string) => void] {
   const [state, setState] = useState(() => ({ source: items, shown: items.map((item) => ({ item, leaving: false })) }));
   let current = state;
   // Neue Meldung eines Kerns: noch während des Zeichnens abgleichen, damit kein Bild mit dem alten Stand entsteht.
@@ -233,8 +231,7 @@ export function mergeToasts(shown: ShownToast[], next: StackToast[]): ShownToast
 type ErrorToast = Extract<ToastSnapshot, { kind: 'keepAwakeError' | 'tasksLoadError' | 'accountNotice' }>;
 type ClaudeErrorToast = Extract<ToastSnapshot, { kind: 'claudeError' }>;
 type TaskDeletedToast = Extract<ToastSnapshot, { kind: 'taskDeleted' }>;
-type ReminderToasts = Extract<ToastSnapshot, { kind: 'reminder' | 'reminderBatch' }>;
-type TabToast = Exclude<ToastSnapshot, ErrorToast | ClaudeErrorToast | TaskDeletedToast | ReminderToasts>;
+type TabToast = Exclude<ToastSnapshot, ErrorToast | ClaudeErrorToast | TaskDeletedToast | ReminderToast>;
 
 /**
  * Titel und Zeilen eines Hinweises ohne Tab: Fehler beim Wachhalten, unlesbare Aufgaben-Datei oder ein Hinweis zu den

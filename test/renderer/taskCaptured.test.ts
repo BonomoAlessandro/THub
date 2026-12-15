@@ -420,17 +420,22 @@ describe('Lage oben rechts unter der Titelleiste', () => {
     css.match(new RegExp(`\\n${selector.replace(/[.[\]]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
   const zIndex = (selector: string) => Number(/z-index:\s*(\d+)/.exec(rule(selector))?.[1]);
 
+  // Seit Ticket 73 steht die Kurzmeldung in der Spalte oben rechts (`.top-column`) unter den Erinnerungen; ihre Karten
+  // stehen wie bisher mit dem Abstand der Hinweise zum Rand unter der Titelleiste und am rechten Fensterrand.
   it('unter der Titelleiste und rechts mit dem Abstand der Hinweise zum Rand', () => {
-    const captures = rule('.captures');
+    const column = rule('.top-column');
 
-    expect(captures).toMatch(/position:\s*fixed/);
-    expect(captures).toMatch(/top:\s*calc\(var\(--titlebar-h\) \+ var\(--toast-edge\)\)/);
-    expect(captures).toMatch(/right:\s*var\(--toast-edge\)/);
-    expect(captures).toMatch(/pointer-events:\s*none/);
+    expect(column).toMatch(/position:\s*fixed/);
+    expect(column).toMatch(/top:\s*var\(--titlebar-h\)/);
+    expect(column).toMatch(/right:\s*0/);
+    expect(column).toMatch(/padding:\s*var\(--toast-edge\) var\(--toast-edge\) 0 32px/);
+    expect(column).toMatch(/align-items:\s*flex-end/);
+    expect(column).toMatch(/pointer-events:\s*none/);
+    expect(rule('.captures')).not.toMatch(/position:/);
   });
 
   it('über den Hinweisen unten rechts, unter Menüs, Dialogen und dem Tooltip', () => {
-    const z = zIndex('.captures');
+    const z = zIndex('.top-column');
 
     expect(z).toBeGreaterThan(zIndex('.toasts'));
     expect(z).toBeLessThan(zIndex('.menu'));

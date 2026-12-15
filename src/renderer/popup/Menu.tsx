@@ -98,8 +98,9 @@ export function Menu({ label, entries, anchor, highlightFirst = false, onClose }
     const el = ref.current;
     if (!el) return;
     const corner = preferredCorner(anchor);
-    // Reicht der Platz unter dem Element nicht, geht es darüber auf, etwa „Später ▾“ an einer Erinnerung unten rechts
-    // (Ticket 47); sonst läge es auf dem Element.
+    // Reicht der Platz unter dem Element nicht, geht es darüber auf (Ticket 47, für „Später ▾“, als die Erinnerungen
+    // noch unten rechts standen); sonst läge es auf dem Element. Seit Ticket 73 stehen sie oben rechts, und es geht
+    // unter dem Knopf auf.
     if (anchor instanceof HTMLElement && corner.y + el.offsetHeight + MARGIN > window.innerHeight) {
       const above = anchor.getBoundingClientRect().top - GAP - el.offsetHeight;
       if (above >= MARGIN) corner.y = above;
