@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { accountName, hasSeveralAccounts, type ClaudeAccountSettings } from '../../shared/accounts';
 import type { TabSnapshot } from '../../shared/types';
 import type { TipRow } from './groupLabels';
+import { projectTipRow } from './projectColor';
 import { tabStatusText } from './TabIcon';
 
 /**
@@ -13,11 +14,16 @@ export function accountTipRow(tab: TabSnapshot, accounts: ClaudeAccountSettings 
   return { label: 'Konto', value: accountName(accounts, tab.accountId) };
 }
 
-/** Tooltip eines Tabs: Ordner, Shell, bei einem Claude-Tab ab zwei Konten sein Konto (Ticket 53), als letzte Zeile der Status. */
+/**
+ * Tooltip eines Tabs: Ordner, mit Projekt sein Name (Ticket 75), Shell, bei einem Claude-Tab ab zwei Konten sein Konto
+ * (Ticket 53), als letzte Zeile der Status.
+ */
 export function tabTipRows(tab: TabSnapshot, accounts?: ClaudeAccountSettings): TipRow[] {
   const account = accountTipRow(tab, accounts);
+  const project = projectTipRow(tab);
   return [
     { label: 'Ordner', value: tab.cwd, mono: true },
+    ...(project ? [project] : []),
     { label: 'Shell', value: tab.shellName },
     ...(account ? [account] : []),
     { label: 'Status', value: tabStatusText(tab) },

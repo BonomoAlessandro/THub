@@ -104,6 +104,19 @@
   --list-pink: #f472b6;
   --list-slate: #a1a1aa;
 
+  /* Farbe pro Projekt (Ticket 75), in der Reihenfolge von PROJECT_COLOR_NAMES (src/shared/projectColors.ts): Türkis, Gelb,
+     Magenta, Limette, Rosa, Cyan, Braun, Oliv. Ein Kennzeichen am Tab, keine Akzentfarbe. Zu jeder Statusfarbe und zum
+     neutralen Balken mindestens 17, untereinander mindestens 17 (CIEDE2000); als Linie mindestens 3 : 1 auf jeder
+     Tab-Fläche, auch auf der Titelleiste eines entfernten Rechners (test/renderer/projectColors.test.ts). */
+  --project-1: #65f0dd;
+  --project-2: #fcc847;
+  --project-3: #db6cca;
+  --project-4: #c2e44d;
+  --project-5: #faabc6;
+  --project-6: #2bd1f3;
+  --project-7: #b19079;
+  --project-8: #c0bc90;
+
   /* Terminal-Farbschema dunkel. Cursor in --accent; Auswahl: --accent mit 30 % Deckkraft. */
   --term-bg: #141417;
   --term-fg: #d4d4dc;
@@ -186,6 +199,16 @@
   --list-teal: #0f766e;
   --list-pink: #db2777;
   --list-slate: #71717a;
+
+  /* Farbe pro Projekt (Ticket 75), Reihenfolge und Regeln wie im dunklen Design. */
+  --project-1: #157155;
+  --project-2: #a46a00;
+  --project-3: #82307c;
+  --project-4: #597800;
+  --project-5: #de2a82;
+  --project-6: #1f7d91;
+  --project-7: #774438;
+  --project-8: #655424;
 
   /* Terminal-Farbschema hell. */
   --term-bg: #ffffff;

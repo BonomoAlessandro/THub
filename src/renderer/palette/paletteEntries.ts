@@ -1,6 +1,7 @@
 // Einträge der Befehlspalette: Tabs und Befehle, dazu die Unterlisten „Neues Terminal in …“ und „Zuletzt geschlossen“.
 // Ohne DOM, damit sich prüfen lässt, dass jeder Befehl dasselbe bewirkt wie über Maus oder Tastenkürzel. Seit Ticket 65
-// auch „Zu Zuhause wechseln“; die Tabs eines entfernten Rechners lassen sich nur ansehen (`viewOnly`).
+// auch „Zu Zuhause wechseln“; die Tabs eines entfernten Rechners lassen sich nur ansehen (`viewOnly`). Seit Ticket 75 die
+// Unterliste „Farbe des Projekts“ für den aktiven Tab.
 
 import type {
   ClosedTabInfo,
@@ -28,13 +29,15 @@ import {
   setKeepAwake,
   showTab,
 } from '../commands';
+import { PROJECT_COLOR_NAMES } from '../../shared/projectColors';
 import { shortcutHint } from '../shortcuts';
+import { choosesProjectColor } from '../tabs/projectColor';
 import { groupedName, tabLabel } from '../tabs/tabLabel';
 import { focusTerminal } from '../terminal/terminalViews';
 import type { SearchGroup } from './search';
 
 /** Was die Palette zeigt: Tabs und Befehle oder eine der Unterlisten. */
-export type PaletteMode = 'root' | 'folders' | 'closed';
+export type PaletteMode = 'root' | 'folders' | 'closed' | 'colors';
 
 /** Symbol eines Befehls (siehe `Palette.tsx`). */
 export type PaletteIcon =
@@ -66,6 +69,11 @@ export interface PaletteItem {
   tab?: { kind: TabKind; status: TabStatus; special?: SpecialTab };
   /** Symbol eines Befehls. */
   icon?: PaletteIcon;
+  /**
+   * Statt eines Symbols ein Farbfeld mit dieser Farbe der Palette (Ticket 75, „Farbe des Projekts“); `null` ist das leere
+   * Feld für „Automatisch“.
+   */
+  swatch?: number | null;
   /** Tastenkürzel desselben Befehls, als Hinweis rechts; aus der Tabelle der Tastenkürzel. */
   hint?: string;
   /** Öffnet diese Unterliste, statt etwas auszuführen. */
@@ -119,6 +127,7 @@ const CHANGES_TABS = new Set([
   'renameGroup',
   'dissolveGroup',
   'closed',
+  'projectColor',
 ]);
 
 /**
@@ -188,6 +197,14 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
       label: 'Gruppe auflösen',
       run: () => dissolveGroup(computer, activeGroup.id),
     },
+    // Wie „Farbe des Projekts ▸“ im Rechtsklick-Menü am Tab (Ticket 75): nur mit Projekt, nie beim Aufgaben-Tab.
+    activeTab !== undefined &&
+      choosesProjectColor(activeTab) && {
+        id: 'projectColor',
+        swatch: activeTab.project?.color,
+        label: 'Farbe des Projekts …',
+        opens: 'colors',
+      },
     {
       id: 'openTasks',
       icon: 'tasks',
@@ -303,6 +320,40 @@ export function closedGroups(computer: Computer, closed: ClosedTabInfo[]): Palet
           run: () => computer.send({ type: 'reopenClosedTab', tabId: entry.id }),
         }),
       ),
+    },
+  ];
+}
+
+/**
+ * „Farbe des Projekts“ (Ticket 75): die acht Farben der Palette und „Automatisch“ für das Projekt des aktiven Tabs, wie im
+ * Rechtsklick-Menü am Tab. Die Wahl gilt für alle Tabs des Projekts und geht an den Rechner des Tabs (Ticket 60). Ohne
+ * Projekt (oder beim Aufgaben-Tab) ist die Liste leer.
+ */
+export function colorGroups(computer: Computer, tab: TabSnapshot | undefined): PaletteGroup[] {
+  const project = tab?.project;
+  if (!tab || !project || !choosesProjectColor(tab)) return [{ title: 'Farbe des Projekts', items: [] }];
+  const send = (color: number | null) => computer.send({ type: 'setProjectColor', tabId: tab.id, color });
+  return [
+    {
+      title: `Projekt „${project.name}“`,
+      items: [
+        ...PROJECT_COLOR_NAMES.map(
+          (name, color): PaletteItem => ({
+            id: `color:${color}`,
+            swatch: color,
+            label: name,
+            ...(project.color === color ? { detail: project.manual ? 'gewählt' : 'jetzt' } : {}),
+            run: () => send(color),
+          }),
+        ),
+        {
+          id: 'color:auto',
+          swatch: null,
+          label: 'Automatisch',
+          ...(project.manual ? {} : { detail: 'gewählt' }),
+          run: () => send(null),
+        },
+      ],
     },
   ];
 }

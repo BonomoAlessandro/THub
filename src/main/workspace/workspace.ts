@@ -89,6 +89,7 @@ import {
   type ShellRoot,
   type ShellTree,
 } from './processRules';
+import { ProjectColors } from './projectColors';
 import { projectFolder } from './projectFolder';
 import { newSessionCommand, resumeCommand, sessionToResume } from './resume';
 import { shellLabel, wslDistribution } from './shellIds';
@@ -341,6 +342,13 @@ export interface Workspace extends ClaudeReceiver {
    * „Ordner im Explorer öffnen“; `undefined` für unbekannte Tabs.
    */
   tabFolder(tabId: string): string | undefined;
+  /**
+   * „Farbe des Projekts“ (Ticket 75): Das Projekt des Tabs bekommt die Farbe mit dieser Nummer der Palette, von Hand
+   * gewählt, für alle seine Tabs und über einen Neustart; `null` („Automatisch“) vergibt sie neu wie für ein neues
+   * Projekt. Ohne Projekt (auch beim Aufgaben-Tab), mit einer Nummer ausserhalb der Palette und ohne Steuerung ändert sich
+   * nichts.
+   */
+  setProjectColor(tabId: string, color: number | null, side?: SideId): void;
   /**
    * Zeigt den Tab an; ein pausierter Claude-Tab setzt dabei seine Session fort. Ein Tab in einer Gruppe wird dabei ihr
    * gewählter Tab, wie auf jedem anderen Weg, auf dem er angezeigt wird. Er wird der gemeinsame aktive Tab, ausser dem
@@ -1035,6 +1043,8 @@ class WorkspaceCore implements Workspace {
    * stehen gespeichert in `state.usageLimits`.
    */
   private readonly extraLimits = new Map<string, AccountLimits>();
+  /** Projekt und Farbe jedes offenen Tabs (Ticket 75); die Zuordnung steht in `state.projectColors`. */
+  private readonly projects: ProjectColors;
 
   constructor(
     private readonly ports: WorkspacePorts,
@@ -1071,6 +1081,11 @@ class WorkspaceCore implements Workspace {
       defaultShellId: this.automaticShell().id,
     });
     this.state = loaded.state;
+    // Das Projekt eines Tabs nach derselben Regel wie bei den Aufgaben-Listen (Ticket 75), `.git` über den System-Port.
+    this.projects = new ProjectColors(
+      { homeDir: ports.system.homeDir(), tasksFolder, hasDotGit: (dir) => ports.system.hasDotGit(dir) },
+      () => ports.clock.now(),
+    );
     // Zeigte der eigene Rechner den Aufgaben-Tab, steht der gemeinsame aktive Tab daneben (Ticket 61).
     const active = this.state.activeTabId === null ? undefined : this.findTab(this.state.activeTabId);
     this.localTasks = active?.special === 'tasks';
@@ -1095,6 +1110,8 @@ class WorkspaceCore implements Workspace {
 
     restoredChanged = this.restoreOpenPoints() || restoredChanged;
     restoredChanged = this.dropStaleTasksFilter() || restoredChanged;
+    // Die Projekte der wiederhergestellten Tabs gelten als gesehen; ein neues bekommt seine Farbe (Ticket 75).
+    restoredChanged = this.projects.sync(this.state.tabs, this.state.projectColors) || restoredChanged;
 
     // Wie bisher: Ohne gespeicherte Tabs startet THub mit einem neuen Terminal.
     if (this.state.tabs.length === 0) this.createTab();
@@ -1352,6 +1369,12 @@ class WorkspaceCore implements Workspace {
   tabFolder(tabId: string): string | undefined {
     const tab = this.findTab(tabId);
     return tab && (tab.lastCwd ?? tab.startCwd);
+  }
+
+  setProjectColor(tabId: string, color: number | null, side: SideId = LOCAL_SIDE): void {
+    const tab = this.findTab(tabId);
+    if (this.stopping || !tab || !this.commands(side, tab)) return;
+    if (this.projects.choose(tab, color, this.state.tabs, this.state.projectColors)) this.tabsChanged();
   }
 
   activateTab(tabId: string, side: SideId = LOCAL_SIDE): void {
@@ -4239,14 +4262,14 @@ class WorkspaceCore implements Workspace {
 
   /**
    * Führt `change` aus und meldet die Tabs, wenn sich dabei Art oder angezeigter Status des Tabs geändert haben, beim
-   * Status „Fehler“ auch der Fehler selbst (Ticket 49, für den Tooltip). Wartet Claude danach nicht mehr, verschwindet
-   * ein „wartet“-Hinweis des Tabs.
+   * Status „Fehler“ auch der Fehler selbst (Ticket 49, für den Tooltip), seit Ticket 75 auch sein Projekt (eine neue
+   * Claude-Session in einem anderen Ordner). Wartet Claude danach nicht mehr, verschwindet ein „wartet“-Hinweis des Tabs.
    */
   private updateTab(tab: PersistedTab, change: () => void): void {
     const badge = () => {
       const failed = this.runtimes.get(tab.id)?.failed;
       const kind = tab.claude ? `claude:${tab.claude.accountId ?? ''}` : 'terminal';
-      return `${kind}:${this.tabStatus(tab)}:${failed ? JSON.stringify(failed) : ''}`;
+      return `${kind}:${this.tabStatus(tab)}:${failed ? JSON.stringify(failed) : ''}:${this.projects.folderOf(tab) ?? ''}`;
     };
     const before = badge();
     change();
@@ -4641,6 +4664,9 @@ class WorkspaceCore implements Workspace {
   }
 
   private tabSnapshots(): TabSnapshot[] {
+    // Projekte gleicht der Kern hier ab, auf jedem Weg zum Schnappschuss; neu gerechnet wird nur, wo sich Ordner oder
+    // Claude-Session eines Tabs geändert haben (Ticket 75).
+    if (this.projects.sync(this.state.tabs, this.state.projectColors)) this.save();
     return this.state.tabs.map((tab) => {
       const snapshot: TabSnapshot = {
         id: tab.id,
@@ -4662,6 +4688,8 @@ class WorkspaceCore implements Workspace {
       if (chosen !== undefined) snapshot.chosenAccountId = chosen;
       const switching = this.runtimes.get(tab.id)?.accountSwitch;
       if (switching) snapshot.switchingTo = switching.accountId;
+      const project = this.projects.project(tab, this.state.projectColors);
+      if (project) snapshot.project = project;
       return snapshot;
     });
   }

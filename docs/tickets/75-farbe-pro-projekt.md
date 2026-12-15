@@ -1,6 +1,6 @@
 # 75 – Eine Farbe pro Projekt
 
-Status: `in Arbeit` · Typ: AFK
+Status: `erledigt` (2026-12-15, Abnahme von Hand siehe `docs/abnahme.md`) · Typ: AFK
 Blockiert durch: –
 Herkunft: [Ticket 74](74-umgang-mit-tabs-verbessern.md), Vorschlag D; vom Nutzer am 2026-12-15 gewählt („D soll bestimmt kommen“).
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), User Stories 119 bis 121 („Projekt-Farben“); Implementierungsentscheidungen „Oberfläche (Renderer)“ und „Gespeicherter Zustand“; dazu „Ausserhalb des Umfangs“. Für das Projekt eines Tabs die Spezifikation [Aufgaben](../specs/aufgaben.md), „Listen-Zuordnung“.
@@ -85,17 +85,17 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
 
 ## Akzeptanzkriterien
 
-- [ ] Tests für Kern, Zustand, Oberfläche und Fernsteuerung wie oben; eine ältere THub liest den neuen Zustand.
-- [ ] In der Test-App über CDP (Spielregeln in [`README.md`](README.md)):
+- [x] Tests für Kern, Zustand, Oberfläche und Fernsteuerung wie oben; eine ältere THub liest den neuen Zustand.
+- [x] In der Test-App über CDP (Spielregeln in [`README.md`](README.md)):
   - **Farben im selben Projekt:** Zwei Tabs im selben Git-Repository (im Temp-Ordner angelegt) tragen dieselbe Farbe. Ein dritter in einem anderen Repository trägt eine andere. Ein Tab im Benutzerordner hat keine Linie.
   - **Ordner und Neustart:** `cd` in das andere Repository wechselt die Farbe. Nach einem Neustart der Test-App sind dieselben Farben da.
   - **Von Hand:** Die Wahl im Rechtsklick-Menü ändert die Farbe aller Tabs des Projekts.
   - **Gruppe:** Ein Gruppen-Tab zeigt die Farbe seines gewählten Tabs; nach einem Wechsel des gewählten Tabs die neue.
   - **Bildschirmfotos** hell und dunkel: eine Leiste mit drei Projekten, einem Tab ohne Projekt, einer Gruppe und dem aktiven Tab. Linie und Balken des aktiven Tabs sind beide klar erkennbar.
   - **Fernsteuerung:** Mit zwei Test-Apps zeigt die Leiste des entfernten Rechners dessen Farben.
-- [ ] Die bisherigen Tests laufen weiter.
-- [ ] Handbuch, Spezifikation, Abnahme und Changelog beschreiben die Änderung.
-- [ ] Typecheck, `npm test` und der Build sind grün.
+- [x] Die bisherigen Tests laufen weiter.
+- [x] Handbuch, Spezifikation, Abnahme und Changelog beschreiben die Änderung.
+- [x] Typecheck, `npm test` und der Build sind grün.
 
 ## Abnahme von Hand
 
@@ -126,3 +126,30 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
   - `.tab` in `src/renderer/styles/app.css`;
   - `src/renderer/styles/tokens.css`;
   - `guestCommands.ts`.
+
+## Hinweise aus der Umsetzung
+
+- **Kern:** `src/main/workspace/projectColors.ts` (Klasse `ProjectColors`, reine Regeln neben `projectFolder.ts`). Der Kern ruft sie an drei Stellen: beim Start, auf jedem Weg zum Schnappschuss der Tabs (`tabSnapshots`, speichert bei einer Änderung der Zuordnung) und in `updateTab`, damit eine neue Claude-Session in einem anderen Ordner die Tabs meldet. Dazu `setProjectColor` im Abschnitt „Tabs“ von `workspace.ts`; der Abschnitt „Gruppen“ bleibt unberührt (Ticket 76).
+  - **Neu gerechnet** wird pro Tab nur, wenn sich sein Ordner, der Ordner seiner Claude-Session oder die Session-Kennung ändert. Ein Test zählt die Aufrufe von `hasDotGit`: keine bei Ausgabe, wiederholter Ordner-Meldung, Umbenennen und Schnappschüssen.
+  - **„Zuletzt gesehen“** (`seenAt`) setzt der Kern, wenn ein Tab mit dem Projekt erscheint (auch beim Start), es verlässt oder schliesst. Die Projekte offener Tabs fallen nie heraus.
+  - **Abweichung, Höchstzahl:** Sind mehr als 64 Projekte zugleich offen, behält jedes seine Farbe, und es stehen bis zum Schliessen entsprechend mehr im Zustand; erst dann fallen die am längsten nicht gesehenen heraus. Begründung: Sonst verlöre ein sichtbarer Tab seine Linie. Ohne mehr als 64 offene Projekte gilt die Grenze genau.
+  - **„Automatisch“** vergibt auch bei einer automatisch vergebenen Farbe neu, wie bei einem neuen Projekt; die Tabs des Projekts selbst zählen dabei nicht mit.
+- **Gespeicherter Zustand:** `projectColors` (Ordner, Farbe, `manual`, `seenAt`), immer geschrieben, tolerant gelesen (`normalizeProjectColors`). Der Test mit dem eingefrorenen Leser von THub 0.3.1 steht in `test/workspace/projectColors.test.ts`.
+- **Palette** (Werte in `tokens.css` und in der Spezifikation): Türkis, Gelb, Magenta, Limette, Rosa, Cyan, Braun, Oliv. Gesucht mit einem kleinen Programm über CIEDE2000 und Kontrast, danach in der Test-App angesehen und von Hand nachgezogen. Erreicht: zu jeder Statusfarbe und zum neutralen Balken mindestens 17,9 (dunkel) bzw. 18,5 (hell), untereinander mindestens 18,0 bzw. 17,5; als Linie mindestens 3,3 : 1 (dunkel) bzw. 3,1 : 1 (hell, Rosa auf einem überfahrenen Tab der petrolfarbenen Titelleiste). Die Statusfarben liegen untereinander bei 20,3 bzw. 14,4. Im hellen Design müssen die Farben für 3 : 1 dunkel sein; Limette ist dort ein dunkles Gelbgrün, Gelb ein Ocker.
+- **Oberfläche:**
+  - **Linie:** 2,5 px, als unterer Rand eines Elements mit dem Radius des Tabs; der neutrale Balken des aktiven Tabs rückt 3 px höher (`bottom: 5px`). Gemessen in der Test-App: Linie an der Unterkante, Balken 5 px darüber, auf den Bildern hell und dunkel beide klar.
+  - **Abweichung, Menü:** Das Menü kennt keine Untermenüs neben sich (seit Ticket 36 „flach“). „Farbe des Projekts ›“ ersetzt das Menü an derselben Stelle durch ein Menü mit den Farben, so wie ein Rechtsklick in der Liste einer Gruppe deren Liste durch das Menü des Tabs ersetzt. Der Pfeil rechts (`MenuEntry.submenu`) zeigt, dass ein Menü folgt. Ein Untermenü daneben hätte `Menu.tsx` mit Fokus, Tasten und Klick daneben für zwei Menüs zugleich umgebaut.
+  - **Befehlspalette:** Die Unterliste „Farbe des Projekts …“ zeigt Farbfelder vor den Farben. „Farben in der Befehlspalette“ ausserhalb des Tickets verstehe ich als Farben an den Tabs der Palette; die bleiben ohne.
+  - **Menü an einem entfernten Rechner:** Der Eintrag fehlt beim Zuschauen, weil das Menü dann nur „Pfad kopieren“ hat (Ticket 65).
+- **Fernsteuerung:** `TabSnapshot.project` geht Feld für Feld mit dem Stand an den Gast (`guestState.ts`, beim Gast geprüft: Ordner und Name als Text, Farbe 0 bis 7, `manual` als Wahrheitswert; sonst fällt nur das Projekt weg). `setProjectColor` steht in `GUEST_COMMANDS` mit Steuerung; `test/remote/guestCommands.test.ts` prüft fremde Tabs (Aufgaben-Tab, geschlossener Tab, Gruppe, erratene) und unbrauchbare Farben (8, −1, 1,5, „5“, ein Name, keine).
+- **Tests:** `test/workspace/projectColors.test.ts` (17, Kern und Zustand), `test/renderer/projectColors.test.ts` (14, Palette in `tokens.css`, Linie an Tab und Gruppen-Tab, Menü, Liste, Tooltips, Palette), dazu Fälle in `test/remote/guestState.test.ts` und `test/remote/guestCommands.test.ts`.
+- **In der Test-App geprüft** (Testmodus mit eigenem Datenordner und eigenem `USERPROFILE` im Temp-Ordner, `cmd` als Standard-Shell, eigenes harmloses `claude.cmd` vorne im PATH und der Ordner von `claude.exe` heraus, zufälliger Debug-Port, `--disable-features=CalculateNativeWinOcclusion`, Git-Repositorys mit `git init` im Temp-Ordner; Ablauf in `docs/entwicklung.md` unter „Farbe pro Projekt prüfen“):
+  - **Farben im selben Projekt:** `alpha` und `alpha\src` Türkis, `beta` Gelb, der Tab im Benutzerordner ohne Linie.
+  - **Ordner:** `cd /d …\beta` im Tab `src` machte ihn gelb, zurück nach `alpha\src` wieder türkis; der Name blieb.
+  - **Von Hand:** Rechtsklick auf `alpha`, „Farbe des Projekts“, „Rosa“: `alpha` und `src` rosa, im Zustand `manual: true`. Am Benutzerordner fehlte der Eintrag. Über die Befehlspalette („Farbe“ gesucht, Unterliste, „Cyan“) ebenso, für beide Tabs.
+  - **Gruppe** aus `gamma` und `delta`: mit `delta` gewählt dessen Farbe, nach der Wahl von `gamma` dessen; in der Liste je eine Marke.
+  - **Tooltip:** „Projekt: alpha“ am Tab `src`.
+  - **Neustart** (`window.close()`, neu gestartet): dieselben Farben an allen Tabs, `projectColors` mit vier Projekten in `state.json`.
+  - **Fernsteuerung** mit zwei Test-Apps und dem Vermittler in `miniflare` (127.0.0.1, zufälliger Port, `cf: false`), gekoppelt über die Kanäle: Zuhause `plain` Türkis, `alpha` Oliv (von Hand), `beta` Magenta, das Notebook selbst `alpha` Gelb. Nach `Ctrl+Shift+R` zeigte die Leiste des Notebooks die Farben von Zuhause. Zuschauend (Zuhause hatte zurückgeholt) blieb `setProjectColor` vom Notebook ohne Wirkung, und das Menü hatte nur „Pfad kopieren“; nach dem Übernehmen galt die Wahl im Menü bei Zuhause und in der Leiste des Notebooks.
+  - **Bildschirmfotos** hell und dunkel: die Leiste mit drei Projekten, einem Tab ohne Projekt, einer Gruppe und dem aktiven Tab, dazu Menü, Menü der Farben, Befehlspalette und die Leiste eines entfernten Rechners. Nicht im Repository.
+- **Grenzen:** Ob die Farben bei echter Arbeit gut zu unterscheiden und ruhig genug sind, zeigt die Abnahme von Hand. Das Review (`/code-review`, Stufe high) über die Commits des Tickets steht noch aus.

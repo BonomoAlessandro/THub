@@ -22,9 +22,11 @@ import {
   UngroupIcon,
 } from '../icons';
 import { usePopupOpen } from '../popup/popups';
+import { ProjectSwatch } from '../tabs/projectColor';
 import { TabIcon } from '../tabs/TabIcon';
 import {
   closedGroups,
+  colorGroups,
   folderGroups,
   rootGroups,
   type PaletteContext,
@@ -59,6 +61,7 @@ const ICONS: Record<PaletteIcon, ReactNode> = {
 const CRUMB: Record<Exclude<PaletteMode, 'root'>, string> = {
   folders: 'Neues Terminal in',
   closed: 'Zuletzt geschlossen',
+  colors: 'Farbe des Projekts',
 };
 
 interface PaletteProps {
@@ -103,7 +106,9 @@ export function Palette({ context, onClose }: PaletteProps) {
         ? folderGroups(computer, recentDirs ?? [])
         : mode === 'closed'
           ? closedGroups(computer, closed ?? [])
-          : rootGroups(context);
+          : mode === 'colors'
+            ? colorGroups(computer, context.tabs.find((t) => t.id === context.activeTabId))
+            : rootGroups(context);
     return searchGroups(query, source);
   }, [mode, query, context, computer, recentDirs, closed]);
   const items = groups.flatMap((g) => g.items);
@@ -259,6 +264,8 @@ export function Palette({ context, onClose }: PaletteProps) {
                     <span className="mi-ic">
                       {item.tab ? (
                         <TabIcon kind={item.tab.kind} status={item.tab.status} special={item.tab.special} />
+                      ) : item.swatch !== undefined ? (
+                        <ProjectSwatch color={item.swatch} />
                       ) : (
                         item.icon && ICONS[item.icon]
                       )}

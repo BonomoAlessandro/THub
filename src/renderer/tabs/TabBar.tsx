@@ -17,6 +17,7 @@ import { groupListEntries, groupMenuEntries } from './groupMenu';
 import { GroupTab, type GroupRenaming } from './GroupTab';
 import { keepAwakeMenuEntries, KeepAwakeModeIcon, keepAwakeTooltip } from './keepAwakeMenu';
 import { newTabMenuEntries } from './newTabMenu';
+import { choosesProjectColor, projectColorEntries } from './projectColor';
 import { Tab } from './Tab';
 import { tabMenuEntries } from './tabMenu';
 import { TabTipContent } from './TabTip';
@@ -106,6 +107,8 @@ interface NewTabMenuState {
 interface TabMenuState {
   tabId: string;
   at: MenuPoint;
+  /** An seiner Stelle steht das Menü „Farbe des Projekts“ (Ticket 75). */
+  colors?: boolean;
 }
 
 /** Die offene Liste einer Gruppe (Ticket 36): unter ihrem Gruppen-Tab, und ob per Tastatur geöffnet. */
@@ -273,7 +276,8 @@ export function TabBar({
   // Ein inzwischen geschlossener Tab hat kein Menü mehr, eine verschwundene Gruppe weder Liste noch Menü.
   const menuTab = tabMenu ? tabs.find((t) => t.id === tabMenu.tabId) : undefined;
   useEffect(() => {
-    if (tabMenu && !menuTab) setTabMenu(null);
+    // Ticket 75: Verliert der Tab sein Projekt (etwa nach `cd`), schliesst auch das Menü mit den Farben.
+    if (tabMenu && (!menuTab || (tabMenu.colors && !choosesProjectColor(menuTab)))) setTabMenu(null);
   }, [tabMenu, menuTab]);
   const listGroup = groupList ? groups.find((g) => g.id === groupList.groupId) : undefined;
   useEffect(() => {
@@ -570,12 +574,22 @@ export function TabBar({
           onClose={closeKeepAwakeMenu}
         />
       )}
-      {tabMenu && menuTab && (
+      {tabMenu && menuTab && !tabMenu.colors && (
         <Menu
           label={`Tab „${menuTab.name}“`}
           entries={tabMenuEntries(computer, menuTab, groups, () => onStartRename({ kind: 'tab', id: menuTab.id }), {
             viewOnly,
+            // Ticket 75: „Farbe des Projekts ▸“ ersetzt das Menü an derselben Stelle durch die Farben.
+            onProjectColor: () => setTabMenu({ ...tabMenu, colors: true }),
           })}
+          anchor={tabMenu.at}
+          onClose={closeTabMenu}
+        />
+      )}
+      {tabMenu && menuTab && tabMenu.colors && (
+        <Menu
+          label="Farbe des Projekts"
+          entries={projectColorEntries(computer, menuTab)}
           anchor={tabMenu.at}
           onClose={closeTabMenu}
         />

@@ -3,6 +3,7 @@
 
 import type { ClaudeAccountSettings } from '../../shared/accounts';
 import type { GroupSnapshot, TabSnapshot } from '../../shared/types';
+import { projectTipRow } from './projectColor';
 import { STATUS_TEXT, tabStatusText } from './TabIcon';
 import { accountTipRow } from './TabTip';
 
@@ -43,7 +44,8 @@ const DOT_TEXT: Record<DotTab['status'], string> = {
 };
 
 /**
- * Tooltip am Gruppen-Tab: Zahl der Tabs, Name, Ordner und Shell des gewählten Tabs, als letzte Zeile sein Status
+ * Tooltip am Gruppen-Tab: Zahl der Tabs, Name, Ordner, Projekt (Ticket 75) und Shell des gewählten Tabs, als letzte
+ * Zeile sein Status
  * (Ticket 40). Trägt der Pfeil einen Punkt, nennen die Zeilen darunter die anderen Tabs, die warten, einen API-Fehler
  * haben oder fertig sind, etwa „web wartet auf dich“. Ist der gewählte Tab ein Claude-Tab, nennt eine Zeile ab zwei
  * Konten sein Konto (Ticket 53).
@@ -55,10 +57,13 @@ export function groupTipRows(
   accounts?: ClaudeAccountSettings,
 ): TipRow[] {
   const account = accountTipRow(selected, accounts);
+  const project = projectTipRow(selected);
   const rows: TipRow[] = [
     { label: 'Tabs', value: String(group.tabIds.length) },
     { label: 'Gewählt', value: selected.name },
     { label: 'Ordner', value: selected.cwd, mono: true },
+    // Ticket 75: das Projekt des gewählten Tabs, dessen Farbe der Gruppen-Tab trägt.
+    ...(project ? [project] : []),
     { label: 'Shell', value: selected.shellName },
     ...(account ? [account] : []),
     // Hat der gewählte Tab einen API-Fehler, mit dessen Art wie im Tooltip des Tabs (Ticket 49).

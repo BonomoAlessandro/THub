@@ -215,3 +215,58 @@ describe('Stand lesen beim Gast', () => {
     expect(emptyComputerSnapshot()).toMatchObject({ tabs: [], groups: [], activeTabId: null });
   });
 });
+
+describe('Projekt und Farbe der Tabs (Ticket 75)', () => {
+  /** Der Schnappschuss mit Projekten an a und b; der Kern bestimmt sie, der Gast zeigt sie. */
+  function withProjects(): WorkspaceSnapshot {
+    const base = snapshot();
+    return {
+      ...base,
+      tabs: base.tabs.map((t) =>
+        t.id === 'a' || t.id === 'b'
+          ? { ...t, project: { folder: `C:\\dev\\${t.id}`, name: t.id, color: t.id === 'a' ? 3 : 0, manual: t.id === 'a' } }
+          : t,
+      ),
+    };
+  }
+
+  it('der Gastgeber gibt Projekt und Farbe jedes Tabs mit, nur die aufgezählten Felder', () => {
+    const base = withProjects();
+    const state = guestState({
+      ...base,
+      tabs: base.tabs.map((t) => (t.project ? { ...t, project: { ...t.project, geheimesFeld: 'neu' } } : t)),
+    } as WorkspaceSnapshot);
+    expect(state.tabs.map((t) => [t.id, t.project])).toEqual([
+      ['a', { folder: 'C:\\dev\\a', name: 'a', color: 3, manual: true }],
+      ['b', { folder: 'C:\\dev\\b', name: 'b', color: 0, manual: false }],
+      ['c', undefined],
+    ]);
+    expect(JSON.stringify(state)).not.toContain('neu');
+    expect(readGuestState(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  });
+
+  it('beim Gast fällt ein unbrauchbares Projekt weg, der Tab bleibt', () => {
+    const state = JSON.parse(JSON.stringify(guestState(withProjects()))) as Record<string, unknown>;
+    const project = { folder: 'C:\\dev\\x', name: 'x', color: 2, manual: false };
+    const bad = [
+      { ...project, color: 8 },
+      { ...project, color: -1 },
+      { ...project, color: 1.5 },
+      { ...project, color: '2' },
+      { ...project, manual: 'ja' },
+      { ...project, folder: '' },
+      { ...project, folder: 'x'.repeat(10_000) },
+      { ...project, name: 5 },
+      'web',
+      null,
+    ];
+    const read = readGuestState({
+      ...state,
+      tabs: [tab('ok', { project }), ...bad.map((p, i) => ({ ...tab(`t${i}`), project: p }))],
+      groups: [],
+    });
+    expect(read?.tabs).toHaveLength(bad.length + 1);
+    expect(read?.tabs[0].project).toEqual(project);
+    expect(read?.tabs.slice(1).every((t) => t.project === undefined)).toBe(true);
+  });
+});

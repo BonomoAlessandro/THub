@@ -25,6 +25,7 @@ import {
 import { rememberDir, samePath } from './folders';
 import { gatherGroups } from './groups';
 import { MAX_OPEN_POINTS } from './openPoints';
+import { normalizeProjectColors, type PersistedProjectColor } from './projectColors';
 import type { Rect } from './ports';
 import { normalizeAccountLimits } from './usage';
 
@@ -175,6 +176,12 @@ export interface PersistedState {
    * gelten die Standardwerte. Eine ältere THub kennt das Feld nicht und lässt es weg.
    */
   tasksView: PersistedTasksView;
+  /**
+   * Die Farbe jedes Projekts (Ticket 75), von THub vergeben oder von Hand gewählt, mit dem Zeitpunkt, zu dem es zuletzt
+   * gesehen wurde; höchstens 64. Ohne neue Schema-Version: Fehlt das Feld, beginnt die Zuordnung leer. Eine ältere THub
+   * kennt es nicht und lässt es weg.
+   */
+  projectColors: PersistedProjectColor[];
 }
 
 export const MAX_CLOSED_TABS = 10;
@@ -207,6 +214,7 @@ export function emptyState(): PersistedState {
     recentDirs: [],
     closedTabs: [],
     tasksView: normalizeTasksView(undefined),
+    projectColors: [],
   };
 }
 
@@ -368,6 +376,7 @@ function normalizeV2(raw: Record<string, unknown>, ctx: SchemaContext): Persiste
       .reduceRight<string[]>(rememberDir, []),
     closedTabs: normalizeClosedTabs(raw.closedTabs, seen, ctx),
     tasksView: normalizeTasksView(raw.tasksView),
+    projectColors: normalizeProjectColors(raw.projectColors),
   };
   const shared = sharedActiveTabId(raw.sharedActiveTabId, grouped.tabs, activeTabId);
   if (shared) state.sharedActiveTabId = shared;

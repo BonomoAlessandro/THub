@@ -616,6 +616,10 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
     case 'accountSwitch':
       ws.accountSwitch(command.tabId, command.accountId);
       return;
+    // Farbe des Projekts (Ticket 75); der Kern übergeht eine Nummer ausserhalb der Palette.
+    case 'setProjectColor':
+      ws.setProjectColor(command.tabId, command.color);
+      return;
     // „Steuerung zurückholen“ am eigenen Rechner (Ticket 67).
     case 'takeControl':
       ws.reclaimControl();
