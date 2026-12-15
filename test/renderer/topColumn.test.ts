@@ -15,7 +15,7 @@ const viaWindow: WorkspaceCommand[] = [];
 vi.stubGlobal('window', { thub: { send: (command) => void viaWindow.push(command) } satisfies Partial<THubApi> });
 
 // Erst jetzt laden: Die Kurzmeldungen lesen `window.thub` beim Laden.
-const { placeToasts } = await import('../../src/renderer/toasts/toastPlaces');
+const { cardsBelow, moreBelowText, MORE_BELOW_TITLE, placeToasts } = await import('../../src/renderer/toasts/toastPlaces');
 const { Toasts } = await import('../../src/renderer/toasts/Toasts');
 const { TopColumn } = await import('../../src/renderer/toasts/TopColumn');
 const { addCaptured } = await import('../../src/renderer/toasts/taskCaptured');
@@ -251,6 +251,26 @@ describe('Spalte oben rechts', () => {
   });
 });
 
+describe('Verborgene Karten unten in der begrenzten Spalte (Nacharbeit nach dem Review)', () => {
+  it('zählt Karten, die unten ganz oder teilweise verborgen sind', () => {
+    // Sichtbar bis 213 px: Erinnerungen bis 166 und 281, Kurzmeldungen bis 395 und 513.
+    expect(cardsBelow(213, [166, 281, 395, 513])).toBe(3);
+    expect(cardsBelow(300, [166, 281])).toBe(0);
+    // Gerundete Layout-Werte: eine Spur darüber zählt nicht.
+    expect(cardsBelow(213, [213.6])).toBe(0);
+  });
+
+  it('das Zeichen: „1 weitere unten“, „2 weitere unten“; der Tooltip sagt, was ein Klick tut', () => {
+    expect(moreBelowText(1)).toBe('1 weitere unten');
+    expect(moreBelowText(2)).toBe('2 weitere unten');
+    expect(MORE_BELOW_TITLE).toBe('Weitere Erinnerungen und Kurzmeldungen zeigen');
+  });
+
+  it('ohne Grenze an der Spalte steht kein Zeichen da', () => {
+    expect(columnHtml([reminder('toast-1', 'Installer testen')], ['Erste'])).not.toContain('top-more');
+  });
+});
+
 describe('Lage und Bewegung im CSS', () => {
   const css = readFileSync(new URL('../../src/renderer/styles/app.css', import.meta.url), 'utf8');
   /** Der Inhalt der Regel für genau diesen Selektor. */
@@ -277,6 +297,17 @@ describe('Lage und Bewegung im CSS', () => {
     expect(rule('.reminders:empty')).toMatch(/display:\s*none/);
     expect(rule('.reminders:not(:empty) + .captures:not(:empty)')).toMatch(/margin-top:\s*10px/);
     expect(rule('.captures')).not.toMatch(/margin-top/);
+  });
+
+  it('das Zeichen für verborgene Karten klebt am unteren Rand des sichtbaren Teils und nimmt keinen Platz', () => {
+    const more = rule('.top-more');
+
+    expect(more).toMatch(/position:\s*sticky/);
+    expect(more).toMatch(/bottom:\s*0/);
+    const height = Number(/\n\s*height:\s*(\d+)px/.exec(more)?.[1]);
+    expect(height).toBeGreaterThan(0);
+    expect(more).toMatch(new RegExp(`margin-top:\\s*-${height}px`));
+    expect(more).toMatch(/pointer-events:\s*auto/);
   });
 
   it('eine Erinnerung gleitet von oben herein wie die Kurzmeldung; mit reduzierter Bewegung ohne Gleiten', () => {

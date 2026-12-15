@@ -616,7 +616,7 @@ Mit dem Installer, denn im Entwicklungsstart zeigt Windows die Benachrichtigunge
 - [ ] **[Claude]** Erfasst Claude eine Aufgabe, während eine Erinnerung steht, erscheint die Kurzmeldung darunter, und die Erinnerung bleibt an ihrem Platz. (T73)
 - [ ] **[Claude]** Hinweise von Claude („wartet“, „fertig“) erscheinen weiterhin unten rechts und weichen der Eingabe aus. (T73)
 - [ ] **[Claude]** Die Windows-Benachrichtigung zur Erinnerung kommt wie bisher. (T73)
-- [ ] Ein niedriges Fenster mit mehreren Erinnerungen oben und Hinweisen unten: Die beiden überdecken sich nicht; was keinen Platz hat, scrollt mit dem Mausrad. (T73)
+- [ ] Ein niedriges Fenster mit mehreren Erinnerungen oben und Hinweisen unten: Die beiden überdecken sich nicht; was keinen Platz hat, scrollt mit dem Mausrad. Verborgene Karten oben nennt „… weitere unten“; ein Klick darauf scrollt hin. (T73)
 - [ ] Aussehen hell und dunkel, mit einer Erinnerung allein, mit Kurzmeldung darunter und mit einem Sammelhinweis. (T73)
 
 ## Gefundene Abweichungen

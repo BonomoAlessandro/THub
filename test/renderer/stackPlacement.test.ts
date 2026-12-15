@@ -531,6 +531,23 @@ describe('Spalte oben und Stapel unten teilen sich die Höhe (Ticket 73)', () =>
     expect(shared.column).toBe(Math.floor(room / 2));
   });
 
+  it('Band über einer Eingabe in den ersten Zeilen, kürzer als die Spalte braucht: Der Stapel reicht nie tiefer als sein Band', () => {
+    // Eingabe in Zeile 2 (Oberkante 89 px), der Stapel steht schon darüber und hat dort ganz Platz: Band bis 71 px.
+    const above = placeStack(measures(rows(2), 15), 'above');
+    expect(above.band).toBe('above');
+    expect(above.areaBottom).toBe(rowTop(2) - EDGE);
+
+    const shared = shareHeight(above, 15, column(300));
+
+    // Die Unterkante bleibt, die Spalte unten endet also weiter 18 px über der Eingabe.
+    expect(shared.stack.areaBottom).toBe(above.areaBottom);
+    expect(shared.stack.areaBottom + shared.stack.padBottom).toBeLessThanOrEqual(rowTop(2));
+    expect(shared.stack.areaTop).toBeLessThanOrEqual(shared.stack.areaBottom);
+    // Die Spalte oben weicht weiter, bis in ihren Rand über der ersten Karte: 10 px über dem Stapel.
+    expect(shared.column).toBe(above.areaBottom - EDGE_TOP - COLUMN_GAP - column(0).top);
+    expect(columnEnd(300, shared) + COLUMN_GAP).toBeLessThanOrEqual(stackStart(shared.stack));
+  });
+
   it('in keinem Fenster überdecken sie sich, und keiner verdrängt den anderen ganz', () => {
     for (const windowHeight of [360, 480, 700, 1100]) {
       const terminalRows = Math.floor((windowHeight - 57 - 19) / 16);

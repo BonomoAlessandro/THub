@@ -1,7 +1,8 @@
 // Kurzmeldung „Aufgabe erfasst“ oben rechts im Fenster (Ticket 50): Wortlaut, Stapel und Countdown als reine Funktionen
 // ohne DOM, damit sie sich prüfen lassen. Der Kern meldet jede Aufgabe, die Claude neu erfasst, mit dem Ereignis
 // `taskCaptured`; welche Kurzmeldungen stehen und wie lange, führt die Oberfläche selbst (`TaskCapturedNotes.tsx`).
-// Die Zeiten des Countdowns kommen von aussen, in ms einer stetigen Uhr (`performance.now()`).
+// Die Zeiten des Countdowns kommen von aussen, in ms einer stetigen Uhr (`performance.now()`). Dazu das Halten unter
+// der Maus (`CaptureHold`, seit Ticket 73), mit der Lage der Karten von aussen.
 
 import { DEFAULT_REMINDER_TIME } from '../../shared/taskDates';
 import type { Task, TaskList } from '../../shared/tasks';
@@ -192,4 +193,61 @@ export function dropHidden(notes: CapturedNotes): CapturedNotes {
 export function nextExpiry(notes: CapturedNotes, now: number): number | null {
   const running = notes.filter((n) => !n.leaving && n.since !== null).map((n) => remainingAt(n, now));
   return running.length > 0 ? Math.min(...running) : null;
+}
+
+/** Eine Stelle im Fenster, in CSS-Pixeln wie `clientX` und `clientY`. */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/**
+ * Ob die Maus die Kurzmeldungen hält (Ticket 50): ab dem Betreten der Kurzmeldungen, bis sie sie verlässt. Verschiebt
+ * sich etwas unter der stehenden Maus, meldet Chromium nicht immer ein Verlassen, und `:hover` bleibt stehen, bis sich
+ * die Maus bewegt; etwa wenn darüber eine Erinnerung geht und die Kurzmeldung unter der Maus wegrückt (Ticket 73). Dann
+ * entscheidet `recheck`, ob an der zuletzt bekannten Stelle der Maus noch eine Kurzmeldung liegt (`hits`, gemessen von
+ * aussen). Ohne DOM, damit es sich prüfen lässt.
+ */
+export class CaptureHold {
+  private held = false;
+  /** Wo die Maus zuletzt über den Kurzmeldungen stand; `null` ausserhalb. */
+  private point: Point | null = null;
+
+  constructor(
+    /** Liegt an dieser Stelle jetzt eine Kurzmeldung (auch eine, die gerade hinausgleitet)? */
+    private readonly hits: (point: Point) => boolean,
+    /** Das Halten beginnt oder endet. */
+    private readonly changed: (held: boolean) => void,
+  ) {}
+
+  /** Die Maus betritt die Kurzmeldungen. */
+  enter(point: Point | null): void {
+    this.point = point;
+    this.set(true);
+  }
+
+  /** Die Maus bewegt sich über den Kurzmeldungen. */
+  move(point: Point): void {
+    this.point = point;
+  }
+
+  /** Die Maus verlässt die Kurzmeldungen. */
+  leave(): void {
+    this.point = null;
+    this.set(false);
+  }
+
+  /**
+   * Nach einer Änderung unter der stehenden Maus (Kurzmeldungen oder Erinnerungen darüber kamen oder gingen): Liegt an
+   * ihrer Stelle keine Kurzmeldung mehr, hält nichts mehr. Ohne bekannte Stelle bleibt es, wie es ist.
+   */
+  recheck(): void {
+    if (this.held && this.point && !this.hits(this.point)) this.set(false);
+  }
+
+  private set(on: boolean): void {
+    if (on === this.held) return;
+    this.held = on;
+    this.changed(on);
+  }
 }

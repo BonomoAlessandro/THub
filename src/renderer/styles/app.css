@@ -2755,6 +2755,41 @@ kbd {
 .reminders:not(:empty) + .captures:not(:empty) {
   margin-top: 10px;
 }
+/*
+ * Ticket 73, Nacharbeit: Zeichen für Karten, die unten in der begrenzten Spalte verborgen sind („2 weitere unten“). Es
+ * klebt am unteren Rand des sichtbaren Teils über den Karten und nimmt selbst keinen Platz (Höhe und negativer Abstand
+ * gleich gross), damit nichts rückt. Ein Klick scrollt die Spalte hin.
+ */
+.top-more {
+  position: sticky;
+  bottom: 0;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  margin-top: -26px;
+  padding: 0 8px 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--dialog-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+}
+.top-more:hover {
+  color: var(--text);
+  box-shadow:
+    inset 0 0 0 100vmax var(--btn-hover),
+    var(--shadow-lg);
+}
+.top-more svg.i {
+  width: 12px;
+  height: 12px;
+}
 
 /* ---------- Kurzmeldung „Aufgabe erfasst“ ---------- */
 /*

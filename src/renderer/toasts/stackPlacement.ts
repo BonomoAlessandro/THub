@@ -153,7 +153,11 @@ export interface ColumnMeasures {
 export interface SharedHeight {
   /** Die Lage des Stapels unten: Sein Bereich beginnt erst unter der Spalte oben, mit `COLUMN_GAP` und seinem Rand. */
   stack: StackPlacement;
-  /** Wie hoch die Karten der Spalte oben höchstens sichtbar sind; darüber scrollt sie. null: so hoch, wie sie sind. */
+  /**
+   * Wie weit unter der Oberkante ihrer ersten Karte die Spalte oben höchstens reicht; darüber scrollt sie. null: so hoch,
+   * wie ihre Karten sind. Negativ nur, wenn der Stapel nicht einmal unter ihrem Rand oben Platz hat: Dann endet sie
+   * schon in diesem Rand.
+   */
   column: number | null;
 }
 
@@ -166,6 +170,10 @@ export interface SharedHeight {
  * 2. Sonst bekommt jeder mindestens die Hälfte, solange er sie braucht; was einer weniger braucht, bekommt der andere.
  *    So verdrängt keiner den anderen ganz, auch nicht in einem niedrigen Fenster mit vielen Karten. Wer nicht ganz
  *    Platz hat, scrollt in sich.
+ *
+ * Der Stapel reicht nie tiefer als in seinem Band: Ist das Band so kurz, dass es schon über der ersten Karte oben endet
+ * (über einer Eingabe in den ersten Zeilen eines kleinen Fensters), bekommt er keine Fläche, und die Spalte endet
+ * `COLUMN_GAP` über ihm, notfalls schon in ihrem Rand oben. Die Eingabe und der Verbrauchsbalken bleiben so frei.
  *
  * Ohne Karte oben bleibt der Stapel, wie er ist; ohne Karte unten reicht die Spalte bis `column.bottom`.
  * @param stackHeight Höhe der Karten unten samt Abständen; 0 ohne Karte
@@ -186,11 +194,11 @@ export function shareHeight(stack: StackPlacement, stackHeight: number, column: 
     else shown = half;
     shown = Math.max(0, Math.floor(shown));
   }
-  const areaTop = Math.max(stack.areaTop, column.top + shown + COLUMN_GAP + stack.padTop);
-  return {
-    stack: { ...stack, areaTop, areaBottom: Math.max(areaTop, stack.areaBottom) },
-    column: shown >= column.height ? null : shown,
-  };
+  const areaTop = Math.min(Math.max(stack.areaTop, column.top + shown + COLUMN_GAP + stack.padTop), stack.areaBottom);
+  // Nur wenn das Band zu kurz ist, endet der Stapel über der Stelle, die die Spalte bekäme: Dann weicht sie weiter.
+  const above = areaTop - stack.padTop - COLUMN_GAP - column.top;
+  const limit = above >= shown ? shown : Math.floor(above);
+  return { stack: { ...stack, areaTop }, column: limit >= column.height ? null : limit };
 }
 
 /** Hat ein Stapel dieser Höhe in der Lage ganz Platz? Dann stehen seine Karten unten und scrollen nicht. */

@@ -58,15 +58,18 @@ export function useStackPlacement(computer: Computer, activeTabId: string | null
  * `max-height` und `data-scroll`. Den Übergang des Stapels macht app.css.
  *
  * Ausgewertet wird höchstens einmal pro Bild: Ausgabe, Cursor, Scrollen, Grösse und Schrift des aktiven Terminals
- * (`onTerminalChange`), Wechsel des Tabs, Grösse des Fensters und jede neu gezeichnete Spalte melden sich nur an. Im
+ * (`onTerminalChange`, nur solange unten eine Karte steht: die Spalte oben hängt nicht am Terminal, und eine Erinnerung
+ * steht oft den ganzen Tag), Wechsel des Tabs, Grösse des Fensters und jede neu gezeichnete Spalte melden sich nur an. Im
  * versteckten Fenster läuft `requestAnimationFrame` nicht; dort springt `setTimeout` ein. Sofort, noch vor dem
  * nächsten Bild, wird ausgewertet, wenn unten die erste Karte kommt oder die letzte geht und wenn sich die Höhe der
  * Spalte oben ändert: Sonst stünde eine neue Erinnerung für ein Bild über dem Stapel.
  *
  * Kein Überdecken (Ticket 73): Die Spalte oben endet immer `COLUMN_GAP` über der Oberkante, die der Stapel gerade hat,
  * auch solange die Maus ihn hält oder er an einen neuen Platz gleitet; der Stapel beginnt immer unter ihr.
+ *
+ * Exportiert nur für die Tests (`test/renderer/stackPlacer.test.ts`).
  */
-class StackPlacer {
+export class StackPlacer {
   private element: HTMLDivElement | null = null;
   private column: HTMLDivElement | null = null;
   /** Der Rechner des sichtbaren Tabs; `null`, bis er angezeigt wird. */
@@ -113,8 +116,11 @@ class StackPlacer {
 
   /** Hört auf Terminal, Fenster und Sichtbarkeit; liefert, wie man wieder aufhört. */
   start(): () => void {
+    // Das Terminal zählt nur für den Stapel unten. Ohne Karte unten bleibt es bei Grösse des Fensters und Änderungen der
+    // Spalte oben, sonst würde jedes Stück Ausgabe gemessen, solange eine Erinnerung steht (Ticket 73).
     const stopTerminal = onTerminalChange((computerId, tabId) => {
-      if (computerId === this.computer?.id && tabId === this.tabId) this.schedule();
+      if (computerId !== this.computer?.id || tabId !== this.tabId) return;
+      if (this.element && !isEmpty(this.element)) this.schedule();
     });
     window.addEventListener('resize', this.schedule);
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -261,7 +267,8 @@ class StackPlacer {
     if (!this.applied) return limit;
     let stackTop = this.applied.areaTop - this.applied.padTop;
     if (this.sliding && now < this.sliding.until) stackTop = Math.min(stackTop, this.sliding.top);
-    const room = Math.max(0, Math.floor(stackTop - COLUMN_GAP - column.top));
+    // Negativ, wenn der Stapel schon über der ersten Karte oben beginnt: Dann endet die Spalte in ihrem Rand oben.
+    const room = Math.floor(stackTop - COLUMN_GAP - column.top);
     return (limit ?? column.height) > room ? room : limit;
   }
 
@@ -298,7 +305,8 @@ class StackPlacer {
   /**
    * Setzt die Höhe der Spalte oben (Ticket 73): Mit einer Grenze endet sie dort und scrollt in sich (`data-scroll`),
    * ohne Grenze ist sie so hoch wie ihre Karten und schneidet nichts ab, auch keinen Schatten.
-   * @param limit wie hoch ihre Karten höchstens sichtbar sind; null ohne Grenze
+   * @param limit wie weit unter der Oberkante ihrer ersten Karte sie höchstens reicht (negativ: schon im Rand oben); null
+   *   ohne Grenze
    */
   private applyColumn(limit: number | null): void {
     const column = this.column;
@@ -311,7 +319,7 @@ class StackPlacer {
       delete column.dataset.scroll;
     } else {
       // Die Spalte beginnt an der Titelleiste; ihr Rand oben (`--toast-edge`) gehört zur Höhe.
-      column.style.maxHeight = `${toastEdge() + limit}px`;
+      column.style.maxHeight = `${Math.max(0, toastEdge() + limit)}px`;
       column.dataset.scroll = '';
     }
   }
@@ -337,7 +345,8 @@ function columnCardsHeight(column: HTMLElement): number {
   let top = Infinity;
   let bottom = -Infinity;
   for (const group of column.children) {
-    if (!(group instanceof HTMLElement) || group.offsetHeight === 0) continue;
+    // Das Zeichen für verborgene Karten (`.top-more`) liegt über den Karten und zählt nicht mit.
+    if (!(group instanceof HTMLElement) || group.offsetHeight === 0 || group.classList.contains('top-more')) continue;
     top = Math.min(top, group.offsetTop);
     bottom = Math.max(bottom, group.offsetTop + group.offsetHeight);
   }

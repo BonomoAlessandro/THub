@@ -15,6 +15,7 @@ vi.stubGlobal('window', { thub: { send: (command) => void sent.push(command) } s
 
 // Erst jetzt laden: Die Kurzmeldungen lesen `window.thub` beim Laden.
 const {
+  CaptureHold,
   TASK_CAPTURED_MS,
   addCaptured,
   capturedStack,
@@ -256,6 +257,72 @@ describe('Countdown', () => {
     expect(later.map((n) => n.capture.title)).toEqual(['D', 'C', 'B']);
     expect(capturedStack(later).more).toBe(0);
     expect(nextExpiry(later, NOW + 5000)).toBe(1000);
+  });
+});
+
+describe('Halten unter der Maus (Ticket 73, Nacharbeit nach dem Review)', () => {
+  /** Ein Halten mit nachgemachter Lage: `under` sagt, ob an der Stelle der Maus eine Kurzmeldung liegt. */
+  function hold() {
+    const state = { under: true, changes: [] as boolean[] };
+    const h = new CaptureHold(
+      () => state.under,
+      (held) => state.changes.push(held),
+    );
+    return { h, state };
+  }
+
+  it('die Maus betritt die Kurzmeldungen: sie halten an; verlässt sie sie, laufen sie weiter', () => {
+    const { h, state } = hold();
+
+    h.enter({ x: 1000, y: 250 });
+    h.leave();
+
+    expect(state.changes).toEqual([true, false]);
+  });
+
+  it('darüber geht eine Erinnerung, die Kurzmeldung rückt unter der stehenden Maus weg: Sie läuft weiter, ohne Mausbewegung', () => {
+    const { h, state } = hold();
+    h.enter({ x: 1000, y: 250 });
+
+    state.under = false;
+    h.recheck();
+
+    expect(state.changes).toEqual([true, false]);
+  });
+
+  it('rückt eine andere Kurzmeldung unter die Maus, bleibt es beim Halten', () => {
+    const { h, state } = hold();
+    h.enter({ x: 1000, y: 250 });
+
+    h.recheck();
+
+    expect(state.changes).toEqual([true]);
+  });
+
+  it('es zählt die letzte Stelle der Maus', () => {
+    const points: { x: number; y: number }[] = [];
+    const h = new CaptureHold(
+      (point) => {
+        points.push(point);
+        return false;
+      },
+      () => undefined,
+    );
+    h.enter({ x: 1000, y: 250 });
+    h.move({ x: 1010, y: 240 });
+
+    h.recheck();
+
+    expect(points).toEqual([{ x: 1010, y: 240 }]);
+  });
+
+  it('ohne Halten prüft es nichts', () => {
+    const { h, state } = hold();
+    state.under = false;
+
+    h.recheck();
+
+    expect(state.changes).toEqual([]);
   });
 });
 
