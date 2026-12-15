@@ -4,6 +4,10 @@ Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in
 
 ## Unveröffentlicht
 
+**Neu**
+
+- Eine Farbe pro Projekt: Jeder Tab zeigt mit einer feinen farbigen Linie an seinem unteren Rand, zu welchem Projekt er gehört, also zu welchem Git-Repository (sonst zu welchem Ordner), nach derselben Regel wie die Listen der Aufgaben. Tabs desselben Projekts tragen dieselbe Farbe, auch nach einem Neustart; ein Gruppen-Tab trägt die Farbe seines gewählten Tabs, die Liste der Gruppe eine kleine Marke pro Tab, und der Tooltip nennt das Projekt. Die Farbe kommt von selbst aus einer ruhigen Palette von acht Farben, die sich mit keinem Status verwechseln lassen; im Rechtsklick-Menü am Tab („Farbe des Projekts ›“) und in der Befehlspalette lässt sie sich von Hand ändern, für alle Tabs des Projekts. Mit der Fernsteuerung zeigen die Tabs eines anderen Rechners dessen Farben. (75)
+
 **Geändert**
 
 - Claude-Tabs haben keinen Scrollbalken mehr, auch der Claude im Aufgaben-Tab und ein Claude-Tab eines anderen Rechners nicht. Der breite, eckige Balken von xterm.js erschien dort beim Überfahren und beim Scrollen, sobald es Verlauf gab. Gescrollt wird wie bisher mit dem Mausrad und mit `Shift+Bild hoch` / `Shift+Bild runter`; normale Terminals behalten den Balken. (58)

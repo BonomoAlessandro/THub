@@ -283,7 +283,7 @@ flowchart LR
 Die Gastgeber-Seite filtert, nicht die Oberfläche des Gasts. Erlaubt ist nur, was aufgezählt ist.
 
 - **Zustand:**
-  - Tabs und Gruppen ohne den Aufgaben-Tab, aktiver Tab, wer steuert;
+  - Tabs und Gruppen ohne den Aufgaben-Tab, aktiver Tab, wer steuert; seit Ticket 75 mit Projekt und Farbe jedes Tabs, die der Gastgeber bestimmt;
   - Shells und Standard-Shell;
   - Verbrauch, Namen und Anmeldestand der Konten für den Verbrauchsbalken;
   - Hinweise zu Tabs;
@@ -292,7 +292,8 @@ Die Gastgeber-Seite filtert, nicht die Oberfläche des Gasts. Erlaubt ist nur, w
 - **Befehle mit Steuerung:**
   - alles zu Tabs und Gruppen, dazu Rückfrage und Wiederöffnen;
   - Eingabe, Grösse und Neustart einer Shell;
-  - Konto eines Tabs wechseln.
+  - Konto eines Tabs wechseln;
+  - Farbe des Projekts eines Tabs wählen oder auf „Automatisch“ setzen (Ticket 75, eine Nummer der Palette oder `null`).
 - **Befehle ohne Steuerung:** Steuerung übernehmen, Bild anfordern, Hinweis wegklicken oder anhalten, Wachhalten aussetzen und fortsetzen, zuletzt benutzte Ordner und geschlossene Tabs abfragen.
 - **Ordner vorschlagen:** Zu einem angefangenen Pfad liefert der Gastgeber höchstens 50 passende Unterordner, nur Namen.
 - **Aufgabe erfasst:** Der Gast, der steuert, bekommt zur Kurzmeldung nur den Titel. Sie heisst dort „Aufgabe erfasst auf Zuhause“ und hat keinen Klick und keine Knöpfe.

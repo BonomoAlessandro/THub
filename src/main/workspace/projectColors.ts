@@ -77,13 +77,16 @@ export function freeProjectColor(openColors: readonly number[]): number {
 }
 
 /**
- * Hält höchstens 64 Einträge: Die Projekte offener Tabs (`open`) bleiben, von den übrigen fallen die am längsten nicht
- * gesehenen heraus. Ändert die Liste an Ort und Stelle; die Reihenfolge der übrigen bleibt.
+ * Hält höchstens 64 Einträge: Von den Projekten ohne offenen Tab fallen die am längsten nicht gesehenen heraus. Die
+ * Projekte offener Tabs (`open`) bleiben immer, damit kein sichtbarer Tab seine Farbe verliert; sind mehr als 64 offen,
+ * stehen bis zum Schliessen entsprechend mehr da. Ändert die Liste an Ort und Stelle; die Reihenfolge der übrigen bleibt.
  */
 export function trimProjectColors(entries: PersistedProjectColor[], open: (folder: string) => boolean): boolean {
   if (entries.length <= MAX_PROJECT_COLORS) return false;
-  const ranked = [...entries].sort((a, b) => Number(open(b.folder)) - Number(open(a.folder)) || b.seenAt - a.seenAt);
-  const dropped = new Set(ranked.slice(MAX_PROJECT_COLORS));
+  const closed = entries.filter((e) => !open(e.folder)).sort((a, b) => b.seenAt - a.seenAt);
+  const room = Math.max(0, MAX_PROJECT_COLORS - (entries.length - closed.length));
+  const dropped = new Set(closed.slice(room));
+  if (dropped.size === 0) return false;
   const kept = entries.filter((e) => !dropped.has(e));
   entries.splice(0, entries.length, ...kept);
   return true;

@@ -17,7 +17,7 @@ import { groupListEntries, groupMenuEntries } from './groupMenu';
 import { GroupTab, type GroupRenaming } from './GroupTab';
 import { keepAwakeMenuEntries, KeepAwakeModeIcon, keepAwakeTooltip } from './keepAwakeMenu';
 import { newTabMenuEntries } from './newTabMenu';
-import { projectColorEntries } from './projectColor';
+import { choosesProjectColor, projectColorEntries } from './projectColor';
 import { Tab } from './Tab';
 import { tabMenuEntries } from './tabMenu';
 import { TabTipContent } from './TabTip';
@@ -276,7 +276,8 @@ export function TabBar({
   // Ein inzwischen geschlossener Tab hat kein Menü mehr, eine verschwundene Gruppe weder Liste noch Menü.
   const menuTab = tabMenu ? tabs.find((t) => t.id === tabMenu.tabId) : undefined;
   useEffect(() => {
-    if (tabMenu && !menuTab) setTabMenu(null);
+    // Ticket 75: Verliert der Tab sein Projekt (etwa nach `cd`), schliesst auch das Menü mit den Farben.
+    if (tabMenu && (!menuTab || (tabMenu.colors && !choosesProjectColor(menuTab)))) setTabMenu(null);
   }, [tabMenu, menuTab]);
   const listGroup = groupList ? groups.find((g) => g.id === groupList.groupId) : undefined;
   useEffect(() => {

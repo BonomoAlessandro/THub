@@ -68,7 +68,7 @@ Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, 
 | 57 | [Effort-Level im Verbrauchsbalken](57-effort-level-im-verbrauchsbalken.md) | AFK | – | erledigt |
 | 58 | [Kein Scrollbalken in Claude-Tabs](58-kein-scrollbalken-in-claude-tabs.md) | AFK | – | erledigt |
 | 74 | [Umgang mit Tabs verbessern](74-umgang-mit-tabs-verbessern.md) | HITL | – | erledigt (geschnitten in 75 bis 77) |
-| 75 | [Eine Farbe pro Projekt](75-farbe-pro-projekt.md) | AFK | – | in Arbeit |
+| 75 | [Eine Farbe pro Projekt](75-farbe-pro-projekt.md) | AFK | – | erledigt |
 | 76 | [Gruppen per Ziehen bilden, ordnen und auflösen](76-gruppen-per-ziehen.md) | AFK | – | in Arbeit |
 | 77 | [Versuch: Tabs in einer Seitenleiste](77-seitenleiste-versuch.md) | HITL | 75, 76 | offen |
 

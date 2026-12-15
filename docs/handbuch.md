@@ -11,7 +11,7 @@ Ausführliche Bedienung von THub. Eine Kurzfassung steht im [README](../README.m
 - **Namen:** Ein neuer Tab heisst wie sein Ordner, im Benutzerordner wie der Benutzer, auf einem Laufwerk wie das Laufwerk (`D:`). Bei Gleichstand kommt „ 2“, „ 3“ usw. dazu; Gross- und Kleinschreibung zählen dabei nicht. Der Name bleibt danach, auch nach `cd`.
 - **Umbenennen:** Doppelklick auf den Tab, `F2`, Rechtsklick-Menü oder Befehlspalette. Der Tab wird selbst zum Eingabefeld; Enter oder ein Klick daneben übernimmt, Escape bricht ab. Ein leerer Name zählt nicht; ein von Hand vergebener Name wird nie automatisch überschrieben. Nur der [Aufgaben-Tab](#aufgaben-tab) heisst fest „Aufgaben“.
 - **Wechseln:** Klick auf den Tab, `Ctrl+Tab` / `Ctrl+Shift+Tab` und `Ctrl+PageDown` / `Ctrl+PageUp` (im Kreis), `Ctrl+1` … `Ctrl+9` oder die Befehlspalette. Eine Gruppe zählt dabei als ein Eintrag, ihr gewählter Tab (siehe [Gruppen](#gruppen)). Ein Klick auf einen Tab lässt den Fokus im Terminal. Die Klickfläche eines Tabs reicht über die ganze Höhe der Titelleiste: Im maximierten Fenster trifft auch ein Klick ganz oben am Bildschirmrand den Tab; im normalen Fenster bleibt dort der Rand, an dem man die Fenstergrösse zieht.
-- **Tooltip** beim Überfahren: Name, aktueller Ordner, Shell und Status.
+- **Tooltip** beim Überfahren: Name, aktueller Ordner, sein Projekt (siehe [Farbe pro Projekt](#farbe-pro-projekt)), Shell und Status.
 - **Viele Tabs:** Die Tabs werden schmaler (bis 112 px), die Leiste wird scrollbar, auch mit dem Mausrad; der aktive Tab bleibt sichtbar. Zwischen `+` und dem Zahnrad bleibt immer eine freie Fläche von mindestens 56 px: Sie verschiebt das Fenster, ein Doppelklick maximiert es.
 - **Menüs** (Pfeil neben `+`, Stufe von „Rechner wach halten“, Rechtsklick-Menü am Tab, Liste und Menü einer Gruppe, Umschalter und Symbol der Freigabe der [Fernsteuerung](#fernsteuerung)) schliessen bei jedem Klick daneben, auch auf die freie Fläche der Titelleiste, dazu mit Escape und wenn THub den Fokus verliert. Bei offenem Menü schliesst der erste Klick auf die freie Fläche nur das Menü, wie bei den Menüs von Windows; erst danach verschiebt sie das Fenster wieder. Ein Klick auf einen anderen Tab schliesst das Menü und zeigt den Tab.
 - **Beendete Shell** (etwa nach `exit`): Im Terminal steht „Prozess beendet mit Code n – beliebige Taste startet die Shell neu“.
@@ -43,6 +43,7 @@ Rechtsklick auf einen Tab öffnet sein Menü an der Stelle des Klicks, ohne den 
 |---|---|
 | Umbenennen (`F2`) | wie ein Doppelklick auf diesen Tab |
 | Duplizieren | neuer Tab direkt rechts daneben, im aktuellen Ordner des Tabs (gibt es ihn nicht mehr: Startordner, Standardordner, Benutzerordner), mit derselben Shell und einem Namen nach dem Ordner. Er wird aktiv und startet eine eigene Shell ohne Verlauf. Von einem Claude-Tab nur das Terminal, ohne Claude-Session und ohne offene Punkte. In einer Gruppe steht das Duplikat direkt nach dem Original in der Gruppe. |
+| Farbe des Projekts › | nur bei einem Tab mit Projekt: An derselben Stelle geht ein Menü mit den acht Farben und „Automatisch“ auf. Die Wahl gilt für alle Tabs des Projekts (siehe [Farbe pro Projekt](#farbe-pro-projekt)) |
 | Neue Gruppe | nur bei einem einzelnen Tab: eine Gruppe mit diesem Tab an seiner Stelle (siehe [Gruppen](#gruppen)) |
 | In Gruppe „…“ | ein Eintrag pro Gruppe, ohne die eigene: Der Tab kommt ans Ende dieser Gruppe |
 | Aus Gruppe nehmen | nur bei einem Tab in einer Gruppe: Er steht danach einzeln rechts neben der Gruppe |
@@ -51,7 +52,7 @@ Rechtsklick auf einen Tab öffnet sein Menü an der Stelle des Klicks, ohne den 
 | Schliessen (`Ctrl+Shift+W`) | wie `×`, mit Rückfrage, wenn noch etwas läuft |
 | Andere Tabs schliessen | bei einem einzelnen Tab alle übrigen Einträge der Leiste samt Gruppen, bei einem Tab in einer Gruppe die anderen Tabs dieser Gruppe; mit höchstens einer gemeinsamen Rückfrage |
 
-Beim [Aufgaben-Tab](#aufgaben-tab) fehlen Umbenennen, Duplizieren und die Einträge zu Gruppen.
+Beim [Aufgaben-Tab](#aufgaben-tab) fehlen Umbenennen, Duplizieren, „Farbe des Projekts“ und die Einträge zu Gruppen.
 
 ### Umsortieren per Ziehen
 
@@ -71,12 +72,12 @@ Mehrere Tabs lassen sich zu einer Gruppe zusammenfassen, etwa alle Konsolen eine
 [>_ termhub] [▤ Kunde X · api  3 ▾•] [>_ notes]  +
 ```
 
-- **Gruppen-Tab:** Ordner-Symbol, „Gruppenname · gewählter Tab“ (zu Langes endet mit „…“), gedämpft die Zahl der Tabs und ein Pfeil. Der **gewählte Tab** ist der zuletzt angezeigte Tab der Gruppe. Wird er gerade angezeigt, ist die Gruppe aktiv und sieht aus wie ein aktiver Tab. Der Tooltip nennt Name und Zahl der Tabs, dazu Name, Ordner, Shell und als letzte Zeile den Status des gewählten Tabs. Trägt der Pfeil einen Punkt, nennen die Zeilen darunter („Andere“) die anderen Tabs, die auf dich warten, einen API-Fehler haben oder fertig sind, etwa „web wartet auf dich“ oder „db hat einen API-Fehler“.
+- **Gruppen-Tab:** Ordner-Symbol, „Gruppenname · gewählter Tab“ (zu Langes endet mit „…“), gedämpft die Zahl der Tabs und ein Pfeil. Der **gewählte Tab** ist der zuletzt angezeigte Tab der Gruppe. Wird er gerade angezeigt, ist die Gruppe aktiv und sieht aus wie ein aktiver Tab. Der Tooltip nennt Name und Zahl der Tabs, dazu Name, Ordner, Projekt, Shell und als letzte Zeile den Status des gewählten Tabs. Die Linie unten trägt die [Farbe des Projekts](#farbe-pro-projekt) des gewählten Tabs. Trägt der Pfeil einen Punkt, nennen die Zeilen darunter („Andere“) die anderen Tabs, die auf dich warten, einen API-Fehler haben oder fertig sind, etwa „web wartet auf dich“ oder „db hat einen API-Fehler“.
 - **Status:** Das Symbol zeigt den Status des gewählten Tabs, mit denselben Symbolen wie an einem Tab (siehe [Status am Tab](#status-am-tab)), auch wenn ein anderer Tab der Gruppe gerade mehr los hat. Ruht der gewählte Tab, steht dort gedämpft der Ordner.
 - **Punkt am Pfeil:** Wartet ein anderer Tab der Gruppe auf dich, trägt der Pfeil oben rechts einen kleinen orangen Punkt; hat einer einen API-Fehler (noch nicht angeschaut), einen roten; ist einer fertig (noch nicht angeschaut), einen grünen. Es gilt orange vor rot vor grün; der Tooltip nennt etwa „db hat einen API-Fehler“. Arbeitet ein anderer Tab, laufen dort Prozesse oder ist er pausiert, gibt es keinen Punkt; der gewählte Tab zählt nie mit, sein Status steht ja links. Der Punkt ist ruhig, ohne Animation; der Pfeil bleibt, wo er ist. Er verschwindet, sobald kein anderer Tab mehr wartet, einen API-Fehler hat oder fertig ist, etwa wenn du diesen Tab anzeigst. Die Liste zeigt, welcher Tab es ist, und wie bisher kommt für ihn ein Hinweis unten rechts.
 - „Fertig“ verschwindet erst, wenn genau dieser Tab angezeigt wird; dass seine Gruppe aktiv ist, genügt nicht.
 - **Klick** auf den Gruppen-Tab zeigt den gewählten Tab an. Ist die Gruppe schon aktiv, öffnet der Klick die Liste; der Pfeil öffnet sie immer.
-- **Liste:** die Tabs der Gruppe in ihrer Reihenfolge, mit Status- bzw. Typ-Symbol wie am Tab und einem Haken beim gewählten. Ein Klick zeigt den Tab an, er wird der gewählte. Ein Rechtsklick öffnet das Menü dieses Tabs. Unter dem Strich legt **Neues Terminal** einen Tab am Ende der Gruppe an und zeigt ihn: mit der Standard-Shell im aktuellen Ordner des gewählten Tabs, mit einem Namen nach dem Ordner. Bedienung auch mit Pfeiltasten, Enter und Escape.
+- **Liste:** die Tabs der Gruppe in ihrer Reihenfolge, mit Status- bzw. Typ-Symbol wie am Tab, einer kleinen Marke in der Farbe seines Projekts am linken Rand und einem Haken beim gewählten. Ein Klick zeigt den Tab an, er wird der gewählte. Ein Rechtsklick öffnet das Menü dieses Tabs. Unter dem Strich legt **Neues Terminal** einen Tab am Ende der Gruppe an und zeigt ihn: mit der Standard-Shell im aktuellen Ordner des gewählten Tabs, mit einem Namen nach dem Ordner. Bedienung auch mit Pfeiltasten, Enter und Escape.
 - **Anlegen:** Rechtsklick auf einen einzelnen Tab → „Neue Gruppe“. Die Gruppe steht an der Stelle des Tabs und heisst wie sein aktueller Ordner (bei Gleichstand mit einer anderen Gruppe mit „ 2“ usw.). Der Name ist gleich zum Ändern markiert: Enter übernimmt, Escape behält den Vorschlag. Gruppen in Gruppen gibt es nicht.
 - **Hineinschieben:** Rechtsklick auf einen Tab → „In Gruppe „…““ (ein Eintrag pro Gruppe), oder den Tab auf die Mitte des Gruppen-Tabs ziehen; der Gruppen-Tab ist dabei hervorgehoben. Der Tab kommt ans Ende der Gruppe. Nahe am Rand des Gruppen-Tabs oder zwischen zwei Tabs abgelegt, wird wie bisher umsortiert. Ein Tab, den du auf einen einzelnen Tab ziehst, bildet keine Gruppe.
 - **Herausnehmen:** Rechtsklick auf den Tab in der Liste → „Aus Gruppe nehmen“. Er steht danach einzeln rechts neben der Gruppe.
@@ -97,7 +98,26 @@ Mehrere Tabs lassen sich zu einer Gruppe zusammenfassen, etwa alle Konsolen eine
 - **Wieder öffnen:** Ein geschlossener Tab kehrt in seine Gruppe zurück, an seine alte Stelle darin. Gibt es die Gruppe nicht mehr, entsteht sie mit Namen und Stelle neu, und weitere wieder geöffnete Tabs derselben Gruppe kommen dazu. So holt `Ctrl+Shift+Z` nach „Gruppe schliessen“ die Gruppe Tab für Tab zurück. „Zuletzt geschlossen …“ in der Palette nennt die Gruppe.
 - **Neue Tabs** über `+`, `Ctrl+Shift+T` und das Pfeil-Menü kommen wie bisher einzeln ans Ende der Leiste, nie in eine Gruppe. Duplizieren in einer Gruppe legt das Duplikat direkt nach das Original in die Gruppe.
 - **Nach einem Neustart** sind Gruppen, ihre Namen, Reihenfolge, Zugehörigkeit und gewählte Tabs wieder da. Eine ältere THub liest den Zustand weiter, zeigt aber alle Tabs einzeln und speichert die Gruppen nicht mit.
-- **Nicht dabei:** Gruppen in Gruppen, Farben für Gruppen, automatische Gruppen nach Ordner, Tabs in der Liste umsortieren oder aus ihr herausziehen, ein eigenes Tastenkürzel für die Liste.
+- **Nicht dabei:** Gruppen in Gruppen, eine eigene Farbe pro Gruppe (sie trägt die Farbe des Projekts ihres gewählten Tabs), automatische Gruppen nach Ordner, Tabs in der Liste umsortieren oder aus ihr herausziehen, ein eigenes Tastenkürzel für die Liste.
+
+### Farbe pro Projekt
+
+Jeder Tab zeigt mit einer feinen farbigen Linie an seinem unteren Rand, zu welchem Projekt er gehört. Tabs desselben Projekts tragen dieselbe Farbe, auch nach einem Neustart.
+
+```
+[>_ Benutzerordner] [>_ alpha] [>_ src] [>_ beta] [▤ Kunde · gamma  2 ▾]
+ (ohne Linie)        Rosa       Rosa     Gelb      Magenta (von gamma)
+```
+
+- **Projekt:** wie bei den [Aufgaben-Listen](#wie-eine-aufgabe-ihre-liste-findet) das Git-Repository des Tabs, vom Ordner seiner Claude-Session aus, sonst von seinem aktuellen Ordner aus; ohne Repository der Ordner selbst. Ein Worktree ist ein eigenes Projekt. Im Benutzerordner, an einer Laufwerkswurzel und im Aufgaben-Ordner hat ein Tab kein Projekt und keine Linie, ebenso der [Aufgaben-Tab](#aufgaben-tab).
+- **Die Farbe folgt dem Ordner** wie der Tooltip: Wechselst du in einem Tab mit `cd` in ein anderes Repository, wechselt seine Farbe; sein Name bleibt.
+- **Von selbst:** Ein Projekt bekommt beim ersten Erscheinen die erste Farbe, die kein Projekt eines offenen Tabs trägt; sind alle acht vergeben, die, die am wenigsten offene Tabs tragen. Danach behält es seine Farbe, auch wenn es eine Weile keinen Tab hat. THub merkt sich höchstens 64 Projekte; wer am längsten nicht mehr zu sehen war, fällt zuerst heraus.
+- **Von Hand:** Rechtsklick auf einen Tab → „Farbe des Projekts ›“ → eine der acht Farben (Türkis, Gelb, Magenta, Limette, Rosa, Cyan, Braun, Oliv). Die Wahl gilt für alle Tabs des Projekts und bleibt gespeichert. Der Haken steht bei der gewählten Farbe; ist sie automatisch vergeben, steht der Haken bei „Automatisch“, und die heutige Farbe trägt „jetzt“. „Automatisch“ vergibt die Farbe neu nach der Regel oben. Dieselbe Wahl bietet die Befehlspalette mit „Farbe des Projekts …“ für den aktiven Tab.
+- **Gruppen** tragen die Farbe des Projekts ihres gewählten Tabs; wählst du in der Liste einen anderen Tab, wechselt sie mit. In der Liste steht vor jedem Tab eine kleine Marke in seiner Farbe.
+- **Tooltip:** Die Zeile „Projekt“ nennt den Namen des Projektordners, etwa „termhub“.
+- **Der aktive Tab** hat wie bisher den neutralen Balken unter dem Namen; die Linie des Projekts liegt darunter am Rand. Die Farben sind ein Kennzeichen, keine Hervorhebung: Sie sehen am aktiven Tab gleich aus wie an den anderen und sind mit keiner Farbe des [Status](#status-am-tab) zu verwechseln.
+- **Fernsteuerung:** Projekt und Farbe bestimmt der Rechner, dem der Tab gehört; die Tabs eines anderen Rechners zeigen dessen Farben. Ändern kannst du sie dort nur, solange du ihn [steuerst](#steuern).
+- **Nicht dabei:** Farben in der Befehlspalette, in den Hinweisen und im Aufgaben-Tab, eigene Farben ausserhalb der Palette, eine Farbe pro Gruppe statt pro Projekt und ein Worktree mit der Farbe seines Haupt-Repositorys.
 
 ### Befehlspalette
 
@@ -112,6 +132,7 @@ Mehrere Tabs lassen sich zu einer Gruppe zusammenfassen, etwa alle Konsolen eine
 | Andere Tabs schliessen | nur, wenn es etwas zu schliessen gibt: bei einem einzelnen Tab weitere Tabs, in einer Gruppe weitere Tabs der Gruppe |
 | Neue Gruppe | nur bei einem einzelnen Tab, nicht beim Aufgaben-Tab; wie im Rechtsklick-Menü am Tab ([Gruppen](#gruppen)) |
 | Aus Gruppe nehmen, Gruppe umbenennen, Gruppe auflösen | nur bei einem Tab in einer Gruppe; wie in den Rechtsklick-Menüs |
+| Farbe des Projekts … | nur bei einem Tab mit Projekt, nicht beim Aufgaben-Tab: Unterliste mit den acht Farben und „Automatisch“ für das Projekt des aktiven Tabs, wie im Rechtsklick-Menü ([Farbe pro Projekt](#farbe-pro-projekt)) |
 | Aufgaben öffnen | zum [Aufgaben-Tab](#aufgaben-tab), wie der Knopf „Aufgaben“ |
 | Zuletzt geschlossen … | Unterliste der letzten zehn geschlossenen Tabs (mit der Gruppe, in die ein Tab zurückkehrt); Enter öffnet den gewählten wieder |
 | Einstellungen | öffnet die Einstellungen beim Bereich „Allgemein“ |
@@ -651,7 +672,7 @@ Sobald du mindestens einen Rechner steuern kannst, steht **ganz links in der Tit
 
 ### Was vom anderen Rechner kommt
 
-- **Alle Tabs und Gruppen** mit Name, Symbol und Status, Shells wie Claude-Tabs, ohne den Aufgaben-Tab.
+- **Alle Tabs und Gruppen** mit Name, Symbol, Status und der [Farbe ihres Projekts](#farbe-pro-projekt), Shells wie Claude-Tabs, ohne den Aufgaben-Tab.
 - **Der Verbrauchsbalken** eines Claude-Tabs mit Modell, Limits und Konto dieses Rechners. Das Konto eines Tabs kannst du dort wechseln; „Konten verwalten …“ fehlt, Konten verwaltest du am Rechner selbst.
 - **Immer vom eigenen Rechner:** rechts in der Titelleiste alles (Aufgaben, Wachhalten, Symbol der Freigabe, Zahnrad), die Einstellungen, Aufgaben und Erinnerungen, Design, Schriftgrösse und Tastenkürzel. Aufgaben, Erinnerungen und Einstellungen des anderen Rechners siehst du nie. Der Knopf „Aufgaben“ und `Ctrl+Shift+A` schalten auf den eigenen Rechner zurück und öffnen dort den Aufgaben-Tab; ebenso ein Klick auf einen eigenen Hinweis und „Öffnen“ an einer Erinnerung.
 - **Aufgaben über Claude:** Erfasst Claude auf Zuhause eine Aufgabe, liegt sie dort. Steuerst du Zuhause gerade, erscheint bei dir kurz „Aufgabe erfasst auf Zuhause“ mit dem Titel, ohne Klick und ohne Knöpfe.

@@ -619,6 +619,18 @@ Mit dem Installer, denn im Entwicklungsstart zeigt Windows die Benachrichtigunge
 - [ ] Ein niedriges Fenster mit mehreren Erinnerungen oben und Hinweisen unten: Die beiden überdecken sich nicht; was keinen Platz hat, scrollt mit dem Mausrad. Verborgene Karten oben nennt „… weitere unten“; ein Klick darauf scrollt hin. (T73)
 - [ ] Aussehen hell und dunkel, mit einer Erinnerung allein, mit Kurzmeldung darunter und mit einem Sammelhinweis. (T73)
 
+## Eine Farbe pro Projekt (Ticket 75)
+
+Mit dem Installer oder `npm start`, mit zwei oder drei Git-Repositorys und einem Ordner ohne Repository. Wie es gedacht ist, steht im [Handbuch](handbuch.md#farbe-pro-projekt).
+
+- [ ] Tabs desselben Projekts (auch ein Tab in einem Unterordner des Repositorys) tragen unten dieselbe farbige Linie, andere Projekte andere. Ein Tab im Benutzerordner und der Aufgaben-Tab haben keine Linie. Die Farben sind gut zu unterscheiden und nicht mit dem Status zu verwechseln, auch nicht am aktiven Tab; dort sind Linie und neutraler Balken beide klar zu sehen. (T75)
+- [ ] `cd` in ein anderes Repository wechselt die Farbe des Tabs, der Name bleibt. Der Tooltip nennt das Projekt („Projekt: …“). (T75)
+- [ ] Nach einem Neustart sind die Farben dieselben, auch für ein Projekt, das eine Weile keinen Tab hatte. (T75)
+- [ ] „Farbe des Projekts ›“ im Rechtsklick-Menü ändert die Farbe aller Tabs des Projekts; „Automatisch“ vergibt sie neu. Bei einem Tab ohne Projekt und beim Aufgaben-Tab fehlt der Eintrag. Dasselbe über „Farbe des Projekts …“ in der Befehlspalette. (T75)
+- [ ] Ein Gruppen-Tab trägt die Farbe seines gewählten Tabs, nach der Wahl eines anderen Tabs in der Liste dessen Farbe; in der Liste steht vor jedem Tab eine kleine Marke in seiner Farbe. (T75)
+- [ ] Mit der Fernsteuerung: Die Leiste des anderen Rechners zeigt dessen Farben, auch auf der petrolfarbenen Titelleiste gut lesbar; ändern lässt sich die Farbe dort nur mit Steuerung. (T75)
+- [ ] Aussehen hell und dunkel. (T75)
+
 ## Gefundene Abweichungen
 
 Pro Abweichung einen Eintrag; daraus wird später ein Ticket in [docs/tickets](tickets/README.md).

@@ -225,6 +225,30 @@ describe('Farbe pro Projekt (Ticket 75)', () => {
       expect(folders).toContain(dirs.at(-1));
       expect(color(h, p0)).toBe(0);
     });
+
+    it('sind mehr als 64 Projekte zugleich offen, verliert keines seine Farbe', () => {
+      const dirs = Array.from({ length: MAX_PROJECT_COLORS + 3 }, (_, i) => `C:\\p\\p${i}`);
+      const h = setup({ directories: dirs });
+      const tabs = dirs.map((dir) => {
+        h.clock.advance(1000);
+        return h.workspace.createTab({ cwd: dir });
+      });
+      expect(tabs.every((t) => color(h, t) !== undefined)).toBe(true);
+      expect(h.storedState().projectColors).toHaveLength(MAX_PROJECT_COLORS + 3);
+
+      // Schliessen sich Tabs, fallen ihre Projekte zuerst heraus, die am längsten nicht gesehenen zuerst, bis es wieder
+      // 64 sind.
+      for (const tab of tabs.slice(0, 5)) {
+        h.clock.advance(1000);
+        h.workspace.closeTab(tab);
+      }
+      const folders = h.storedState().projectColors.map((e) => e.folder);
+      expect(folders).toHaveLength(MAX_PROJECT_COLORS);
+      expect(folders).not.toContain(dirs[0]);
+      expect(folders).not.toContain(dirs[2]);
+      expect(folders).toContain(dirs[3]);
+      expect(tabs.slice(5).every((t) => color(h, t) !== undefined)).toBe(true);
+    });
   });
 
   describe('Wahl von Hand', () => {
