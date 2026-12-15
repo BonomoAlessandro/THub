@@ -1,6 +1,6 @@
 # 73 – Erinnerungen an Aufgaben oben rechts
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers am 2026-12-15: Die Erinnerungen an Aufgaben erscheinen heute in der rechten unteren Ecke; sie sollen künftig in der rechten oberen Ecke erscheinen.
 Spezifikation: [aufgaben.md](../specs/aufgaben.md), User Story 34 und die Abschnitte „Erinnerungen“ und „Kurzmeldung „Aufgabe erfasst““; Implementierungsentscheidungen „Erinnerungen“ und „Oberfläche“
