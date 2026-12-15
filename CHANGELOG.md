@@ -2,6 +2,23 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## 0.10.0 – 2026-12-15
+
+**Neu**
+
+- Fernsteuerung zwischen Rechnern: THub auf einem Rechner zeigt und steuert die Tabs von THub auf einem anderen, etwa die Claude-Sessions zuhause vom Notebook aus. Ausser THub braucht es keine Software, kein VPN und keinen offenen Port: Beide Rechner verbinden sich nach aussen mit einem kleinen Vermittler in deinem eigenen, kostenlosen Cloudflare-Konto. Die Rechner verschlüsseln alles selbst; der Vermittler reicht nur weiter und kann nichts lesen. Ohne Einrichtung ändert sich nichts. Alles Weitere steht im Handbuch unter „Fernsteuerung“. (59–72)
+- Einrichten: In den Einstellungen unter „Fernsteuerung“ legt THub den Vermittler mit einem Schlüssel von Cloudflare an, den es nicht speichert. Bei einem neuen Konto wartet THub, bis Cloudflare die Adresse bereitgestellt hat (bis zu einer halben Stunde), auch über einen Neustart, ohne den Schlüssel noch einmal zu brauchen. (63, 72)
+- Koppeln und Freigabe: Ein Rechner, den du steuern willst, schaltet „Dieser Rechner darf gesteuert werden“ ein und koppelt den anderen mit einem Code; beide zeigen eine sechsstellige Prüfzahl zum Vergleichen. Eine Kopplung gilt für eine Richtung. Solange die Freigabe an ist, steht rechts in der Titelleiste ein Symbol dafür. (62, 64)
+- Umschalten und steuern: Links in der Titelleiste wechselt der Umschalter zwischen deinem und den gekoppelten Rechnern, auch mit `Ctrl+Shift+R`. Du siehst Tabs, Status und Terminals des anderen Rechners live, tippst, öffnest, benennst und schliesst Tabs dort; die Steuerung liegt immer bei einem Rechner und lässt sich übernehmen und zurückholen. (65, 66, 67)
+- Einfügen, Kopieren, Links und „Ordner wählen …“ wirken so, wie du es erwartest: Text kommt aus der Zwischenablage des Rechners, an dem du sitzt, `/copy` landet dort, Links öffnen sich in seinem Browser, Ordner stammen vom gesteuerten Rechner. Hinweise aller Rechner erscheinen in deinem Stapel, mit Punkt am Umschalter. (68, 69)
+- Ein freigegebener Rechner bleibt wach (ein Notebook nur am Netzteil); vom anderen Rechner aus lässt er sich einschlafen lassen. Beim Schliessen eines freigegebenen THub fragt THub nach. (70)
+- THub überträgt sparsam, damit ein Arbeitstag ins Gratis-Angebot von Cloudflare passt, zeigt den Verbrauch des Tages und meldet, wenn das Tageslimit erreicht ist. (71)
+
+**Geändert**
+
+- Einstellungen: neuer Bereich „Fernsteuerung“ zwischen „Claude-Konten“ und „Tastenkürzel“; die Übersicht der Tastenkürzel nennt „Rechner wechseln“ (`Ctrl+Shift+R`). (62, 65)
+- Deinstallieren: Das Häkchen „Auch alle Daten von THub löschen“ nennt jetzt auch die Kopplungen der Fernsteuerung. Den Vermittler bei Cloudflare entfernt der Deinstaller nicht. (72)
+
 ## 0.9.1 – 2026-12-07
 
 **Neu**
