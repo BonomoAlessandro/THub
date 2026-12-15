@@ -615,6 +615,17 @@ svg.i {
   visibility: visible;
 }
 
+/*
+ * Claude-Tabs ohne Scrollbalken (Ticket 58), auch der Claude im Aufgaben-Tab und die Ansicht eines Claude-Tabs auf einem
+ * anderen Rechner: Den Balken zeichnet xterm.js 6 selbst, sobald es Verlauf gibt. Ausgeblendet statt durchsichtig, damit
+ * der rechte Rand keine Klicks abfängt; der Verlauf bleibt, Mausrad und Shift+Bild hoch/runter scrollen weiter. Die 14 px
+ * zieht der FitAddon weiter ab, damit die Spaltenzahl beim Start und Ende von Claude gleich bleibt.
+ */
+.terminal-host.claude .xterm-scrollable-element > .scrollbar,
+.remote-terminal.claude .xterm-scrollable-element > .scrollbar {
+  display: none;
+}
+
 /* ---------- Aufgaben-Tab (Ticket 44) ----------
  * Links die Übersicht als eigene Karte, rechts die Terminal-Karte mit Claude, schmaler (Anteil `--claude-width` aus
  * TerminalArea.tsx); dazwischen die ziehbare Trennlinie in der Lücke zwischen den Karten. Eingeklappt bleibt von der

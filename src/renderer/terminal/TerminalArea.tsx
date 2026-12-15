@@ -157,6 +157,7 @@ export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks, hid
                 computer={computer}
                 tabId={tab.id}
                 active={tab.id === activeTabId}
+                claude={tab.kind === 'claude'}
                 exited={tab.process === 'exited'}
                 fontSize={fontSize}
                 pinned={tab.special !== undefined}
@@ -192,6 +193,11 @@ interface TerminalPaneProps {
   computer: Computer;
   tabId: string;
   active: boolean;
+  /**
+   * Ein Claude-Tab, auch der Claude im Aufgaben-Tab (Ticket 58): Am Host steht die Klasse `claude`, die den Scrollbalken
+   * ausblendet. Sie folgt der Art des Tabs; die Ansicht bleibt dabei dieselbe.
+   */
+  claude: boolean;
   exited: boolean;
   fontSize: number;
   /** Die Ansicht gehört immer dem eigenen Rechner (der Aufgaben-Tab). */
@@ -200,7 +206,7 @@ interface TerminalPaneProps {
   following: boolean;
 }
 
-function TerminalPane({ computer, tabId, active, exited, fontSize, pinned, following }: TerminalPaneProps) {
+function TerminalPane({ computer, tabId, active, claude, exited, fontSize, pinned, following }: TerminalPaneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<TerminalView | null>(null);
   const fontSizeRef = useRef(fontSize);
@@ -241,5 +247,10 @@ function TerminalPane({ computer, tabId, active, exited, fontSize, pinned, follo
     viewRef.current?.setFontSize(fontSize);
   }, [fontSize]);
 
-  return <div ref={hostRef} className={active ? 'terminal-host active' : 'terminal-host'} />;
+  return <div ref={hostRef} className={terminalHostClass(active, claude)} />;
+}
+
+/** Die Klassen am Host einer Ansicht: `active` für den angezeigten Tab, `claude` für einen Claude-Tab (Ticket 58). */
+export function terminalHostClass(active: boolean, claude: boolean): string {
+  return ['terminal-host', active && 'active', claude && 'claude'].filter(Boolean).join(' ');
 }

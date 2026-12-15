@@ -598,6 +598,16 @@ Mit zwei echten Rechnern, hier „Zuhause“ (wird gesteuert) und „Notebook“
 - [x] **F36** Deinstaller (vorher `%APPDATA%\THub` sichern wie bei Ticket 55): Das Häkchen „Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben, die weiteren Claude-Konten und die Kopplungen der Fernsteuerung)“ steht vollständig da, und der Hinweis darunter überdeckt es nicht. Mit Häkchen ist `fernsteuerung.json` weg, der Vermittler bei Cloudflare bleibt. (T55, T72)
 - [x] **F37** Verlorenes Gerät üben: den Vermittler bei Cloudflare unter „Workers & Pages“ löschen: Beide Rechner zeigen „unterbrochen“, niemand kommt mehr durch. Danach auf Zuhause „Vermittler vergessen …“, neu einrichten (neue Adresse) und das Notebook neu koppeln; dort fragt THub nach dem Wechsel. (T72)
 
+## Kein Scrollbalken in Claude-Tabs (Ticket 58)
+
+Mit dem Installer oder `npm start`. Wie es gedacht ist, steht im [Handbuch](handbuch.md#hell-und-dunkel).
+
+- [ ] In einem Claude-Tab mit längerem Gespräch erscheint rechts kein Scrollbalken, weder beim Überfahren mit der Maus noch beim Scrollen. Ebenso im Claude des Aufgaben-Tabs. (T58)
+- [ ] Das Mausrad und `Shift+Bild hoch` / `Shift+Bild runter` scrollen in Claude-Tabs wie bisher. (T58)
+- [ ] In einem normalen Terminal mit viel Ausgabe ist der Scrollbalken weiterhin da; endet Claude in einem Tab, ist er dort wieder da. (T58)
+- [ ] Mit der Fernsteuerung: Ein Claude-Tab des anderen Rechners zeigt beim Notebook ebenfalls keinen Scrollbalken, ein normales Terminal schon. (T58)
+- [ ] Aussehen hell und dunkel. (T58)
+
 ## Gefundene Abweichungen
 
 Pro Abweichung einen Eintrag; daraus wird später ein Ticket in [docs/tickets](tickets/README.md).

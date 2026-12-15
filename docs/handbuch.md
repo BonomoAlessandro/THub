@@ -284,6 +284,7 @@ Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Links stehen di
 - **Design „System“** folgt Windows und zieht bei einem Wechsel in Windows sofort mit; „Hell“ und „Dunkel“ legen es fest. Die Wahl gilt für die Oberfläche, die Terminalfläche (je ein abgestimmtes Farbschema), die Fensterknöpfe und die Dialoge von Windows.
 - **Eigene Titelleiste** ohne Windows-Rahmen: Die Tabs sitzen in der Titelleiste, rechts davon die nativen Fensterknöpfe mit den Andock-Layouts von Windows 11. Mit der [Fernsteuerung](#fernsteuerung) kommen ganz links der Umschalter zwischen den Rechnern und links neben „Rechner wach halten“ das Symbol der Freigabe dazu; zeigt das Fenster einen anderen Rechner, ist die Titelleiste samt Fensterknöpfen petrolfarben. Deckender Hintergrund ohne Transparenz, neutrale Hervorhebung ohne Akzentfarbe, das Terminal als abgerundete Karte.
 - **Schriftgrösse** aller Terminals zugleich: in den Einstellungen, mit `Ctrl` + Mausrad, `Ctrl` `+` / `Ctrl` `-` und `Ctrl` `0` (zurück auf 14). Die Terminals passen Spalten und Zeilen an, die Shells erfahren die neue Grösse. Der Zoom der ganzen Oberfläche ist abgeschaltet, und `Ctrl` + Mausrad scrollt das Terminal nicht.
+- **Scrollbalken:** Claude-Tabs haben keinen Scrollbalken, auch der Claude im Aufgaben-Tab und ein Claude-Tab eines anderen Rechners nicht; durch den Verlauf scrollst du mit dem Mausrad oder mit `Shift+Bild hoch` / `Shift+Bild runter`. Normale Terminals zeigen rechts den Scrollbalken, sobald es Verlauf gibt, beim Überfahren und beim Scrollen.
 
 ## Tastenkürzel
 

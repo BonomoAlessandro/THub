@@ -105,6 +105,7 @@ export function RemoteArea({
             onImage={(tabId, has) => setImage({ tabId, has })}
             controlling={controlling && shown.kind === 'live'}
             active={activeTab}
+            claude={active?.kind === 'claude'}
             onPasteRefused={() => setRefused((n) => n + 1)}
             onHostLink={setHostLink}
           />
