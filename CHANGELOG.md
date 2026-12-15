@@ -4,6 +4,10 @@ Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in
 
 ## Unveröffentlicht
 
+**Neu**
+
+- Gruppen per Ziehen: Einen Tab auf einen anderen ziehen und kurz verweilen bildet aus beiden eine Gruppe; der Ziel-Tab ist dann hervorgehoben. Wer zügig umsortiert, bildet nie aus Versehen eine. In der Liste einer Gruppe lässt sich die Reihenfolge durch Ziehen ändern, und ein Tab lässt sich aus der Liste an eine beliebige Stelle der Leiste ziehen, auch in eine andere Gruppe. Das geht auch beim Steuern eines anderen Rechners. (76)
+
 **Geändert**
 
 - Claude-Tabs haben keinen Scrollbalken mehr, auch der Claude im Aufgaben-Tab und ein Claude-Tab eines anderen Rechners nicht. Der breite, eckige Balken von xterm.js erschien dort beim Überfahren und beim Scrollen, sobald es Verlauf gab. Gescrollt wird wie bisher mit dem Mausrad und mit `Shift+Bild hoch` / `Shift+Bild runter`; normale Terminals behalten den Balken. (58)

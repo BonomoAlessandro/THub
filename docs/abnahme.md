@@ -619,6 +619,20 @@ Mit dem Installer, denn im Entwicklungsstart zeigt Windows die Benachrichtigunge
 - [ ] Ein niedriges Fenster mit mehreren Erinnerungen oben und Hinweisen unten: Die beiden überdecken sich nicht; was keinen Platz hat, scrollt mit dem Mausrad. Verborgene Karten oben nennt „… weitere unten“; ein Klick darauf scrollt hin. (T73)
 - [ ] Aussehen hell und dunkel, mit einer Erinnerung allein, mit Kurzmeldung darunter und mit einem Sammelhinweis. (T73)
 
+## Gruppen per Ziehen (Ticket 76)
+
+Mit dem Installer oder `npm start`, mit vier, fünf Tabs. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#gruppen) unter „Gruppen“ und „Umsortieren per Ziehen“.
+
+- [ ] Einen Tab auf die Mitte eines anderen einzelnen Tabs ziehen und kurz verweilen: Der Ziel-Tab wird hervorgehoben, beim Loslassen entsteht eine Gruppe an seiner Stelle, und ihr Name ist zum Ändern markiert. (T76)
+- [ ] Schnelles Umsortieren über mehrere Tabs hinweg bildet nie aus Versehen eine Gruppe. Die rund 400 ms fühlen sich richtig an, weder zu kurz noch zu lang. (T76)
+- [ ] In der Liste einer Gruppe lässt sich die Reihenfolge durch Ziehen ändern; die waagrechte Marke zeigt, wo der Tab landet, und die Liste bleibt offen. Nach einem Neustart ist die Reihenfolge noch da. (T76)
+- [ ] Ein Tab lässt sich aus der Liste an eine beliebige Stelle der Leiste ziehen, auch auf einen anderen Gruppen-Tab (er kommt in diese Gruppe) und, mit Verweilen, auf einen einzelnen Tab (neue Gruppe). Der letzte Tab herausgezogen lässt die Gruppe verschwinden. (T76)
+- [ ] Bei einer überlaufenden Leiste scrollt sie beim Ziehen aus der Liste an ihren Rändern von selbst. (T76)
+- [ ] Klick und Rechtsklick in der Liste funktionieren wie bisher, auch nach einem Ziehen. (T76)
+- [ ] Escape und Loslassen über dem Terminal brechen ab, und nichts ändert sich. (T76)
+- [ ] Mit der Fernsteuerung: In der Leiste des anderen Rechners geht alles genauso, solange du ihn steuerst; beim Zuschauen lässt sich nichts ziehen. (T76)
+- [ ] Aussehen hell und dunkel: der hervorgehobene Ziel-Tab mit dem durchscheinenden Abbild darüber, die Marke in der Liste, ein Eintrag über der Leiste. (T76)
+
 ## Gefundene Abweichungen
 
 Pro Abweichung einen Eintrag; daraus wird später ein Ticket in [docs/tickets](tickets/README.md).
