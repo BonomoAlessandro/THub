@@ -32,6 +32,8 @@ export function groupListEntries(
         checked: tab.id === group.selectedTabId,
         run: () => showTab(computer, tab.id, activeTabId),
         context: (at) => onTabMenu(tab.id, at),
+        // Ticket 76: Ziehen in der Liste und aus ihr in die Leiste.
+        dragId: tab.id,
       }),
     ),
     { kind: 'separator' },

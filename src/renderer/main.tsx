@@ -7,6 +7,8 @@ import './styles/relaySetup.css';
 import './styles/remote.css';
 // Umschalter und Tabs eines entfernten Rechners (Ticket 65).
 import './styles/remoteTabs.css';
+// Gruppen per Ziehen bilden, ordnen und auflösen (Ticket 76).
+import './styles/groupDrag.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { followTheme } from './theme';

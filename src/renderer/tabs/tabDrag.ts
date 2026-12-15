@@ -1,6 +1,7 @@
 // Umsortieren per Ziehen in der Tab-Leiste: reine Rechnungen ohne DOM, damit sie sich prüfen lassen. Die Reihenfolge
-// selbst ändert der Kern (`moveTab`, `moveGroup`, `moveTabToGroup`). Gezogen werden die Einträge der Leiste: einzelne
-// Tabs und Gruppen-Tabs (Ticket 36).
+// selbst ändert der Kern (`moveTab`, `moveGroup`, `moveTabToGroup`, `groupTabs`, `removeTabFromGroup`). Gezogen werden
+// die Einträge der Leiste: einzelne Tabs und Gruppen-Tabs (Ticket 36), dazu seit Ticket 76 die Tabs aus der Liste einer
+// Gruppe. Ein Tab, der über der Mitte eines einzelnen Tabs verweilt, bildet mit ihm eine Gruppe (Ticket 76).
 
 /** Ab so vielen Pixeln Bewegung mit gedrückter Taste wird aus einem Klick ein Ziehen. */
 export const DRAG_THRESHOLD_PX = 4;
@@ -41,7 +42,12 @@ export function startsDrag(start: Point, now: Point): boolean {
  * Fläche, der Terminal-Fläche oder ausserhalb des Fensters bricht das Loslassen das Ziehen ab.
  */
 export function overStrip(p: Point, strip: Box): boolean {
-  return p.x >= strip.left && p.x <= strip.right && p.y >= strip.top && p.y <= strip.bottom;
+  return inBox(p, strip);
+}
+
+/** Ob ein Punkt in einem Rechteck liegt, etwa die Maus über der Liste einer Gruppe (Ticket 76). */
+export function inBox(p: Point, box: Box): boolean {
+  return p.x >= box.left && p.x <= box.right && p.y >= box.top && p.y <= box.bottom;
 }
 
 /**
@@ -55,30 +61,217 @@ export function dropSlot(x: number, tabs: Span[]): number {
 
 /**
  * Ein Gruppen-Tab nimmt einen gezogenen Tab auf, wenn die Maus über seiner Mitte steht (Ticket 36): mindestens diesen
- * Anteil seiner Breite von beiden Rändern entfernt. Näher am Rand gilt die Einfügestelle davor bzw. dahinter.
+ * Anteil seiner Breite von beiden Rändern entfernt. Näher am Rand gilt die Einfügestelle davor bzw. dahinter. Dieselbe
+ * Mitte gilt seit Ticket 76 für einen einzelnen Tab, dort erst nach dem Verweilen.
  */
 export const INTO_GROUP_EDGE = 0.25;
 
-/** Wohin ein gezogener Eintrag fällt: an eine Einfügestelle zwischen zwei Einträgen oder in den Eintrag `index`, eine Gruppe. */
-export type DropPoint = { kind: 'slot'; slot: number } | { kind: 'group'; index: number };
+/**
+ * So lange muss die Maus über der Mitte eines einzelnen Tabs verweilen, bis der gezogene Tab mit ihm eine Gruppe bildet
+ * (Ticket 76). Vorher gilt die Einfügestelle, damit beim schnellen Umsortieren keine Gruppe aus Versehen entsteht.
+ */
+export const DWELL_MS = 400;
 
 /**
- * Wohin der gezogene Eintrag beim Loslassen an `x` fällt. Ein einzelner Tab über der Mitte eines Gruppen-Tabs kommt ans
- * Ende dieser Gruppe; sonst, und für eine gezogene Gruppe immer (Gruppen in Gruppen gibt es nicht), wird umsortiert.
- * Ein Tab über einem einzelnen Tab bildet keine Gruppe.
- * @param groups pro Eintrag, ob er eine Gruppe ist; `null`, wenn der gezogene Eintrag in keine Gruppe kommen kann
+ * Was ein Eintrag der Leiste mit einem gezogenen Tab macht, der über seiner Mitte steht (Ticket 76):
+ * - `group`: eine Gruppe nimmt ihn sofort auf (ans Ende);
+ * - `tab`: ein einzelner Tab bildet nach dem Verweilen mit ihm eine neue Gruppe;
+ * - `slot`: nur Einfügestellen davor und dahinter (der gezogene Eintrag selbst, der Aufgaben-Tab, jeder Eintrag beim
+ *   Ziehen einer Gruppe oder des Aufgaben-Tabs);
+ * - `own`: der eigene Gruppen-Tab beim Ziehen aus seiner Liste; über ihm, auch an seinen Rändern, gilt nichts.
  */
-export function dropPoint(x: number, entries: Span[], groups: readonly boolean[] | null): DropPoint {
-  if (groups) {
-    const index = entries.findIndex((entry, i) => groups[i] === true && overMiddle(x, entry));
-    if (index >= 0) return { kind: 'group', index };
+export type EntryTarget = 'group' | 'tab' | 'slot' | 'own';
+
+/**
+ * Wohin ein gezogener Eintrag fällt: an eine Einfügestelle zwischen zwei Einträgen, in den Eintrag `index` (eine
+ * Gruppe), mit dem einzelnen Tab `index` in eine neue Gruppe (Ticket 76) oder nirgends (über dem eigenen Gruppen-Tab).
+ */
+export type DropPoint =
+  | { kind: 'slot'; slot: number }
+  | { kind: 'group'; index: number }
+  | { kind: 'tab'; index: number }
+  | { kind: 'none' };
+
+/**
+ * Wohin der gezogene Eintrag beim Loslassen an `x` fällt. Ein Tab über der Mitte eines Gruppen-Tabs kommt ans Ende
+ * dieser Gruppe; über der Mitte eines einzelnen Tabs bildet er mit ihm eine neue Gruppe, aber erst nach dem Verweilen
+ * (`dwelled`). Sonst wird umsortiert; eine gezogene Gruppe wird immer nur umsortiert (Gruppen in Gruppen gibt es nicht).
+ * Über dem eigenen Gruppen-Tab (Ziehen aus seiner Liste) fällt er nirgends hin.
+ * @param targets pro Eintrag, was er mit dem gezogenen Tab macht (`entryTargets`); `null`, wenn der gezogene Eintrag in
+ *   keine Gruppe kommen kann
+ * @param dwelled die Maus verweilt lange genug über dem Eintrag, über dessen Mitte sie steht
+ */
+export function dropPoint(
+  x: number,
+  entries: Span[],
+  targets: readonly EntryTarget[] | null,
+  dwelled = false,
+): DropPoint {
+  if (targets) {
+    const own = entries.findIndex((entry, i) => targets[i] === 'own' && x >= entry.left && x <= entry.right);
+    if (own >= 0) return { kind: 'none' };
+    const index = middleIndex(x, entries);
+    if (index >= 0 && targets[index] === 'group') return { kind: 'group', index };
+    if (index >= 0 && targets[index] === 'tab' && dwelled) return { kind: 'tab', index };
   }
   return { kind: 'slot', slot: dropSlot(x, entries) };
+}
+
+/** Der Eintrag, über dessen Mitte die Maus an `x` steht, oder -1. */
+export function middleIndex(x: number, entries: Span[]): number {
+  return entries.findIndex((entry) => overMiddle(x, entry));
 }
 
 function overMiddle(x: number, span: Span): boolean {
   const edge = (span.right - span.left) * INTO_GROUP_EDGE;
   return x >= span.left + edge && x <= span.right - edge;
+}
+
+/** Ein Eintrag der Leiste, wie ihn das Ziehen sieht (Ticket 76). */
+export interface EntryInfo {
+  /** Kennung des Tabs bzw. der Gruppe. */
+  id: string;
+  group: boolean;
+  /** Der Aufgaben-Tab (Ticket 44): Er kommt in keine Gruppe. */
+  special: boolean;
+}
+
+/** Was gezogen wird: ein Eintrag der Leiste oder ein Tab aus der Liste seiner Gruppe (Ticket 76). */
+export type Dragged =
+  | { from: 'bar'; kind: 'tab' | 'group'; id: string; special: boolean }
+  | { from: 'list'; id: string; groupId: string };
+
+/** Pro Eintrag der Leiste, was er mit dem gezogenen Eintrag macht; `null`, wenn dieser in keine Gruppe kommen kann. */
+export function entryTargets(entries: readonly EntryInfo[], dragged: Dragged): EntryTarget[] | null {
+  if (dragged.from === 'bar' && (dragged.kind === 'group' || dragged.special)) return null;
+  return entries.map((entry) => {
+    if (entry.group) {
+      if (dragged.from === 'list' && entry.id === dragged.groupId) return 'own';
+      return 'group';
+    }
+    return entry.special || entry.id === dragged.id ? 'slot' : 'tab';
+  });
+}
+
+/** Über der Mitte welches einzelnen Tabs (seine Kennung) die Maus seit wann steht (Ticket 76). */
+export interface Dwell {
+  id: string;
+  since: number;
+}
+
+/**
+ * Das Verweilen nach einer Bewegung oder einem Zeitgeber: Steht die Maus über der Mitte desselben einzelnen Tabs wie
+ * vorher, läuft es weiter; über einem anderen beginnt es neu; sonst gibt es keines.
+ * @param id der einzelne Tab, über dessen Mitte die Maus jetzt steht (nur `tab` aus `entryTargets`), sonst `null`
+ */
+export function nextDwell(prev: Dwell | null, id: string | null, now: number): Dwell | null {
+  if (id === null) return null;
+  return prev?.id === id ? prev : { id, since: now };
+}
+
+/** Wie lange das Verweilen noch dauert, bis es gilt: 0, wenn es gilt; `null` ohne Verweilen. */
+export function dwellLeft(dwell: Dwell | null, now: number): number | null {
+  return dwell === null ? null : Math.max(0, dwell.since + DWELL_MS - now);
+}
+
+/** Wohin ein Tab in der Leiste zielt (Ticket 76): Ort, Verweilen und wie lange es noch dauert, bis es gilt. */
+export interface BarAim {
+  drop: DropPoint;
+  dwell: Dwell | null;
+  /** Nach so vielen ms die Lage neu bestimmen, weil dann das Verweilen gilt; `null`, wenn nichts aussteht. */
+  wait: number | null;
+}
+
+/**
+ * Wohin der gezogene Eintrag in der Leiste fällt, mit dem Verweilen über einem einzelnen Tab (Ticket 76): Vor Ablauf von
+ * `DWELL_MS` und an den Rändern gilt die Einfügestelle, danach die neue Gruppe. Gruppen-Tabs nehmen sofort auf.
+ * @param ids die Kennungen der Einträge, in derselben Reihenfolge wie `entries`
+ */
+export function aimInBar(
+  x: number,
+  entries: Span[],
+  ids: readonly string[],
+  targets: readonly EntryTarget[] | null,
+  prev: Dwell | null,
+  now: number,
+): BarAim {
+  const index = middleIndex(x, entries);
+  const over = index >= 0 && targets?.[index] === 'tab' ? ids[index] : null;
+  const dwell = nextDwell(prev, over, now);
+  const left = dwellLeft(dwell, now);
+  return { drop: dropPoint(x, entries, targets, left === 0), dwell, wait: left === 0 ? null : left };
+}
+
+/**
+ * Das Ziel in der Leiste während eines Ziehens (Ticket 76, Nacharbeit nach dem Review): Verweilen und der einzelne Tab,
+ * der gerade als Ziel angezeigt ist. Beim Loslassen gilt nur, was angezeigt war, nie allein die verstrichene Zeit: Ist der
+ * Zeitgeber fürs Verweilen noch nicht gelaufen (Chromium arbeitet Eingaben vor Zeitgebern ab, unter Last also auch nach
+ * 400 ms), zeigt die Leiste noch die Einfügemarke, und so wird auch abgelegt.
+ */
+export class BarAimTracker {
+  private dwell: Dwell | null = null;
+  /** Kennung des einzelnen Tabs, den `update` zuletzt als Ziel angezeigt hat. */
+  private shownTab: string | null = null;
+
+  /** Nach einer Bewegung, einem Scrollen oder dem Zeitgeber: was die Leiste jetzt anzeigt (wie `aimInBar`). */
+  update(x: number, entries: Span[], ids: readonly string[], targets: readonly EntryTarget[] | null, now: number): BarAim {
+    const aim = aimInBar(x, entries, ids, targets, this.dwell, now);
+    this.dwell = aim.dwell;
+    this.shownTab = aim.drop.kind === 'tab' ? ids[aim.drop.index] : null;
+    return aim;
+  }
+
+  /**
+   * Wohin der Tab beim Loslassen an `x` fällt: ein einzelner Tab nur, wenn er schon als Ziel angezeigt war und die Maus
+   * noch über seiner Mitte steht; sonst wie ohne Verweilen.
+   */
+  release(x: number, entries: Span[], ids: readonly string[], targets: readonly EntryTarget[] | null): DropPoint {
+    const index = middleIndex(x, entries);
+    return dropPoint(x, entries, targets, index >= 0 && ids[index] === this.shownTab);
+  }
+
+  /** Die Maus ist nicht mehr über der Leiste: kein Verweilen, kein Ziel. */
+  clear(): void {
+    this.dwell = null;
+    this.shownTab = null;
+  }
+}
+
+/**
+ * Die Position in der Leiste, an der ein Tab aus der Liste seiner Gruppe steht, wenn er an der Einfügestelle `slot`
+ * abgelegt wird (Ticket 76; `removeTabFromGroup` mit Stelle zählt wie `moveTab` danach). Ist er der letzte Tab der
+ * Gruppe, verschwindet ihr Eintrag `groupIndex`; was dahinter liegt, rückt eine Stelle vor.
+ */
+export function leaveIndex(slot: number, groupIndex: number, lastInGroup: boolean): number {
+  return lastInGroup && groupIndex >= 0 && slot > groupIndex ? slot - 1 : slot;
+}
+
+/** Senkrechte Lage eines Eintrags der Liste im Fenster (Ticket 76). */
+export interface VSpan {
+  top: number;
+  bottom: number;
+}
+
+/**
+ * Die Einfügestelle in der Liste einer Gruppe für die Maus bei `y` (Ticket 76): vor dem ersten Eintrag, dessen Mitte sie
+ * noch nicht erreicht hat; wie `dropSlot`, nur senkrecht.
+ */
+export function listSlot(y: number, items: readonly VSpan[]): number {
+  return dropSlot(y, items.map(asSpan));
+}
+
+/**
+ * Wo die waagrechte Einfügemarke in der Liste beginnt, in px ab dem Anfang ihres Inhalts (Ticket 76): an der Grenze
+ * zwischen zwei Einträgen, an den Enden knapp daneben, aber immer im Inhalt; wie `markLeft`, nur senkrecht.
+ * @param origin wo der Anfang des Inhalts im Fenster liegt (oberer Rand der Liste innerhalb ihres Rahmens minus Scroll-Position)
+ * @param contentHeight Höhe des ganzen Inhalts (`scrollHeight`)
+ */
+export function markTop(slot: number, items: readonly VSpan[], origin: number, contentHeight: number): number {
+  return markLeft(slot, items.map(asSpan), origin, contentHeight);
+}
+
+function asSpan(item: VSpan): Span {
+  return { left: item.top, right: item.bottom };
 }
 
 /**

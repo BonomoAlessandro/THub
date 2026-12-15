@@ -62,7 +62,9 @@ Beim [Aufgaben-Tab](#aufgaben-tab) fehlen Umbenennen, Duplizieren, „Farbe des 
 - Ein Klick ohne Bewegung aktiviert den Tab wie gewohnt.
 - Die Reihenfolge übersteht einen Neustart, und `Ctrl+1` … `Ctrl+9` folgen ihr.
 - Gruppen-Tabs zieht man genauso; die Gruppe wandert als Ganzes. Einen Tab auf die Mitte eines Gruppen-Tabs ziehen schiebt ihn in die Gruppe (siehe [Gruppen](#gruppen)).
-- Der [Aufgaben-Tab](#aufgaben-tab) lässt sich verschieben, aber in keine Gruppe ziehen: Über einem Gruppen-Tab gilt für ihn nur die Einfügestelle davor oder dahinter.
+- **Gruppe aus zwei Tabs:** Einen Tab auf die Mitte eines anderen einzelnen Tabs ziehen und dort kurz verweilen (rund 0,4 Sekunden) bildet aus beiden eine Gruppe. Sobald das gilt, ist der Ziel-Tab hervorgehoben, und die Marke verschwindet. Vorher und nahe am Rand eines Tabs gilt die Einfügestelle; wer zügig über Tabs hinweg umsortiert, bildet also nie aus Versehen eine Gruppe. Eine gezogene Gruppe bildet nie eine Gruppe.
+- **Aus der Liste einer Gruppe** lassen sich Tabs ebenso ziehen: in der Liste umsortieren oder in die Leiste hinaus (siehe [Gruppen](#gruppen)).
+- Der [Aufgaben-Tab](#aufgaben-tab) lässt sich verschieben, aber in keine Gruppe ziehen, und kein Tab bildet mit ihm eine: Über einem Gruppen-Tab gilt für ihn nur die Einfügestelle davor oder dahinter, ebenso für einen Tab über ihm.
 
 ### Gruppen
 
@@ -78,9 +80,17 @@ Mehrere Tabs lassen sich zu einer Gruppe zusammenfassen, etwa alle Konsolen eine
 - „Fertig“ verschwindet erst, wenn genau dieser Tab angezeigt wird; dass seine Gruppe aktiv ist, genügt nicht.
 - **Klick** auf den Gruppen-Tab zeigt den gewählten Tab an. Ist die Gruppe schon aktiv, öffnet der Klick die Liste; der Pfeil öffnet sie immer.
 - **Liste:** die Tabs der Gruppe in ihrer Reihenfolge, mit Status- bzw. Typ-Symbol wie am Tab, einer kleinen Marke in der Farbe seines Projekts am linken Rand und einem Haken beim gewählten. Ein Klick zeigt den Tab an, er wird der gewählte. Ein Rechtsklick öffnet das Menü dieses Tabs. Unter dem Strich legt **Neues Terminal** einen Tab am Ende der Gruppe an und zeigt ihn: mit der Standard-Shell im aktuellen Ordner des gewählten Tabs, mit einem Namen nach dem Ordner. Bedienung auch mit Pfeiltasten, Enter und Escape.
+- **Ziehen in der Liste:** Ab 4 px Bewegung mit gedrückter linker Taste wird ein Tab der Liste gezogen: Ein Abbild folgt der Maus, der Eintrag steht blass an seinem Platz, und eine waagrechte Marke zeigt, wo er in der Gruppe landet. Loslassen sortiert ihn dort ein; die Liste bleibt offen, und der gewählte Tab bleibt der gewählte. Über der Leiste gilt, was unter „Herausnehmen“ steht; danach schliesst sich die Liste. Escape, Fokusverlust und Loslassen anderswo, etwa über dem Terminal, brechen ab, und nichts ändert sich; nach Escape bleibt die Liste offen.
 - **Anlegen:** Rechtsklick auf einen einzelnen Tab → „Neue Gruppe“. Die Gruppe steht an der Stelle des Tabs und heisst wie sein aktueller Ordner (bei Gleichstand mit einer anderen Gruppe mit „ 2“ usw.). Der Name ist gleich zum Ändern markiert: Enter übernimmt, Escape behält den Vorschlag. Gruppen in Gruppen gibt es nicht.
-- **Hineinschieben:** Rechtsklick auf einen Tab → „In Gruppe „…““ (ein Eintrag pro Gruppe), oder den Tab auf die Mitte des Gruppen-Tabs ziehen; der Gruppen-Tab ist dabei hervorgehoben. Der Tab kommt ans Ende der Gruppe. Nahe am Rand des Gruppen-Tabs oder zwischen zwei Tabs abgelegt, wird wie bisher umsortiert. Ein Tab, den du auf einen einzelnen Tab ziehst, bildet keine Gruppe.
-- **Herausnehmen:** Rechtsklick auf den Tab in der Liste → „Aus Gruppe nehmen“. Er steht danach einzeln rechts neben der Gruppe.
+- **Anlegen per Ziehen:** einen Tab auf die Mitte eines anderen einzelnen Tabs ziehen und kurz verweilen, bis dieser hervorgehoben ist (siehe [Umsortieren per Ziehen](#umsortieren-per-ziehen)). Die Gruppe steht an der Stelle des Ziel-Tabs, er zuerst, der gezogene dahinter; sie heisst wie der aktuelle Ordner des Ziel-Tabs, und der Name ist gleich zum Ändern markiert wie bei „Neue Gruppe“. War einer der beiden Tabs angezeigt, bleibt er angezeigt und ist der gewählte Tab der Gruppe, sonst der Ziel-Tab. Der gezogene Tab darf aus der Liste einer anderen Gruppe kommen.
+- **Hineinschieben:** Rechtsklick auf einen Tab → „In Gruppe „…““ (ein Eintrag pro Gruppe), oder den Tab auf die Mitte des Gruppen-Tabs ziehen; der Gruppen-Tab ist dabei hervorgehoben. Der Tab kommt ans Ende der Gruppe, auch aus der Liste einer anderen Gruppe. Nahe am Rand des Gruppen-Tabs oder zwischen zwei Tabs abgelegt, wird wie bisher umsortiert.
+- **Herausnehmen:** Rechtsklick auf den Tab in der Liste → „Aus Gruppe nehmen“. Er steht danach einzeln rechts neben der Gruppe. Oder ihn aus der Liste in die Leiste ziehen:
+  - zwischen zwei Einträgen bzw. nahe am Rand eines Tabs abgelegt, steht er einzeln an der Stelle der Marke;
+  - über der Mitte eines anderen Gruppen-Tabs kommt er ans Ende dieser Gruppe;
+  - über der Mitte eines einzelnen Tabs bildet er nach kurzem Verweilen mit ihm eine neue Gruppe;
+  - über dem eigenen Gruppen-Tab gilt nichts davon, dort ändert Loslassen nichts.
+
+  War er der gewählte Tab, wählt die Gruppe den nächsten Tab (sonst den vorherigen), wie beim Schliessen; mit ihrem letzten Tab verschwindet sie. War er angezeigt, bleibt er angezeigt. Am Rand einer überlaufenden Leiste scrollt sie dabei von selbst.
 - **Rechtsklick auf den Gruppen-Tab:**
 
   | Eintrag | Wirkung |
@@ -95,10 +105,11 @@ Mehrere Tabs lassen sich zu einer Gruppe zusammenfassen, etwa alle Konsolen eine
 - **Befehlspalette:** Tabs in einer Gruppe heissen „Gruppenname › Tabname“, und die Suche trifft auch den Namen der Gruppe. Befehle für den aktiven Tab: „Neue Gruppe“ (einzelner Tab), „Aus Gruppe nehmen“, „Gruppe umbenennen“ und „Gruppe auflösen“ (Tab in einer Gruppe).
 - **Hinweise** nennen einen Tab in einer Gruppe „Gruppenname › Tabname“. Ein Klick zeigt genau diesen Tab an; er wird der gewählte Tab seiner Gruppe.
 - **Schliessen:** Schliesst sich der gewählte Tab, wird der nächste Tab der Gruppe gewählt (sonst der vorherige) und, war die Gruppe aktiv, angezeigt. Mit dem letzten Tab verschwindet die Gruppe. „Andere Tabs schliessen“ schliesst bei einem Tab in einer Gruppe nur die anderen Tabs dieser Gruppe, bei einem einzelnen Tab alle anderen Einträge der Leiste samt Gruppen.
-- **Wieder öffnen:** Ein geschlossener Tab kehrt in seine Gruppe zurück, an seine alte Stelle darin. Gibt es die Gruppe nicht mehr, entsteht sie mit Namen und Stelle neu, und weitere wieder geöffnete Tabs derselben Gruppe kommen dazu. So holt `Ctrl+Shift+Z` nach „Gruppe schliessen“ die Gruppe Tab für Tab zurück. „Zuletzt geschlossen …“ in der Palette nennt die Gruppe.
+- **Wieder öffnen:** Ein geschlossener Tab kehrt in seine Gruppe zurück, an seine alte Stelle darin, auch wenn du die Gruppe vorher umsortiert hast. Gibt es die Gruppe nicht mehr, entsteht sie mit Namen und Stelle neu, und weitere wieder geöffnete Tabs derselben Gruppe kommen dazu. So holt `Ctrl+Shift+Z` nach „Gruppe schliessen“ die Gruppe Tab für Tab zurück. „Zuletzt geschlossen …“ in der Palette nennt die Gruppe.
 - **Neue Tabs** über `+`, `Ctrl+Shift+T` und das Pfeil-Menü kommen wie bisher einzeln ans Ende der Leiste, nie in eine Gruppe. Duplizieren in einer Gruppe legt das Duplikat direkt nach das Original in die Gruppe.
 - **Nach einem Neustart** sind Gruppen, ihre Namen, Reihenfolge, Zugehörigkeit und gewählte Tabs wieder da. Eine ältere THub liest den Zustand weiter, zeigt aber alle Tabs einzeln und speichert die Gruppen nicht mit.
-- **Nicht dabei:** Gruppen in Gruppen, eine eigene Farbe pro Gruppe (sie trägt die Farbe des Projekts ihres gewählten Tabs), automatische Gruppen nach Ordner, Tabs in der Liste umsortieren oder aus ihr herausziehen, ein eigenes Tastenkürzel für die Liste.
+- **Ziehen beim anderen Rechner:** Steuerst du einen anderen Rechner (siehe [Steuern](#steuern)), geht alles Ziehen in seiner Leiste und in seinen Listen genauso. Beim Zuschauen lässt sich dort nichts ziehen. Zwischen zwei Rechnern lässt sich nichts ziehen.
+- **Nicht dabei:** Gruppen in Gruppen, eine eigene Farbe pro Gruppe (sie trägt die Farbe des Projekts ihres gewählten Tabs), automatische Gruppen nach Ordner, ein eigenes Tastenkürzel für die Liste.
 
 ### Farbe pro Projekt
 

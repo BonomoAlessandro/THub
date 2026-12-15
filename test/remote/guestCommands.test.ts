@@ -50,6 +50,8 @@ const DECISIONS: Record<WorkspaceCommand['type'], Decision> = {
   activateRelativeTab: 'mitSteuerung',
   activateTabAt: 'mitSteuerung',
   createGroup: 'mitSteuerung',
+  // Ticket 76: Gruppe aus zwei Tabs per Ziehen.
+  groupTabs: 'mitSteuerung',
   moveTabToGroup: 'mitSteuerung',
   removeTabFromGroup: 'mitSteuerung',
   renameGroup: 'mitSteuerung',
@@ -292,6 +294,9 @@ function foreignToasts(s: Scene): unknown[] {
 
 const GUESSED = ['tab-999', 'ABC', '', 'x'.repeat(201)];
 
+/** Unbrauchbare Stellen (Ticket 76): negativ, gebrochen, als Text, zu gross, leer. */
+const BAD_INDEXES: unknown[] = [-1, 0.5, '0', 20_000, null, Number.NaN, [0]];
+
 /** Fremde Tab-Kennungen: Aufgaben-Tab, geschlossener Tab, Gruppe statt Tab, erratene und unbrauchbare. */
 function foreignTabs(s: Scene): unknown[] {
   return [s.tasks, s.closed, s.group, ...GUESSED, 5, null, { id: s.b }];
@@ -362,18 +367,34 @@ const ALLOWED: Record<string, Allowed> = {
     own: (s) => ({ type: 'createGroup', tabId: s.b }),
     foreign: (s) => foreignTabs(s).map((tabId) => ({ type: 'createGroup', tabId })),
   },
+  groupTabs: {
+    method: 'groupTabs',
+    own: (s) => ({ type: 'groupTabs', targetTabId: s.a, tabId: s.b }),
+    foreign: (s) => [
+      ...foreignTabs(s).map((targetTabId) => ({ type: 'groupTabs', targetTabId, tabId: s.b })),
+      ...foreignTabs(s).map((tabId) => ({ type: 'groupTabs', targetTabId: s.a, tabId })),
+      { type: 'groupTabs', tabId: s.b },
+    ],
+  },
   moveTabToGroup: {
     method: 'moveTabToGroup',
     own: (s) => ({ type: 'moveTabToGroup', tabId: s.b, groupId: s.group }),
     foreign: (s) => [
       ...foreignTabs(s).map((tabId) => ({ type: 'moveTabToGroup', tabId, groupId: s.group })),
       ...foreignGroups(s).map((groupId) => ({ type: 'moveTabToGroup', tabId: s.b, groupId })),
+      // Ticket 76: Die Stelle in der Gruppe ist eine ganze Zahl im Bereich, sonst bleibt der ganze Befehl ohne Wirkung.
+      ...BAD_INDEXES.map((index) => ({ type: 'moveTabToGroup', tabId: s.d, groupId: s.group, index })),
     ],
   },
   removeTabFromGroup: {
     method: 'removeTabFromGroup',
     own: (s) => ({ type: 'removeTabFromGroup', tabId: s.c }),
-    foreign: (s) => foreignTabs(s).map((tabId) => ({ type: 'removeTabFromGroup', tabId })),
+    foreign: (s) => [
+      ...foreignTabs(s).map((tabId) => ({ type: 'removeTabFromGroup', tabId })),
+      ...foreignTabs(s).map((tabId) => ({ type: 'removeTabFromGroup', tabId, index: 0 })),
+      // Ticket 76: Die Stelle in der Leiste ebenso.
+      ...BAD_INDEXES.map((index) => ({ type: 'removeTabFromGroup', tabId: s.c, index })),
+    ],
   },
   renameGroup: {
     method: 'renameGroup',
@@ -593,11 +614,14 @@ describe('Aufzählung der Befehle eines Gasts', () => {
       expect(s.calls, 'ohne Steuerung').toEqual([]);
       expect(fingerprint(s), 'ohne Steuerung').toBe(before);
 
-      // Mit Steuerung und fremden, erratenen oder unbrauchbaren Werten: nichts.
-      for (const command of allowed.foreign(s)) {
+      // Mit Steuerung und fremden, erratenen oder unbrauchbaren Werten: nichts. Jeder Befehl nennt die Kennungen der Szene,
+      // in die er geht; sonst wären alle Ziele schon deshalb fremd, und eine unbrauchbare Stelle bliebe ungeprüft (Ticket 76).
+      const count = allowed.foreign(s).length;
+      for (let i = 0; i < count; i++) {
         s = scene(allowed.scene);
         allowed.prepare?.(s);
         take(s);
+        const command = allowed.foreign(s)[i];
         before = fingerprint(s);
         s.send({ type: 'cmd', command });
         expect(s.calls, JSON.stringify(command)).toEqual([]);
@@ -698,6 +722,25 @@ describe('Aufzählung der Befehle eines Gasts', () => {
     late(s, { type: 'openToast', toastId: s.toasts.own });
     expect(s.hub.ended).toEqual([GUEST]);
     expect(s.h.snapshot().sharedActiveTabId).toBe(s.a);
+  });
+
+  // Ticket 76: Umsortieren in der Liste und Herausziehen in die Leiste nennen eine Stelle; der Kern bekommt sie so.
+  it('moveTabToGroup und removeTabFromGroup mit Stelle: nur mit Steuerung, die Stelle kommt beim Kern an', () => {
+    let s = scene();
+    s.send({ type: 'cmd', command: { type: 'moveTabToGroup', tabId: s.d, groupId: s.group, index: 0 } });
+    expect(s.calls).toEqual([]);
+
+    take(s);
+    s.send({ type: 'cmd', command: { type: 'moveTabToGroup', tabId: s.d, groupId: s.group, index: 0 } });
+    expect(s.calls.map((c) => [c.method, ...c.args])).toEqual([['moveTabToGroup', s.d, s.group, 0, GUEST]]);
+    expect(s.h.snapshot().groups[0].tabIds).toEqual([s.d, s.c]);
+
+    s = scene();
+    take(s);
+    s.send({ type: 'cmd', command: { type: 'removeTabFromGroup', tabId: s.c, index: 0 } });
+    expect(s.calls.map((c) => [c.method, ...c.args])).toEqual([['removeTabFromGroup', s.c, 0, GUEST]]);
+    expect(s.h.tabs()[0].id).toBe(s.c);
+    expect(s.h.snapshot().groups[0].tabIds).toEqual([s.d]);
   });
 
   it('takeControl geht ohne Steuerung', () => {

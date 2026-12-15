@@ -7,6 +7,7 @@ Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in
 **Neu**
 
 - Eine Farbe pro Projekt: Jeder Tab zeigt mit einer feinen farbigen Linie an seinem unteren Rand, zu welchem Projekt er gehört, also zu welchem Git-Repository (sonst zu welchem Ordner), nach derselben Regel wie die Listen der Aufgaben. Tabs desselben Projekts tragen dieselbe Farbe, auch nach einem Neustart; ein Gruppen-Tab trägt die Farbe seines gewählten Tabs, die Liste der Gruppe eine kleine Marke pro Tab, und der Tooltip nennt das Projekt. Die Farbe kommt von selbst aus einer ruhigen Palette von acht Farben, die sich mit keinem Status verwechseln lassen; im Rechtsklick-Menü am Tab („Farbe des Projekts ›“) und in der Befehlspalette lässt sie sich von Hand ändern, für alle Tabs des Projekts. Mit der Fernsteuerung zeigen die Tabs eines anderen Rechners dessen Farben. (75)
+- Gruppen per Ziehen: Einen Tab auf einen anderen ziehen und kurz verweilen bildet aus beiden eine Gruppe; der Ziel-Tab ist dann hervorgehoben. Wer zügig umsortiert, bildet nie aus Versehen eine. In der Liste einer Gruppe lässt sich die Reihenfolge durch Ziehen ändern, und ein Tab lässt sich aus der Liste an eine beliebige Stelle der Leiste ziehen, auch in eine andere Gruppe. Das geht auch beim Steuern eines anderen Rechners. (76)
 
 **Geändert**
 

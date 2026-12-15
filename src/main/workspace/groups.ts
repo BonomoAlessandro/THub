@@ -1,7 +1,7 @@
 // Tab-Gruppen (Ticket 36): reine Regeln ohne Ports. Was mit Gruppen geschieht (anlegen, verschieben, schliessen,
 // wieder öffnen), regelt der Kern in `workspace.ts`; hier stehen die Rechnungen, die er dafür braucht.
 
-import { barEntries, entryTabs } from '../../shared/barEntries';
+import { barEntries, entryTabs, type BarEntry } from '../../shared/barEntries';
 import type { GroupDot, TabStatus } from '../../shared/types';
 
 /** Was der Gruppen-Tab zeigt (Ticket 40): das Status-Symbol und den Punkt am Pfeil. */
@@ -46,4 +46,23 @@ export function entryBoundary<T extends { groupId?: string }>(tabs: readonly T[]
   if (!before) return at;
   while (tabs[at]?.groupId === before) at++;
   return at;
+}
+
+/**
+ * Die Einträge mit `entry` an Position `index` (ab 0, ausserhalb gilt das nächste Ende), etwa ein Tab, der aus seiner
+ * Gruppe an eine Stelle der Leiste kommt (Ticket 76). Ein Eintrag, den die Seite nicht sieht (`hidden`, bei einem Gast
+ * der Aufgaben-Tab), zählt bei `index` nicht mit und bleibt an seiner Stelle in der Liste.
+ */
+export function placeEntry<T>(
+  entries: readonly BarEntry<T>[],
+  entry: BarEntry<T>,
+  index: number,
+  hidden?: (entry: BarEntry<T>) => boolean,
+): BarEntry<T>[] {
+  const placed = [...entries];
+  const hiddenAt = hidden ? placed.findIndex(hidden) : -1;
+  const kept = hiddenAt < 0 ? undefined : placed.splice(hiddenAt, 1)[0];
+  placed.splice(Math.max(0, Math.min(index, placed.length)), 0, entry);
+  if (kept) placed.splice(hiddenAt, 0, kept);
+  return placed;
 }

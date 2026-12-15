@@ -10,6 +10,8 @@ interface TabProps {
   renaming: boolean;
   /** Der Tab wird gerade gezogen; er steht blass an seinem Platz. */
   dragging: boolean;
+  /** Ein gezogener Tab bildete beim Loslassen mit diesem eine Gruppe (Ticket 76): Er ist als Ziel hervorgehoben. */
+  dropTarget?: boolean;
   onActivate(): void;
   onClose(): void;
   onStartRename(): void;
@@ -37,6 +39,7 @@ export function Tab({
   active,
   renaming,
   dragging,
+  dropTarget = false,
   onActivate,
   onClose,
   onStartRename,
@@ -51,6 +54,7 @@ export function Tab({
     active && 'active',
     renaming && 'renaming',
     dragging && 'dragging',
+    dropTarget && 'drop-into',
     tab.project && 'has-project',
   ]
     .filter(Boolean)

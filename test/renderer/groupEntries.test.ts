@@ -327,6 +327,11 @@ describe('Gruppen-Tab: Menü und Liste', () => {
     expect(onTabMenu).toHaveBeenCalledWith('w', { x: 40, y: 80 });
     expect(menuItem(entries, 'Neues Terminal').context).toBeUndefined();
   });
+
+  it('die Tabs der Liste lassen sich ziehen, „Neues Terminal“ nicht (Ticket 76)', () => {
+    const entries = groupListEntries(computer, KUNDE, TABS, 't', vi.fn());
+    expect(entries.map((e) => (e.kind === 'item' ? e.dragId : e.kind))).toEqual(['a', 'w', 'd', 'separator', undefined]);
+  });
 });
 
 describe('Gruppen-Tab: Tooltip, Pfeil und Punkt (Ticket 40)', () => {

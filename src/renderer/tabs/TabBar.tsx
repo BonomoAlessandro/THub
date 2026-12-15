@@ -179,16 +179,20 @@ export function TabBar({
   const [groupMenu, setGroupMenu] = useState<GroupMenuState | null>(null);
   const tooltip = useTooltip();
   const hideTooltip = tooltip.hide;
-  // Die Reihenfolge ändert der Kern; die Leiste zeigt sie mit dem nächsten Ereignis.
+  // Die Reihenfolge ändert der Kern; die Leiste zeigt sie mit dem nächsten Ereignis. Jede Geste ist ein Befehl (Ticket 76).
   const drag = useTabDrag(stripRef, {
     onMove: (entry, index) =>
       entry.kind === 'tab'
         ? computer.send({ type: 'moveTab', tabId: entry.id, index })
         : computer.send({ type: 'moveGroup', groupId: entry.id, index }),
     onDropIntoGroup: (tabId, groupId) => computer.send({ type: 'moveTabToGroup', tabId, groupId }),
+    onGroupWith: (targetTabId, tabId) => computer.send({ type: 'groupTabs', targetTabId, tabId }),
+    onMoveInGroup: (tabId, groupId, index) => computer.send({ type: 'moveTabToGroup', tabId, groupId, index }),
+    onLeaveGroup: (tabId, index) => computer.send({ type: 'removeTabFromGroup', tabId, index }),
+    onListLeft: () => closeGroupList(),
     onStart: hideTooltip,
   });
-  const draggingId = drag.state.draggingId;
+  const draggingId = drag.state.draggingId ?? drag.state.list?.tabId ?? null;
 
   // Die Ordner werden bei jedem Öffnen frisch abgefragt: Der Kern bietet nur an, was es noch gibt.
   // Ein zweiter Klick auf den Pfeil schliesst das Menü wieder.
@@ -283,6 +287,11 @@ export function TabBar({
   useEffect(() => {
     if (groupList && (!listGroup || !groupList.anchor.isConnected)) setGroupList(null);
   }, [groupList, listGroup]);
+  // Geht die Liste zu (Klick daneben, Grössenänderung, Gruppe weg), endet ein Ziehen aus ihr ohne Wirkung (Ticket 76).
+  const { cancelListDrag } = drag;
+  useEffect(() => {
+    if (!groupList) cancelListDrag();
+  }, [groupList, cancelListDrag]);
   const menuGroup = groupMenu ? groups.find((g) => g.id === groupMenu.groupId) : undefined;
   useEffect(() => {
     if (groupMenu && !menuGroup) setGroupMenu(null);
@@ -363,7 +372,8 @@ export function TabBar({
       tab={tab}
       active={tab.id === activeTabId}
       renaming={renaming?.kind === 'tab' && renaming.id === tab.id}
-      dragging={tab.id === draggingId}
+      dragging={tab.id === drag.state.draggingId}
+      dropTarget={tab.id === drag.state.intoTabId}
       onActivate={() => {
         if (!activates(tab.id)) return denied();
         if (tab.id === activeTabId) focusTerminal(computer, tab.id);
@@ -403,7 +413,7 @@ export function TabBar({
         members={members}
         active={active}
         renaming={groupRenaming}
-        dragging={group.id === draggingId}
+        dragging={group.id === drag.state.draggingId}
         dropTarget={group.id === drag.state.intoGroupId}
         listOpen={groupList?.groupId === group.id}
         // Ein Klick zeigt den gewählten Tab an; ist die Gruppe schon aktiv, öffnet er die Liste.
@@ -601,6 +611,16 @@ export function TabBar({
           anchor={groupList.anchor}
           highlightFirst={groupList.viaKeyboard}
           onClose={closeGroupList}
+          // Ticket 76: Einträge lassen sich in der Liste umsortieren und in die Leiste ziehen; nur ansehen: nichts davon.
+          drag={
+            viewOnly
+              ? undefined
+              : {
+                  onPointerDown: (e, tabId, list) => drag.startListDrag(e, { tabId, groupId: listGroup.id, list }),
+                  draggingId: drag.state.list?.tabId ?? null,
+                  markTop: drag.state.list?.markTop ?? null,
+                }
+          }
         />
       )}
       {groupMenu && menuGroup && (
