@@ -33,6 +33,8 @@ export type GuestCommandWorkspace = Pick<
   | 'activateRelativeTab'
   | 'activateTabAt'
   | 'createGroup'
+  // Ticket 76
+  | 'groupTabs'
   | 'moveTabToGroup'
   | 'removeTabFromGroup'
   | 'renameGroup'
@@ -105,6 +107,15 @@ function tabOf(raw: Record<string, unknown>, targets: GuestTargets): string | nu
 
 function groupOf(raw: Record<string, unknown>, targets: GuestTargets): string | null {
   return text(raw.groupId, MAX_ID) && targets.groups.has(raw.groupId) ? raw.groupId : null;
+}
+
+/**
+ * Eine Stelle, die fehlen darf (Ticket 76: in der Gruppe bzw. in der Leiste): `undefined` ohne Angabe, `null`, wenn sie
+ * keine ganze Zahl im Bereich ist.
+ */
+function optionalIndex(raw: Record<string, unknown>): number | undefined | null {
+  if (raw.index === undefined) return undefined;
+  return integer(raw.index, 0, MAX_INDEX) ? raw.index : null;
 }
 
 /** Eine Liste von Tabs des Gasts, ohne Doppelte; `null`, wenn einer fremd oder unbrauchbar ist. */
@@ -198,16 +209,35 @@ export const GUEST_COMMANDS: Readonly<Record<string, GuestCommandSpec>> = {
     },
   },
   createGroup: onTab((ws, tabId, side) => void ws.createGroup(tabId, side)),
+  // Ticket 76: Gruppe aus zwei Tabs; beide müssen dem Gast gehören.
+  groupTabs: {
+    control: true,
+    read: (raw, targets) => {
+      const tabId = tabOf(raw, targets);
+      const targetTabId = text(raw.targetTabId, MAX_ID) && targets.tabs.has(raw.targetTabId) ? raw.targetTabId : null;
+      if (tabId === null || targetTabId === null) return null;
+      return (ws, side) => void ws.groupTabs(targetTabId, tabId, side);
+    },
+  },
   moveTabToGroup: {
     control: true,
     read: (raw, targets) => {
       const tabId = tabOf(raw, targets);
       const groupId = groupOf(raw, targets);
-      if (tabId === null || groupId === null) return null;
-      return (ws, side) => ws.moveTabToGroup(tabId, groupId, side);
+      const index = optionalIndex(raw);
+      if (tabId === null || groupId === null || index === null) return null;
+      return (ws, side) => ws.moveTabToGroup(tabId, groupId, index, side);
     },
   },
-  removeTabFromGroup: onTab((ws, tabId, side) => ws.removeTabFromGroup(tabId, side)),
+  removeTabFromGroup: {
+    control: true,
+    read: (raw, targets) => {
+      const tabId = tabOf(raw, targets);
+      const index = optionalIndex(raw);
+      if (tabId === null || index === null) return null;
+      return (ws, side) => ws.removeTabFromGroup(tabId, index, side);
+    },
+  },
   renameGroup: {
     control: true,
     read: (raw, targets) => {

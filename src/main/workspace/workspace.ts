@@ -65,7 +65,7 @@ import {
 } from './claude';
 import { CwdReportScanner } from './cwdReport';
 import { folderName, rememberDir, uniqueName, type NamingContext } from './folders';
-import { entryBoundary, groupDisplay } from './groups';
+import { entryBoundary, groupDisplay, placeEntry } from './groups';
 import { higherLevel, KeepAwakeReasons, type KeepAwakeReason } from './keepAwakeReasons';
 import { findOpenPoints, openPointsContext } from './openPoints';
 import {
@@ -489,15 +489,29 @@ export interface Workspace extends ClaudeReceiver {
    */
   createGroup(tabId: string, side?: SideId): string;
   /**
-   * Der Tab kommt ans Ende der Gruppe („In Gruppe „…““, Ziehen auf den Gruppen-Tab), auch aus einer anderen Gruppe.
-   * Wird er gerade angezeigt, ist er danach der gewählte Tab seiner neuen Gruppe.
+   * Gruppe aus zwei Tabs (Ticket 76, einen Tab auf einen einzelnen Tab ziehen und verweilen): `targetTabId`, ein
+   * einzelner Tab, und `tabId` bilden an der Stelle von `targetTabId` eine neue Gruppe, `targetTabId` zuerst. `tabId`
+   * darf aus einer anderen Gruppe kommen; die wählt dann wie beim Schliessen den nächsten Tab bzw. verschwindet mit ihrem
+   * letzten. Name und `groupCreated` wie bei `createGroup`, nach dem Ordner von `targetTabId`. War einer der beiden Tabs
+   * der angezeigte, bleibt er angezeigt und ist der gewählte Tab der Gruppe, sonst `targetTabId`. Eine Geste, ein Befehl:
+   * gespeichert und gemeldet wird nur das Ergebnis. Liefert die Kennung der Gruppe, leer, wenn sich nichts ändert
+   * (unbekannte oder gleiche Tabs, Ziel in einer Gruppe, Aufgaben-Tab).
    */
-  moveTabToGroup(tabId: string, groupId: string, side?: SideId): void;
+  groupTabs(targetTabId: string, tabId: string, side?: SideId): string;
+  /**
+   * Der Tab kommt ans Ende der Gruppe („In Gruppe „…““, Ziehen auf den Gruppen-Tab), auch aus einer anderen Gruppe.
+   * Wird er gerade angezeigt, ist er danach der gewählte Tab seiner neuen Gruppe. Mit `index` (Ticket 76, Ziehen in der
+   * Liste der Gruppe) steht er danach an dieser Stelle der Gruppe, ab 0, gezählt mit ihm selbst; ausserhalb gilt das
+   * nächste Ende. So lässt er sich auch in seiner eigenen Gruppe umsortieren; ihr gewählter Tab bleibt dabei.
+   */
+  moveTabToGroup(tabId: string, groupId: string, index?: number, side?: SideId): void;
   /**
    * „Aus Gruppe nehmen“: Der Tab steht danach als einzelner Tab rechts neben der Gruppe. War er ihr letzter Tab,
-   * verschwindet die Gruppe, und er bleibt an ihrer Stelle.
+   * verschwindet die Gruppe, und er bleibt an ihrer Stelle. Mit `index` (Ticket 76, Ziehen aus der Liste in die Leiste)
+   * steht er danach einzeln an dieser Position der Leiste, gezählt wie bei `moveTab`. War er der gewählte Tab, wählt die
+   * Gruppe wie beim Schliessen den nächsten (sonst den vorherigen); war er angezeigt, bleibt er angezeigt.
    */
-  removeTabFromGroup(tabId: string, side?: SideId): void;
+  removeTabFromGroup(tabId: string, index?: number, side?: SideId): void;
   /** Leere Namen werden ignoriert. */
   renameGroup(groupId: string, name: string, side?: SideId): void;
   /** Verschiebt die Gruppe als Ganzes an Position `index` der Leiste (ab 0), gezählt wie bei `moveTab`. */
@@ -2116,24 +2130,78 @@ class WorkspaceCore implements Workspace {
     return group.id;
   }
 
-  moveTabToGroup(tabId: string, groupId: string, side: SideId = LOCAL_SIDE): void {
+  groupTabs(targetTabId: string, tabId: string, side: SideId = LOCAL_SIDE): string {
+    const target = this.findTab(targetTabId);
     const tab = this.findTab(tabId);
-    const group = this.findGroup(groupId);
-    if (this.stopping || !tab || !group || tab.groupId === group.id || tab.special || !this.controls(side)) return;
+    // Gruppen in Gruppen gibt es nicht, und der Aufgaben-Tab kommt in keine Gruppe (Ticket 44).
+    if (this.stopping || !target || !tab || target === tab || target.groupId !== undefined) return '';
+    if (target.special || tab.special || !this.controls(side)) return '';
+    // Zuerst aus der alten Gruppe: Verschwindet sie, ist ihr Name für die neue wieder frei.
     this.leaveGroup(tab);
     const { tabs } = this.state;
     tabs.splice(tabs.indexOf(tab), 1);
-    // Die Zielgruppe hat noch ihre Tabs: Verschwinden kann nur die bisherige Gruppe des Tabs.
-    const last = this.members(group).at(-1);
-    tabs.splice(last ? tabs.indexOf(last) + 1 : tabs.length, 0, tab);
+    tabs.splice(tabs.indexOf(target) + 1, 0, tab);
+    const group: PersistedGroup = { id: randomUUID(), name: this.autoGroupName(target), selectedTabId: target.id };
+    this.state.groups.push(group);
+    target.groupId = group.id;
+    tab.groupId = group.id;
+    // Gewählt wird der angezeigte der beiden, falls einer es ist (`selectShownTab`).
+    this.tabsChanged();
+    this.emit({ type: 'groupCreated', groupId: group.id }, side);
+    return group.id;
+  }
+
+  moveTabToGroup(tabId: string, groupId: string, index?: number, side: SideId = LOCAL_SIDE): void {
+    const tab = this.findTab(tabId);
+    const group = this.findGroup(groupId);
+    if (this.stopping || !tab || !group || tab.special || !this.controls(side)) return;
+    if (index !== undefined && !Number.isInteger(index)) return;
+    if (tab.groupId === group.id) {
+      // In die eigene Gruppe nur mit Stelle: umsortieren (Ticket 76).
+      if (index !== undefined) this.reorderInGroup(tab, group, index);
+      return;
+    }
+    this.leaveGroup(tab);
+    const { tabs } = this.state;
+    tabs.splice(tabs.indexOf(tab), 1);
+    // Die Zielgruppe hat noch ihre Tabs: Verschwinden kann nur die bisherige Gruppe des Tabs. Ihre Tabs stehen zusammen.
+    const members = this.members(group);
+    const at = index === undefined ? members.length : Math.max(0, Math.min(index, members.length));
+    tabs.splice(members.length > 0 ? tabs.indexOf(members[0]) + at : tabs.length, 0, tab);
     tab.groupId = group.id;
     this.tabsChanged();
   }
 
-  removeTabFromGroup(tabId: string, side: SideId = LOCAL_SIDE): void {
+  /** Setzt den Tab an Position `index` seiner Gruppe (ausserhalb das nächste Ende); an seinem Platz ändert sich nichts. */
+  private reorderInGroup(tab: PersistedTab, group: PersistedGroup, index: number): void {
+    const members = this.members(group);
+    const from = members.indexOf(tab);
+    const to = Math.max(0, Math.min(index, members.length - 1));
+    if (from < 0 || to === from) return;
+    const { tabs } = this.state;
+    const start = tabs.indexOf(members[0]);
+    members.splice(from, 1);
+    members.splice(to, 0, tab);
+    tabs.splice(start, members.length, ...members);
+    this.tabsChanged();
+  }
+
+  removeTabFromGroup(tabId: string, index?: number, side: SideId = LOCAL_SIDE): void {
     const tab = this.findTab(tabId);
     const group = tab && this.groupOf(tab);
     if (this.stopping || !tab || !group || !this.controls(side)) return;
+    if (index !== undefined) {
+      if (!Number.isInteger(index)) return;
+      this.leaveGroup(tab);
+      // Ticket 76: einzeln an diese Position der Leiste, wie diese Seite sie zählt (ein Gast ohne den Aufgaben-Tab).
+      const entries = barEntries(this.state.tabs.filter((t) => t !== tab));
+      const hidden =
+        side === LOCAL_SIDE ? undefined : (entry: BarEntry<PersistedTab>) => entryTabs(entry).some((t) => t.special);
+      const placed = placeEntry(entries, { kind: 'tab', tab }, index, hidden);
+      this.state.tabs.splice(0, this.state.tabs.length, ...placed.flatMap(entryTabs));
+      this.tabsChanged();
+      return;
+    }
     const last = this.members(group)
       .filter((t) => t !== tab)
       .at(-1);

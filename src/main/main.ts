@@ -470,11 +470,14 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
     case 'createGroup':
       ws.createGroup(command.tabId);
       return;
+    case 'groupTabs':
+      ws.groupTabs(command.targetTabId, command.tabId);
+      return;
     case 'moveTabToGroup':
-      ws.moveTabToGroup(command.tabId, command.groupId);
+      ws.moveTabToGroup(command.tabId, command.groupId, command.index);
       return;
     case 'removeTabFromGroup':
-      ws.removeTabFromGroup(command.tabId);
+      ws.removeTabFromGroup(command.tabId, command.index);
       return;
     case 'renameGroup':
       ws.renameGroup(command.groupId, command.name);

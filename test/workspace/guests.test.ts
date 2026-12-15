@@ -208,13 +208,39 @@ const TAB_AND_GROUP_COMMANDS: CommandCase[] = [
   },
   {
     name: 'moveTabToGroup',
-    run: (s, side) => s.h.workspace.moveTabToGroup(s.b, s.group, side),
+    run: (s, side) => s.h.workspace.moveTabToGroup(s.b, s.group, undefined, side),
     effect: (s) => expect(tabOf(s.h, s.b).groupId).toBe(s.group),
   },
   {
+    // Ticket 76: in der Liste der Gruppe umsortieren.
+    name: 'moveTabToGroup mit Stelle',
+    run: (s, side) => s.h.workspace.moveTabToGroup(s.d, s.group, 0, side),
+    effect: (s) => expect(ids(s.h)).toEqual([s.a, s.b, s.d, s.c]),
+  },
+  {
     name: 'removeTabFromGroup',
-    run: (s, side) => s.h.workspace.removeTabFromGroup(s.d, side),
+    run: (s, side) => s.h.workspace.removeTabFromGroup(s.d, undefined, side),
     effect: (s) => expect(tabOf(s.h, s.d)).not.toHaveProperty('groupId'),
+  },
+  {
+    // Ticket 76: aus der Liste an eine Stelle der Leiste.
+    name: 'removeTabFromGroup mit Stelle',
+    run: (s, side) => s.h.workspace.removeTabFromGroup(s.d, 0, side),
+    effect: (s) => {
+      expect(ids(s.h)).toEqual([s.d, s.a, s.b, s.c]);
+      expect(tabOf(s.h, s.d)).not.toHaveProperty('groupId');
+    },
+  },
+  {
+    // Ticket 76: Gruppe aus zwei Tabs; ins Umbenennen geht nur die Seite, die sie gebildet hat.
+    name: 'groupTabs',
+    run: (s, side) => s.h.workspace.groupTabs(s.a, s.b, side),
+    effect: (s, group) => {
+      expect(tabOf(s.h, s.a).groupId).toBe(group);
+      expect(tabOf(s.h, s.b).groupId).toBe(group);
+      expect(s.guest.eventsOfType('groupCreated')).toEqual([{ type: 'groupCreated', groupId: group }]);
+      expect(s.h.eventsOfType('groupCreated').map((e) => e.groupId)).not.toContain(group);
+    },
   },
   {
     name: 'renameGroup',
@@ -762,6 +788,16 @@ describe('Gäste als Seiten (Ticket 61)', () => {
       expect(ids(h)[2]).toBe(tasks);
     });
 
+    it('aus der Gruppe an eine Stelle der Leiste zählt für den Gast ohne den Aufgaben-Tab (Ticket 76)', () => {
+      const s = withTasks();
+      const { h, a, b, c, d, guest, tasks, group } = s;
+
+      h.workspace.removeTabFromGroup(d, 2, guest.id);
+
+      expect(guestBar(s)).toEqual([a, b, d, group]);
+      expect(ids(h)).toEqual([a, tasks, b, d, c]);
+    });
+
     it('„Andere Tabs schliessen“ des Gasts lässt den Aufgaben-Tab offen', () => {
       const { h, a, guest, tasks } = withTasks();
 
@@ -794,8 +830,13 @@ describe('Gäste als Seiten (Ticket 61)', () => {
       h.workspace.closeOtherTabs(tasks, g);
       expect(h.workspace.duplicateTab(tasks, g)).toBe('');
       expect(h.workspace.createGroup(tasks, g)).toBe('');
-      h.workspace.moveTabToGroup(tasks, group, g);
-      h.workspace.removeTabFromGroup(tasks, g);
+      h.workspace.moveTabToGroup(tasks, group, undefined, g);
+      h.workspace.moveTabToGroup(tasks, group, 0, g);
+      h.workspace.removeTabFromGroup(tasks, undefined, g);
+      h.workspace.removeTabFromGroup(tasks, 0, g);
+      // Ticket 76: auch nicht als Ziel oder als gezogener Tab einer neuen Gruppe aus zwei Tabs.
+      expect(h.workspace.groupTabs(tasks, s.b, g)).toBe('');
+      expect(h.workspace.groupTabs(s.b, tasks, g)).toBe('');
       h.workspace.viewReady(tasks, 50, 10, g);
       h.workspace.resizeTab(tasks, 50, 10, g);
       h.workspace.writeToTab(tasks, 'gast', g);

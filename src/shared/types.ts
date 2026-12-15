@@ -809,10 +809,21 @@ export type WorkspaceCommand =
   | { type: 'activateTabAt'; index: number }
   /** „Neue Gruppe“ (Ticket 36): eine Gruppe mit diesem einzelnen Tab an seiner Stelle. */
   | { type: 'createGroup'; tabId: string }
-  /** „In Gruppe „…““ oder Ziehen auf den Gruppen-Tab: der Tab kommt ans Ende dieser Gruppe. */
-  | { type: 'moveTabToGroup'; tabId: string; groupId: string }
-  /** „Aus Gruppe nehmen“: der Tab steht danach einzeln rechts neben der Gruppe. */
-  | { type: 'removeTabFromGroup'; tabId: string }
+  /**
+   * Ziehen eines Tabs auf einen einzelnen Tab und verweilen (Ticket 76): beide bilden an der Stelle von `targetTabId`
+   * eine neue Gruppe, `targetTabId` zuerst; `tabId` darf aus einer anderen Gruppe kommen.
+   */
+  | { type: 'groupTabs'; targetTabId: string; tabId: string }
+  /**
+   * „In Gruppe „…““ oder Ziehen auf den Gruppen-Tab: der Tab kommt ans Ende dieser Gruppe. Mit `index` (Ticket 76,
+   * Ziehen in der Liste der Gruppe) an diese Stelle der Gruppe, ab 0, auch in der eigenen Gruppe (umsortieren).
+   */
+  | { type: 'moveTabToGroup'; tabId: string; groupId: string; index?: number }
+  /**
+   * „Aus Gruppe nehmen“: der Tab steht danach einzeln rechts neben der Gruppe. Mit `index` (Ticket 76, Ziehen aus der
+   * Liste in die Leiste) einzeln an dieser Position der Leiste, ab 0, gezählt wie bei `moveTab`.
+   */
+  | { type: 'removeTabFromGroup'; tabId: string; index?: number }
   | { type: 'renameGroup'; groupId: string; name: string }
   /** Die Gruppe als Ganzes an Position `index` der Leiste verschieben, ab 0, gezählt wie bei `moveTab`. */
   | { type: 'moveGroup'; groupId: string; index: number }
