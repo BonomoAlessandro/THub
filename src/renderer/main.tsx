@@ -2,6 +2,11 @@
 import '@xterm/xterm/css/xterm.css';
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/relaySetup.css';
+// Fernsteuerung: gekoppelte Rechner, Koppeln, Symbol der Freigabe (Ticket 64).
+import './styles/remote.css';
+// Umschalter und Tabs eines entfernten Rechners (Ticket 65).
+import './styles/remoteTabs.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { followTheme } from './theme';

@@ -2,6 +2,7 @@
 // Im Betrieb sind sie echt (node-pty, state.json, Electron), in den Tests nachgemacht.
 // Dieses Modul und der Kern laden nie Electron.
 
+import type { TerminalImage } from '../../shared/terminalImage';
 import type { KeepAwakeFailureReason, KeepAwakeMode } from '../../shared/types';
 import type { PersistedState } from './schema';
 import type { TaskFile } from './taskSchema';
@@ -57,6 +58,70 @@ export interface TerminalBackend {
   kill(tabId: string): void;
   /** Beendet alle Shells und wartet, bis sie weg sind, höchstens `timeoutMs`. */
   killAll(timeoutMs: number): Promise<void>;
+}
+
+// ---------- Spiegel (Ticket 66) ----------
+
+/**
+ * Was das Bild eines Terminals ändert, in der Reihenfolge, in der der Kern es fortlaufend nummeriert: Ausgabe der Shell,
+ * neue Grösse und was THub selbst ins Terminal schreibt (Verlauf, Hinweis, Ende, leerer Bereich vor dem Neustart).
+ */
+export type TerminalStreamItem =
+  | { kind: 'output'; data: string }
+  | { kind: 'resize'; cols: number; rows: number }
+  | { kind: 'history'; content: string; savedAt: number }
+  | { kind: 'notice'; level: 'info' | 'error'; text: string; beforeStart: boolean }
+  | { kind: 'exit'; exitCode: number }
+  | { kind: 'restart' };
+
+/** Was der Kern einem neuen Spiegel mitgibt. */
+export interface MirrorOptions {
+  /** Grösse des Terminals an der Stelle, an der der Spiegel beginnt. */
+  cols: number;
+  rows: number;
+  /** Nummer des letzten Stücks vor dieser Stelle; das erste Bild nennt sie, das erste Stück danach hat die nächste. */
+  seq: number;
+  /** Antwort des Spiegels auf eine Anfrage eines Programms; geht an die Shell, ohne als Eingabe zu zählen. */
+  answer(data: string): void;
+  /**
+   * Der Spiegel beginnt nicht leer, sondern mit dem Stand der Oberfläche (Freigabe bei laufender Shell eingeschaltet):
+   * Bis `begin` kommt, hält er die weitere Ausgabe zurück.
+   */
+  awaitState: boolean;
+}
+
+/** Ein Spiegel, wie ihn der Kern bedient. */
+export interface TerminalMirror {
+  /** Ein Stück des Bilds, mit fortlaufender Nummer. */
+  push(seq: number, item: TerminalStreamItem): void;
+  /**
+   * Der Spiegel beginnt (nur mit `awaitState`): mit dem Stand der Oberfläche oder, wenn sie nicht antwortet, leer. Danach
+   * verarbeitet er, was er zurückgehalten hat.
+   */
+  begin(state: TerminalImage | null): void;
+  /**
+   * Ob der Spiegel alles hat, was die Ansicht zeigt: Er entstand mit dem Start der Shell oder begann mit dem Stand der
+   * Oberfläche, und seither fiel nichts weg (Überlauf). Solange er wartet und nachdem er leer begann, nicht.
+   */
+  readonly complete: boolean;
+  /**
+   * Der Verlauf zum Sichern (letzte 1000 Zeilen des normalen Puffers), sobald alle bisherige Ausgabe verarbeitet ist;
+   * `null`, wenn der Spiegel dann nicht alles hat (`complete`).
+   */
+  history(): Promise<string | null>;
+  /** Endet sofort, ohne zu verarbeiten, was er noch hat, und ohne zu antworten. */
+  dispose(): void;
+}
+
+/** Die Spiegel der Tabs: entstehen, enden, werden gelesen. Lädt `@xterm/headless` erst beim ersten. */
+export interface TerminalMirrors {
+  /** Ein neuer Spiegel für diesen Tab; ein bestehender endet sofort. */
+  create(tabId: string, options: MirrorOptions): TerminalMirror;
+  /**
+   * Der Spiegel des Tabs endet: `drain` verarbeitet erst noch alles, was er schon hat (damit er Anfragen darin noch
+   * beantwortet), `now` sofort.
+   */
+  remove(tabId: string, how: 'drain' | 'now'): void;
 }
 
 // ---------- Speicher ----------
@@ -247,6 +312,37 @@ export class KeepAwakeError extends Error {
   }
 }
 
+// ---------- Energie (Ticket 62, erweitert in Ticket 70) ----------
+
+/** Woher der Rechner Strom hat: am Netzteil, auf Akku, oder er hat keinen Akku. */
+export type PowerSource = 'ac' | 'battery' | 'none';
+
+/** Was der Port Energie meldet; jeder Empfänger nimmt nur, was er braucht. */
+export interface EnergyListener {
+  /** Der Rechner schläft gleich ein. */
+  suspend?(): void;
+  /** Der Rechner ist aufgewacht. */
+  resume?(): void;
+  /** Netzteil eingesteckt oder abgezogen (Ticket 70). */
+  power?(source: PowerSource): void;
+}
+
+/**
+ * Port Energie: Einschlafen und Aufwachen (Ticket 62, für die Verbindung der Fernsteuerung), seit Ticket 70 dazu Netzteil
+ * oder Akku und ob nach dem Aufwachen jemand den Rechner benutzt hat (für das Wachhalten durch die Freigabe im Kern). Im
+ * Betrieb `powerMonitor` von Electron; THub liest nur, es weckt nie einen Rechner und lässt ihn nie einschlafen.
+ */
+export interface Energy {
+  subscribe(listener: EnergyListener): () => void;
+  /** Woher der Rechner jetzt Strom hat. */
+  power(): PowerSource;
+  /**
+   * Ob seit dem letzten Aufwachen jemand den Rechner benutzt hat: Die Leerlaufzeit von Windows ist kürzer als die Zeit
+   * seit dem Aufwachen. Ohne Aufwachen seit dem Start nie. Ein Aufwachen ohne Eingabe (etwa für Updates) zählt nicht.
+   */
+  usedSinceResume(): boolean;
+}
+
 // ---------- Benachrichtigungen ----------
 
 /** Was eine Windows-Benachrichtigung zeigt (Ticket 47): Titel und eine Zeile Text, ohne Knöpfe. */
@@ -274,6 +370,12 @@ export interface Notifications {
 export interface AppWindow {
   /** Holt das Fenster nach vorne, auch aus dem minimierten Zustand (Klick auf eine Windows-Benachrichtigung). */
   bringToFront(): void;
+  /**
+   * Löst die Bremse der Oberfläche (`setBackgroundThrottling(false)`), damit sie trotz minimiertem Fenster sofort
+   * antwortet (Ticket 66, Stand für den Spiegel). Liefert, wie man sie wieder setzt; danach meldet die Oberfläche ihre
+   * Sichtbarkeit neu. Nie dauerhaft: Die Seite meldet sich gelöst immer als sichtbar.
+   */
+  releaseThrottle?(): () => void;
 }
 
 // ---------- Autostart ----------
@@ -374,4 +476,14 @@ export interface WorkspacePorts {
   autostart: Autostart;
   /** Die Claude-Konten (Ticket 53). */
   accounts: ClaudeAccounts;
+  /**
+   * Die Spiegel der Terminals (Ticket 66); ohne sie entsteht nie einer. Ob es welche gibt, entscheidet die Freigabe
+   * (`mirrorTerminals`).
+   */
+  mirrors?: TerminalMirrors;
+  /**
+   * Netzteil oder Akku, Aufwachen und Eingaben danach (Ticket 70), für das Wachhalten durch die Freigabe; nur mit
+   * Fernsteuerung. Ohne den Port gilt der Rechner als am Netzteil.
+   */
+  energy?: Energy;
 }

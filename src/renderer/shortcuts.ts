@@ -3,6 +3,7 @@
 // sich prüfen lässt. Alles, was hier nicht steht, geht ans Terminal, insbesondere Ctrl+K. Ctrl+C und Ctrl+V stehen darin,
 // gehören aber weiter dem Programm, wenn THub nichts zu kopieren bzw. einzufügen hat (`shared`, Ticket 34): ohne
 // Markierung von THub geht Ctrl+C ans Programm (Abbrechen), in PowerShell ohne Bracketed Paste Ctrl+V an PSReadLine.
+// Kürzel der Fernsteuerung (Ticket 65) stehen in einer eigenen Tabelle; es gibt sie nur mit Freischaltung (`remote`).
 
 export type ShortcutAction =
   | { type: 'newTab' }
@@ -23,7 +24,9 @@ export type ShortcutAction =
   /** Die Befehlspalette öffnen. */
   | { type: 'palette' }
   /** Zum Aufgaben-Tab, oder er entsteht (Ticket 44). */
-  | { type: 'openTasks' };
+  | { type: 'openTasks' }
+  /** Rechner wechseln (Ticket 65): hin und her oder das Menü des Umschalters. */
+  | { type: 'switchComputer' };
 
 /** Die Angaben eines Tastendrucks, die für die Kürzel zählen (Teil von `KeyboardEvent`). */
 export interface KeyInput {
@@ -211,6 +214,34 @@ export const SHORTCUTS: readonly Shortcut[] = [
   },
 ];
 
+/**
+ * Kürzel der Fernsteuerung (Ticket 65), nur mit Freischaltung: ohne sie weder Kürzel noch Eintrag in der Übersicht.
+ * `Ctrl+Shift+R` zählt nach dem erzeugten Buchstaben wie `Ctrl+Shift+A`.
+ */
+export const REMOTE_SHORTCUTS: readonly Shortcut[] = [
+  {
+    id: 'switchComputer',
+    group: 'Fenster',
+    label: 'Rechner wechseln',
+    triggers: [{ by: 'letter', letter: 'r' }],
+    action: () => ({ type: 'switchComputer' }),
+  },
+];
+
+/** Welche Kürzel gelten. */
+export interface ShortcutOptions {
+  /**
+   * Die Fernsteuerung ist freigeschaltet (Ticket 65); dann gelten auch ihre Kürzel. Für die Tasten nur, solange es einen
+   * Rechner gibt, den dieser steuern kann; sonst geht `Ctrl+Shift+R` ans Terminal.
+   */
+  remote?: boolean;
+}
+
+/** Die Tabelle, die gilt. */
+function table(options: ShortcutOptions = {}): readonly Shortcut[] {
+  return options.remote ? [...SHORTCUTS, ...REMOTE_SHORTCUTS] : SHORTCUTS;
+}
+
 /** Ein erkanntes Kürzel: der Eintrag der Tabelle, der passende Auslöser und die Aktion, die er für diese Taste liefert. */
 export interface ShortcutMatch {
   shortcut: Shortcut;
@@ -224,9 +255,10 @@ export interface ShortcutMatch {
  * dann das erzeugte Zeichen: So bleibt Ctrl+1 auch dort der Sprung zum ersten Tab, wo die Taste ein Zeichen wie `-`
  * erzeugt.
  */
-export function matchShortcut(e: KeyInput): ShortcutMatch | null {
+export function matchShortcut(e: KeyInput, options: ShortcutOptions = {}): ShortcutMatch | null {
   if (e.altKey || e.metaKey) return null;
-  return findMatch(e, BY_POSITION) ?? findMatch(e, BY_CHARACTER);
+  const shortcuts = table(options);
+  return findMatch(e, BY_POSITION, shortcuts) ?? findMatch(e, BY_CHARACTER, shortcuts);
 }
 
 /**
@@ -237,8 +269,9 @@ export function matchShortcut(e: KeyInput): ShortcutMatch | null {
 export function resolveShortcut(
   e: KeyInput,
   takesShared: (action: ShortcutAction) => boolean = () => true,
+  options: ShortcutOptions = {},
 ): ShortcutAction | null {
-  const match = matchShortcut(e);
+  const match = matchShortcut(e, options);
   if (!match) return null;
   if (isShared(match.trigger) && !takesShared(match.action)) return null;
   return match.action;
@@ -262,8 +295,8 @@ export function resolveWheel(e: WheelInput, direction: 1 | -1): ShortcutAction |
 const BY_POSITION = new Set<Trigger['by']>(['code', 'digit']);
 const BY_CHARACTER = new Set<Trigger['by']>(['letter', 'char']);
 
-function findMatch(e: KeyInput, kinds: Set<Trigger['by']>): ShortcutMatch | null {
-  for (const shortcut of SHORTCUTS) {
+function findMatch(e: KeyInput, kinds: Set<Trigger['by']>, shortcuts: readonly Shortcut[]): ShortcutMatch | null {
+  for (const shortcut of shortcuts) {
     for (const trigger of shortcut.triggers) {
       if (!kinds.has(trigger.by)) continue;
       const value = triggerValue(trigger, e);
@@ -318,10 +351,11 @@ export interface ShortcutSection {
 }
 
 /** Die Übersicht der Tastenkürzel, erzeugt aus der Tabelle: jedes Kürzel einmal, nach Abschnitten. */
-export function shortcutOverview(): ShortcutSection[] {
+export function shortcutOverview(options: ShortcutOptions = {}): ShortcutSection[] {
+  const shortcuts = table(options);
   return SHORTCUT_GROUPS.map((group) => ({
     group,
-    shortcuts: SHORTCUTS.filter((s) => s.group === group).map((shortcut) => ({
+    shortcuts: shortcuts.filter((s) => s.group === group).map((shortcut) => ({
       shortcut,
       combos: shortcut.triggers.map(triggerCombo),
     })),
@@ -330,7 +364,7 @@ export function shortcutOverview(): ShortcutSection[] {
 
 /** Die erste Tastenkombination eines Kürzels als Text, z.B. „Ctrl+Shift+T“, als Hinweis neben einem Befehl. */
 export function shortcutHint(id: string): string | undefined {
-  const trigger = SHORTCUTS.find((s) => s.id === id)?.triggers[0];
+  const trigger = [...SHORTCUTS, ...REMOTE_SHORTCUTS].find((s) => s.id === id)?.triggers[0];
   return trigger ? comboText(triggerCombo(trigger)) : undefined;
 }
 

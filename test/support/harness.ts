@@ -7,8 +7,11 @@ import * as path from 'node:path';
 import { afterEach } from 'vitest';
 import { writeHookFiles } from '../../src/main/hookFile';
 import { LocalApiServer } from '../../src/main/localApi';
+import type { HeadlessKit } from '../../src/main/mirror/headless';
+import { MirrorHub } from '../../src/main/mirror/mirrors';
+import { TERMINAL_COLORS } from '../../src/shared/terminalColors';
 import type { LocalApiInfo } from '../../src/main/workspace/claude';
-import type { LoginItem, ProcessInfo, ShellInfo, StateStorage, TabHistory, TaskStorage } from '../../src/main/workspace/ports';
+import type { Energy, LoginItem, ProcessInfo, ShellInfo, StateStorage, TabHistory, TaskStorage } from '../../src/main/workspace/ports';
 import type { PersistedState, PersistedTab } from '../../src/main/workspace/schema';
 import type { TaskFile } from '../../src/main/workspace/taskSchema';
 import { createWorkspace, type Workspace } from '../../src/main/workspace/workspace';
@@ -92,6 +95,23 @@ export interface TestWorkspaceOptions extends FakeSystemOptions {
   keepAwakeFail?: KeepAwakeFailRule;
   /** Der Eintrag „Mit Windows starten“ vor dem ersten Start (Ticket 48); ohne Angabe gibt es keinen. */
   autostart?: LoginItem | null;
+  /**
+   * Eine Uhr, die sich der Kern mit anderen teilt (Ticket 64: zwei Rechner und ein Vermittler im Arbeitsspeicher, siehe
+   * remoteNetwork.ts); ersetzt `now`.
+   */
+  clock?: FakeClock;
+  /**
+   * Ticket 70: der Port Energie (Netzteil, Aufwachen, Eingaben danach), über Neustarts derselbe wie der Rechner; ohne ihn
+   * hat der Kern keinen, wie ohne Fernsteuerung.
+   */
+  energy?: Energy;
+  /**
+   * Ticket 71: wie die Spiegel xterm.js ohne Anzeige laden; ohne Angabe das echte Paket. Für lange Läufe mit nachgemachter
+   * Zeit gibt es eines, das jedes Stück sofort verarbeitet (syncMirror.ts).
+   */
+  mirrorLoad?: () => HeadlessKit;
+  /** Ticket 71: Ereignisse des Kerns nicht aufheben (`events`), für Tests mit sehr viel Ausgabe. */
+  keepEvents?: boolean;
 }
 
 /**
@@ -101,6 +121,8 @@ export interface TestWorkspaceOptions extends FakeSystemOptions {
  */
 export class TestRenderer {
   answersHistory = true;
+  /** Ticket 66: Ohne merkt sie sich die Ausgabe nicht (für Tests mit sehr viel Ausgabe). */
+  keepsOutput = true;
   private readonly screens = new Map<string, string>();
 
   constructor(private readonly workspace: Workspace) {}
@@ -116,7 +138,7 @@ export class TestRenderer {
         this.screens.set(event.tabId, event.content);
         return;
       case 'output':
-        this.screens.set(event.tabId, this.screen(event.tabId) + event.data);
+        if (this.keepsOutput) this.screens.set(event.tabId, this.screen(event.tabId) + event.data);
         return;
       case 'requestHistory':
         if (!this.answersHistory) return;
@@ -128,6 +150,8 @@ export class TestRenderer {
 
 interface Instance {
   workspace: Workspace;
+  /** Die echten Spiegel (Ticket 66); es gibt sie erst mit der Freigabe. */
+  mirrors: MirrorHub;
   terminal: FakeTerminalBackend;
   keepAwake: FakeKeepAwake;
   notifications: FakeNotifications;
@@ -151,6 +175,8 @@ export class TestWorkspace {
    * über Neustarts derselbe.
    */
   readonly accounts: FakeClaudeAccounts;
+  /** Ticket 70: der Port Energie, falls der Test einen mitgibt. */
+  readonly energy: Energy | undefined;
   /**
    * Der Aufgaben-Ordner, wie ihn der Hauptprozess beim Start anlegt und dem Kern mitgibt (Ticket 42): unter dem
    * Datenordner im Benutzerordner. Das nachgemachte System führt ihn als vorhandenen Ordner.
@@ -160,19 +186,25 @@ export class TestWorkspace {
   private current: Instance;
   /** Regel, nach der der Port Wachhalten scheitert; gilt für den laufenden Kern und jeden Neustart. */
   private keepAwakeFailRule: KeepAwakeFailRule | null;
+  /** Ticket 71: Laden von xterm.js für die Spiegel und ob Ereignisse aufgehoben werden. */
+  private readonly mirrorLoad: (() => HeadlessKit) | undefined;
+  private readonly keepEvents: boolean;
 
   /** @param api bereits laufende lokale Schnittstelle; ohne sie läuft der Kern wie ohne Server */
   constructor(options: TestWorkspaceOptions = {}, api: RunningApi | null = null) {
     this.storage = options.storage ?? new MemoryStorage(options.state ?? null);
     this.taskStorage = options.taskStorage ?? new MemoryTaskStorage(options.tasks ?? null);
-    this.clock = new FakeClock(options.now);
+    this.clock = options.clock ?? new FakeClock(options.now);
     this.system = new FakeSystem(options);
     this.autostart = new FakeAutostart(options.autostart ?? null);
+    this.energy = options.energy;
     this.accounts = new FakeClaudeAccounts(`${this.system.homeDir()}\\AppData\\Roaming\\THub`);
     this.tasksFolder = `${this.system.homeDir()}\\AppData\\Roaming\\THub\\aufgaben`;
     this.system.addDirectory(this.tasksFolder);
     this.shells = options.shells ?? TEST_SHELLS;
     this.keepAwakeFailRule = options.keepAwakeFail ?? null;
+    this.mirrorLoad = options.mirrorLoad;
+    this.keepEvents = options.keepEvents !== false;
     this.current = this.boot(api);
   }
 
@@ -184,6 +216,14 @@ export class TestWorkspace {
   /** Terminal-Backend des laufenden Kerns; nach einem Neustart laufen keine Shells mehr. */
   get terminal(): FakeTerminalBackend {
     return this.current.terminal;
+  }
+
+  /**
+   * Die Spiegel des laufenden Kerns (Ticket 66), echt mit `@xterm/headless`; nach einem Neustart neue, wie bei einem neuen
+   * Prozess. Ohne Freigabe (`mirrorTerminals`) entsteht keiner.
+   */
+  get mirrors(): MirrorHub {
+    return this.current.mirrors;
   }
 
   /** Port Wachhalten des laufenden Kerns; nach einem Neustart ein neuer, wie bei einem neuen Prozess. */
@@ -328,6 +368,8 @@ export class TestWorkspace {
     const notifications = new FakeNotifications();
     const window = new FakeWindow();
     const events: WorkspaceEvent[] = [];
+    // Wie main.ts: Die Spiegel gibt es immer als Port; xterm.js ohne Anzeige lädt erst der erste.
+    const mirrors = new MirrorHub({ colors: () => TERMINAL_COLORS.dark, ...(this.mirrorLoad ? { load: this.mirrorLoad } : {}) });
     const workspace = createWorkspace(
       {
         terminal,
@@ -341,16 +383,18 @@ export class TestWorkspace {
         window,
         autostart: this.autostart,
         accounts: this.accounts,
+        mirrors,
+        energy: this.energy,
       },
       { shells: this.shells, localApi: api?.info, tasksFolder: this.tasksFolder, managedMcpConfig: MANAGED_MCP_CONFIG },
     );
     api?.server.connect(workspace);
     const renderer = new TestRenderer(workspace);
     workspace.subscribe((event) => {
-      events.push(event);
+      if (this.keepEvents) events.push(event);
       renderer.handle(event);
     });
-    return { workspace, terminal, keepAwake, notifications, window, renderer, events, api };
+    return { workspace, mirrors, terminal, keepAwake, notifications, window, renderer, events, api };
   }
 }
 
@@ -368,5 +412,10 @@ export function startWorkspace(options?: TestWorkspaceOptions): TestWorkspace {
 
 /** Wie `startWorkspace`, dazu die echte lokale Schnittstelle auf 127.0.0.1 mit Hook-Datei. */
 export async function startWorkspaceWithApi(options?: TestWorkspaceOptions): Promise<TestWorkspace> {
-  return new TestWorkspace(options, await startApi(makeTempDir()));
+  return new TestWorkspace(options, await startTestApi());
+}
+
+/** Eine laufende lokale Schnittstelle mit Hook-Datei in einem Temp-Datenordner, für einen eigenen `TestWorkspace`. */
+export function startTestApi(): Promise<RunningApi> {
+  return startApi(makeTempDir());
 }

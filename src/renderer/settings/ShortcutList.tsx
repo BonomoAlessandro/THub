@@ -6,10 +6,10 @@ import { shortcutOverview, type KeyCombo } from '../shortcuts';
  * Bearbeiten, Darstellung und Fenster, darunter der Satz zu den übrigen Tasten. Erzeugt aus derselben Tabelle, nach der
  * die Tasten verarbeitet werden (`shortcuts.ts`), damit sie nie veraltet.
  */
-export function ShortcutsSection() {
+export function ShortcutsSection({ remote = false }: { remote?: boolean }) {
   return (
     <>
-      <ShortcutList />
+      <ShortcutList remote={remote} />
       <p className="hint keys-hint">
         Alle anderen Tasten gehen ans Terminal, auch <kbd>Ctrl</kbd>+<kbd>K</kbd> und <kbd>Ctrl</kbd>+<kbd>C</kbd> ohne
         Markierung.
@@ -18,11 +18,14 @@ export function ShortcutsSection() {
   );
 }
 
-/** Die Abschnitte der Übersicht mit ihren Kürzeln, je eine Zeile wie in den übrigen Bereichen der Einstellungen. */
-export function ShortcutList() {
+/**
+ * Die Abschnitte der Übersicht mit ihren Kürzeln, je eine Zeile wie in den übrigen Bereichen der Einstellungen. Mit
+ * `remote` (Fernsteuerung freigeschaltet, Ticket 65) auch „Rechner wechseln“ unter „Fenster“.
+ */
+export function ShortcutList({ remote = false }: { remote?: boolean }) {
   return (
     <div className="keys-list">
-      {shortcutOverview().map(({ group, shortcuts }) => (
+      {shortcutOverview({ remote }).map(({ group, shortcuts }) => (
         <section key={group} className="set-section">
           <h4>{group}</h4>
           {shortcuts.map(({ shortcut, combos }) => (

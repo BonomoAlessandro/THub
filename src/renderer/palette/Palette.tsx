@@ -12,6 +12,7 @@ import {
   FolderPlusIcon,
   HistoryIcon,
   KeyboardIcon,
+  LaptopIcon,
   MonitorIcon,
   PencilIcon,
   PlusIcon,
@@ -34,8 +35,6 @@ import {
 import { searchGroups } from './search';
 import { shortPath } from './shortPath';
 
-const api = window.thub;
-
 const ICONS: Record<PaletteIcon, ReactNode> = {
   plus: <PlusIcon />,
   folder: <FolderIcon />,
@@ -53,6 +52,7 @@ const ICONS: Record<PaletteIcon, ReactNode> = {
   folderOutput: <FolderOutputIcon />,
   ungroup: <UngroupIcon />,
   tasks: <TasksIcon />,
+  computer: <LaptopIcon />,
 };
 
 /** Überschrift über dem Suchfeld in einer Unterliste. */
@@ -86,20 +86,26 @@ export function Palette({ context, onClose }: PaletteProps) {
   const [closed, setClosed] = useState<ClosedTabInfo[] | null>(null);
   const reveal = useRef(true);
 
+  // Beim Rechner, dessen Tabs die Palette zeigt (Ticket 60).
+  const { computer } = context;
   useEffect(() => {
     let open = true;
-    void api.loadRecentDirs().then((dirs) => open && setRecentDirs(dirs));
-    void api.loadClosedTabs().then((tabs) => open && setClosed(tabs));
+    void computer.loadRecentDirs().then((dirs) => open && setRecentDirs(dirs));
+    void computer.loadClosedTabs().then((tabs) => open && setClosed(tabs));
     return () => {
       open = false;
     };
-  }, []);
+  }, [computer]);
 
   const groups = useMemo(() => {
     const source =
-      mode === 'folders' ? folderGroups(recentDirs ?? []) : mode === 'closed' ? closedGroups(closed ?? []) : rootGroups(context);
+      mode === 'folders'
+        ? folderGroups(computer, recentDirs ?? [])
+        : mode === 'closed'
+          ? closedGroups(computer, closed ?? [])
+          : rootGroups(context);
     return searchGroups(query, source);
-  }, [mode, query, context, recentDirs, closed]);
+  }, [mode, query, context, computer, recentDirs, closed]);
   const items = groups.flatMap((g) => g.items);
   const highlighted = Math.min(selected, items.length - 1);
 

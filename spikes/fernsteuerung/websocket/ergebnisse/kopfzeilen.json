@@ -1,0 +1,2695 @@
+{
+ "teil": "kopfzeilen",
+ "datum": "2026-12-09T08:46:25.835Z",
+ "versionen": {
+  "nodeServer": "24.22.1",
+  "ws": "8.21.0",
+  "electronPaket": "45.4.1"
+ },
+ "optionen": {},
+ "ereignisse": [
+  {
+   "q": "runner",
+   "t": 1796805972485,
+   "art": "electron-gestartet",
+   "pid": 57096,
+   "teil": "kopfzeilen",
+   "zusatz": {},
+   "rel": 3
+  },
+  {
+   "q": "client",
+   "t": 1796805973160,
+   "art": "ready",
+   "versionen": {
+    "electron": "45.4.1",
+    "chrome": "156.0.8078.100",
+    "node": "24.22.3"
+   },
+   "online": true,
+   "isOnline": true,
+   "rel": 678
+  },
+  {
+   "q": "client",
+   "t": 1796805973162,
+   "fall": "standard",
+   "art": "gesendet",
+   "laengen": {
+    "X-THub-Zugang": 44,
+    "X-THub-Signatur": 200,
+    "X-THub-Kennung": 64,
+    "Authorization": 51
+   },
+   "rel": 680
+  },
+  {
+   "t": 1796805973698,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "X-THub-Zugang",
+    "z1FToc3mjPdZcoedpQeE3zgO5zWGob9EUHbeC3c9KeQ=",
+    "X-THub-Signatur",
+    "AEhflUDoH3DnKqmYx2QXO1Gn0cCEXurhXqhx3HrysIT9UdmoLpPDldZpDYwojeHvjW/CuG+13vD22Qswc497JP/A8Q+MxE8Xcn94GF29xtQnNPNdpNwmbkZMPQLx0Mc9E+d1sK5UetRWT+eumeVb/wLWoNbDUaxKgo3yWu007ha/4PIuvxuAs2Un9Xf78f5qMI5YTRjo",
+    "X-THub-Kennung",
+    "dafb4f49525ed9cbaa0bf63bb7a08f662a60acc82b70fcce69497823b91868ad",
+    "Authorization",
+    "Bearer MujkTm/vayuzYi9j65+ey+IBLT1Ceg223yravrlltD0=",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "iBp82AA2hqTBlz5qA0HlFQ==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1216
+  },
+  {
+   "t": 1796805973703,
+   "q": "server",
+   "art": "echo-verbunden",
+   "extensions": "permessage-deflate",
+   "protocol": "",
+   "rel": 1221
+  },
+  {
+   "q": "client",
+   "t": 1796805973703,
+   "fall": "standard",
+   "art": "ws-open",
+   "nachMs": 529,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "permessage-deflate",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo",
+   "binaryType": "nodebuffer",
+   "rel": 1221
+  },
+  {
+   "q": "client",
+   "t": 1796805973707,
+   "fall": "standard",
+   "art": "ws-close",
+   "nachMs": 534,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1225
+  },
+  {
+   "t": 1796805973708,
+   "q": "server",
+   "art": "echo-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1226
+  },
+  {
+   "t": 1796805973720,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "X-Gross",
+    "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",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "FxzsXmPPsdOYv2T1Uq3YzA==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1238
+  },
+  {
+   "t": 1796805973720,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1238
+  },
+  {
+   "q": "client",
+   "t": 1796805973720,
+   "fall": "gross-8kb",
+   "art": "ws-open",
+   "nachMs": 13,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1238
+  },
+  {
+   "q": "client",
+   "t": 1796805973723,
+   "fall": "gross-8kb",
+   "art": "ws-close",
+   "nachMs": 16,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1241
+  },
+  {
+   "t": 1796805973724,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1242
+  },
+  {
+   "q": "client",
+   "t": 1796805973735,
+   "fall": "gross-32kb",
+   "art": "ws-error",
+   "nachMs": 12,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "error",
+    "klasse": "Event",
+    "felder": []
+   },
+   "rel": 1253
+  },
+  {
+   "q": "client",
+   "t": 1796805973735,
+   "fall": "gross-32kb",
+   "art": "ws-close",
+   "nachMs": 12,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "Error during WebSocket handshake: Unexpected response code: 431 (net::ERR_FAILED)",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1253
+  },
+  {
+   "q": "client",
+   "t": 1796805973754,
+   "fall": "gross-128kb",
+   "art": "ws-error",
+   "nachMs": 17,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "error",
+    "klasse": "Event",
+    "felder": []
+   },
+   "rel": 1272
+  },
+  {
+   "q": "client",
+   "t": 1796805973754,
+   "fall": "gross-128kb",
+   "art": "ws-close",
+   "nachMs": 17,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1006,
+    "reason": "Error during WebSocket handshake: Unexpected response code: 431 (net::ERR_FAILED)",
+    "wasClean": false,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1272
+  },
+  {
+   "t": 1796805973782,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "User-Agent",
+    "THub/0.9.1 Fernsteuerung",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "hP+q8CQH6H4ZEQgvc33FJg==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1300
+  },
+  {
+   "t": 1796805973782,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1300
+  },
+  {
+   "q": "client",
+   "t": 1796805973782,
+   "fall": "kopf-User-Agent",
+   "art": "ws-open",
+   "nachMs": 27,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1300
+  },
+  {
+   "q": "client",
+   "t": 1796805973784,
+   "fall": "kopf-User-Agent",
+   "art": "ws-close",
+   "nachMs": 29,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1302
+  },
+  {
+   "t": 1796805973785,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1303
+  },
+  {
+   "t": 1796805973798,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "X6L9J1ADQ4jXyRumW/H7ug==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1316
+  },
+  {
+   "q": "client",
+   "t": 1796805973798,
+   "fall": "kopf-Origin",
+   "art": "ws-open",
+   "nachMs": 14,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1316
+  },
+  {
+   "t": 1796805973799,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1317
+  },
+  {
+   "t": 1796805973801,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1319
+  },
+  {
+   "q": "client",
+   "t": 1796805973802,
+   "fall": "kopf-Origin",
+   "art": "ws-close",
+   "nachMs": 18,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1320
+  },
+  {
+   "t": 1796805973813,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Cookie",
+    "aus_kopf=1",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "/8f6jOyv2krkKTzmH3Yjvg==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1331
+  },
+  {
+   "t": 1796805973814,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1332
+  },
+  {
+   "q": "client",
+   "t": 1796805973814,
+   "fall": "kopf-Cookie",
+   "art": "ws-open",
+   "nachMs": 12,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1332
+  },
+  {
+   "q": "client",
+   "t": 1796805973815,
+   "fall": "kopf-Cookie",
+   "art": "ws-close",
+   "nachMs": 13,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1333
+  },
+  {
+   "t": 1796805973816,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1334
+  },
+  {
+   "t": 1796805973828,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "jPYb7mBzFTT9MAefgVoq6w==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1346
+  },
+  {
+   "q": "client",
+   "t": 1796805973828,
+   "fall": "kopf-Host",
+   "art": "ws-open",
+   "nachMs": 13,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1346
+  },
+  {
+   "t": 1796805973829,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1347
+  },
+  {
+   "q": "client",
+   "t": 1796805973830,
+   "fall": "kopf-Host",
+   "art": "ws-close",
+   "nachMs": 15,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1348
+  },
+  {
+   "t": 1796805973832,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1350
+  },
+  {
+   "t": 1796805973844,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "w+YFPEbWey7qFEOOS3xQ5g==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1362
+  },
+  {
+   "t": 1796805973844,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1362
+  },
+  {
+   "q": "client",
+   "t": 1796805973844,
+   "fall": "kopf-Sec-WebSocket-Extensions",
+   "art": "ws-open",
+   "nachMs": 14,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1362
+  },
+  {
+   "q": "client",
+   "t": 1796805973845,
+   "fall": "kopf-Sec-WebSocket-Extensions",
+   "art": "ws-close",
+   "nachMs": 15,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1363
+  },
+  {
+   "t": 1796805973846,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1364
+  },
+  {
+   "t": 1796805973859,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "NXWanChxYIi8cJb8Uecpsg==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1377
+  },
+  {
+   "q": "client",
+   "t": 1796805973859,
+   "fall": "kopf-Sec-WebSocket-Protocol",
+   "art": "ws-open",
+   "nachMs": 14,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1377
+  },
+  {
+   "t": 1796805973860,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1378
+  },
+  {
+   "t": 1796805973861,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1379
+  },
+  {
+   "q": "client",
+   "t": 1796805973861,
+   "fall": "kopf-Sec-WebSocket-Protocol",
+   "art": "ws-close",
+   "nachMs": 16,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1379
+  },
+  {
+   "t": 1796805973875,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "JZe/pbZq/82pnCs2kl080g==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1393
+  },
+  {
+   "t": 1796805973875,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1393
+  },
+  {
+   "q": "client",
+   "t": 1796805973875,
+   "fall": "kopf-Sec-WebSocket-Key",
+   "art": "ws-open",
+   "nachMs": 14,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1393
+  },
+  {
+   "q": "client",
+   "t": 1796805973877,
+   "fall": "kopf-Sec-WebSocket-Key",
+   "art": "ws-close",
+   "nachMs": 16,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1395
+  },
+  {
+   "t": 1796805973878,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1396
+  },
+  {
+   "t": 1796805973891,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "a9CVdgOp8PnWpDsCrg8wqg==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1409
+  },
+  {
+   "t": 1796805973891,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1409
+  },
+  {
+   "q": "client",
+   "t": 1796805973891,
+   "fall": "kopf-Connection",
+   "art": "ws-open",
+   "nachMs": 14,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1409
+  },
+  {
+   "q": "client",
+   "t": 1796805973892,
+   "fall": "kopf-Connection",
+   "art": "ws-close",
+   "nachMs": 15,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1410
+  },
+  {
+   "t": 1796805973893,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1411
+  },
+  {
+   "t": 1796805973905,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "Tg2uwrtb/3CymyFIeex4FQ==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1423
+  },
+  {
+   "q": "client",
+   "t": 1796805973905,
+   "fall": "kopf-Accept-Encoding",
+   "art": "ws-open",
+   "nachMs": 12,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1423
+  },
+  {
+   "t": 1796805973906,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1424
+  },
+  {
+   "q": "client",
+   "t": 1796805973906,
+   "fall": "kopf-Accept-Encoding",
+   "art": "ws-close",
+   "nachMs": 13,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1424
+  },
+  {
+   "t": 1796805973907,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1425
+  },
+  {
+   "t": 1796805973921,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Accept-Language",
+    "de-CH",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Sec-WebSocket-Key",
+    "GniN1tPOxgXv9mMw9voOeg==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1439
+  },
+  {
+   "t": 1796805973921,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1439
+  },
+  {
+   "q": "client",
+   "t": 1796805973921,
+   "fall": "kopf-Accept-Language",
+   "art": "ws-open",
+   "nachMs": 14,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1439
+  },
+  {
+   "q": "client",
+   "t": 1796805973922,
+   "fall": "kopf-Accept-Language",
+   "art": "ws-close",
+   "nachMs": 15,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1440
+  },
+  {
+   "t": 1796805973923,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1441
+  },
+  {
+   "t": 1796805973937,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "max-age=0",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "sQk7V8mQ6GoLY6uY76Q41Q==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1455
+  },
+  {
+   "t": 1796805973938,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1456
+  },
+  {
+   "q": "client",
+   "t": 1796805973941,
+   "fall": "kopf-Cache-Control",
+   "art": "ws-open",
+   "nachMs": 19,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1459
+  },
+  {
+   "t": 1796805973943,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1461
+  },
+  {
+   "q": "client",
+   "t": 1796805973943,
+   "fall": "kopf-Cache-Control",
+   "art": "ws-close",
+   "nachMs": 21,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1461
+  },
+  {
+   "t": 1796805973968,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "https://thub.local",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "Li2uOCk5MJv2XxyykOoTrA==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1486
+  },
+  {
+   "t": 1796805973968,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1486
+  },
+  {
+   "q": "client",
+   "t": 1796805973968,
+   "fall": "origin-option",
+   "art": "ws-open",
+   "nachMs": 25,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1486
+  },
+  {
+   "q": "client",
+   "t": 1796805973969,
+   "fall": "origin-option",
+   "art": "ws-close",
+   "nachMs": 26,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1487
+  },
+  {
+   "q": "client",
+   "t": 1796805973969,
+   "fall": "kopf-zeilenumbruch",
+   "art": "konstruktor-wirft",
+   "name": "TypeError",
+   "message": "Invalid header name or value",
+   "rel": 1487
+  },
+  {
+   "q": "client",
+   "t": 1796805973969,
+   "fall": "kopf-name-leer",
+   "art": "konstruktor-wirft",
+   "name": "TypeError",
+   "message": "Invalid header name or value",
+   "rel": 1487
+  },
+  {
+   "t": 1796805973970,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1488
+  },
+  {
+   "t": 1796805973983,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "X-Name",
+    "ZÃ¼rich",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "CntclTGQ+ZrPdvM7aA3XMg==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1501
+  },
+  {
+   "t": 1796805973984,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1502
+  },
+  {
+   "q": "client",
+   "t": 1796805973984,
+   "fall": "kopf-umlaut",
+   "art": "ws-open",
+   "nachMs": 15,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1502
+  },
+  {
+   "q": "client",
+   "t": 1796805973985,
+   "fall": "kopf-umlaut",
+   "art": "ws-close",
+   "nachMs": 16,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1503
+  },
+  {
+   "t": 1796805973986,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1504
+  },
+  {
+   "t": 1796805974011,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "gNU5Bbd5Fyhhlhiqx1I8eg==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1529
+  },
+  {
+   "q": "client",
+   "t": 1796805974011,
+   "fall": "kekse-standard",
+   "art": "ws-open",
+   "nachMs": 21,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1529
+  },
+  {
+   "t": 1796805974012,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1530
+  },
+  {
+   "q": "client",
+   "t": 1796805974013,
+   "fall": "kekse-standard",
+   "art": "ws-close",
+   "nachMs": 23,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1531
+  },
+  {
+   "t": 1796805974014,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1532
+  },
+  {
+   "t": 1796805974030,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne?cookie=1",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Cookie",
+    "probe=eins",
+    "Sec-WebSocket-Key",
+    "v2G0GDFWdmkh7LBx819rqw==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1548
+  },
+  {
+   "t": 1796805974030,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1548
+  },
+  {
+   "q": "client",
+   "t": 1796805974030,
+   "fall": "kekse-useSessionCookies",
+   "art": "ws-open",
+   "nachMs": 17,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne?cookie=1",
+   "binaryType": "nodebuffer",
+   "rel": 1548
+  },
+  {
+   "q": "client",
+   "t": 1796805974031,
+   "fall": "kekse-useSessionCookies",
+   "art": "ws-close",
+   "nachMs": 18,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1549
+  },
+  {
+   "q": "client",
+   "t": 1796805974031,
+   "fall": "kekse-nachher",
+   "art": "cookies",
+   "namen": [
+    "probe=eins",
+    "vom_server=ja"
+   ],
+   "rel": 1549
+  },
+  {
+   "t": 1796805974032,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1550
+  },
+  {
+   "t": 1796805974076,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne?cookie=1",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "9eoNFCQovTZ5BSV+Nvq3Ng==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1594
+  },
+  {
+   "t": 1796805974077,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1595
+  },
+  {
+   "q": "client",
+   "t": 1796805974077,
+   "fall": "kekse-setcookie-ohne-use",
+   "art": "ws-open",
+   "nachMs": 43,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne?cookie=1",
+   "binaryType": "nodebuffer",
+   "rel": 1595
+  },
+  {
+   "q": "client",
+   "t": 1796805974078,
+   "fall": "kekse-setcookie-ohne-use",
+   "art": "ws-close",
+   "nachMs": 44,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1596
+  },
+  {
+   "q": "client",
+   "t": 1796805974078,
+   "fall": "kekse-setcookie-ohne-use",
+   "art": "cookies",
+   "namen": [],
+   "rel": 1596
+  },
+  {
+   "t": 1796805974079,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1597
+  },
+  {
+   "t": 1796805974080,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "Rk0zoXREYtc2PpekGIcfhA==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits",
+    "Sec-WebSocket-Protocol",
+    "thub.v1, thub.v0"
+   ],
+   "rel": 1598
+  },
+  {
+   "q": "client",
+   "t": 1796805974080,
+   "fall": "protokoll-zweites-argument",
+   "art": "ws-open",
+   "nachMs": 2,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "thub.v1",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1598
+  },
+  {
+   "t": 1796805974081,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "thub.v1",
+   "rel": 1599
+  },
+  {
+   "q": "client",
+   "t": 1796805974081,
+   "fall": "protokoll-zweites-argument",
+   "art": "ws-close",
+   "nachMs": 3,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1599
+  },
+  {
+   "t": 1796805974082,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1600
+  },
+  {
+   "t": 1796805974107,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "X-A",
+    "1",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "P+MvFCgHEKL/qu8OHjaH1A==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits",
+    "Sec-WebSocket-Protocol",
+    "thub.v1"
+   ],
+   "rel": 1625
+  },
+  {
+   "t": 1796805974108,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "thub.v1",
+   "rel": 1626
+  },
+  {
+   "q": "client",
+   "t": 1796805974108,
+   "fall": "protokoll-option",
+   "art": "ws-open",
+   "nachMs": 26,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "thub.v1",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1626
+  },
+  {
+   "q": "client",
+   "t": 1796805974109,
+   "fall": "protokoll-option",
+   "art": "ws-close",
+   "nachMs": 27,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1627
+  },
+  {
+   "t": 1796805974110,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1628
+  },
+  {
+   "t": 1796805974122,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "fBsW2GZydT75ect3tmXFfw==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1640
+  },
+  {
+   "t": 1796805974122,
+   "q": "server",
+   "art": "echo-verbunden",
+   "extensions": "permessage-deflate",
+   "protocol": "",
+   "rel": 1640
+  },
+  {
+   "q": "client",
+   "t": 1796805974122,
+   "fall": "deflate-echo",
+   "art": "ws-open",
+   "nachMs": 13,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "permessage-deflate",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo",
+   "binaryType": "nodebuffer",
+   "rel": 1640
+  },
+  {
+   "q": "client",
+   "t": 1796805974130,
+   "fall": "deflate-echo",
+   "art": "ws-message",
+   "nachMs": 21,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 23,
+   "text": "{\"gelesenSeitStart\":14}",
+   "rel": 1648
+  },
+  {
+   "t": 1796805974135,
+   "q": "server",
+   "art": "echo-nachricht",
+   "bytes": 262144,
+   "binaer": false,
+   "gelesenSeitStart": 845,
+   "rel": 1653
+  },
+  {
+   "q": "client",
+   "t": 1796805974138,
+   "fall": "deflate-echo",
+   "art": "ws-message",
+   "nachMs": 29,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 262144,
+   "rel": 1656
+  },
+  {
+   "q": "client",
+   "t": 1796805974139,
+   "fall": "deflate-echo",
+   "art": "ws-message",
+   "nachMs": 30,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 24,
+   "text": "{\"gelesenSeitStart\":859}",
+   "rel": 1657
+  },
+  {
+   "q": "client",
+   "t": 1796805974139,
+   "fall": "deflate-echo",
+   "art": "leitung",
+   "nachricht": "text-256k",
+   "nutzBytes": 262144,
+   "leitungsBytes": 845,
+   "rel": 1657
+  },
+  {
+   "q": "client",
+   "t": 1796805974140,
+   "fall": "deflate-echo",
+   "art": "ws-message",
+   "nachMs": 31,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 24,
+   "text": "{\"gelesenSeitStart\":869}",
+   "rel": 1658
+  },
+  {
+   "t": 1796805974157,
+   "q": "server",
+   "art": "echo-nachricht",
+   "bytes": 262144,
+   "binaer": true,
+   "gelesenSeitStart": 263132,
+   "rel": 1675
+  },
+  {
+   "q": "client",
+   "t": 1796805974171,
+   "fall": "deflate-echo",
+   "art": "ws-message",
+   "nachMs": 62,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "Buffer",
+   "laenge": 262144,
+   "rel": 1689
+  },
+  {
+   "q": "client",
+   "t": 1796805974172,
+   "fall": "deflate-echo",
+   "art": "ws-message",
+   "nachMs": 63,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 27,
+   "text": "{\"gelesenSeitStart\":263146}",
+   "rel": 1690
+  },
+  {
+   "q": "client",
+   "t": 1796805974172,
+   "fall": "deflate-echo",
+   "art": "leitung",
+   "nachricht": "zufall-256k",
+   "nutzBytes": 262144,
+   "leitungsBytes": 262277,
+   "rel": 1690
+  },
+  {
+   "q": "client",
+   "t": 1796805974174,
+   "fall": "deflate-echo",
+   "art": "ws-message",
+   "nachMs": 65,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 27,
+   "text": "{\"gelesenSeitStart\":263156}",
+   "rel": 1692
+  },
+  {
+   "t": 1796805974175,
+   "q": "server",
+   "art": "echo-nachricht",
+   "bytes": 80,
+   "binaer": false,
+   "gelesenSeitStart": 263167,
+   "rel": 1693
+  },
+  {
+   "q": "client",
+   "t": 1796805974176,
+   "fall": "deflate-echo",
+   "art": "ws-message",
+   "nachMs": 67,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 80,
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "rel": 1694
+  },
+  {
+   "q": "client",
+   "t": 1796805974177,
+   "fall": "deflate-echo",
+   "art": "ws-message",
+   "nachMs": 68,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 27,
+   "text": "{\"gelesenSeitStart\":263177}",
+   "rel": 1695
+  },
+  {
+   "q": "client",
+   "t": 1796805974177,
+   "fall": "deflate-echo",
+   "art": "leitung",
+   "nachricht": "text-klein-80",
+   "nutzBytes": 80,
+   "leitungsBytes": 21,
+   "rel": 1695
+  },
+  {
+   "q": "client",
+   "t": 1796805974179,
+   "fall": "deflate-echo",
+   "art": "ws-close",
+   "nachMs": 70,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1697
+  },
+  {
+   "t": 1796805974180,
+   "q": "server",
+   "art": "echo-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1698
+  },
+  {
+   "t": 1796805974181,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "JBGlEn05YuAWphKuWRDn5A==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1699
+  },
+  {
+   "t": 1796805974181,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1699
+  },
+  {
+   "q": "client",
+   "t": 1796805974181,
+   "fall": "deflate-echo-ohne",
+   "art": "ws-open",
+   "nachMs": 2,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1699
+  },
+  {
+   "q": "client",
+   "t": 1796805974183,
+   "fall": "deflate-echo-ohne",
+   "art": "ws-message",
+   "nachMs": 4,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 23,
+   "text": "{\"gelesenSeitStart\":12}",
+   "rel": 1701
+  },
+  {
+   "t": 1796805974187,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 262144,
+   "binaer": false,
+   "gelesenSeitStart": 262204,
+   "rel": 1705
+  },
+  {
+   "q": "client",
+   "t": 1796805974191,
+   "fall": "deflate-echo-ohne",
+   "art": "ws-message",
+   "nachMs": 12,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 262144,
+   "rel": 1709
+  },
+  {
+   "q": "client",
+   "t": 1796805974192,
+   "fall": "deflate-echo-ohne",
+   "art": "ws-message",
+   "nachMs": 13,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 27,
+   "text": "{\"gelesenSeitStart\":262216}",
+   "rel": 1710
+  },
+  {
+   "q": "client",
+   "t": 1796805974192,
+   "fall": "deflate-echo-ohne",
+   "art": "leitung",
+   "nachricht": "text-256k",
+   "nutzBytes": 262144,
+   "leitungsBytes": 262204,
+   "rel": 1710
+  },
+  {
+   "q": "client",
+   "t": 1796805974193,
+   "fall": "deflate-echo-ohne",
+   "art": "ws-message",
+   "nachMs": 14,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 27,
+   "text": "{\"gelesenSeitStart\":262228}",
+   "rel": 1711
+  },
+  {
+   "t": 1796805974196,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 262144,
+   "binaer": true,
+   "gelesenSeitStart": 524424,
+   "rel": 1714
+  },
+  {
+   "q": "client",
+   "t": 1796805974196,
+   "fall": "deflate-echo-ohne",
+   "art": "ws-message",
+   "nachMs": 17,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "Buffer",
+   "laenge": 262144,
+   "rel": 1714
+  },
+  {
+   "q": "client",
+   "t": 1796805974196,
+   "fall": "deflate-echo-ohne",
+   "art": "ws-message",
+   "nachMs": 17,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 27,
+   "text": "{\"gelesenSeitStart\":524436}",
+   "rel": 1714
+  },
+  {
+   "q": "client",
+   "t": 1796805974197,
+   "fall": "deflate-echo-ohne",
+   "art": "leitung",
+   "nachricht": "zufall-256k",
+   "nutzBytes": 262144,
+   "leitungsBytes": 262208,
+   "rel": 1715
+  },
+  {
+   "q": "client",
+   "t": 1796805974197,
+   "fall": "deflate-echo-ohne",
+   "art": "ws-message",
+   "nachMs": 18,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 27,
+   "text": "{\"gelesenSeitStart\":524448}",
+   "rel": 1715
+  },
+  {
+   "q": "client",
+   "t": 1796805974198,
+   "fall": "deflate-echo-ohne",
+   "art": "ws-message",
+   "nachMs": 19,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 80,
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "rel": 1716
+  },
+  {
+   "t": 1796805974199,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 80,
+   "binaer": false,
+   "gelesenSeitStart": 524534,
+   "rel": 1717
+  },
+  {
+   "q": "client",
+   "t": 1796805974199,
+   "fall": "deflate-echo-ohne",
+   "art": "ws-message",
+   "nachMs": 20,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 27,
+   "text": "{\"gelesenSeitStart\":524546}",
+   "rel": 1717
+  },
+  {
+   "q": "client",
+   "t": 1796805974199,
+   "fall": "deflate-echo-ohne",
+   "art": "leitung",
+   "nachricht": "text-klein-80",
+   "nutzBytes": 80,
+   "leitungsBytes": 98,
+   "rel": 1717
+  },
+  {
+   "q": "client",
+   "t": 1796805974200,
+   "fall": "deflate-echo-ohne",
+   "art": "ws-close",
+   "nachMs": 21,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1718
+  },
+  {
+   "t": 1796805974201,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1719
+  },
+  {
+   "t": 1796805974202,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo-ohne",
+   "kopf": [
+    "Host",
+    "127.0.0.1:61026",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:61026",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "ZtG8Tb4IHUpoz1+9sG4iTQ==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1720
+  },
+  {
+   "t": 1796805974202,
+   "q": "server",
+   "art": "echo-ohne-verbunden",
+   "extensions": "",
+   "protocol": "",
+   "rel": 1720
+  },
+  {
+   "q": "client",
+   "t": 1796805974202,
+   "fall": "datentypen",
+   "art": "ws-open",
+   "nachMs": 2,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:61026/echo-ohne",
+   "binaryType": "nodebuffer",
+   "rel": 1720
+  },
+  {
+   "q": "client",
+   "t": 1796805974203,
+   "fall": "datentypen",
+   "art": "ws-message",
+   "nachMs": 3,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "string",
+   "laenge": 4,
+   "text": "text",
+   "rel": 1721
+  },
+  {
+   "t": 1796805974204,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 4,
+   "binaer": false,
+   "gelesenSeitStart": 10,
+   "rel": 1722
+  },
+  {
+   "t": 1796805974204,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 3,
+   "binaer": true,
+   "gelesenSeitStart": 19,
+   "rel": 1722
+  },
+  {
+   "q": "client",
+   "t": 1796805974204,
+   "fall": "datentypen",
+   "art": "ws-message",
+   "nachMs": 4,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "Buffer",
+   "laenge": 3,
+   "rel": 1722
+  },
+  {
+   "q": "client",
+   "t": 1796805974204,
+   "fall": "datentypen",
+   "art": "ws-message",
+   "nachMs": 4,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "Buffer",
+   "laenge": 2,
+   "rel": 1722
+  },
+  {
+   "t": 1796805974205,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 2,
+   "binaer": true,
+   "gelesenSeitStart": 27,
+   "rel": 1723
+  },
+  {
+   "q": "client",
+   "t": 1796805974205,
+   "fall": "datentypen",
+   "art": "ws-message",
+   "nachMs": 5,
+   "readyState": 1,
+   "buffered": 0,
+   "datenTyp": "ArrayBuffer",
+   "laenge": 1,
+   "rel": 1723
+  },
+  {
+   "t": 1796805974206,
+   "q": "server",
+   "art": "echo-ohne-nachricht",
+   "bytes": 1,
+   "binaer": true,
+   "gelesenSeitStart": 34,
+   "rel": 1724
+  },
+  {
+   "q": "client",
+   "t": 1796805974206,
+   "fall": "datentypen",
+   "art": "ws-close",
+   "nachMs": 6,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1000,
+    "reason": "fertig",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1724
+  },
+  {
+   "q": "client",
+   "t": 1796805974206,
+   "art": "fertig",
+   "rel": 1724
+  },
+  {
+   "t": 1796805974207,
+   "q": "server",
+   "art": "echo-ohne-zu",
+   "code": 1000,
+   "grund": "fertig",
+   "rel": 1725
+  },
+  {
+   "q": "runner",
+   "t": 1796805984799,
+   "art": "electron-beendet",
+   "code": 0,
+   "signal": null,
+   "laufzeitMs": 12314,
+   "rel": 12317
+  }
+ ],
+ "stderr": []
+}

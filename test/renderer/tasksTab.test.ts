@@ -5,11 +5,12 @@ import type { MenuEntry } from '../../src/renderer/popup/Menu';
 import type { PaletteContext, PaletteGroup } from '../../src/renderer/palette/paletteEntries';
 import type { KeyInput } from '../../src/renderer/shortcuts';
 import type { GroupSnapshot, TabSnapshot, THubApi, WorkspaceCommand } from '../../src/shared/types';
+import { fakeComputer } from '../support/fakeComputer';
 
 // Der Aufgaben-Tab in der Oberfläche (Ticket 44): „Aufgaben öffnen“ in der Befehlspalette und als Tastenkürzel, die
 // Befehle, die beim Aufgaben-Tab fehlen (Umbenennen, Gruppen, Duplizieren), der Knopf in der Titelleiste und das Symbol
-// des Tabs als Markup, dazu die Rechnung der Trennlinie. Ohne Fenster: `window.thub` ist nachgemacht und zeichnet die
-// Befehle an den Kern auf.
+// des Tabs als Markup, dazu die Rechnung der Trennlinie. Ohne Fenster: Der Rechner, dessen Tabs die Oberfläche zeigt, und
+// `window.thub` sind nachgemacht und zeichnen die Befehle an den Kern auf.
 
 const sent: WorkspaceCommand[] = [];
 const fakeApi: Partial<THubApi> = {
@@ -18,8 +19,10 @@ const fakeApi: Partial<THubApi> = {
   loadClosedTabs: async () => [],
 };
 vi.stubGlobal('window', { thub: fakeApi });
+/** Der Rechner, dessen Tabs die Oberfläche zeigt (Ticket 60); seine Befehle stehen mit denen von `window.thub` in `sent`. */
+const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
 
-// Erst jetzt laden: Die Module lesen `window.thub` beim Laden.
+// Erst jetzt laden; `window.thub` ist ab hier nachgemacht.
 const { rootGroups } = await import('../../src/renderer/palette/paletteEntries');
 const { runShortcut } = await import('../../src/renderer/commands');
 const { resolveShortcut, shortcutOverview, comboText } = await import('../../src/renderer/shortcuts');
@@ -49,6 +52,7 @@ const GROUP: GroupSnapshot = { id: 'g', name: 'Kunde X', tabIds: ['a'], selected
 
 function palette(activeTabId: string | null): PaletteGroup[] {
   const ctx: PaletteContext = {
+    computer,
     tabs: TABS,
     groups: [GROUP],
     activeTabId,
@@ -106,7 +110,7 @@ describe('Aufgaben öffnen', () => {
   });
 
   it('das Kürzel schickt „Aufgaben öffnen“ an den Kern', () => {
-    runShortcut({ type: 'openTasks' }, { activeTabId: 'w', startRename: vi.fn(), openPalette: vi.fn() });
+    runShortcut({ type: 'openTasks' }, { computer, activeTabId: 'w', startRename: vi.fn(), openPalette: vi.fn() });
     expect(sent).toEqual([{ type: 'openTasks' }]);
   });
 
@@ -129,7 +133,7 @@ describe('fester Aufgaben-Tab', () => {
 
   it('das Rechtsklick-Menü hat kein Umbenennen, keine Gruppen-Einträge und kein Duplizieren', () => {
     const rename = vi.fn();
-    const entries = tabMenuEntries(TASKS, [GROUP], rename);
+    const entries = tabMenuEntries(computer, TASKS, [GROUP], rename);
 
     expect(menuLabels(entries)).toEqual([
       'Ordner im Explorer öffnen',
@@ -139,7 +143,7 @@ describe('fester Aufgaben-Tab', () => {
       'Andere Tabs schliessen',
     ]);
     // Ein gewöhnlicher Tab hat sie weiter.
-    expect(menuLabels(tabMenuEntries(TABS[1], [GROUP], rename))).toEqual(
+    expect(menuLabels(tabMenuEntries(computer, TABS[1], [GROUP], rename))).toEqual(
       expect.arrayContaining(['Umbenennen', 'Duplizieren', 'Neue Gruppe', 'In Gruppe „Kunde X“']),
     );
   });

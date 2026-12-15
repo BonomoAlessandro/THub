@@ -215,6 +215,7 @@ THub wird zu einem modernen Terminal-Fenster mit Tabs, das Claude-Code-Sessions 
 - **Vertrag zwischen Renderer und Kern:**
   - Der Kern erteilt die Startaufträge, nicht der Renderer.
   - Ein Startauftrag wird erst ausgeführt, wenn der Renderer die Ansicht des Tabs als bereit gemeldet hat. Verdeckte Ansichten melden ihre beste bekannte Grösse und passen sie beim Anzeigen an. So geht keine Ausgabe verloren, und ein wiederhergestellter Verlauf steht immer vor der ersten Shell-Ausgabe.
+  - Mit der Fernsteuerung (Ticket 67, [Spezifikation](fernsteuerung.md), „Steuerung im Workspace-Kern“) zählt „bereit“ samt Grösse von der Seite, die steuert, auch von einem Gast; der Kern merkt sich die Meldung jeder Seite. Solange ein Gast steuert, folgt die Ansicht des eigenen Rechners seiner Grösse und meldet weiter nur, was in ihre eigene Fläche passt.
   - Pausierte Claude-Tabs bekommen ihre Ansicht erst beim ersten Anzeigen.
 - **Entwicklung getrennt von der installierten App:** Unpaketiert (`npm start`, `npm run dev`) verwendet THub einen eigenen Datenordner („THub-dev“) und damit eine eigene Zustandsdatei, eigene Hook-Datei und eigene Einzelinstanz-Sperre. Die Tests starten die App nicht und arbeiten in eigenen Temp-Ordnern.
 - Die bestehenden Module (Zustandsspeicher mit entprelltem, atomarem Schreiben; Shell-Verwaltung mit geordnetem Beenden) bleiben erhalten und werden zum Speicher bzw. Terminal-Backend erweitert.
@@ -531,6 +532,7 @@ Dazu kommt das Merkmal „fertig, noch nicht angeschaut“. Ein Tab mit Claude-Z
 - Der Fehler-Hinweis (`claudeError`, Ticket 49) erscheint statt „fertig“, wenn die Antwort mit einem API-Fehler endete, rot markiert wie der Fehler beim Wachhalten und ohne Countdown. Er verschwindet wie „wartet“ beim Anzeigen des Tabs oder wenn Claude dort wieder arbeitet, ausserdem mit `×` und mit dem Tab.
 - Hinweise nehmen dem Terminal nie den Fokus.
 - Sind Hinweise in den Einstellungen abgeschaltet, löst der Kern keine aus. Die Status-Symbole bleiben.
+- Mit der Fernsteuerung (Ticket 69, [Spezifikation](fernsteuerung.md), „Hinweise“) zeigen auch die verbundenen Rechner die Hinweise eines Rechners, mit seinem Namen vor dem Tab, im selben Stapel wie die eigenen. Der Kern löst „wartet“, „fertig“ und den API-Fehler aus, sobald eine verbundene Seite sie will, und jede Seite zeigt sie nach ihrer eigenen Einstellung; abgeschaltet heisst also nur noch „auf diesem Rechner nicht“. Wegklicken, Anschauen und Ablaufen gelten für alle Seiten; der Countdown läuft, solange eine Seite, die den Hinweis zeigt, sichtbar ist, und hält an, solange auf irgendeiner die Maus auf ihm steht. Die Lage über der Eingabe richtet sich nach dem gerade gezeigten Terminal, auch dem eines entfernten Rechners.
 
 **Präzisierungen aus der Umsetzung (Ticket 14):**
 - Ein „wartet“-Hinweis entsteht nur beim Wechsel in „wartet auf dich“; die verspätete Benachrichtigung zur selben Rückfrage löst keinen neuen aus. Wurde der Tab angezeigt und wartet Claude weiter, kommt beim Wegwechseln kein neuer.
@@ -579,7 +581,7 @@ Dazu kommt das Merkmal „fertig, noch nicht angeschaut“. Ein Tab mit Claude-Z
 
 **Countdown, solange das Fenster sichtbar ist (Ticket 33, vom Nutzer am 2026-11-23 entschieden):**
 - Der Countdown von „fertig“ läuft, solange das Fenster sichtbar ist und die Maus nicht auf der Karte steht; der Fokus spielt dafür keine Rolle mehr. Nicht sichtbar heisst: minimiert, versteckt, von anderen Fenstern ganz verdeckt oder Bildschirm gesperrt. Bis zur ersten Meldung gilt das Fenster als nicht sichtbar.
-- Ob ein Tab als angeschaut gilt und ob ein Hinweis überhaupt erscheint, hängt weiter am Vordergrund.
+- Ob ein Tab als angeschaut gilt und ob ein Hinweis überhaupt erscheint, hängt weiter am Vordergrund. Mit der Fernsteuerung (Tickets 61 und 67, [Spezifikation](fernsteuerung.md), „Hinweise“ → „Angeschaut“) zählt der Vordergrund der Seite, die steuert: Steuert ein Gast, gilt ein Tab als angeschaut, wenn dessen Fenster im Vordergrund ist und diesen Rechner zeigt, nicht wenn ihn der zuschauende eigene Rechner zeigt.
 - Bekannte Grenze: Ein nur teilweise verdecktes Fenster gilt als sichtbar, auch wenn gerade die Hinweise verdeckt sind.
 
 **Präzisierungen aus der Umsetzung (Ticket 33):**
@@ -703,6 +705,7 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
   - `+`-Knopf mit Pfeil-Menü: Shells, „Neues Terminal in …“ mit zuletzt benutzten Ordnern und „Ordner wählen …“
   - Zahnrad mit Einstellungsdialog (Ticket 56): links eine Seitenleiste mit den Bereichen Allgemein (Standardordner, Standard-Shell, Mit Windows starten), Darstellung (Design, Schriftgrösse), Hinweise (Hinweise im Fenster, offene Punkte), Aufgaben (Erinnern ohne Uhrzeit um), Claude-Konten und Tastenkürzel, rechts der gewählte Bereich. Öffnet bei „Allgemein“; „Konten verwalten …“ im Verbrauchsbalken öffnet bei „Claude-Konten“, „Tastenkürzel anzeigen“ bei „Tastenkürzel“. Die Seitenleiste ist eine senkrechte Liste von Reitern (Pfeiltasten, Pos1, Ende); alle Bereiche bleiben eingehängt, damit beim Wechsel keine halbe Eingabe verloren geht. Der Dialog behält beim Wechsel seine Grösse; ein zu hoher Bereich scrollt allein, Titel, Seitenleiste und „Fertig“ bleiben sichtbar.
   - Schalter „Rechner wach halten“ mit Pfeil-Menü für die Stufe, links neben dem Zahnrad (siehe „Rechner wach halten“)
+  - Mit der Fernsteuerung (Tickets 64, 65 und 72, [Spezifikation](fernsteuerung.md), „Oberfläche“): ganz links der Umschalter zwischen den Rechnern, sobald dieser Rechner einen anderen steuern kann, und rechts in der Titelleiste, links neben dem Wachhalten, das Symbol der Freigabe, solange sie an ist; bei einem entfernten Rechner hat die Titelleiste samt Fensterknöpfen eine eigene Farbe
   - Rechtsklick-Menü am Tab
   - Befehlspalette mit unscharfer Suche über Tabs und Befehle
   - Hinweise unten rechts
@@ -714,6 +717,7 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
   - Die Tabs sind von der Zieh-Fläche ausgenommen, damit Klick, Rechtsklick und Ziehen funktionieren. Neben den Tabs bleibt immer eine feste Mindestfläche zum Verschieben des Fensters, auch bei überlaufender Leiste.
   - Solange ein Menü offen ist, ist die ganze Titelleiste keine Zieh-Fläche: Der erste Klick auf die freie Fläche schliesst das Menü, erst danach verschiebt sie das Fenster wieder (Ticket 39).
   - Der Fensterhintergrund ist deckend und einfarbig. Kein Mica, keine Transparenz.
+  - Zeigt das Fenster einen entfernten Rechner (Fernsteuerung, Ticket 65, [Spezifikation](fernsteuerung.md), „Oberfläche“ → Farbe), sind Titelleiste und Hintergrund der Fensterknöpfe petrolfarben (`--titlebar-remote`, hell und dunkel), keine Statusfarbe. Umschalter und Symbol der Freigabe sind wie die Tabs von der Zieh-Fläche ausgenommen.
   - Schrift: Segoe UI Variable für die Oberfläche, Cascadia Mono für das Terminal.
 - **Design:** folgt standardmässig Windows und reagiert live auf einen Wechsel. Die Terminalfläche hat je ein abgestimmtes helles und dunkles Farbschema.
 - **Entscheidungen aus dem Prototyp** (Referenz für Design-Variablen, Farbschemata und Animationen: `prototype/styles.css`):
@@ -762,6 +766,7 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
 | `Ctrl+V` | Einfügen; in PowerShell ohne Bracketed Paste an PSReadLine (Ticket 34) |
 | `Ctrl` + Klick auf einen Link | Im Standardbrowser öffnen (nur `http:`/`https:`; bei eingeschalteter Mausmeldung des Programms mit `Ctrl+Shift`) |
 | `Ctrl` + Mausrad, `Ctrl` `+` / `Ctrl` `-` / `Ctrl` `0` | Schriftgrösse ändern / zurücksetzen |
+| `Ctrl+Shift+R` | Rechner wechseln (Fernsteuerung, Ticket 65, [Spezifikation](fernsteuerung.md), „Oberfläche“): bei genau einem steuerbaren, erreichbaren Rechner hin und her, sonst das Menü des Umschalters; ohne steuerbaren Rechner geht die Taste ans Terminal. Nach dem erzeugten Buchstaben wie `Ctrl+Shift+A`; im Entwicklungsstart hat „Neu laden erzwingen“ dafür `Ctrl+Shift+F5` |
 
 - `Ctrl+K` wird nicht abgefangen.
 - **Übersicht der Tastenkürzel:** der Bereich „Tastenkürzel“ der Einstellungen (bis Ticket 56 ein eigener Dialog), gruppiert (Tabs, Bearbeiten, Darstellung, Fenster). Direkt geöffnet über den Befehl „Tastenkürzel anzeigen“ in der Befehlspalette; kein eigenes Kürzel. Erzeugt aus derselben Tabelle, nach der die Tasten verarbeitet werden.
@@ -892,6 +897,7 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
 
 Umsetzung: Ticket 28.
 
+- **Durch die Freigabe der Fernsteuerung** (Ticket 70, [Spezifikation](fernsteuerung.md), „Wachhalten“): Die wirksame Stufe ist seither die höhere aus zwei Gründen, von Hand (dieser Abschnitt) und durch die Freigabe („nur Rechner“, solange die Freigabe und ihre Einstellung an sind und der Rechner am Netzteil hängt oder keinen Akku hat). Ein steuernder Rechner kann beide Gründe bis zum nächsten Aufwachen mit Eingabe am Rechner aussetzen. Der Schalter zeigt weiter nur die eigene Wahl; sein Tooltip nennt die Freigabe. Ein Fehler beim Wachhalten durch die Freigabe schaltet weder die Freigabe noch den Schalter aus.
 - **Zweck:** Lange Claude-Sessions, Builds und Testläufe sollen weiterlaufen, während der Nutzer nicht am Rechner ist, ohne dass Windows nach der eingestellten Zeit in den Energiesparmodus geht. Bisher liess der Nutzer dafür in einzelnen Claude-Sessions ein Wachhalte-Skript starten: PowerShell, das in einer Schleife `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` aufruft. THub übernimmt das mit derselben Wirkung und bietet zusätzlich eine Stufe, die auch den Bildschirm anlässt.
 - **Stufen:**
   - **Nur Rechner:** Windows geht nach einer Zeit ohne Eingabe nicht in den Energiesparmodus. Der Bildschirm schaltet sich nach der eingestellten Zeit weiterhin aus, und die Sperre greift wie gewohnt. Das entspricht dem bisherigen Skript.
@@ -979,7 +985,7 @@ Umsetzung: Ticket 30.
 
 Umsetzung: Tickets 48 und 55. Der Deinstaller ist der von electron-builder mit eigenem Skript [`resources/installer/installer.nsh`](../../resources/installer/installer.nsh), eingebunden über `build.nsis.include`.
 
-- **Erste Seite** „THub deinstallieren“ mit dem Häkchen „Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben und die weiteren Claude-Konten)“, anfangs aus (Spezifikation [Mehrere Claude-Konten](claude-konten.md#deinstaller), User Stories 55 bis 58). Sie ersetzt die Willkommensseite von electron-builder.
+- **Erste Seite** „THub deinstallieren“ mit dem Häkchen „Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben, die weiteren Claude-Konten und die Kopplungen der Fernsteuerung)“, anfangs aus (Spezifikation [Mehrere Claude-Konten](claude-konten.md#deinstaller), User Stories 55 bis 58; die Kopplungen seit Ticket 72, [Fernsteuerung](fernsteuerung.md), „Datenmodell“ → Löschen). Sie ersetzt die Willkommensseite von electron-builder. Der Vermittler der Fernsteuerung bleibt bei Cloudflare.
 - **Ohne Häkchen** bleibt der Datenordner `%APPDATA%\THub` stehen, damit eine Neuinstallation nichts verliert.
 - **Mit Häkchen** löscht der Deinstaller den Datenordner ganz, nachdem THub beendet ist (läuft es noch, fragt electron-builder nach dem Beenden). Was sich nicht löschen lässt, bleibt liegen, ohne dass die Deinstallation scheitert; eine Meldung nennt den Ordner.
 - **Wessen Ordner:** nur der des Kontos, das an der Windows-Sitzung angemeldet ist. Erhöht sich der Deinstaller über das UAC-Plugin (Installation für alle Benutzer), womöglich mit einem anderen Administrator-Konto, liefert der nicht erhöhte Deinstaller den Ordner (`UAC_AsUser_Call`). Sonst nimmt er seinen eigenen Ordner nur, wenn er unter dem Konto der Sitzung läuft (`GetUserNameExW` gegen `WTSQuerySessionInformationW`). Jeder Ordner muss ein absoluter Pfad sein, der auf `\THub` endet. Lässt sich so kein Ordner bestimmen, löscht der Deinstaller nichts und sagt es.
@@ -991,6 +997,7 @@ Umsetzung: Tickets 48 und 55. Der Deinstaller ist der von electron-builder mit e
 - **Nur eine Instanz:** Ein zweiter Start gibt sofort auf und holt das bestehende Fenster nach vorne, auch aus minimiertem Zustand. Er startet keine Shells und keinen Server, schreibt keine Hook-Datei und keinen Zustand.
 - **Fenster** öffnet mit gespeicherter Grösse, Position und Maximiert-Zustand. Liegt die gespeicherte Position ausserhalb aller Bildschirme (zum Beispiel nach dem Abziehen eines Monitors), wird das Fenster auf dem Hauptbildschirm zentriert.
 - **Beenden:**
+  - Ist die Freigabe der Fernsteuerung an, fragt THub beim Schliessen des Fensters nach und sichert Zustand und Verlauf schon, wenn die Rückfrage erscheint; bei Abmeldung, Neustart und Herunterfahren von Windows fragt es nicht (Ticket 70, [Spezifikation](fernsteuerung.md), „Schliessen“). Ohne Freigabe gilt, was hier folgt.
   - Das Schliessen des Fensters wird abgefangen. THub friert die Claude-Zuordnungen ein, fordert vom Renderer den aktuellen Verlauf an (mit Zeitlimit von etwa 2 Sekunden) und sichert den Zustand. Danach beendet es alle Shells, wartet wie bisher höchstens einige Sekunden und beendet die App.
   - Bei einer Windows-Abmeldung oder einem Neustart (die Ereignisse `query-session-end` bzw. `session-end` des Fensters) friert THub sofort ein und schreibt synchron mit dem zuletzt periodisch gesicherten Verlauf, weil der Renderer dann womöglich nicht mehr antwortet.
 
@@ -1069,12 +1076,12 @@ Umsetzung: Tickets 48 und 55. Der Deinstaller ist der von electron-builder mit e
 - Windows-Benachrichtigungen und Blinken in der Taskleiste für den Claude-Status. Erinnerungen an Aufgaben kommen seit Ticket 47 als Windows-Benachrichtigung (Spezifikation [Aufgaben](aufgaben.md#erinnerungen)).
 - Geteilte Ansicht (mehrere Terminals nebeneinander) und mehrere Fenster.
 - Bei Tab-Gruppen: Gruppen in Gruppen, Farben für Gruppen und automatische Gruppen nach Ordner (Ticket 36).
-- Abgleich von Tabs zwischen Rechnern.
+- Abgleich von Tabs zwischen Rechnern. Die Fernsteuerung (Tickets 59 bis 72, [Spezifikation](fernsteuerung.md)) zeigt und steuert die Tabs eines anderen Rechners, gleicht aber nichts ab; was sie ausschliesst, steht dort unter „Ausserhalb des Umfangs“.
 - Ein globaler Hook in `~/.claude/settings.json`.
 - Weitere Einstellungen wie Terminal-Schriftart. Eine Akzentfarbe gibt es bewusst nicht.
 - Auto-Update und Code-Signing.
 - Ein Autostart, den THub von sich aus einrichtet. Seit Ticket 48 gibt es nur die Option „Mit Windows starten“ für die Erinnerungen an Aufgaben, standardmässig aus (Spezifikation [Aufgaben](aufgaben.md#überblick)).
-- Beim Wachhalten: simulierte Eingaben (etwa Tastendrücke gegen Sperre oder „Abwesend“-Status), eine Zeitbegrenzung („für 2 Stunden“) und ein automatisches Wachhalten nur, solange Claude arbeitet oder Prozesse laufen.
+- Beim Wachhalten: simulierte Eingaben (etwa Tastendrücke gegen Sperre oder „Abwesend“-Status), eine Zeitbegrenzung („für 2 Stunden“) und ein automatisches Wachhalten nur, solange Claude arbeitet oder Prozesse laufen. Automatisch wach hält seit Ticket 70 nur die Freigabe der Fernsteuerung; einen Rechner aufwecken oder sofort schlafen legen gehört nicht dazu ([Spezifikation](fernsteuerung.md#ausserhalb-des-umfangs)).
 - Beim App-Symbol: ein Symbol in der Titelleiste von THub und Status-Overlays am Taskleisten-Symbol.
 - Automatisierte Tests der Oberfläche.
 

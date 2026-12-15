@@ -1,4 +1,4 @@
-import type { KeepAwakeMode } from '../../shared/types';
+import type { KeepAwakeMode, KeepAwakeState } from '../../shared/types';
 import { keepAwake } from '../commands';
 import { CoffeeIcon, MonitorIcon } from '../icons';
 import type { MenuEntry } from '../popup/Menu';
@@ -30,8 +30,31 @@ export function keepAwakeMenuEntries(mode: KeepAwakeMode): MenuEntry[] {
   );
 }
 
-/** Tooltip des Schalters: ob er an ist und mit welcher Stufe. */
-export function keepAwakeTooltip(on: boolean, mode: KeepAwakeMode): string {
-  if (!on) return 'Rechner wach halten: aus';
-  return mode === 'display' ? 'Rechner und Bildschirm wach halten: an' : 'Rechner wach halten: an';
+/**
+ * Tooltip des Schalters: ob er an ist und mit welcher Stufe. Der Schalter zeigt nur die eigene Wahl; seit Ticket 70 nennt
+ * der Tooltip dahinter, was die Freigabe dazu beiträgt bzw. wer das Wachhalten ausgesetzt hat.
+ */
+export function keepAwakeTooltip(on: boolean, mode: KeepAwakeMode, state?: KeepAwakeState): string {
+  const own = !on
+    ? 'Rechner wach halten: aus'
+    : mode === 'display'
+      ? 'Rechner und Bildschirm wach halten: an'
+      : 'Rechner wach halten: an';
+  const note = state ? keepAwakeNote(state) : null;
+  return note ? `${own} · ${note}` : own;
+}
+
+/** Was der Tooltip zur Fernsteuerung dazu sagt (Ticket 70); ohne Freigabe nichts. */
+export function keepAwakeNote(state: KeepAwakeState): string | null {
+  if (state.pausedBy !== null) return `von ${state.pausedBy} ausgesetzt`;
+  switch (state.sharing) {
+    case 'awake':
+      return 'durch die Freigabe wach gehalten';
+    case 'battery':
+      return 'auf Akku nicht durch die Freigabe wach gehalten';
+    case 'failed':
+      return 'durch die Freigabe nicht wach gehalten (Fehler)';
+    case 'off':
+      return null;
+  }
 }

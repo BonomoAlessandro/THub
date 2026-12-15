@@ -1,69 +1,120 @@
 // Befehle der Oberfläche, die mehrere Wege auslösen: Tastenkürzel, Maus und Befehlspalette. Tab-Befehle gehen an den
 // Kern, Kopieren und Einfügen ans Terminal; was die Oberfläche selbst zeigt (Umbenennen, Palette), meldet sie über
-// `UiActions`.
+// `UiActions`. Befehle zu Tabs gehen an den Rechner, dessen Tabs gezeigt werden, und bekommen ihn hineingereicht
+// (Ticket 60); Schriftgrösse, Aufgaben, Wachhalten, Standardordner und Version gehören immer zum eigenen Rechner.
+// Beim Zuschauen (Ticket 67: die Tabs eines Rechners, den ein anderer steuert) lassen sich die Tabs nur ansehen
+// (`UiActions.viewOnly`); ein Versuch lässt den Balken aufleuchten.
 
 import type { ListColor } from '../shared/tasks';
-import { FONT_SIZE, type KeepAwakeMode, type TaskEdit, type WorkspaceSnapshot } from '../shared/types';
+import { FONT_SIZE, type Computer, type KeepAwakeMode, type TaskEdit, type WorkspaceSnapshot } from '../shared/types';
+import { ownApi, ownComputer } from './ownComputer';
 import type { ShortcutAction } from './shortcuts';
 import { versionLabel } from './version';
+import { notifyDenied } from './remote/controlText';
+import { requestFolderField } from './remote/remoteFolder';
 import { runningShellId } from './terminal/clipboardKeys';
-import { focusTerminal, terminalViews } from './terminal/terminalViews';
-
-const api = window.thub;
+import { focusTerminal, terminalHandle } from './terminal/terminalViews';
 
 /** Was die Oberfläche selbst anzeigt; der Rest geht an den Kern. */
 export interface UiActions {
+  /** Der Rechner, dessen Tabs gezeigt werden: Befehle zu Tabs gehen an ihn. */
+  computer: Computer;
   /** Der aktive Tab, auf den sich Schliessen, Umbenennen, Kopieren und Einfügen beziehen. */
   activeTabId: string | null;
   /** Den Namen dieses Tabs bearbeiten (wie Doppelklick). */
   startRename(tabId: string): void;
   openPalette(): void;
+  /**
+   * Die Tabs lassen sich nur ansehen (Ticket 65; seit Ticket 67 beim Zuschauen): Kürzel, die Tabs ändern, tun nichts und
+   * lassen den Balken aufleuchten; was den eigenen Rechner betrifft, geht.
+   */
+  viewOnly?: boolean;
+  /**
+   * Beim Zuschauen am eigenen Rechner (Ticket 67) gehen die Kürzel zum Wechseln des Tabs trotzdem an den Kern: Er lässt
+   * damit den Aufgaben-Tab erreichen und verlassen (Ticket 61) und übergeht den Rest.
+   */
+  navigates?: boolean;
+  /** Zum eigenen Rechner zurückschalten, etwa vor „Aufgaben öffnen“ (Ticket 65). */
+  showOwn?(): void;
+  /** `Ctrl+Shift+R`: Rechner wechseln (Ticket 65). */
+  switchComputer?(): void;
+}
+
+/** Kürzel, die nur den angezeigten Tab wechseln. */
+const NAVIGATES: ReadonlySet<ShortcutAction['type']> = new Set(['nextTab', 'previousTab', 'tabAt']);
+
+/** Was ein Kürzel tut, das Tabs ändert, auch das Einfügen ins Programm; nur ansehen geht ohne sie. */
+const CHANGES_TABS: ReadonlySet<ShortcutAction['type']> = new Set([
+  'newTab',
+  'closeTab',
+  'reopenTab',
+  'paste',
+  'nextTab',
+  'previousTab',
+  'tabAt',
+  'renameTab',
+]);
+
+/** Ob ein Kürzel nur Tabs ansieht oder den eigenen Rechner betrifft und deshalb auch beim nur Ansehen geht. */
+export function worksViewOnly(action: ShortcutAction): boolean {
+  return !CHANGES_TABS.has(action.type);
 }
 
 /** Führt ein Tastenkürzel aus. */
 export function runShortcut(action: ShortcutAction, ui: UiActions): void {
+  const { computer } = ui;
   const activeId = ui.activeTabId;
+  if (ui.viewOnly && !worksViewOnly(action) && !(ui.navigates && NAVIGATES.has(action.type))) {
+    notifyDenied();
+    return;
+  }
   switch (action.type) {
     case 'newTab':
-      newTab();
+      newTab(computer);
       return;
     // Der Kern schliesst sofort oder fragt erst zurück.
     case 'closeTab':
-      if (activeId) closeTab(activeId);
+      if (activeId) closeTab(computer, activeId);
       return;
     case 'reopenTab':
-      api.send({ type: 'reopenClosedTab' });
+      computer.send({ type: 'reopenClosedTab' });
       return;
     case 'copy':
-      if (activeId) void terminalViews.get(activeId)?.copySelection();
+      void terminalHandle(computer, activeId)?.copySelection();
       return;
     case 'paste':
-      if (activeId) void terminalViews.get(activeId)?.paste();
+      void terminalHandle(computer, activeId)?.paste();
       return;
     case 'nextTab':
-      api.send({ type: 'activateRelativeTab', offset: 1 });
+      computer.send({ type: 'activateRelativeTab', offset: 1 });
       return;
     case 'previousTab':
-      api.send({ type: 'activateRelativeTab', offset: -1 });
+      computer.send({ type: 'activateRelativeTab', offset: -1 });
       return;
     case 'tabAt':
-      api.send({ type: 'activateTabAt', index: action.index });
+      computer.send({ type: 'activateTabAt', index: action.index });
       return;
     case 'renameTab':
       if (activeId) ui.startRename(activeId);
       return;
-    // Die Schriftgrösse aller Terminals speichert der Kern; er meldet sie zurück, dann passen sich die Terminals an.
+    // Die Schriftgrösse aller Terminals speichert der Kern des eigenen Rechners; er meldet sie zurück, dann passen sich
+    // die Terminals an.
     case 'fontSize':
-      api.send({ type: 'stepFontSize', step: action.step });
+      ownComputer.send({ type: 'stepFontSize', step: action.step });
       return;
     case 'resetFontSize':
-      api.send({ type: 'updateSettings', patch: { fontSize: FONT_SIZE.default } });
+      ownComputer.send({ type: 'updateSettings', patch: { fontSize: FONT_SIZE.default } });
       return;
     case 'palette':
       ui.openPalette();
       return;
+    // Die Aufgaben gehören dem eigenen Rechner: Zeigt das Fenster einen anderen, schaltet es zuerst zurück.
     case 'openTasks':
+      ui.showOwn?.();
       openTasks();
+      return;
+    case 'switchComputer':
+      ui.switchComputer?.();
       return;
   }
 }
@@ -73,14 +124,16 @@ export function runShortcut(action: ShortcutAction, ui: UiActions): void {
  * Kürzel): nur, wenn es im Terminal des aktiven Tabs kopiert bzw. einfügt (`clipboardKeyAction`, Ticket 34). Sonst, und
  * ohne Terminal, geht die Taste unverändert ans Programm. Entschieden wird sofort beim Tastendruck, damit eine
  * durchgelassene Taste ohne Verzögerung und vor den nächsten Tasten ankommt.
+ * @param computer der Rechner, dessen Tabs gezeigt werden
  */
 export function takesSharedKey(
+  computer: Computer,
   action: ShortcutAction,
   workspace: Pick<WorkspaceSnapshot, 'tabs' | 'activeTabId' | 'shells' | 'defaultShellId'>,
 ): boolean {
   if (action.type !== 'copy' && action.type !== 'paste') return false;
   const tab = workspace.tabs.find((t) => t.id === workspace.activeTabId);
-  const terminal = tab && terminalViews.get(tab.id);
+  const terminal = tab && terminalHandle(computer, tab.id);
   if (!terminal) return false;
   const shellId = runningShellId(tab, workspace.shells, workspace.defaultShellId);
   return terminal.clipboardKey(action.type, shellId) !== 'program';
@@ -91,12 +144,12 @@ export function takesSharedKey(
  * legt ihn am Ende der Leiste an.
  */
 export function openTasks(): void {
-  api.send({ type: 'openTasks' });
+  ownComputer.send({ type: 'openTasks' });
 }
 
 /** Eine Aufgabe abhaken (`done`) oder wieder öffnen (Kreis in der Übersicht, Ticket 45). */
 export function setTaskDone(taskId: string, done: boolean): void {
-  api.send({ type: 'taskSetDone', taskId, done });
+  ownComputer.send({ type: 'taskSetDone', taskId, done });
 }
 
 /**
@@ -118,70 +171,77 @@ export interface TaskActions {
 
 export const taskActions: TaskActions = {
   setDone: setTaskDone,
-  update: (taskId, change) => api.send({ type: 'taskUpdate', taskId, change }),
-  delete: (taskId) => api.send({ type: 'taskDelete', taskId }),
-  renameList: (listId, name) => api.send({ type: 'listRename', listId, name }),
-  recolorList: (listId, color) => api.send({ type: 'listRecolor', listId, color }),
-  deleteList: (listId) => api.send({ type: 'listDelete', listId }),
+  update: (taskId, change) => ownComputer.send({ type: 'taskUpdate', taskId, change }),
+  delete: (taskId) => ownComputer.send({ type: 'taskDelete', taskId }),
+  renameList: (listId, name) => ownComputer.send({ type: 'listRename', listId, name }),
+  recolorList: (listId, color) => ownComputer.send({ type: 'listRecolor', listId, color }),
+  deleteList: (listId) => ownComputer.send({ type: 'listDelete', listId }),
 };
 
 /** Neues Terminal im Standardordner mit der Standard-Shell (`+`, Ctrl+Shift+T). */
-export function newTab(): void {
-  api.send({ type: 'createTab' });
+export function newTab(computer: Computer): void {
+  computer.send({ type: 'createTab' });
 }
 
-/** Öffnet den Ordner-Dialog von Windows; der gewählte Ordner bekommt ein neues Terminal („Ordner wählen …“). */
-export async function pickFolderForNewTab(): Promise<void> {
-  const dir = await api.pickDirectory('newTab');
-  if (dir) api.send({ type: 'createTab', cwd: dir });
+/**
+ * Öffnet den Ordner-Dialog von Windows; der gewählte Ordner bekommt ein neues Terminal („Ordner wählen …“). Beim
+ * entfernten Rechner zeigte er die eigenen Ordner; dort öffnet sich das Feld „Ordner auf Zuhause“ (Ticket 68).
+ */
+export async function pickFolderForNewTab(computer: Computer): Promise<void> {
+  if (computer.remote) {
+    requestFolderField(computer);
+    return;
+  }
+  const dir = await ownApi.pickDirectory('newTab');
+  if (dir) computer.send({ type: 'createTab', cwd: dir });
 }
 
 /** Einen Tab schliessen (×, mittlere Maustaste, Ctrl+Shift+W). Läuft darin noch etwas, fragt der Kern erst zurück. */
-export function closeTab(tabId: string): void {
-  api.send({ type: 'requestClose', tabIds: [tabId] });
+export function closeTab(computer: Computer, tabId: string): void {
+  computer.send({ type: 'requestClose', tabIds: [tabId] });
 }
 
 /** Alle Tabs ausser diesem schliessen, mit höchstens einer gemeinsamen Rückfrage des Kerns. */
-export function closeOtherTabs(tabId: string): void {
-  api.send({ type: 'closeOtherTabs', tabId });
+export function closeOtherTabs(computer: Computer, tabId: string): void {
+  computer.send({ type: 'closeOtherTabs', tabId });
 }
 
 /**
  * Einen Tab anzeigen (Klick auf den Tab, Eintrag in der Liste einer Gruppe, Befehlspalette); ist er schon aktiv, bekommt
  * nur sein Terminal den Fokus. Ein Tab in einer Gruppe wird dabei ihr gewählter Tab; das regelt der Kern.
  */
-export function showTab(tabId: string, activeTabId: string | null): void {
-  if (tabId === activeTabId) focusTerminal(tabId);
-  else api.send({ type: 'activateTab', tabId });
+export function showTab(computer: Computer, tabId: string, activeTabId: string | null): void {
+  if (tabId === activeTabId) focusTerminal(computer, tabId);
+  else computer.send({ type: 'activateTab', tabId });
 }
 
 /**
  * „Neue Gruppe“ (Ticket 36): eine Gruppe mit diesem einzelnen Tab an seiner Stelle. Der Kern meldet sie danach
  * (`groupCreated`), und der Gruppen-Tab geht ins Umbenennen.
  */
-export function createGroup(tabId: string): void {
-  api.send({ type: 'createGroup', tabId });
+export function createGroup(computer: Computer, tabId: string): void {
+  computer.send({ type: 'createGroup', tabId });
 }
 
 /** „Aus Gruppe nehmen“: Der Tab steht danach einzeln rechts neben seiner Gruppe. */
-export function removeFromGroup(tabId: string): void {
-  api.send({ type: 'removeTabFromGroup', tabId });
+export function removeFromGroup(computer: Computer, tabId: string): void {
+  computer.send({ type: 'removeTabFromGroup', tabId });
 }
 
 /** „Gruppe auflösen“: Die Tabs bleiben offen und stehen einzeln an der Stelle der Gruppe. */
-export function dissolveGroup(groupId: string): void {
-  api.send({ type: 'dissolveGroup', groupId });
+export function dissolveGroup(computer: Computer, groupId: string): void {
+  computer.send({ type: 'dissolveGroup', groupId });
 }
 
 /** „Neues Terminal“ in der Gruppe: am Ende der Gruppe, im Ordner ihres gewählten Tabs, mit der Standard-Shell. */
-export function newTabInGroup(groupId: string): void {
-  api.send({ type: 'newTabInGroup', groupId });
+export function newTabInGroup(computer: Computer, groupId: string): void {
+  computer.send({ type: 'newTabInGroup', groupId });
 }
 
 /** Öffnet den Ordner-Dialog von Windows; der gewählte Ordner wird der Standardordner („Ändern …“ in den Einstellungen). */
 export async function pickDefaultFolder(): Promise<void> {
-  const dir = await api.pickDirectory('defaultCwd');
-  if (dir) api.send({ type: 'updateSettings', patch: { defaultCwd: dir } });
+  const dir = await ownApi.pickDirectory('defaultCwd');
+  if (dir) ownComputer.send({ type: 'updateSettings', patch: { defaultCwd: dir } });
 }
 
 /**
@@ -189,12 +249,12 @@ export async function pickDefaultFolder(): Promise<void> {
  * genau diese Stufe schon an, ändert sich nichts.
  */
 export function keepAwake(mode: KeepAwakeMode): void {
-  api.send({ type: 'updateSettings', patch: { keepAwake: true, keepAwakeMode: mode } });
+  ownComputer.send({ type: 'updateSettings', patch: { keepAwake: true, keepAwakeMode: mode } });
 }
 
 /** Schaltet das Wachhalten ein (mit der gewählten Stufe) oder aus (Klick auf den Schalter, „Wachhalten beenden“). */
 export function setKeepAwake(on: boolean): void {
-  api.send({ type: 'updateSettings', patch: { keepAwake: on } });
+  ownComputer.send({ type: 'updateSettings', patch: { keepAwake: on } });
 }
 
 /**
@@ -202,7 +262,7 @@ export function setKeepAwake(on: boolean): void {
  * „THub 0.2.0“, in die Zwischenablage, zum Einfügen in eine Fehlermeldung. Liefert den kopierten Text.
  */
 export async function copyVersion(): Promise<string> {
-  const label = versionLabel(await api.loadAppInfo());
-  await api.writeClipboard(label);
+  const label = versionLabel(await ownApi.loadAppInfo());
+  await ownApi.writeClipboard(label);
   return label;
 }

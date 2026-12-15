@@ -13,7 +13,7 @@ Ausführliche Bedienung von THub. Eine Kurzfassung steht im [README](../README.m
 - **Wechseln:** Klick auf den Tab, `Ctrl+Tab` / `Ctrl+Shift+Tab` und `Ctrl+PageDown` / `Ctrl+PageUp` (im Kreis), `Ctrl+1` … `Ctrl+9` oder die Befehlspalette. Eine Gruppe zählt dabei als ein Eintrag, ihr gewählter Tab (siehe [Gruppen](#gruppen)). Ein Klick auf einen Tab lässt den Fokus im Terminal. Die Klickfläche eines Tabs reicht über die ganze Höhe der Titelleiste: Im maximierten Fenster trifft auch ein Klick ganz oben am Bildschirmrand den Tab; im normalen Fenster bleibt dort der Rand, an dem man die Fenstergrösse zieht.
 - **Tooltip** beim Überfahren: Name, aktueller Ordner, Shell und Status.
 - **Viele Tabs:** Die Tabs werden schmaler (bis 112 px), die Leiste wird scrollbar, auch mit dem Mausrad; der aktive Tab bleibt sichtbar. Zwischen `+` und dem Zahnrad bleibt immer eine freie Fläche von mindestens 56 px: Sie verschiebt das Fenster, ein Doppelklick maximiert es.
-- **Menüs** (Pfeil neben `+`, Stufe von „Rechner wach halten“, Rechtsklick-Menü am Tab, Liste und Menü einer Gruppe) schliessen bei jedem Klick daneben, auch auf die freie Fläche der Titelleiste, dazu mit Escape und wenn THub den Fokus verliert. Bei offenem Menü schliesst der erste Klick auf die freie Fläche nur das Menü, wie bei den Menüs von Windows; erst danach verschiebt sie das Fenster wieder. Ein Klick auf einen anderen Tab schliesst das Menü und zeigt den Tab.
+- **Menüs** (Pfeil neben `+`, Stufe von „Rechner wach halten“, Rechtsklick-Menü am Tab, Liste und Menü einer Gruppe, Umschalter und Symbol der Freigabe der [Fernsteuerung](#fernsteuerung)) schliessen bei jedem Klick daneben, auch auf die freie Fläche der Titelleiste, dazu mit Escape und wenn THub den Fokus verliert. Bei offenem Menü schliesst der erste Klick auf die freie Fläche nur das Menü, wie bei den Menüs von Windows; erst danach verschiebt sie das Fenster wieder. Ein Klick auf einen anderen Tab schliesst das Menü und zeigt den Tab.
 - **Beendete Shell** (etwa nach `exit`): Im Terminal steht „Prozess beendet mit Code n – beliebige Taste startet die Shell neu“.
 - **Kopieren und Einfügen** wie im Windows Terminal:
   - **`Ctrl+C`** kopiert, wenn du im Terminal etwas markiert hast, und hebt die Markierung auf; das Programm bekommt die Taste dann nicht. Ohne Markierung geht `Ctrl+C` wie gewohnt an die Shell bzw. das Programm und bricht ab. Eine vergessene Markierung schluckt also das erste `Ctrl+C`, erst das zweite bricht ab.
@@ -30,7 +30,7 @@ Ausführliche Bedienung von THub. Eine Kurzfassung steht im [README](../README.m
 - **Schliessen:** `×` am Tab (sichtbar beim aktiven Tab und beim Überfahren), mittlere Maustaste, `Ctrl+Shift+W`, Rechtsklick-Menü oder Befehlspalette.
 - **Rückfrage nur, wenn noch etwas läuft:** Claude wartet auf dich, Claude arbeitet, oder im Terminal laufen Prozesse. Ein ruhender Tab schliesst sofort, auch ein ruhender Claude-Tab. Massgeblich ist, was wirklich läuft, nicht das Symbol: Ein grüner Tab mit laufendem Dev-Server fragt nach, „fertig“ oder „pausiert“ allein nicht. Die Rückfrage nennt den Grund und `Ctrl+Shift+Z`; den Fokus hat „Abbrechen“, „Schliessen“ ist der Gefahr-Knopf.
 - **Andere Tabs schliessen** (Rechtsklick-Menü, Befehlspalette): höchstens eine gemeinsame Rückfrage, die die Tabs nennt, in denen noch etwas läuft. Bestätigt schliessen alle, „Abbrechen“ lässt alle offen. Bei einem Tab in einer Gruppe schliesst es nur die anderen Tabs dieser Gruppe; ebenso fragt „Gruppe schliessen“ höchstens einmal.
-- **Fenster schliessen oder THub beenden** fragt nie nach, auch nicht, wenn Claude gerade arbeitet: Alles kommt beim nächsten Start zurück.
+- **Fenster schliessen oder THub beenden** fragt nicht nach, auch nicht, wenn Claude gerade arbeitet: Alles kommt beim nächsten Start zurück. Einzige Ausnahme: Ist der Rechner für die [Fernsteuerung](#fernsteuerung) freigegeben, fragt THub kurz nach, weil er danach nicht mehr erreichbar ist (siehe [Schliessen](#schliessen)).
 - **Der [Aufgaben-Tab](#aufgaben-tab)** schliesst immer ohne Rückfrage und kommt nicht unter „Zuletzt geschlossen“; der Knopf „Aufgaben“ und `Ctrl+Shift+A` öffnen ihn wieder, mit derselben Claude-Session.
 - **Mit dem Tab endet alles, was darin läuft:** die Shell und alle ihre Nachfahren, auch Programme mit eigener Konsole (etwa per `Start-Process` gestartet). THub beendet einen Prozess nur, wenn Prozess-ID und Startzeit noch stimmen.
 - **Wieder öffnen:** `Ctrl+Shift+Z` öffnet den zuletzt geschlossenen Tab, „Zuletzt geschlossen …“ in der Befehlspalette jeden der letzten zehn. Der Tab kommt an seiner alten Stelle mit Name, Shell und Ordner zurück und wird aktiv: ein normaler Tab mit seinem Verlauf im zuletzt aktiven Ordner, ein Claude-Tab setzt seine Session sofort fort. Die Liste übersteht einen Neustart. Offene Punkte (siehe unten) kommen nicht mit zurück.
@@ -121,6 +121,7 @@ Mehrere Tabs lassen sich zu einer Gruppe zusammenfassen, etwa alle Konsolen eine
 | Rechner wach halten | Stufe „nur Rechner“ wählen und einschalten, wie im Pfeil-Menü am Schalter |
 | Rechner und Bildschirm wach halten | Stufe „Rechner und Bildschirm“ wählen und einschalten |
 | Wachhalten beenden | nur, solange der Rechner wach gehalten wird; wie ein Klick auf den Schalter |
+| Zu Zuhause wechseln, Zu diesem Rechner wechseln | nur mit [Fernsteuerung](#umschalten): je ein Eintrag für jeden anderen erreichbaren Rechner, dazu zurück zum eigenen, solange ein anderer angezeigt wird |
 
 - Rechts neben einem Befehl steht sein Tastenkürzel. Befehle für Claude gibt es bewusst keine; was einen aktiven Tab braucht, fehlt ohne ihn.
 - **Suche:** unscharf. Die Zeichen müssen in dieser Reihenfolge vorkommen, nicht nebeneinander: „termhb“ findet „termhub“, „neu term“ findet „Neues Terminal“. Zusammenhängende Treffer und Wortanfänge zählen mehr. Vom Ordner eines Tabs zählen nur die letzten zwei Teile, und schwächer als der Name. Die Gruppe mit dem besten Treffer steht oben, bei gleich gutem Treffer Tabs vor Befehlen.
@@ -155,6 +156,7 @@ Beim Beenden sichert THub alles. Beim nächsten Start ist es wieder da:
 - **Der Aufgaben-Tab** mit der Breite des Claude-Fensters und ob es eingeklappt ist; Claude darin startet wie beim Öffnen (siehe [Aufgaben-Tab](#aufgaben-tab)).
 - **Das Fenster** mit Grösse, Position und Maximiert-Zustand. Beim allerersten Start öffnet es maximiert. Liegt es ausserhalb aller Bildschirme (etwa nach dem Abziehen eines Monitors), öffnet es zentriert auf dem Hauptbildschirm.
 - **Offene Punkte,** deren Hinweis du nicht geschlossen hast.
+- **Die [Fernsteuerung](#fernsteuerung):** Vermittler, Freigabe und Kopplungen; THub verbindet sich von selbst wieder. Das Fenster zeigt nach dem Start immer den eigenen Rechner, und gesteuert wird er wieder von ihm selbst.
 
 Gesichert werden pro normalem Tab die letzten etwa 1000 Zeilen mit Farben, ohne den Bildschirm von Vollbildprogrammen wie `vim` oder `less`: alle 30 Sekunden für Tabs mit neuer Ausgabe, beim Schliessen eines Tabs und beim Beenden (THub wartet dafür höchstens 2 Sekunden auf die Oberfläche). Bei einer Windows-Abmeldung oder einem Neustart von Windows schreibt THub sofort, mit dem zuletzt gesicherten Verlauf. Nach einem Absturz fehlen höchstens die letzten etwa 30 Sekunden.
 
@@ -193,6 +195,7 @@ Wartet Claude in einem Tab, den du gerade nicht siehst, auf dich oder wird dort 
 - **„API-Fehler“** erscheint statt „fertig“, wenn Claudes Antwort mit einem API-Fehler abbricht: rot umrandet mit Fehlersymbol, „API-Fehler · <Tab>“ und darunter, was passiert ist. Etwa „Verbindung während der Antwort verloren. Die Antwort ist eventuell unvollständig.“, „Die API ist überlastet.“, „Ein Limit ist erreicht. Die Nachricht nochmals senden, sobald es zurückgesetzt ist.“ oder „Die Anmeldung ist abgelaufen oder der API-Schlüssel ungültig.“; bei einem anderen Fehler Claudes eigener Text. Er bleibt wie „wartet“ stehen, ohne Countdown, bis du den Tab anzeigst, ihn mit `×` schliesst oder Claude dort wieder arbeitet (etwa weil du die Nachricht nochmals schickst). Versucht Claude es selbst erneut (bei Überlastung oder einem Fehler der API bis zu zehnmal über rund 3 Minuten, im Terminal „retrying in …“), zeigt der Tab so lange „arbeitet“; gelingt es, gibt es keinen Fehler.
 - Abschaltbar in den Einstellungen („Hinweise im Fenster“); dann gibt es keine, auch die stehenden verschwinden. Die Status-Symbole bleiben. [Erinnerungen](#erinnerungen) an Aufgaben und die [Kurzmeldung „Aufgabe erfasst“](#kurzmeldung-aufgabe-erfasst) kommen trotzdem.
 - Für den Claude-Status gibt es keine Windows-Benachrichtigungen und kein Blinken in der Taskleiste. Windows-Benachrichtigungen kommen nur zu [Erinnerungen](#erinnerungen) an Aufgaben.
+- **Von anderen Rechnern:** Mit der [Fernsteuerung](#hinweise-von-allen-rechnern) erscheinen im selben Stapel auch die Hinweise der Rechner, die du steuern kannst, mit dem Namen des Rechners vor dem Tab.
 
 ### Offene Punkte aus Claudes Antworten
 
@@ -237,6 +240,7 @@ Links neben dem Zahnrad sitzt ein Schalter mit einem Pfeil daneben. Eingeschalte
 - **Ein- und ausschalten:** Klick auf den Schalter (Symbol und kleiner Schalter), mit der gewählten Stufe. Per Tastatur mit `Tab` hingehen, dann Leertaste oder Enter. Ausgeschaltet ist das Symbol gedämpft, eingeschaltet in voller Textfarbe. Der Tooltip nennt Zustand und Stufe.
 - **Stufe wählen:** Der Pfeil öffnet ein Menü mit beiden Stufen; die gewählte hat ein Häkchen. Eine Wahl setzt die Stufe und schaltet ein; die schon laufende Stufe noch einmal zu wählen, ändert nichts.
 - **Befehlspalette:** „Rechner wach halten“, „Rechner und Bildschirm wach halten“ und, solange es läuft, „Wachhalten beenden“. Ein Tastenkürzel gibt es nicht.
+- **Durch die Freigabe:** Ist der Rechner für die [Fernsteuerung](#fernsteuerung) freigegeben, hält THub ihn auch ohne den Schalter wach (Stufe „nur Rechner“), ein Notebook nur am Netzteil; ein steuernder Rechner kann das bis zum nächsten Mal aussetzen. Der Schalter zeigt dabei weiter nur deine eigene Wahl, sein Tooltip zusätzlich „durch die Freigabe wach gehalten“, „auf Akku nicht durch die Freigabe wach gehalten“ bzw. „von Notebook ausgesetzt“. Einzelheiten unter [Wachhalten](#wachhalten).
 - **Bleibt eingeschaltet:** Nach einem Neustart von THub hält es den Rechner mit derselben Stufe von selbst wieder wach. Ein Neustart des Rechners startet THub nur mit [Mit Windows starten](#mit-windows-starten); sonst beginnt das Wachhalten mit dem nächsten Start von THub.
 - **Sauber:** THub ändert keine Energieeinstellungen und startet kein Skript. Es stellt bei Windows eine Anforderung, die endet, sobald du ausschaltest oder THub endet, auch nach einem Absturz. In einer Administrator-PowerShell zeigt `powercfg /requests` sie unter `SYSTEM` (in der zweiten Stufe auch unter `DISPLAY`) mit dem Grund „THub hält den Rechner wach“.
 - **Wenn es scheitert:** Lehnt Windows die Anforderung ab (oder lässt sich die Verbindung zu Windows nicht herstellen), schaltet THub das Wachhalten sofort wieder aus, auch beim Start mit gespeichertem „an“, und zeigt unten rechts einen rot markierten Fehler-Hinweis: Fehlersymbol und roter Rand, Titel „Rechner wach halten ausgeschaltet“, darunter der Grund, etwa „Windows hat die Anforderung abgelehnt (Fehler 5).“ Der Schalter steht dann auf „aus“, damit du dich nicht auf ein Wachhalten verlässt, das nicht läuft. Erneut versuchen: den Schalter wieder einschalten. Scheitert umgekehrt das Ausschalten, heisst der Hinweis „Wachhalten liess sich nicht beenden“; Windows hält dann womöglich weiter wach, bis THub beendet wird.
@@ -264,6 +268,11 @@ Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Links stehen di
 | Hinweise | **Offene Punkte aus Claudes Antworten anzeigen** | an |
 | Aufgaben | **Erinnern ohne Uhrzeit um:** Uhrzeit für Termine und Fristen ohne Uhrzeit und für „Morgen früh“ (siehe [Erinnerungen](#erinnerungen)) | 09:00 |
 | Claude-Konten | **Konten, Standard-Konto und Regeln nach Ordner** (siehe [Claude-Konten](#claude-konten)); beim Öffnen der Einstellungen holt THub den Anmeldestand jedes Kontos neu | nur das heutige Konto „Standard“ |
+| Fernsteuerung | **Vermittler:** einrichten, Adresse mit „Kopieren“, Zustand, Zahl der Nachrichten heute, aktualisieren bzw. erneut hochladen, vergessen (siehe [Einrichten](#einrichten)) | nicht eingerichtet |
+| Fernsteuerung | **Name dieses Rechners**, so sehen ihn die anderen Rechner | der Name in Windows |
+| Fernsteuerung | **Dieser Rechner darf gesteuert werden** (die [Freigabe](#freigabe)), mit Rückfrage; geht erst mit eingerichtetem Vermittler | aus |
+| Fernsteuerung | **Rechner wach halten, solange die Freigabe an ist**, Notebooks nur am Netzteil (siehe [Wachhalten](#wachhalten)) | an |
+| Fernsteuerung | **Dürfen diesen Rechner steuern** mit „Rechner koppeln“ und **Diese Rechner kann ich steuern** mit „Mit Code koppeln“, je mit „Entfernen“ (siehe [Koppeln](#koppeln)) | leer |
 | Tastenkürzel | die [Übersicht der Tastenkürzel](#tastenkürzel), nur zum Lesen | – |
 
 „Konten verwalten …“ im Verbrauchsbalken öffnet die Einstellungen beim Bereich „Claude-Konten“, „Tastenkürzel anzeigen“ in der Befehlspalette beim Bereich „Tastenkürzel“.
@@ -273,7 +282,7 @@ Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Links stehen di
 ### Hell und dunkel
 
 - **Design „System“** folgt Windows und zieht bei einem Wechsel in Windows sofort mit; „Hell“ und „Dunkel“ legen es fest. Die Wahl gilt für die Oberfläche, die Terminalfläche (je ein abgestimmtes Farbschema), die Fensterknöpfe und die Dialoge von Windows.
-- **Eigene Titelleiste** ohne Windows-Rahmen: Die Tabs sitzen in der Titelleiste, rechts davon die nativen Fensterknöpfe mit den Andock-Layouts von Windows 11. Deckender Hintergrund ohne Transparenz, neutrale Hervorhebung ohne Akzentfarbe, das Terminal als abgerundete Karte.
+- **Eigene Titelleiste** ohne Windows-Rahmen: Die Tabs sitzen in der Titelleiste, rechts davon die nativen Fensterknöpfe mit den Andock-Layouts von Windows 11. Mit der [Fernsteuerung](#fernsteuerung) kommen ganz links der Umschalter zwischen den Rechnern und links neben „Rechner wach halten“ das Symbol der Freigabe dazu; zeigt das Fenster einen anderen Rechner, ist die Titelleiste samt Fensterknöpfen petrolfarben. Deckender Hintergrund ohne Transparenz, neutrale Hervorhebung ohne Akzentfarbe, das Terminal als abgerundete Karte.
 - **Schriftgrösse** aller Terminals zugleich: in den Einstellungen, mit `Ctrl` + Mausrad, `Ctrl` `+` / `Ctrl` `-` und `Ctrl` `0` (zurück auf 14). Die Terminals passen Spalten und Zeilen an, die Shells erfahren die neue Grösse. Der Zoom der ganzen Oberfläche ist abgeschaltet, und `Ctrl` + Mausrad scrollt das Terminal nicht.
 
 ## Tastenkürzel
@@ -297,11 +306,13 @@ Die Tabelle entspricht `SHORTCUTS` in [src/renderer/shortcuts.ts](../src/rendere
 | Darstellung | Schriftgrösse ändern | `Ctrl` + Mausrad |
 | Fenster | Befehlspalette | `Ctrl+Shift+P` |
 | Fenster | Aufgaben öffnen | `Ctrl+Shift+A` |
+| Fenster | Rechner wechseln ([Fernsteuerung](#umschalten)) | `Ctrl+Shift+R` |
 
 - `+`, `-` und `0` zählen nach dem erzeugten Zeichen, nicht nach der Tastenposition: Die Schweizer Tastatur (`+` auf Shift+1) und der Ziffernblock funktionieren, `Ctrl` `=` zählt wie `Ctrl` `+`.
-- `Z` und `A` zählen nach dem erzeugten Buchstaben, also auch auf der Schweizer und der deutschen Tastatur, wo `Z` dort liegt, wo die US-Tastatur `Y` hat, und auf der französischen, wo `A` auf der Taste von `Q` liegt. Ohne lateinischen Buchstaben (etwa im russischen Layout) gilt die Position der US-Tastatur.
+- `Z`, `A` und `R` zählen nach dem erzeugten Buchstaben, also auch auf der Schweizer und der deutschen Tastatur, wo `Z` dort liegt, wo die US-Tastatur `Y` hat, und auf der französischen, wo `A` auf der Taste von `Q` liegt. Ohne lateinischen Buchstaben (etwa im russischen Layout) gilt die Position der US-Tastatur.
 - Mit Alt oder AltGr ist nie ein Kürzel gemeint.
 - `Ctrl+C` und `Ctrl+V` gehören weiter dem Programm im Terminal, wenn THub nichts zu kopieren bzw. selbst einzufügen hat: `Ctrl+C` ohne Markierung bricht ab, `Ctrl+V` in PowerShell ohne Claude fügt über PowerShell ein (siehe „Kopieren und Einfügen“).
+- `Ctrl+Shift+R` wechselt bei genau einem erreichbaren Rechner, den du steuern kannst, zwischen ihm und dem eigenen hin und her, sonst öffnet es das Menü des Umschalters. Kannst du keinen Rechner steuern, geht die Taste ans Terminal.
 - Alle anderen Tasten gehen ans Terminal, auch `Ctrl+K`.
 - Solange ein Menü, ein Dialog oder die Befehlspalette offen ist oder ein Tab umbenannt wird, ruhen die Kürzel.
 - Mit der Maus: Doppelklick auf einen Tab benennt ihn um, die mittlere Maustaste schliesst ihn, Rechtsklick öffnet sein Menü; Rechtsklick ins Terminal kopiert bzw. fügt ein, `Ctrl` + Klick auf einen Link öffnet ihn im Browser. Hat das Programm im Terminal die Maus eingeschaltet (Claude im Vollbild), gehören ihm Rechtsklick und `Ctrl` + Klick; mit zusätzlich `Shift` handelt THub.
@@ -565,22 +576,195 @@ THub funktioniert als normales Terminal-Fenster, ohne Fehlermeldung beim Start. 
 - Ist `"disableAllHooks": true` gesetzt oder gibst du ein eigenes `--settings` an, laufen keine THub-Hooks: Der Status fehlt, das Fortsetzen funktioniert über das Sicherheitsnetz trotzdem. Mit eigenem `--settings` fragt Claude ausserdem vor jedem Aufgaben-Werkzeug um Erlaubnis. Ob von Administratoren verwaltete Einstellungen mit `allowManagedHooksOnly` auch Hooks aus `--settings` sperren, ist nicht dokumentiert; das Sicherheitsnetz deckt das Fortsetzen ab.
 - `NO_PROXY` wird in jedem Terminal um `127.0.0.1,localhost` ergänzt, damit Claudes HTTP-Hooks nicht über einen Firmen-Proxy laufen; Starter und `curl.exe` fragen THub ohnehin ohne Proxy.
 
+## Fernsteuerung
+
+THub auf einem Rechner zeigt und steuert die Tabs von THub auf einem anderen Rechner, etwa die Claude-Sessions zuhause vom Notebook aus: Status sehen, Rückfragen beantworten, tippen, neue Tabs öffnen. Ausgeführt wird alles auf dem anderen Rechner. Ausser THub braucht es keine Software, kein VPN und keinen offenen Port im Router: Beide THub verbinden sich nach aussen mit einem kleinen **Vermittler** in deinem eigenen, kostenlosen Cloudflare-Konto, den THub selbst einrichtet. Er reicht nur Pakete weiter, die die Rechner selbst verschlüsseln; lesen kann er sie nicht.
+
+In diesem Abschnitt heisst der Rechner, der gesteuert wird, „Zuhause“, und der, an dem du sitzt, „Notebook“. Jede THub kann beides sein, auch gleichzeitig.
+
+- **Ohne Einrichtung ändert sich nichts:** Solange kein Vermittler eingerichtet ist, verbindet sich THub mit nichts und legt keine Datei dafür an. Neu sind nur der Bereich „Fernsteuerung“ in den [Einstellungen](#einstellungen) und die Zeile „Rechner wechseln“ in der Übersicht der [Tastenkürzel](#tastenkürzel); `Ctrl+Shift+R` geht ans Terminal, bis du einen Rechner steuern kannst.
+- **Freigabe:** eine Einstellung eines Rechners: Gekoppelte Rechner dürfen ihn steuern. Sie ist anfangs aus.
+- **Kopplung:** Zwei Rechner kennen sich, und der eine darf den anderen steuern; sie gilt für eine Richtung.
+- **Steuerung:** Sie liegt immer bei genau einem Rechner. Er tippt und bestimmt die Grösse der Terminals; die anderen schauen zu.
+
+### Einrichten
+
+Einmal, auf einem deiner Rechner, meist dem, der gesteuert werden soll. Du brauchst ein Cloudflare-Konto; das kostenlose genügt, ein neues legst du bei Cloudflare mit deiner E-Mail-Adresse an.
+
+1. **Einstellungen → „Fernsteuerung“:** Unter „Vermittler“ steht „noch nicht eingerichtet“, darunter zwei Schritte.
+2. **„Schlüssel bei Cloudflare erstellen“** öffnet im Browser das Formular von Cloudflare für einen Zugangsschlüssel (API-Token), schon ausgefüllt mit dem Namen „THub“ und den zwei Berechtigungen, die THub braucht: Worker bearbeiten und Kontoeinstellungen lesen. Melde dich dort an, wähle bei mehreren Konten eines, lass das Formular, wie es ist, und erstelle den Schlüssel. Cloudflare zeigt ihn einmal an; kopiere ihn.
+3. **Schlüssel einfügen** und „Einrichten“ klicken (oder Enter). Das Feld leert sich sofort wieder. Darunter steht, welcher Schritt gerade läuft: Schlüssel prüfen, `workers.dev`-Adresse lesen, vorhandenen Vermittler suchen, hochladen, auf `workers.dev` freischalten, auf die erste Antwort warten, speichern. Bis zum Speichern kannst du jederzeit abbrechen.
+   - **Warten auf die erste Antwort:** Ist der Vermittler freigeschaltet, braucht THub den Schlüssel von Cloudflare nicht mehr. In einem neuen Konto stellt Cloudflare die neue Adresse erst nach und nach bereit; das kann bis zu einer halben Stunde dauern (im Probelauf rund 30 Minuten), THub wartet bis zu 45 Minuten. Darunter steht, woran es gerade liegt, etwa „Die Adresse ist im DNS noch nicht bekannt.“ THub fragt zuerst den DNS von Cloudflare über HTTPS und erst dann, wenn die Adresse dort mehrmals hintereinander bekannt ist, den Vermittler selbst; so merkt sich der DNS deines Netzes die noch fehlende Adresse nicht. Ist DNS über HTTPS gesperrt (etwa in einem Firmennetz), fragt THub den Vermittler nach zwei Minuten direkt, aber nur jede Minute.
+   - **Du musst nicht dabeibleiben:** Du kannst die Einstellungen schliessen oder THub beenden. THub hat Adresse und Zugangsschlüssel verschlüsselt gespeichert und wartet nach dem nächsten Start von selbst weiter. „Abbrechen“ hält nur das Warten an; „Weiter warten“ fragt weiter, ohne Schlüssel von Cloudflare. Antwortet er auch nach 45 Minuten nicht, steht „Vermittler antwortet nicht“ mit dem letzten Grund da, ebenfalls mit „Weiter warten“. Ein angehaltenes Warten (abgebrochen oder gescheitert) bleibt auch nach einem Neustart angehalten, bis du „Weiter warten“ klickst; so ersetzt ein neuer Vermittler den bisherigen nie ohne dein Zutun.
+4. **Nachfragen, nur wenn nötig:**
+   - Gilt der Schlüssel für mehrere Konten, wählst du, in welches der Vermittler kommt.
+   - Lässt Cloudflare den Schlüssel die Konten nicht auflisten, gibst du die Kontokennung ein (32 Zeichen); THub sagt, wo sie bei Cloudflare steht.
+   - Hat das Konto noch keine `workers.dev`-Adresse (bei einem neuen Konto üblich), schlägt THub einen Namen vor (`thub-` und acht zufällige Zeichen) und legt sie mit „Anlegen“ an. Lässt Cloudflare das nicht zu, öffnet „Bei Cloudflare öffnen“ die Seite „Workers & Pages“ deines Kontos; lege die Adresse dort an und klicke in THub „Weiter“.
+   - Steht im Konto schon ein Vermittler von THub, dessen Zugangsschlüssel dieser Rechner nicht kennt (etwa von einem anderen deiner Rechner), ersetzt THub ihn nicht von selbst. Meist koppelst du diesen Rechner besser mit jenem (siehe [Koppeln](#koppeln)). „Ersetzen …“ lädt ihn nach einer Rückfrage mit einem neuen Zugangsschlüssel hoch; alle Rechner, die mit ihm gekoppelt waren, verlieren die Verbindung und müssen neu gekoppelt werden.
+5. **„Vermittler eingerichtet“:** Unter „Vermittler“ stehen jetzt seine Adresse mit „Kopieren“ und „verbunden“ bzw. „bereit, noch kein Rechner gekoppelt“. Den Schlüssel von Cloudflare hat THub nicht gespeichert, weder in einer Datei noch in einer Meldung. „Schlüssel bei Cloudflare löschen“ öffnet die Liste deiner Schlüssel bei Cloudflare; lösche ihn dort. Der Vermittler läuft ohne ihn weiter.
+
+- **Der Vermittler** heisst `thub-` und sechs zufällige Zeichen; so beginnt auch seine Adresse, die auf `workers.dev` endet. Er läuft in deinem Konto als Worker mit einem Durable Object, im Rahmen des Gratis-Angebots von Cloudflare (siehe [Tageslimit und Bezahlangebot](#tageslimit-und-bezahlangebot)).
+- **Fehler** nennen den Grund: „Schlüssel ungültig“, „Berechtigung fehlt“ (erstelle einen neuen Schlüssel über den Knopf, dann stimmen die Berechtigungen), „Cloudflare nicht erreichbar“, „Konto unbekannt“, „Vermittler antwortet nicht“, „Zugang abgelehnt“, „Tageslimit erreicht“ oder „Unerwartete Antwort“ mit der Meldung von Cloudflare. Scheitert es vor dem Freischalten, braucht ein neuer Versuch den Schlüssel noch einmal; er benutzt einen halb eingerichteten Vermittler weiter, statt einen zweiten anzulegen. Cloudflare zeigt einen Schlüssel nur einmal an: Hast du ihn nicht mehr, erstelle über „Schlüssel bei Cloudflare erstellen“ einen neuen, das geht schnell.
+- **Mit einem neuen Konto geprüft** (Probelauf): Das Formular von Cloudflare kommt mit dem Namen „THub“ ausgefüllt, der Schlüssel darf die Konten auflisten (eine Kontokennung war nicht nötig), und THub legt die `workers.dev`-Adresse mit „Anlegen“ selbst an. Bis zur ersten Antwort dauerte es rund 30 Minuten, weil die neue Adresse erst nach und nach im DNS bekannt wurde; danach antwortete der Vermittler sofort. „Erneut hochladen …“ war nach wenigen Sekunden wieder eingerichtet. Die Wege von Hand oben (Kontokennung eingeben, Adresse bei Cloudflare anlegen) bleiben für Konten, in denen es anders ist.
+- **Aktualisieren:** Braucht eine neuere THub einen neueren Vermittler, steht unter „Vermittler“ „Vermittler zu alt“ mit dem Knopf „Vermittler aktualisieren …“; sonst lädt „Erneut hochladen …“ ihn neu hoch. Beides braucht wieder einen Schlüssel von Cloudflare und behält Adresse und Zugangsschlüssel; alle Kopplungen bleiben.
+- **„Vermittler vergessen …“** entfernt nach einer Rückfrage Adresse und Zugangsschlüssel von diesem Rechner, dazu alle seine Kopplungen in beide Richtungen, und schaltet die Freigabe aus. Den Knopf gibt es auch, solange ein hochgeladener Vermittler noch auf seine erste Antwort wartet; dann endet das Warten. Den Vermittler selbst entfernt es nicht; der bleibt bei Cloudflare, bis du ihn [dort löschst](#verlorenes-gerät-und-vermittler-löschen).
+
+### Koppeln
+
+Gekoppelt wird pro Paar und pro Richtung, an beiden Rechnern zugleich:
+
+1. **Zuhause** (der Rechner, der gesteuert werden soll): Einstellungen → „Fernsteuerung“ → **„Dieser Rechner darf gesteuert werden“** einschalten. Die Rückfrage erklärt, dass gekoppelte Rechner damit vollen Zugriff haben (sie sehen alle Tabs und können darin alles tun, was du dort tun kannst), dass du das bei einem Firmengerät vorher mit der IT klären sollst und dass der Rechner nach einem Neustart erst wieder erreichbar ist, wenn du dich bei Windows angemeldet hast und THub läuft; [Mit Windows starten](#mit-windows-starten) lässt sich dort gleich einschalten. Der Schalter geht erst, wenn ein Vermittler eingerichtet ist.
+2. **Zuhause:** Unter „Dürfen diesen Rechner steuern“ **„Rechner koppeln“**. THub zeigt die Adresse des Vermittlers und einen Code wie `K7PM-4XWD`, der zehn Minuten gilt; die Restzeit läuft daneben.
+3. **Notebook:** Unter „Diese Rechner kann ich steuern“ **„Mit Code koppeln“**, Adresse und Code eingeben (Gross- und Kleinschreibung, Leerzeichen und Bindestrich zählen nicht), „Koppeln“. Auf dem Notebook muss dafür nichts eingerichtet sein und nichts bei Cloudflare geschehen: Den Vermittler bekommt es beim Koppeln mit.
+4. **Beide** zeigen dieselbe sechsstellige Prüfzahl. Vergleiche sie. Stimmt sie, klicke auf Zuhause „Erlauben“ und auf dem Notebook „Zahl stimmt überein“, in beliebiger Reihenfolge. Stimmt sie nicht, klicke „Ablehnen“ bzw. „Abbrechen“; dann ist nichts gekoppelt. Die Prüfzahl schützt davor, dass sich jemand dazwischenschaltet, auch der Vermittler selbst.
+5. **Fertig:** Das Notebook steht auf Zuhause unter „Dürfen diesen Rechner steuern“, Zuhause auf dem Notebook unter „Diese Rechner kann ich steuern“ mit „erreichbar“.
+
+- **Eine Richtung:** Das Notebook darf Zuhause steuern, nicht umgekehrt. Soll auch Zuhause das Notebook steuern, koppelst du noch einmal in der Gegenrichtung (Freigabe und „Rechner koppeln“ auf dem Notebook). So wird dein Notebook nie von selbst steuerbar.
+- **Der Code** gilt einmal, für einen einzigen Rechner, und nach zwanzig falschen Versuchen nicht mehr. Ein neues „Rechner koppeln“ ersetzt einen offenen Code. Verlässt du die Einstellungen mitten im Koppeln, bricht es ab.
+- **Mehrere Rechner** koppelst du nacheinander genauso, etwa Zuhause, Büro und Notebook.
+- **Anderer Vermittler:** Ist das Notebook schon mit einem anderen Vermittler eingerichtet, fragt THub vor dem Koppeln nach: Ein Wechsel trennt alle bisherigen Kopplungen des Notebooks und schaltet seine Freigabe aus.
+- **Kopplungen bleiben** über einen Neustart und ein Update von THub. Beim Verbinden fragt THub nichts mehr; deine Windows-Anmeldung ist der Schutz.
+- **Name:** Jeder Rechner heisst anfangs wie in Windows. Unter „Name dieses Rechners“ gibst du ihm einen eigenen, etwa „Zuhause“ (höchstens 40 Zeichen). Verbundene Rechner sehen ihn sofort, die anderen bei der nächsten Verbindung.
+- **Die Listen** zeigen bei „Dürfen diesen Rechner steuern“ „verbunden“ oder „zuletzt verbunden am …“, bei „Diese Rechner kann ich steuern“ den Zustand: „erreichbar“, „nicht erreichbar“, „nicht freigegeben“ (dort ist die Freigabe aus), „Update nötig“ (mit dem Rechner, der es braucht) oder „nicht mehr gekoppelt“ (dort ist die Kopplung entfernt).
+- **Entfernen** geht in beiden Listen, nach einer Rückfrage. Auf Zuhause endet eine bestehende Verbindung des Rechners sofort, und er kommt nicht mehr herein. Auf dem Notebook steht Zuhause danach als „nicht mehr gekoppelt“, bis du es dort auch entfernst.
+
+### Freigabe
+
+- **Symbol in der Titelleiste:** Solange die Freigabe an ist, steht rechts in der Titelleiste, links neben dem Schalter „Rechner wach halten“, ein Symbol, hervorgehoben, solange ein Rechner verbunden ist. Sein Tooltip nennt, wer verbunden ist; sein Menü die verbundenen Rechner, „Freigabe ausschalten“ und „Einstellungen …“.
+- **Ausschalten** (dort oder in den Einstellungen) trennt alle Rechner sofort und gibt die Steuerung an diesen Rechner zurück. Die anderen zeigen ihn als „nicht freigegeben“; schaltest du sie wieder ein, sind sie gleich wieder verbunden.
+- Ein Protokoll der Verbindungen und Windows-Benachrichtigungen dazu gibt es nicht.
+
+### Umschalten
+
+Sobald du mindestens einen Rechner steuern kannst, steht **ganz links in der Titelleiste der Umschalter** mit dem Namen des angezeigten Rechners, beim eigenen „Dieser Rechner“.
+
+- **Menü:** zuerst „Dieser Rechner“, dann die anderen nach Name, jeder mit seinem Zustand bzw. wie viele Claude-Sessions dort auf dich warten oder fertig sind („1 wartet · 2 fertig“). Wählbar sind nur erreichbare; die übrigen stehen gedämpft mit dem Grund da. Ein Punkt am Umschalter zeigt, dass auf einem anderen als dem angezeigten Rechner etwas wartet (orange) oder fertig ist (grün).
+- **`Ctrl+Shift+R`:** Mit genau einem erreichbaren Rechner wechselt es zwischen ihm und dem eigenen hin und her, sonst öffnet es das Menü. Ohne Rechner, den du steuern kannst, geht die Taste ans Terminal. Die Befehlspalette bietet dazu „Zu Zuhause wechseln“ bzw. „Zu diesem Rechner wechseln“.
+- **Eigene Farbe:** Zeigt das Fenster einen anderen Rechner, ist die Titelleiste samt Fensterknöpfen petrolfarben, im hellen wie im dunklen Design. So siehst du jederzeit, wo ein Befehl landet.
+- **THub startet immer mit dem eigenen Rechner.** Klappst du das Notebook auf, nimmt es also niemandem die Steuerung weg.
+- **Deine eigenen Tabs laufen weiter,** während du einen anderen Rechner zeigst, und sind beim Zurückschalten unverändert.
+
+### Was vom anderen Rechner kommt
+
+- **Alle Tabs und Gruppen** mit Name, Symbol und Status, Shells wie Claude-Tabs, ohne den Aufgaben-Tab.
+- **Der Verbrauchsbalken** eines Claude-Tabs mit Modell, Limits und Konto dieses Rechners. Das Konto eines Tabs kannst du dort wechseln; „Konten verwalten …“ fehlt, Konten verwaltest du am Rechner selbst.
+- **Immer vom eigenen Rechner:** rechts in der Titelleiste alles (Aufgaben, Wachhalten, Symbol der Freigabe, Zahnrad), die Einstellungen, Aufgaben und Erinnerungen, Design, Schriftgrösse und Tastenkürzel. Aufgaben, Erinnerungen und Einstellungen des anderen Rechners siehst du nie. Der Knopf „Aufgaben“ und `Ctrl+Shift+A` schalten auf den eigenen Rechner zurück und öffnen dort den Aufgaben-Tab; ebenso ein Klick auf einen eigenen Hinweis und „Öffnen“ an einer Erinnerung.
+- **Aufgaben über Claude:** Erfasst Claude auf Zuhause eine Aufgabe, liegt sie dort. Steuerst du Zuhause gerade, erscheint bei dir kurz „Aufgabe erfasst auf Zuhause“ mit dem Titel, ohne Klick und ohne Knöpfe.
+
+### Steuern
+
+- **Mit dem Umschalten übernimmst du die Steuerung** und arbeitest gleich weiter, wie an einem eigenen Tab: tippen, Claudes Fragen beantworten, mit Escape abbrechen, die Maus in Programmen benutzen; Tabs öffnen, schliessen, umbenennen, duplizieren, verschieben, gruppieren und zuletzt geschlossene wieder öffnen, mit denselben Kürzeln und derselben Befehlspalette. Läuft in einem Tab noch etwas, fragt THub vor dem Schliessen wie sonst. Schliesst du den letzten Tab, läuft THub auf Zuhause weiter.
+- **Die Steuerung bleibt bei dir,** auch wenn du kurz auf den eigenen Rechner zurückschaltest oder die Verbindung abbricht, bis jemand anders sie übernimmt. So bauen sich die Terminals nicht bei jedem Wechsel neu auf.
+- **Grösse:** Solange du steuerst, richten sich die Terminals von Zuhause nach deinem Fenster.
+- **Anzeigen:** Ein Tab zeigt beim Öffnen den aktuellen Bildschirm und die letzten 1000 Zeilen, auch bei Claude im Vollbild. Ein pausierter Claude-Tab setzt seine Session fort, sobald du ihn anzeigst.
+- **Neuer Tab in einem Ordner:** „Neues Terminal in …“ bietet die zuletzt benutzten Ordner von Zuhause. „Ordner wählen …“ öffnet statt des Ordner-Dialogs ein Feld „Ordner auf Zuhause“, vorbelegt mit dem Ordner des aktiven Tabs; beim Tippen schlägt es vorhandene Unterordner vor. Pfeiltasten wählen, `Tab` übernimmt einen Vorschlag, Enter öffnet den Tab, Escape bricht ab. Es gilt nur ein ganzer Pfad wie `C:\Projekte` oder `\\Server\Freigabe`, nicht `%VARIABLE%` oder `~`; gibt es den Ordner nicht, steht es unter dem Feld.
+- **Rechtsklick-Menü am Tab:** „Ordner im Explorer öffnen“ fehlt, weil sich das Fenster auf Zuhause öffnen würde; „Pfad kopieren“ legt den Pfad in deine Zwischenablage.
+- **Links:** `Ctrl` + Klick öffnet `http`- und `https`-Adressen im Browser deines Rechners, auch wenn ein Programm wie Claude im Vollbild die Maus eingeschaltet hat. Zeigt die Adresse auf den Rechner selbst (`localhost`, `127.0.0.1` und Ähnliches), erscheint stattdessen „Diese Seite läuft auf Zuhause und ist von hier aus nicht erreichbar.“ mit „Adresse kopieren“. `Ctrl` + Klick neben einen Link bewirkt nichts.
+- **Gesperrt oder minimiert:** Ist Windows auf Zuhause gesperrt oder THub dort minimiert, funktioniert alles gleich.
+
+### Zuschauen und Steuerung zurückholen
+
+- **Auf Zuhause** siehst du live, was passiert. Über dem Terminal steht „Wird von Notebook gesteuert“ mit „Steuerung zurückholen“. Beide Seiten zeigen denselben Tab; das Terminal hat die Grösse des Notebooks und wird verkleinert, wenn es nicht passt, nie vergrössert.
+- **Beim Zuschauen** kannst du scrollen, markieren und kopieren, aber nichts verändern: Tasten, Einfügen, Klicks ins Programm und alles, was Tabs ändert, gehen nicht; der Balken leuchtet dann kurz auf. Aufgaben, Einstellungen und Wachhalten deines Rechners bedienst du weiter, auch den Aufgaben-Tab samt seinem Claude, ohne die Steuerung zurückzuholen.
+- **„Steuerung zurückholen“** gibt sie Zuhause zurück, und die Terminals bekommen wieder die Grösse seines Fensters. Ein Klick auf einen eigenen Hinweis zu einem Tab und „Anmelden“ bei einem Claude-Konto holen sie ebenfalls zurück. Auf dem Notebook steht dann „Zuhause steuert“ mit „Steuerung übernehmen“.
+- **Ein dritter Rechner,** der auf Zuhause umschaltet, übernimmt die Steuerung; die anderen schauen zu.
+
+### Zwischenablage
+
+- **Einfügen:** `Ctrl+V`, `Ctrl+Shift+V` und der Rechtsklick fügen Text aus der Zwischenablage deines Rechners in den Tab auf Zuhause ein, in jedes Programm, wie bei einem eigenen Tab ([Kopieren und Einfügen](#tabs)). Mehrzeiligen Text in PowerShell fügst du wie gewohnt mit `Ctrl+V` ein, und er läuft nicht Zeile für Zeile los: THub legt ihn dafür vorher in die Zwischenablage von Zuhause und lässt PowerShell einfügen. Was Zuhause zuletzt kopiert war, ist danach ersetzt. Bei Claude im Vollbild fügt der Rechtsklick deinen Text ein bzw. kopiert, was THub markiert hat, ohne `Shift`. Zu grossen Text (über 1 MB in PowerShell) lehnt THub mit einem Hinweis über dem Terminal ab.
+- **Kopieren:** Was du in THub markierst, kopiert `Ctrl+C` wie gewohnt in deine Zwischenablage. Kopiert ein Programm auf Zuhause selbst etwas, etwa Claude mit `/copy` oder beim Markieren im Vollbild, kommt der Text in deine Zwischenablage.
+- **Nur beim Steuern:** Text kommt nur zurück, solange du steuerst und dein Fenster Zuhause im Vordergrund zeigt. Was schon vorher in der Zwischenablage von Zuhause stand, kommt nie, ebenso nichts, was THub selbst dort abgelegt hat.
+- **Passwörter:** Text, den ein Passwortmanager als vertraulich markiert, und Text über 1 MB kommen nicht zurück (siehe aber [Grenzen der Fernsteuerung](#grenzen-der-fernsteuerung)).
+- Nur Text: Bilder und Dateien überträgt THub nicht.
+
+### Verbindung
+
+- **Von selbst:** THub verbindet sich nach dem Start mit dem Vermittler, sobald einer eingerichtet ist und die Freigabe an ist oder ein Rechner gekoppelt ist. Ohne Freigabe und Kopplung steht im Bereich „bereit, noch kein Rechner gekoppelt“.
+- **Abbruch:** Das letzte Bild bleibt blass stehen, darüber „Verbindung unterbrochen, wird neu aufgebaut“; die Tab-Leiste ist so lange gesperrt. Was du in dieser Zeit tippst, verwirft THub und schickt es nie später nach. Auf Zuhause läuft alles weiter. Danach verbindet sich THub von selbst wieder, auch nach dem Aufklappen des Notebooks, und zeigt den aktuellen Stand; die Steuerung liegt, wo sie lag.
+- **Hängende Verbindung:** Kommt eine Eingabe mehr als rund 5 Sekunden später an als üblich, nimmt Zuhause nichts mehr aus dieser Verbindung an, und sie wird neu aufgebaut. So landen nie einzelne Tasten verspätet oder aus der Mitte des Getippten in der Shell.
+- **Schlaf:** Bevor ein Rechner einschläft, trennt sich THub; nach dem Aufwachen verbindet es sich sofort wieder.
+- **Verschiedene Versionen** von THub verstehen sich, solange sie verträglich sind. Sonst steht beim Rechner „Update nötig“ und welcher Rechner es braucht, etwa „Für Zuhause braucht dieser Rechner ein Update.“
+- **Zustand im Bereich „Fernsteuerung“:** „verbunden“, „wird verbunden …“ oder „unterbrochen, wird neu aufgebaut“ mit dem Grund darunter, etwa kein Netz, Proxy oder keine Antwort. „Zugang abgelehnt“ heisst, der Vermittler nimmt den Zugangsschlüssel dieses Rechners nicht mehr an (etwa nachdem er ersetzt wurde); THub versucht es erst nach einer neuen Einrichtung wieder. Meldet sich eine andere THub mit den Schlüsseln dieses Rechners beim Vermittler an, steht das als Grund da, und THub versucht es erst nach dem nächsten Aufwachen oder Start wieder. Geht die Uhr des Rechners falsch, rechnet THub die Abweichung selbst ein; die Uhr von Windows ändert es nie.
+- **Firmennetz und Proxy:** Die Verbindung läuft über den Netzwerkteil von Chromium, also mit dem Proxy und den Zertifikaten von Windows, und braucht nur ausgehende verschlüsselte Verbindungen wie eine Webseite. Wo Webseiten gehen, soll sie deshalb auch gehen. **Ein Proxy, der eine Anmeldung mit Benutzername und Passwort über „Basic“ verlangt, geht nicht.** Lässt ein Proxy die Verbindung nicht zu, steht das als Grund da. Proxys mit Windows-Anmeldung (NTLM, Kerberos) sind noch nicht geprüft.
+
+### Hinweise von allen Rechnern
+
+- **Auch vom anderen Rechner:** Wartet Claude auf Zuhause auf dich, wird dort fertig oder bricht mit einem API-Fehler ab, erscheint der Hinweis auch auf dem Notebook, im selben Stapel wie die eigenen und mit dem Rechner vor dem Tab („Zuhause · projekt“), auch wenn das Notebook gerade seine eigenen Tabs zeigt. Dazu kommen offene Punkte, ein gescheiterter Wechsel des Kontos und ein Fehler beim Wachhalten von Zuhause; Erinnerungen an Aufgaben nie.
+- **Ein Klick** schaltet auf Zuhause um, übernimmt die Steuerung und zeigt den Tab. Ist Zuhause inzwischen nicht mehr erreichbar, sagt THub das („Zuhause ist nicht erreichbar“), statt umzuschalten.
+- **Gemeinsam:** Wegklicken oder Anschauen auf einer Seite nimmt den Hinweis überall weg. Als angeschaut gilt ein Tab nur, wenn der Rechner, der gerade steuert, ihn zeigt und sein Fenster im Vordergrund ist; schaut Zuhause nur zu, bleibt „fertig“ stehen.
+- **Countdown** von „fertig“: Er läuft, solange das Fenster auf mindestens einer Seite sichtbar ist, die den Hinweis zeigt; die Maus auf dem Hinweis hält ihn überall an.
+- **„Hinweise im Fenster“** gilt für jeden Rechner selbst: Ist es auf Zuhause aus und auf dem Notebook an, bekommt das Notebook die Hinweise trotzdem. Ist ein Rechner nicht mehr erreichbar, verschwinden seine Hinweise; nach dem Verbinden kommen die, die noch stehen.
+
+### Wachhalten
+
+- **Durch die Freigabe:** Ein freigegebener Rechner bleibt von selbst wach, ein Notebook nur am Netzteil, mit der Stufe „nur Rechner“ (kein Energiesparmodus; der Bildschirm geht trotzdem aus und sperrt). Abschalten lässt sich das in den Einstellungen mit „Rechner wach halten, solange die Freigabe an ist“ (anfangs an). Der Schalter in der Titelleiste zeigt weiter nur deine eigene Wahl; sein Tooltip nennt zusätzlich „durch die Freigabe wach gehalten“ bzw. „auf Akku nicht durch die Freigabe wach gehalten“.
+- **Vom Notebook aus einschlafen lassen:** Im Menü des Umschalters steht unter jedem erreichbaren Rechner „Wach halten“ mit Häkchen. Ausschalten fragt „Zuhause einschlafen lassen?“: Zuhause schläft dann nach der dort eingestellten Zeit ein, auch wenn Claude noch arbeitet oder du gerade steuerst, und aufwecken geht von unterwegs nicht. „Einschlafen lassen“ hebt das Wachhalten auf Zuhause auf, ohne dort eine Einstellung zu ändern; dort nennt der Tooltip „von Notebook ausgesetzt“. Gedämpft und ohne Häkchen steht der Eintrag, wenn ohnehin nichts den Rechner wach hält („auf Akku“, „dort ausgeschaltet“, „dort gescheitert“). Wieder einschalten geht ohne Rückfrage.
+- **Nur bis zum nächsten Mal:** Das Aussetzen endet, wenn jemand „Wach halten“ wieder einschaltet, wenn nach dem nächsten Aufwachen jemand den Rechner selbst benutzt, wenn dort jemand die Steuerung zurückholt oder das Wachhalten von Hand einschaltet, wenn die Freigabe ausgeht und wenn THub neu startet. Weckt Windows den Rechner nachts nur für Updates, zählt das nicht; er schläft danach wieder ein. So ist er beim nächsten Mal wieder erreichbar.
+- **THub weckt nie** einen Rechner und legt ihn nie selbst schlafen. Eingaben über die Fernsteuerung zählen für Windows nicht als Benutzung.
+- **Scheitert** das Wachhalten durch die Freigabe, kommt der rote Hinweis „Wachhalten durch die Freigabe gescheitert“. Die Freigabe bleibt an, und THub versucht es wieder, sobald Freigabe, Netzteil oder Wachhalten wechseln.
+
+### Schliessen
+
+- **Rückfrage:** Ist die Freigabe an, fragt THub beim Schliessen des Fensters (auch über die Taskleiste): „Dieser Rechner ist für die Fernsteuerung freigegeben. Nach dem Schliessen ist er nicht mehr erreichbar.“, und steuert gerade ein Rechner, mit seinem Namen. Ein minimiertes oder verdecktes Fenster kommt dafür nach vorne. „THub schliessen“ beendet, „Abbrechen“ lässt alles weiterlaufen. Ein zweiter Versuch, während die Rückfrage steht, schliesst ohne Rückfrage.
+- **Nichts geht verloren:** Zustand und Verlauf sichert THub schon, wenn die Rückfrage erscheint; beendet etwa der Installer THub in diesem Moment, ist alles da.
+- **Windows:** Keine Rückfrage bei Abmeldung, Neustart oder Herunterfahren von Windows. Brichst du ein Herunterfahren ab, fragt THub nach rund 30 Sekunden wieder.
+- Ein Symbol im Infobereich gibt es nicht; minimiert läuft alles weiter.
+
+### Tageslimit und Bezahlangebot
+
+- **Gratis-Angebot:** Im Gratis-Angebot von Cloudflare sind 100'000 Anfragen pro Tag enthalten; der Tag beginnt um 00:00 UTC neu. THub zählt jede Nachricht an den Vermittler als eine Anfrage (Tasten, Ausgabe, Bestätigungen, Lebenszeichen), beide Rechner zusammen, und zeigt im Bereich „Fernsteuerung“ „Heute rund … von 100'000 Nachrichten“. Für die Abrechnung zählt Cloudflare 20 eingehende Nachrichten als eine Anfrage; ob das auch für das Gratis-Limit gilt, sagt die Doku nicht. THub rechnet deshalb vorsichtig ohne diesen Vorteil, und die Zahl bei Cloudflare kann tiefer sein.
+- **Was ein Tag braucht** (gemessen mit einer aufgezeichneten Claude-Session, die ständig zeichnet): Schaust du ihr ununterbrochen zu, sind es rund 10'800 Nachrichten pro Stunde; ein gemischter Arbeitstag mit vier Stunden einer solchen Session und 10'000 Tastendrücken rund 73'000. Ausgabe überträgt THub nur für den Tab, den du gerade siehst; ein Tab im Hintergrund, ein minimiertes Fenster und ein verbundener Rechner, den du nicht anzeigst, kosten fast nichts.
+- **Sparstufe:** Ab 70 % des Limits überträgt THub sparsamer: Ausgabe höchstens einmal pro Sekunde, das Echo deiner Taste weiterhin sofort. Die Zeile im Bereich endet dann mit „THub überträgt sparsamer“. Um 00:00 UTC endet die Sparstufe.
+- **Limit erreicht:** Lehnt Cloudflare die Verbindung deshalb ab, steht am Umschalter, im Bereich „Fernsteuerung“ und über einem angezeigten Rechner „Tageslimit bei Cloudflare erreicht, weiter ab 01:00“, mit der Uhrzeit von 00:00 UTC (im Sommer 02:00). THub versucht es erst dann wieder; „Erneut versuchen“ im Bereich macht vorher einen einzelnen Versuch. Wie die Ablehnung bei Cloudflare genau aussieht und was mit einer schon bestehenden Verbindung geschieht, ist mit einem echten Konto noch nicht geprüft; erkennt THub die Ablehnung nicht sicher, gilt die Verbindung als unterbrochen und wird wie üblich neu versucht.
+- **Mehr Anfragen** erlaubt das Bezahlangebot von Cloudflare für Worker, mit einer monatlichen Gebühr; die Preise nennt Cloudflare. An THub ändert sich dabei nichts.
+
+### Verlorenes Gerät und Vermittler löschen
+
+- **Entfernen:** Geht ein Rechner verloren, der andere steuern darf, entferne ihn auf jedem Rechner, den er steuern durfte, unter „Dürfen diesen Rechner steuern“. Er wird sofort getrennt, kommt nicht mehr herein und kann keine Tabs mehr sehen oder steuern.
+- **„Entfernen“ allein entzieht ihm aber nicht den Zugang zum Vermittler.** Er kennt dessen Adresse und Zugangsschlüssel weiter. Er kann sich dort anmelden, sieht die Kennungen der verbundenen Rechner (nicht ihre Namen und nichts von ihren Tabs) und kann mit vielen Nachrichten das Tageslimit aufbrauchen. Lesen und steuern kann er nichts.
+- **Ganz aussperren:** Lösche den Vermittler bei Cloudflare, das geht auch von unterwegs im Browser: im Dashboard deines Kontos unter „Workers & Pages“ den Worker, dessen Name am Anfang der Adresse steht (`thub-` und sechs Zeichen). Ab dann kommt niemand mehr durch, auch deine eigenen Rechner nicht. Danach auf einem deiner Rechner „Vermittler vergessen …“ und einen neuen einrichten (er bekommt eine neue Adresse und einen neuen Zugangsschlüssel) und die übrigen Rechner neu koppeln; dort fragt THub, ob du auf den neuen Vermittler wechselst.
+- **Nach dem Löschen nicht „Erneut hochladen …“:** Das legt den Vermittler mit dem alten Zugangsschlüssel neu an, und das verlorene Gerät käme wieder an ihn heran.
+- **Vermittler nicht mehr gebraucht:** ebenso bei Cloudflare löschen. Weder „Vermittler vergessen …“ noch die Deinstallation von THub entfernen ihn dort.
+
+### Daten der Fernsteuerung
+
+- **Wo:** in `fernsteuerung.json` im Datenordner von THub: Adresse und Name des Vermittlers (bis zu seiner ersten Antwort als „wartet“), Name dieses Rechners, Freigabe, beide Listen der Kopplungen und die Zahl der Nachrichten des Tages. Die eigenen Schlüssel und den Zugangsschlüssel des Vermittlers speichert THub mit deiner Windows-Anmeldung verschlüsselt; lesen lassen sie sich nur unter deinem Windows-Konto auf diesem Rechner. Unter einem anderen Konto gelten Vermittler und Kopplungen als verloren, und der Bereich „Fernsteuerung“ erklärt das; dann richtest du neu ein bzw. koppelst neu.
+- **Gleich nach dem ersten Gebrauch:** In einem neuen Datenordner schreibt THub den Schlüssel für diese Verschlüsselung erst rund 10 Sekunden nach dem ersten Verschlüsseln fest hinein. Wird THub in dieser Zeit hart beendet (Absturz, Task-Manager), sind Vermittler und Kopplungen dieses Rechners verloren; richte dann neu ein.
+- **Entwicklung:** Die Entwicklungs-THub (`npm start`) hat ihren eigenen Datenordner und damit eigene Schlüssel und Kopplungen; die der installierten THub berührt sie nie.
+- **Löschen:** „Auch alle Daten von THub löschen“ beim [Deinstallieren](#update-und-deinstallation) entfernt auch die Kopplungen und Schlüssel. Der Vermittler bleibt bei Cloudflare.
+
+### Grenzen der Fernsteuerung
+
+- **Erreichbar nur mit laufender THub:** Nach einem Neustart von Windows ist ein Rechner erst wieder erreichbar, wenn du dich angemeldet hast und THub läuft; dafür gibt es [Mit Windows starten](#mit-windows-starten). Ein zugeklapptes oder eingeschlafenes Notebook ist nicht erreichbar, und ein Notebook auf Akku hält die Freigabe nicht wach.
+- **Tempo:** Jede Taste und jede Ausgabe geht über Cloudflare. Wie schnell sich das über das Internet anfühlt, hängt von beiden Netzen ab und ist mit echten Netzen noch nicht gemessen.
+- **Die Adresse des Vermittlers** ist zufällig; gib sie nicht weiter. Wer sie kennt, kann auch ohne Zugangsschlüssel Anfragen schicken, die vom Tageslimit zählen, und einen gerade offenen Code zum Koppeln mit zwanzig falschen Versuchen sperren; dann beginnst du das Koppeln neu. Steuern oder mitlesen kann er nichts.
+- **Ein entfernter oder verlorener Rechner** kann den Vermittler weiter benutzen, bis du ihn bei Cloudflare löschst (siehe [Verlorenes Gerät](#verlorenes-gerät-und-vermittler-löschen)).
+- **Firmen-Proxy, der verschlüsselte Verbindungen prüft:** Er sieht den Zugangsschlüssel des Vermittlers und kann deinen Rechner damit beim Vermittler verdrängen; THub nennt dann den Grund und versucht es erst nach dem nächsten Aufwachen oder Start wieder. Mitlesen oder steuern kann er nicht, weil die Rechner ihre Pakete selbst verschlüsseln.
+- **Koppel nur Rechner, denen du vertraust,** in beide Richtungen: Ob du ihn gerade steuerst, sagt der gesteuerte Rechner selbst. Ein manipulierter Rechner könnte dir deshalb auch dann Text in die Zwischenablage legen, wenn du nur zuschaust.
+- **Passwortmanager:** THub erkennt vertraulichen Text an den Markierungen, die Passwortmanager setzen (nicht überwachen, nicht in die Cloud laden). Text, den ein Programm nur aus dem Verlauf der Zwischenablage ausnimmt, gilt nicht als vertraulich und kommt beim Steuern zurück.
+- **Proxy mit Anmeldung über „Basic“** geht nicht (siehe [Verbindung](#verbindung)).
+- **Mausklicks** in Programmen, die die Maus ohne SGR-Kodierung einschalten, kommen nicht an, wie lokal in THub; Claude ist nicht betroffen.
+- **Firmengeräte:** Die Freigabe gibt gekoppelten Rechnern vollen Zugriff. Kläre sie auf einem Gerät deiner Firma vorher mit der IT.
+
+**Bewusst nicht dabei:** ein Handy oder Browser als Gast (dafür bleibt die Fernsteuerung von Claude Code); andere Personen einladen und unterschiedliche Rechte; Bilder und Dateien übertragen; Seiten auf `localhost` des anderen Rechners durchleiten; eine direkte Verbindung ohne Vermittler, auch im gleichen WLAN; Aufgaben, Einstellungen oder Tabs zwischen Rechnern abgleichen; Einstellungen und Konten des anderen Rechners verwalten oder dort bei Claude anmelden; einen Rechner aufwecken oder sofort schlafen legen; THub im Infobereich oder vor der Anmeldung bei Windows; ein Protokoll der Verbindungen, Windows-Benachrichtigungen dazu und eine PIN; mehrere Rechner nebeneinander zeigen oder über einen Rechner auf einen dritten zugreifen; eine eigene Farbe pro Rechner; THub auf dem anderen Rechner aktualisieren.
+
 ## Update und Deinstallation
 
-THub legt alles, was es sich merkt, in seinem Datenordner `%APPDATA%\THub` ab: Tabs und ihren Verlauf, Einstellungen, Aufgaben samt Ordner `aufgaben`, die Dateien für Hooks und Aufgaben-Werkzeuge von Claude und die Ordner der weiteren Claude-Konten.
+THub legt alles, was es sich merkt, in seinem Datenordner `%APPDATA%\THub` ab: Tabs und ihren Verlauf, Einstellungen, Aufgaben samt Ordner `aufgaben`, die Dateien für Hooks und Aufgaben-Werkzeuge von Claude, die Ordner der weiteren Claude-Konten und `fernsteuerung.json` mit Vermittler, Kopplungen und Schlüsseln der [Fernsteuerung](#daten-der-fernsteuerung).
 
-- **Update:** Einen neuen Installer startest du einfach über die installierte THub. Er ersetzt nur das Programm. Ein Update löscht nie Daten: Tabs, Verlauf, Aufgaben, Einstellungen, Konten und „Mit Windows starten“ bleiben, obwohl der Installer dabei den Deinstaller der alten Version aufruft.
-- **Deinstallieren** über „Installierte Apps“ in den Einstellungen von Windows (Windows 10: „Apps & Features“). Läuft THub noch, fragt der Deinstaller, ob er es beenden darf. Seine erste Seite „THub deinstallieren“ hat das Häkchen **„Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben und die weiteren Claude-Konten)“**. Es ist anfangs aus.
-  - **Ohne Häkchen** bleibt der Datenordner stehen. Installierst du THub später wieder, sind Tabs, Verlauf, Aufgaben und Konten wieder da.
-  - **Mit Häkchen** löscht der Deinstaller den ganzen Datenordner, sobald THub beendet ist, auch die Ordner der weiteren Claude-Konten mit ihrer Anmeldung und ihren Gesprächen. Lässt sich ein Teil nicht löschen, etwa weil ein anderes Programm eine Datei darin offen hält, bleibt er liegen; die Deinstallation läuft trotzdem durch, und eine Meldung nennt den Ordner, in dem der Rest liegt.
+- **Update:** Einen neuen Installer startest du einfach über die installierte THub. Er ersetzt nur das Programm. Ein Update löscht nie Daten: Tabs, Verlauf, Aufgaben, Einstellungen, Konten, Kopplungen und „Mit Windows starten“ bleiben, obwohl der Installer dabei den Deinstaller der alten Version aufruft.
+- **Deinstallieren** über „Installierte Apps“ in den Einstellungen von Windows (Windows 10: „Apps & Features“). Läuft THub noch, fragt der Deinstaller, ob er es beenden darf. Seine erste Seite „THub deinstallieren“ hat das Häkchen **„Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben, die weiteren Claude-Konten und die Kopplungen der Fernsteuerung)“**. Es ist anfangs aus.
+  - **Ohne Häkchen** bleibt der Datenordner stehen. Installierst du THub später wieder, sind Tabs, Verlauf, Aufgaben, Konten und Kopplungen wieder da.
+  - **Mit Häkchen** löscht der Deinstaller den ganzen Datenordner, sobald THub beendet ist, auch die Ordner der weiteren Claude-Konten mit ihrer Anmeldung und ihren Gesprächen sowie Vermittler, Kopplungen und Schlüssel der Fernsteuerung. Lässt sich ein Teil nicht löschen, etwa weil ein anderes Programm eine Datei darin offen hält, bleibt er liegen; die Deinstallation läuft trotzdem durch, und eine Meldung nennt den Ordner, in dem der Rest liegt.
   - **Anderes Konto:** Der Deinstaller löscht nur den Datenordner des Kontos, mit dem du bei Windows angemeldet bist, nie den eines anderen Kontos, etwa des Administrators, mit dem du dich bei einer Installation für alle Benutzer ausweist. Läuft der Deinstaller ganz unter einem anderen Konto (etwa über „Als Administrator ausführen“ mit einem anderen Konto), lässt sich dein Ordner nicht bestimmen; dann löscht er nichts und sagt es. Lösche `%APPDATA%\THub` in diesem Fall selbst.
   - **Immer unberührt** bleiben dein Ordner `.claude` und `.claude.json` (das Konto, mit dem Claude Code ausserhalb von THub läuft), deine Projekte und Arbeitsordner, der Datenordner der Entwicklung (`%APPDATA%\THub-dev`) und ein alter Ordner `%APPDATA%\TermHub` aus der Zeit vor der Umbenennung.
   - **Ohne Fenster** (`/S`) löscht der Deinstaller nie Daten.
+  - **Der Vermittler der Fernsteuerung** bleibt in jedem Fall bei Cloudflare; lösche ihn dort, wenn du ihn nicht mehr brauchst (siehe [Vermittler löschen](#verlorenes-gerät-und-vermittler-löschen)). Gekoppelte Rechner zeigen einen deinstallierten Rechner als „nicht erreichbar“, bis du ihn dort entfernst.
   - Den Eintrag **„Mit Windows starten“** entfernt jede Deinstallation, mit oder ohne Häkchen (siehe [Mit Windows starten](#mit-windows-starten)).
 
 ## Bekannte Grenzen und bewusst weggelassen
 
-Ausführlich in der Spezifikation unter [„Shell-Integration“ → „Bekannte Grenzen“](specs/termhub-v2.md#shell-integration), [„Claude-Status“](specs/termhub-v2.md#claude-status-zustandsautomat-pro-tab) und [„Ausserhalb des Umfangs“](specs/termhub-v2.md#ausserhalb-des-umfangs).
+Ausführlich in der Spezifikation unter [„Shell-Integration“ → „Bekannte Grenzen“](specs/termhub-v2.md#shell-integration), [„Claude-Status“](specs/termhub-v2.md#claude-status-zustandsautomat-pro-tab) und [„Ausserhalb des Umfangs“](specs/termhub-v2.md#ausserhalb-des-umfangs). Was für die Fernsteuerung gilt, steht unter [Grenzen der Fernsteuerung](#grenzen-der-fernsteuerung) und in ihrer [Spezifikation](specs/fernsteuerung.md#ausserhalb-des-umfangs).
 
 **Bekannte Grenzen**
 
@@ -607,10 +791,11 @@ Ausführlich in der Spezifikation unter [„Shell-Integration“ → „Bekannte
 
 - ein Knopf oder Befehl zum Starten von Claude, zusätzliche Claude-Startoptionen oder Claude-Profile;
 - eigene Startbefehle pro Tab (etwa `npm run dev` nach einem Neustart);
-- geteilte Ansicht und mehrere Fenster, Abgleich von Tabs zwischen Rechnern;
+- geteilte Ansicht und mehrere Fenster, Abgleich von Tabs zwischen Rechnern (die [Fernsteuerung](#fernsteuerung) zeigt und steuert die Tabs eines anderen Rechners, gleicht aber nichts ab);
 - ein globaler Hook in `~/.claude/settings.json`;
 - Windows-Benachrichtigungen und Blinken in der Taskleiste für den Claude-Status (Windows-Benachrichtigungen gibt es nur zu [Erinnerungen](#erinnerungen) an Aufgaben);
 - weitere Einstellungen wie die Terminal-Schriftart, eine Akzentfarbe;
 - Auto-Update und Code-Signing;
-- beim Wachhalten: simulierte Eingaben gegen Sperre oder „Abwesend“-Status, eine Zeitbegrenzung („für 2 Stunden“) und ein automatisches Wachhalten nur, solange Claude arbeitet;
+- beim Wachhalten: simulierte Eingaben gegen Sperre oder „Abwesend“-Status, eine Zeitbegrenzung („für 2 Stunden“) und ein automatisches Wachhalten nur, solange Claude arbeitet; durch die Freigabe der Fernsteuerung bleibt ein Rechner dagegen wach, solange sie an ist;
+- bei der Fernsteuerung: was unter [Grenzen der Fernsteuerung](#grenzen-der-fernsteuerung) als „Bewusst nicht dabei“ steht;
 - automatisierte Tests der Oberfläche.

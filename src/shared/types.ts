@@ -3,8 +3,13 @@
 // Schnappschuss und danach Änderungsereignisse und schickt nur Befehle.
 
 import type { ClaudeAccountSettings } from './accounts';
+import type { FolderSuggestions } from './folderInput';
 import type { LaterChoice, ReminderKind } from './reminders';
+import type { RelaySetupCommand, RelaySetupView } from './relaySetup';
+import type { RemoteCommand, RemoteView } from './remote';
+import type { RemoteComputersView } from './remoteComputers';
 import type { ListColor, Task, TaskList } from './tasks';
+import type { ScreenItem, TerminalImage } from './terminalImage';
 
 export type Theme = 'system' | 'light' | 'dark';
 
@@ -36,6 +41,37 @@ export interface KeepAwakeFailure {
   reason: KeepAwakeFailureReason;
   /** Fehlercode von Windows, nur bei `windows`. */
   code?: number;
+  /**
+   * Ticket 70: Es scheiterte das Wachhalten durch die Freigabe, nicht das von Hand. Freigabe und Einstellungen bleiben,
+   * der nächste Versuch folgt beim nächsten Wechsel des Grunds.
+   */
+  sharing?: true;
+}
+
+/**
+ * Wachhalten aus zwei Gründen (Ticket 70): von Hand (Schalter in der Titelleiste) und durch die Freigabe der
+ * Fernsteuerung. Der Schalter zeigt nur die eigene Wahl; das hier nennt sein Tooltip zusätzlich, und daraus entsteht, was
+ * ein Gast davon sieht.
+ */
+export interface KeepAwakeState {
+  /** Die wirksame Stufe: die höhere aus beiden Gründen; `off`, solange ein Gast das Wachhalten ausgesetzt hat. */
+  level: 'off' | KeepAwakeMode;
+  /**
+   * Was die Freigabe beiträgt, ohne Aussetzen: `awake` hält den Rechner wach (Freigabe und ihre Einstellung an, am
+   * Netzteil oder ohne Akku); `battery` nicht, weil er auf Akku läuft; `failed` nicht, weil es scheiterte (bis zum nächsten
+   * Wechsel des Grunds); `off`: Freigabe oder ihre Einstellung ist aus.
+   */
+  sharing: 'awake' | 'battery' | 'failed' | 'off';
+  /** Ein Gast hat das Wachhalten ausgesetzt: sein Name; sonst `null`. */
+  pausedBy: string | null;
+}
+
+/**
+ * Rückfrage beim Schliessen des Fensters, solange die Freigabe an ist (Ticket 70): mit dem Namen des Rechners, der gerade
+ * steuert, sonst `null`.
+ */
+export interface QuitQuestion {
+  controller: string | null;
 }
 
 /**
@@ -571,14 +607,33 @@ export interface RecentDir {
   name: string;
 }
 
-/** Vollständiger Zustand für den Renderer, beim Laden abgeholt. */
-export interface WorkspaceSnapshot {
+/**
+ * Wer die Tabs dieses Rechners steuert (Ticket 61): der eigene Rechner oder ein Gast mit seiner Kennung und dem Namen,
+ * unter dem er sich angemeldet hat. Es steuert immer genau eine Seite, auch ein Gast, der gerade nicht verbunden ist.
+ */
+export type Controller = { side: 'local' } | { side: 'guest'; guestId: string; name: string };
+
+/**
+ * Was eine Tab-Oberfläche vom Zustand eines Rechners braucht (Ticket 65): Tabs, Gruppen, aktiver Tab, wer steuert, Shells,
+ * Verbrauch und die Konten für Tooltip und Verbrauchsbalken. Ein entfernter Rechner liefert nur diesen Teil, mit den
+ * Konten nur nach Namen (ohne Regeln); der eigene dazu alles Übrige (`WorkspaceSnapshot`).
+ */
+export interface ComputerSnapshot {
   /** Alle Tabs in der Reihenfolge der Leiste; die Tabs einer Gruppe stehen zusammen. */
   tabs: TabSnapshot[];
   /** Die Gruppen (Ticket 36), in der Reihenfolge der Leiste. */
   groups: GroupSnapshot[];
+  /** Der Tab, den der eigene Rechner zeigt: der Aufgaben-Tab oder der gemeinsame aktive Tab (Ticket 61). */
   activeTabId: string | null;
-  settings: Settings;
+  /**
+   * Der gemeinsame aktive Tab (Ticket 61): Er gilt für alle Seiten, die die Tabs dieses Rechners zeigen, und ist nie der
+   * Aufgaben-Tab. Zeigt der eigene Rechner nicht den Aufgaben-Tab, ist er `activeTabId`.
+   */
+  sharedActiveTabId: string | null;
+  /** Wer steuert (Ticket 61); nach einem Neustart der eigene Rechner. */
+  controller: Controller;
+  /** Aus den Einstellungen nur die Claude-Konten: Ab zwei Konten nennen Tooltip und Verbrauchsbalken das Konto. */
+  settings: Pick<Settings, 'claudeAccounts'>;
   /** Die erkannten Shells, in der Reihenfolge des Pfeil-Menüs. */
   shells: ShellOption[];
   /**
@@ -586,19 +641,26 @@ export interface WorkspaceSnapshot {
    * PowerShell 7, sonst Windows PowerShell. Immer eine der erkannten Shells.
    */
   defaultShellId: string;
-  /** Benutzerordner, zur Anzeige eines leeren Standardordners. */
-  homeDir: string;
-  /** Die Hinweise unten rechts, in der Reihenfolge ihres Erscheinens (ältester zuerst). */
-  toasts: ToastSnapshot[];
   /** Modell, Kosten und Limits für den Verbrauchsbalken (Ticket 38). */
   usage: UsageSnapshot;
-  /** Listen, Aufgaben und die Ansicht des Aufgaben-Tabs (Ticket 44). */
-  tasks: TasksSnapshot;
   /**
    * Der Anmeldestand jedes Claude-Kontos (Ticket 53), nach Kennung. Die Konten selbst stehen in
    * `settings.claudeAccounts`, das Konto eines Claude-Tabs in `TabSnapshot.accountId`.
    */
   accountLogins: Record<string, AccountLogin>;
+}
+
+/** Vollständiger Zustand für den Renderer des eigenen Rechners, beim Laden abgeholt. */
+export interface WorkspaceSnapshot extends ComputerSnapshot {
+  settings: Settings;
+  /** Benutzerordner, zur Anzeige eines leeren Standardordners. */
+  homeDir: string;
+  /** Die Hinweise unten rechts, in der Reihenfolge ihres Erscheinens (ältester zuerst). */
+  toasts: ToastSnapshot[];
+  /** Listen, Aufgaben und die Ansicht des Aufgaben-Tabs (Ticket 44). */
+  tasks: TasksSnapshot;
+  /** Wachhalten aus beiden Gründen (Ticket 70): wirksame Stufe, Beitrag der Freigabe, ausgesetzt von wem. */
+  keepAwake: KeepAwakeState;
 }
 
 /** Änderungsereignisse vom Kern an den Renderer. */
@@ -607,12 +669,20 @@ export type WorkspaceEvent =
    * Tabs, Reihenfolge, aktiver Tab, Prozess-Zustand, Art oder Status eines Tabs oder die Gruppen haben sich geändert
    * (siehe `WorkspaceSnapshot`).
    */
-  | { type: 'tabs'; tabs: TabSnapshot[]; groups: GroupSnapshot[]; activeTabId: string | null }
+  | {
+      type: 'tabs';
+      tabs: TabSnapshot[];
+      groups: GroupSnapshot[];
+      activeTabId: string | null;
+      sharedActiveTabId: string | null;
+    }
   /**
    * Über „Neue Gruppe“ ist diese Gruppe entstanden (Ticket 36); kommt nach dem Ereignis `tabs` mit ihr. Der Gruppen-Tab
-   * geht sofort ins Umbenennen.
+   * geht sofort ins Umbenennen, nur auf der Seite, die die Gruppe angelegt hat (Ticket 61).
    */
   | { type: 'groupCreated'; groupId: string }
+  /** Eine andere Seite steuert jetzt (Ticket 61); an alle Seiten. */
+  | { type: 'control'; controller: Controller }
   /** Die Hinweise unten rechts haben sich geändert: alle, die jetzt stehen (siehe `WorkspaceSnapshot`). */
   | { type: 'toasts'; toasts: ToastSnapshot[] }
   /** Modell, Kosten oder Limits für den Verbrauchsbalken haben sich geändert (Ticket 38): der ganze neue Stand. */
@@ -633,11 +703,25 @@ export type WorkspaceEvent =
    * unabhängig von „Hinweise im Fenster“; nicht für Änderungen, Erledigen oder „Rückgängig“.
    */
   | { type: 'taskCaptured'; capture: TaskCapture }
+  /**
+   * Ticket 69: Claude hat beim Gastgeber in einem Tab, den der Gast sieht, eine Aufgabe erfasst. Nur an den steuernden
+   * Gast und nur mit dem Titel, für die Kurzmeldung „Aufgabe erfasst auf Zuhause“ ohne Liste, Termin, Klick und Knöpfe.
+   * Der eigene Rechner bekommt stattdessen `taskCaptured`.
+   */
+  | { type: 'guestTaskCaptured'; title: string }
   /** Die Einstellungen haben sich geändert; dazu die daraus folgende Standard-Shell (siehe `WorkspaceSnapshot`). */
   | { type: 'settings'; settings: Settings; defaultShellId: string }
   /** Der Anmeldestand eines Claude-Kontos hat sich geändert (Ticket 53): der ganze neue Stand aller Konten. */
   | { type: 'accountLogins'; logins: Record<string, AccountLogin> }
-  /** Rohe Ausgabe der Shell eines Tabs. */
+  /**
+   * Wirksame Stufe, Beitrag der Freigabe oder Aussetzen des Wachhaltens haben sich geändert (Ticket 70): der ganze neue
+   * Stand. Nur an den eigenen Rechner; ein Gast bekommt ihn mit dem Stand der Gastgeber-Seite.
+   */
+  | { type: 'keepAwake'; state: KeepAwakeState }
+  /**
+   * Rohe Ausgabe der Shell eines Tabs. Wie Ende, Hinweis im Terminal und Verlauf zum Wiederherstellen bekommt der
+   * eigene Rechner sie erst, wenn seine Ansicht des Tabs bereit ist; bis dahin hält der Kern sie zurück (Ticket 61).
+   */
   | { type: 'output'; tabId: string; data: string }
   /** Die Shell eines Tabs hat sich beendet. */
   | { type: 'exit'; tabId: string; exitCode: number }
@@ -653,15 +737,51 @@ export type WorkspaceEvent =
    */
   | { type: 'restoreHistory'; tabId: string; content: string; savedAt: number }
   /**
+   * Die beendete Shell eines Tabs startet neu (Ticket 66, vorher schrieb die Oberfläche das selbst): Die Ansicht bereitet
+   * den sichtbaren Bereich vor (`startArea`), vor der ersten Ausgabe der neuen Shell.
+   */
+  | { type: 'restart'; tabId: string }
+  /**
+   * Ab dieser Stelle der Ausgabe beantwortet der Spiegel die Anfragen von Programmen (`on`), bzw. wieder die Ansicht
+   * (Ticket 66). Die Ansicht unterdrückt ihre Antworten ab hier bzw. antwortet wieder; Anfragen davor beantwortet die
+   * andere Stelle. Mit `wantState` liefert sie dem Kern genau hier ihren Stand für den Spiegel (`mirrorState`). `seq` ist
+   * die Nummer der letzten Ausgabe davor. Nur an den eigenen Rechner.
+   */
+  | { type: 'mirror'; tabId: string; on: boolean; seq: number; wantState?: boolean }
+  /**
+   * Die Shell eines Tabs hat jetzt diese Grösse, weil ein Gast steuert (Ticket 67): Er hat sie gemeldet, oder er hat eben
+   * übernommen. Nur an den eigenen Rechner und nur an eine Ansicht, die mit `follows` bereit gemeldet hat; sie ändert
+   * ihre Grösse genau an dieser Stelle der Ausgabe, nachdem sie alles davor verarbeitet hat. Ändert der steuernde eigene
+   * Rechner die Grösse selbst, kommt nichts: Seine Ansicht hat sie schon.
+   */
+  | { type: 'resize'; tabId: string; cols: number; rows: number }
+  /**
    * Der Kern möchte den aktuellen Verlauf dieser Tabs; der Renderer antwortet je Tab mit `saveHistory`. Kommt auch
-   * für einen Tab, der gleich geschlossen wird, noch vor dem Ereignis `tabs` ohne ihn.
+   * für einen Tab, der gleich geschlossen wird, noch vor dem Ereignis `tabs` ohne ihn. Nur an den eigenen Rechner und
+   * nur für Tabs, für die er eine Ansicht hat (Ticket 61).
    */
   | { type: 'requestHistory'; tabIds: string[] }
   /**
    * Rückfrage vor dem Schliessen von `tabIds`: In den Tabs `busy` läuft noch etwas. Bestätigt der Nutzer, schickt der
-   * Renderer `closeTabs` mit `tabIds`; bricht er ab, bleiben alle offen.
+   * Renderer `closeTabs` mit `tabIds`; bricht er ab, bleiben alle offen. Sie geht nur an die Seite, die schliessen will
+   * (Ticket 61).
    */
   | { type: 'askClose'; tabIds: string[]; busy: BusyTab[] };
+
+/**
+ * Ein Ereignis eines Rechners an die Oberfläche (Ticket 65): eines des Kerns oder, beim entfernten Rechner, sein ganzer
+ * neuer Stand. Der ersetzt den bisherigen vollständig, auch nach einem Abbruch.
+ */
+export type ComputerEvent =
+  | WorkspaceEvent
+  | { type: 'snapshot'; snapshot: ComputerSnapshot }
+  /**
+   * Ein neues Bild des Tabs, den das Fenster beim entfernten Rechner zeigt (Ticket 66); die Ansicht baut sich daraus neu
+   * auf. `null`: Der Tab hat kein Bild (pausiert oder seine Shell lief noch nicht).
+   */
+  | { type: 'image'; tabId: string; image: TerminalImage | null }
+  /** Ausgabe und Grössen dieses Tabs nach dem Bild, mit fortlaufender Nummer (Ticket 66). */
+  | { type: 'stream'; tabId: string; items: ScreenItem[] };
 
 /** Befehle vom Renderer an den Kern. */
 export type WorkspaceCommand =
@@ -715,14 +835,23 @@ export type WorkspaceCommand =
   | { type: 'closeTabs'; tabIds: string[] }
   /** Den zuletzt geschlossenen Tab (Ctrl+Shift+Z) oder, mit `tabId`, genau diesen wieder öffnen. */
   | { type: 'reopenClosedTab'; tabId?: string }
-  /** Die Ansicht des Tabs ist bereit; erst danach erteilt der Kern den Startauftrag. */
-  | { type: 'viewReady'; tabId: string; cols: number; rows: number }
+  /**
+   * Die Ansicht des Tabs ist bereit; erst danach erteilt der Kern den Startauftrag. Mit `follows` (Ticket 67) ändert sie
+   * ihre Grösse, solange ein Gast steuert, erst mit dem Ereignis `resize` des Kerns und meldet mit `resizeTab` weiter die
+   * Grösse, die in ihre Fläche passt.
+   */
+  | { type: 'viewReady'; tabId: string; cols: number; rows: number; follows?: boolean }
   | { type: 'resizeTab'; tabId: string; cols: number; rows: number }
   | { type: 'writeToTab'; tabId: string; data: string }
   /** Beendete Shell neu starten (beliebige Taste im Terminal). */
   | { type: 'restartTab'; tabId: string }
   /** Antwort auf `requestHistory`: der serialisierte Inhalt des Terminals eines Tabs. */
   | { type: 'saveHistory'; tabId: string; content: string }
+  /**
+   * Antwort auf das Ereignis `mirror` mit `wantState` (Ticket 66): der Stand des Terminals genau an dieser Stelle, als Bild
+   * mit der Nummer `seq` des Ereignisses. Daraus beginnt der Spiegel.
+   */
+  | { type: 'mirrorState'; tabId: string; seq: number; image: TerminalImage }
   /**
    * Das Fenster ist im Vordergrund (hat den Fokus) bzw. nicht mehr. Gemeldet beim Laden und bei jedem
    * Wechsel; der aktive Tab gilt nur im Vordergrund als angeschaut.
@@ -812,6 +941,17 @@ export type WorkspaceCommand =
    */
   | { type: 'accountSwitch'; tabId: string; accountId: string }
   /**
+   * Die Seite, die den Befehl gibt, übernimmt die Steuerung (Ticket 67): am eigenen Rechner „Steuerung zurückholen“, an
+   * einem entfernten Rechner „Steuerung übernehmen“ und das Umschalten auf ihn.
+   */
+  | { type: 'takeControl' }
+  /**
+   * „Wach halten“ eines entfernten Rechners im Umschalter (Ticket 70): `pause` setzt das Wachhalten aus (beide Gründe,
+   * nur im Arbeitsspeicher), sonst geht es weiter. Nur von einem Gast, auch ohne Steuerung; am eigenen Rechner ohne
+   * Wirkung (dort gilt der Schalter in der Titelleiste).
+   */
+  | { type: 'pauseKeepAwake'; pause: boolean }
+  /**
    * Schriftgrösse einen Schritt grösser (1) oder kleiner (-1). Der Kern rechnet vom eigenen Stand aus,
    * damit bei schnellen Schritten (Mausrad, gehaltene Taste) keiner verloren geht.
    */
@@ -822,7 +962,6 @@ export type Unsubscribe = () => void;
 /** Wofür der Ordner-Dialog einen Ordner wählt; davon hängen Titel und Startordner des Dialogs ab. */
 export type DirectoryPurpose = 'newTab' | 'defaultCwd' | 'accountRule';
 
-/** Die API, die der Preload-Skript dem Renderer unter `window.thub` bereitstellt. */
 /** Version der laufenden App (Ticket 30), für die Versionszeile im Einstellungsdialog. */
 export interface AppInfo {
   /** Aus `package.json`, z.B. "0.2.0". */
@@ -831,15 +970,48 @@ export interface AppInfo {
   packaged: boolean;
 }
 
-export interface THubApi {
-  loadSnapshot(): Promise<WorkspaceSnapshot>;
-  onEvent(listener: (event: WorkspaceEvent) => void): Unsubscribe;
+/**
+ * Die Schnittstelle eines Rechners (Ticket 60): was eine Tab-Oberfläche von ihm braucht. Alles, was Tabs zeigt oder
+ * bedient (Tab-Leiste und ihre Menüs, Befehle und Tastenkürzel zu Tabs, Palette, Terminal, Verbrauchsbalken, Hinweise zu
+ * Tabs, Rückfrage vor dem Schliessen), bekommt seinen Rechner hineingereicht. Für den eigenen Rechner erfüllt sie
+ * `window.thub`.
+ */
+export interface ComputerApi {
+  /** Der Zustand für die Tab-Oberfläche; der eigene Rechner liefert dazu alles Übrige (`WorkspaceSnapshot`, Ticket 65). */
+  loadSnapshot(): Promise<ComputerSnapshot>;
+  onEvent(listener: (event: ComputerEvent) => void): Unsubscribe;
   send(command: WorkspaceCommand): void;
   /** Zuletzt benutzte Ordner, die es noch gibt, neueste zuerst; abgefragt beim Öffnen des Pfeil-Menüs. */
   loadRecentDirs(): Promise<RecentDir[]>;
   /** Die zuletzt geschlossenen Tabs, neueste zuerst, höchstens zehn („Zuletzt geschlossen“, Ticket 17). */
   loadClosedTabs(): Promise<ClosedTabInfo[]>;
+  /**
+   * Nur ein entfernter Rechner (Ticket 68): Unterordner zu einem angefangenen Pfad, für „Ordner wählen …“; ohne Antwort
+   * `null`. Wer es nicht kann, bekommt kein Feld.
+   */
+  suggestFolders?(path: string): Promise<FolderSuggestions | null>;
+  /**
+   * Nur ein entfernter Rechner (Ticket 68): Text über seine Zwischenablage einfügen, er schickt danach `^V` in den Tab
+   * (PowerShell ohne Bracketed Paste).
+   */
+  pasteViaClipboard?(tabId: string, text: string): void;
+}
 
+/** Ein Rechner, dessen Tabs die Oberfläche zeigt und bedient (Ticket 60): seine Schnittstelle und Angaben über ihn. */
+export interface Computer extends ComputerApi {
+  /** Kennung des Rechners. Für den eigenen vorerst ein fester Wert der Oberfläche. */
+  readonly id: string;
+  /** Name des Rechners; der eigene heisst „Dieser Rechner“. */
+  readonly name: string;
+  /** Ein entfernter Rechner (Fernsteuerung); der eigene ist es nicht. */
+  readonly remote: boolean;
+}
+
+/**
+ * Die Schnittstelle des eigenen Rechners (Ticket 60), getrennt von der eines Rechners: Sie gehört immer zum Rechner, an
+ * dem man sitzt, auch wenn die Oberfläche die Tabs eines anderen zeigt.
+ */
+export interface OwnComputerApi {
   /** Öffnet den Ordner-Dialog von Windows; `null`, wenn er abgebrochen wurde. */
   pickDirectory(purpose: DirectoryPurpose): Promise<string | null>;
   /** „Ordner im Explorer öffnen“: öffnet den aktuellen Ordner des Tabs im Explorer. */
@@ -861,6 +1033,82 @@ export interface THubApi {
   loadTheme(): Promise<ResolvedTheme>;
   /** Meldet jeden Wechsel des Designs, zum Beispiel wenn Windows von dunkel auf hell wechselt. */
   onThemeChange(listener: (theme: ResolvedTheme) => void): Unsubscribe;
+
+  /**
+   * Fernsteuerung (Ticket 62): Adresse und Zustand der Verbindung zum Vermittler; `null`, wenn es die Fernsteuerung
+   * nicht gibt (seit Ticket 72 nur mit `THUB_TEST_REMOTE=0` im Testmodus oder Entwicklungsstart). Eigene Kanäle neben dem
+   * Workspace-Kern.
+   */
+  loadRemote(): Promise<RemoteView | null>;
+  /** Meldet jede Änderung von Adresse und Zustand. */
+  onRemoteChange(listener: (view: RemoteView) => void): Unsubscribe;
+  sendRemote(command: RemoteCommand): void;
+
+  /** Einrichten des Vermittlers bei Cloudflare (Ticket 63); `null`, wenn es die Fernsteuerung nicht gibt. */
+  loadRelaySetup(): Promise<RelaySetupView | null>;
+  /** Meldet jeden Schritt des Einrichtens. */
+  onRelaySetupChange(listener: (view: RelaySetupView) => void): Unsubscribe;
+  sendRelaySetup(command: RelaySetupCommand): void;
+
+  /**
+   * Die Rechner, die dieser steuern kann, mit Zustand und Zählung für den Umschalter (Ticket 65); `null`, wenn es die
+   * Fernsteuerung nicht gibt.
+   */
+  loadComputers(): Promise<RemoteComputersView | null>;
+  /** Meldet jede Änderung der Liste. */
+  onComputersChange(listener: (view: RemoteComputersView) => void): Unsubscribe;
+  /** Der letzte Stand eines entfernten Rechners; ohne Stand ein leerer (keine Tabs). */
+  loadComputerSnapshot(computerId: string): Promise<ComputerSnapshot>;
+  /**
+   * Ein Befehl an einen entfernten Rechner (Ticket 67): Die Gast-Seite schickt ihn über die Sitzung, Eingaben als Stücke,
+   * ohne Sitzung nirgends hin. Was zählt, entscheidet der Gastgeber.
+   */
+  sendComputer(computerId: string, command: WorkspaceCommand): void;
+  /** Die zuletzt benutzten Ordner eines entfernten Rechners (Ticket 67); ohne Antwort keine. */
+  loadComputerRecentDirs(computerId: string): Promise<RecentDir[]>;
+  /** Die zuletzt geschlossenen Tabs eines entfernten Rechners (Ticket 67); ohne Antwort keine. */
+  loadComputerClosedTabs(computerId: string): Promise<ClosedTabInfo[]>;
+  /** Text über die Zwischenablage eines entfernten Rechners einfügen, danach `^V` (Ticket 68). */
+  pasteToComputer(computerId: string, tabId: string, text: string): void;
+  /** Unterordner zu einem angefangenen Pfad auf einem entfernten Rechner (Ticket 68); ohne Antwort `null`. */
+  loadComputerFolders(computerId: string, path: string): Promise<FolderSuggestions | null>;
+  /** Ereignisse aller entfernten Rechner, mit der Kennung des Rechners. */
+  onComputerEvent(listener: (computerId: string, event: ComputerEvent) => void): Unsubscribe;
+  /** Das Fenster zeigt einen entfernten Rechner bzw. wieder den eigenen: Farbe der nativen Fensterknöpfe (Ticket 65). */
+  showsRemote(remote: boolean): void;
+  /**
+   * Welchen entfernten Rechner das Fenster zeigt (`null`: den eigenen) und ob es sichtbar ist (Ticket 66). Nur dann bekommt
+   * die Ansicht seines angezeigten Tabs Bild und Ausgabe; minimiert, verdeckt oder bei einem anderen Rechner nichts. Seit
+   * Ticket 67 dazu, ob das Fenster im Vordergrund ist: Daraus folgt beim Gastgeber „angeschaut“.
+   */
+  watchRemote(computerId: string | null, visible: boolean, foreground: boolean): void;
+  /**
+   * Der Hauptprozess hat die Bremse der Oberfläche wieder gesetzt (Ticket 66): Die Oberfläche meldet ihre Sichtbarkeit
+   * neu, denn solange sie gelöst war, meldete sie sich immer als sichtbar.
+   */
+  onReportVisible(listener: () => void): Unsubscribe;
+  /**
+   * Der Hauptprozess holt das Fenster für etwas des eigenen Rechners nach vorne, etwa nach einem Klick auf eine
+   * Windows-Benachrichtigung: Die Oberfläche zeigt wieder den eigenen Rechner (Ticket 65).
+   */
+  onShowOwn(listener: () => void): Unsubscribe;
+  /**
+   * Rückfrage beim Schliessen (Ticket 70): Ist die Freigabe an, fragt der Hauptprozess, bevor THub endet. Zustand und
+   * Verlauf sind dann schon gesichert.
+   */
+  onAskQuit(listener: (question: QuitQuestion) => void): Unsubscribe;
+  /** Antwort darauf: `true` schliesst THub, `false` lässt alles weiterlaufen. */
+  answerQuit(quit: boolean): void;
+}
+
+/**
+ * Die API, die das Preload-Skript dem Renderer unter `window.thub` bereitstellt: die Schnittstelle eines Rechners, hier
+ * des eigenen, und dazu die des eigenen Rechners (Ticket 60). Kennung und Name setzt die Oberfläche (`ownComputer.ts`).
+ * Der eigene Rechner liefert den vollständigen Zustand und nur Ereignisse des Kerns.
+ */
+export interface THubApi extends ComputerApi, OwnComputerApi {
+  loadSnapshot(): Promise<WorkspaceSnapshot>;
+  onEvent(listener: (event: WorkspaceEvent) => void): Unsubscribe;
 }
 
 /** IPC-Kanalnamen an einem Ort, damit Main und Preload nicht auseinanderlaufen. */
@@ -878,4 +1126,27 @@ export const IPC = {
   appInfo: 'app:info',
   themeCurrent: 'theme:current',
   themeChanged: 'theme:changed',
+  remoteView: 'remote:view',
+  remoteEvent: 'remote:event',
+  remoteCommand: 'remote:command',
+  relaySetupView: 'relay-setup:view',
+  relaySetupEvent: 'relay-setup:event',
+  relaySetupCommand: 'relay-setup:command',
+  computersView: 'computers:view',
+  computersEvent: 'computers:event',
+  computerSnapshot: 'computer:snapshot',
+  computerEvent: 'computer:event',
+  windowShowsRemote: 'window:shows-remote',
+  windowShowOwn: 'window:show-own',
+  computersWatch: 'computers:watch',
+  computerCommand: 'computer:command',
+  computerRecentDirs: 'computer:recent-dirs',
+  computerClosedTabs: 'computer:closed-tabs',
+  windowReportVisible: 'window:report-visible',
+  // Rückfrage beim Schliessen eines freigegebenen Rechners (Ticket 70).
+  windowAskQuit: 'window:ask-quit',
+  windowAnswerQuit: 'window:answer-quit',
+  // Ticket 68
+  computerPaste: 'computer:paste',
+  computerFolders: 'computer:folders',
 } as const;

@@ -17,18 +17,34 @@ const WINDOW_COLORS: Record<ResolvedTheme, { background: string; symbol: string 
   light: { background: '#f3f3f6', symbol: '#1b1b1f' },
 };
 
+/**
+ * Hinter den Fensterknöpfen, solange das Fenster einen entfernten Rechner zeigt (Ticket 65): die Farbe der Titelleiste
+ * eines entfernten Rechners (wie --titlebar-remote), die Symbole wie --text.
+ */
+const REMOTE_TITLEBAR_COLORS: Record<ResolvedTheme, string> = {
+  dark: '#0d3436',
+  light: '#cfeee9',
+};
+
 /** Welches Design gilt: eine feste Wahl („Hell“, „Dunkel“), sonst das von Windows. */
 export function resolveTheme(choice: Theme, systemDark: boolean): ResolvedTheme {
   if (choice !== 'system') return choice;
   return systemDark ? 'dark' : 'light';
 }
 
-/** Fensterfarbe und Fensterknöpfe eines Designs, so wie BrowserWindow sie erwartet. */
-export function windowChrome(theme: ResolvedTheme) {
+/**
+ * Fensterfarbe und Fensterknöpfe eines Designs, so wie BrowserWindow sie erwartet. Zeigt das Fenster einen entfernten
+ * Rechner (`remote`, Ticket 65), stehen die Fensterknöpfe auf der Farbe seiner Titelleiste.
+ */
+export function windowChrome(theme: ResolvedTheme, remote = false) {
   const colors = WINDOW_COLORS[theme];
   return {
     backgroundColor: colors.background,
-    titleBarOverlay: { color: colors.background, symbolColor: colors.symbol, height: TITLEBAR_HEIGHT },
+    titleBarOverlay: {
+      color: remote ? REMOTE_TITLEBAR_COLORS[theme] : colors.background,
+      symbolColor: colors.symbol,
+      height: TITLEBAR_HEIGHT,
+    },
   };
 }
 
@@ -95,15 +111,25 @@ export interface ThemedWindow {
 /**
  * Zieht bei jedem Wechsel des Designs das Fenster nach: Hintergrund, Farben der nativen Fensterknöpfe
  * und die Oberfläche (Design-Variablen und Terminal-Farbschema). Liefert die Abmeldung.
+ * @param showsRemote ob das Fenster gerade einen entfernten Rechner zeigt (Ticket 65); ohne Angabe nie
  */
-export function followTheme(win: ThemedWindow, source: ThemeSource): Unsubscribe {
+export function followTheme(win: ThemedWindow, source: ThemeSource, showsRemote: () => boolean = () => false): Unsubscribe {
   return source.subscribe((theme) => {
     if (win.isDestroyed()) return;
-    const chrome = windowChrome(theme);
+    const chrome = windowChrome(theme, showsRemote());
     win.setBackgroundColor(chrome.backgroundColor);
     win.setTitleBarOverlay(chrome.titleBarOverlay);
     win.webContents.send(IPC.themeChanged, theme);
   });
+}
+
+/**
+ * Das Fenster zeigt einen entfernten Rechner bzw. wieder den eigenen (Ticket 65): Die Fensterknöpfe bekommen die Farbe
+ * seiner Titelleiste bzw. wieder die des Fensters.
+ */
+export function showRemoteChrome(win: ThemedWindow, theme: ResolvedTheme, remote: boolean): void {
+  if (win.isDestroyed()) return;
+  win.setTitleBarOverlay(windowChrome(theme, remote).titleBarOverlay);
 }
 
 /** Woher die Design-Wahl kommt: die Einstellungen des Workspace-Kerns. */

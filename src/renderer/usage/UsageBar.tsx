@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { accountName, hasSeveralAccounts, type ClaudeAccountSettings } from '../../shared/accounts';
-import type { AccountLogin, TabSnapshot, UsageSnapshot } from '../../shared/types';
+import type { AccountLogin, Computer, TabSnapshot, UsageSnapshot } from '../../shared/types';
 import { ChevronIcon, SparkIcon } from '../icons';
 import { Menu, type MenuEntry } from '../popup/Menu';
 import { Tooltip } from '../tabs/Tooltip';
@@ -34,12 +34,18 @@ const TOOLTIP_DELAY_MS = 550;
  * Konten, deren Anmeldestand die Leiste in diesem Fenster schon einmal geholt hat (Ticket 54): Seit dem Start von THub
  * ist er unbekannt, bis jemand die Einstellungen oder die Auswahl öffnet. Die Leiste holt ihn einmal von selbst, damit
  * „· nicht angemeldet“ von Anfang an stimmt; bleibt er unbekannt (etwa ohne `claude`), fragt sie nicht immer wieder.
+ * Gemerkt je Rechner und Konto (Ticket 60), mit `refreshedLogin`.
  */
 const refreshedLogins = new Set<string>();
 
-const api = window.thub;
+/** Eintrag in `refreshedLogins`: das Konto mit dieser Kennung bei diesem Rechner. */
+function refreshedLogin(computer: Computer, accountId: string): string {
+  return `${computer.id}\n${accountId}`;
+}
 
 interface UsageBarProps {
+  /** Der Rechner des Tabs (Ticket 60): Anmeldestand holen und Konto wechseln gehen an ihn. */
+  computer: Computer;
   usage: UsageSnapshot;
   /**
    * Der angezeigte Tab, ein Claude-Tab (oder einer, der gerade sein Konto wechselt): Modell, Effort-Level und Kosten
@@ -54,6 +60,11 @@ interface UsageBarProps {
   logins: Record<string, AccountLogin>;
   /** „Konten verwalten …“: öffnet die Einstellungen beim Abschnitt „Claude-Konten“. */
   onManageAccounts(): void;
+  /**
+   * Der Tab lässt sich nur ansehen (Ticket 65: ein entfernter Rechner): Der Kontoname steht da, mit Tooltip, aber ohne
+   * Auswahl; das Konto eines Tabs zu wechseln ändert ihn.
+   */
+  viewOnly?: boolean;
 }
 
 /** Die offene Rückfrage vor dem Wechsel: für welchen Tab und auf welches Konto. */
@@ -74,7 +85,7 @@ interface PendingSwitch {
  * Ein Klick auf den Kontonamen öffnet die Auswahl (Anmeldestand neu geholt); ein anderes Konto zu wählen fragt nach und
  * startet Claude im Tab dann mit diesem Konto neu.
  */
-export function UsageBar({ usage, tab, tabs, accounts, logins, onManageAccounts }: UsageBarProps) {
+export function UsageBar({ computer, usage, tab, tabs, accounts, logins, onManageAccounts, viewOnly = false }: UsageBarProps) {
   const now = useMinuteClock();
   const accountId = shownAccount(tab);
   const limits = usage.limits[accountId] ?? null;
@@ -86,11 +97,11 @@ export function UsageBar({ usage, tab, tabs, accounts, logins, onManageAccounts 
   const several = label !== null;
   const unknown = logins[accountId] === undefined || (logins[accountId].state === 'unknown' && !logins[accountId].checking);
   useEffect(() => {
-    if (!several || !unknown || refreshedLogins.has(accountId)) return;
-    for (const id of Object.keys(logins)) refreshedLogins.add(id);
-    refreshedLogins.add(accountId);
-    api.send({ type: 'accountsRefresh' });
-  }, [several, unknown, accountId, logins]);
+    if (!several || !unknown || refreshedLogins.has(refreshedLogin(computer, accountId))) return;
+    for (const id of Object.keys(logins)) refreshedLogins.add(refreshedLogin(computer, id));
+    refreshedLogins.add(refreshedLogin(computer, accountId));
+    computer.send({ type: 'accountsRefresh' });
+  }, [computer, several, unknown, accountId, logins]);
 
   // Die passende Stufe: Jede Stufe steht unsichtbar im Messbereich; gewählt wird die erste, die in die Fläche rechts des
   // Kontonamens passt.
@@ -123,12 +134,14 @@ export function UsageBar({ usage, tab, tabs, accounts, logins, onManageAccounts 
     <footer className="usage-bar" data-level={level}>
       {label && (
         <AccountSwitcher
+          computer={computer}
           tab={tab}
           label={label}
           accountId={accountId}
           accounts={accounts}
           logins={logins}
           onManageAccounts={onManageAccounts}
+          viewOnly={viewOnly}
         />
       )}
       <div
@@ -154,19 +167,32 @@ export function UsageBar({ usage, tab, tabs, accounts, logins, onManageAccounts 
 }
 
 interface AccountSwitcherProps {
+  computer: Computer;
   tab: TabSnapshot;
   label: AccountLabel;
   accountId: string;
   accounts: ClaudeAccountSettings;
   logins: Record<string, AccountLogin>;
   onManageAccounts(): void;
+  /** Nur ansehen (Ticket 65): ohne Pfeil und ohne Auswahl. */
+  viewOnly?: boolean;
 }
 
 /**
  * Der Kontoname links im Balken (Ticket 54): ein Knopf mit Pfeil, Tooltip mit E-Mail-Adresse und Organisation; ein Klick
- * öffnet die Auswahl, ein anderes Konto die Rückfrage. Während eines Wechsels ruht er.
+ * öffnet die Auswahl, ein anderes Konto die Rückfrage. Während eines Wechsels ruht er; nur zum Ansehen (Ticket 65) zeigt
+ * er nur Namen und Tooltip.
  */
-export function AccountSwitcher({ tab, label, accountId, accounts, logins, onManageAccounts }: AccountSwitcherProps) {
+export function AccountSwitcher({
+  computer,
+  tab,
+  label,
+  accountId,
+  accounts,
+  logins,
+  onManageAccounts,
+  viewOnly = false,
+}: AccountSwitcherProps) {
   /** Die offene Auswahl: woran sie hängt und ob sie per Tastatur aufging (dann ist der erste Eintrag hervorgehoben). */
   const [menu, setMenu] = useState<{ anchor: HTMLElement; byKeyboard: boolean } | null>(null);
   const [pending, setPending] = useState<PendingSwitch | null>(null);
@@ -175,21 +201,23 @@ export function AccountSwitcher({ tab, label, accountId, accounts, logins, onMan
 
   const openMenu = (anchor: HTMLElement, byKeyboard: boolean) => {
     tooltip.hide();
-    // Der Anmeldestand wird beim Öffnen neu geholt.
-    api.send({ type: 'accountsRefresh' });
+    // Der Anmeldestand wird beim Öffnen neu geholt; die Konten eines entfernten Rechners holt dieser selbst (Ticket 67).
+    if (!computer.remote) computer.send({ type: 'accountsRefresh' });
     setMenu({ anchor, byKeyboard });
   };
   const closeMenu = () => {
     setMenu(null);
-    focusTerminal(tab.id);
+    focusTerminal(computer, tab.id);
   };
   const answer = (confirmed: boolean) => {
-    if (confirmed && pending) api.send({ type: 'accountSwitch', tabId: pending.tabId, accountId: pending.accountId });
+    if (confirmed && pending) computer.send({ type: 'accountSwitch', tabId: pending.tabId, accountId: pending.accountId });
     setPending(null);
-    focusTerminal(tab.id);
+    focusTerminal(computer, tab.id);
   };
 
-  const entries: MenuEntry[] = accountMenuItems(accounts, accountId, logins).map((item): MenuEntry => {
+  // Die Konten eines entfernten Rechners verwaltet man dort (Ticket 67): ohne „Konten verwalten …“.
+  const items = accountMenuItems(accounts, accountId, logins, { manage: !computer.remote });
+  const entries: MenuEntry[] = items.map((item): MenuEntry => {
     switch (item.kind) {
       case 'separator':
         return { kind: 'separator' };
@@ -217,17 +245,22 @@ export function AccountSwitcher({ tab, label, accountId, accounts, logins, onMan
         type="button"
         className="usage-account"
         data-logged-out={label.loggedOut || undefined}
-        aria-haspopup="menu"
-        aria-expanded={menu !== null}
+        aria-haspopup={viewOnly ? undefined : 'menu'}
+        aria-expanded={viewOnly ? undefined : menu !== null}
         aria-label={`Claude-Konto: ${label.text}`}
         disabled={switching}
+        data-view-only={viewOnly || undefined}
         // Ein Klick ohne Maus (Enter, Leertaste) hat `detail` 0.
-        onClick={(e) => (menu ? closeMenu() : openMenu(e.currentTarget, e.detail === 0))}
+        onClick={(e) => {
+          if (viewOnly) return;
+          if (menu) closeMenu();
+          else openMenu(e.currentTarget, e.detail === 0);
+        }}
         onMouseEnter={(e) => tooltip.schedule(e.currentTarget)}
         onMouseLeave={tooltip.hide}
       >
         <span className="usage-account-name">{label.text}</span>
-        <ChevronIcon />
+        {!viewOnly && <ChevronIcon />}
       </button>
       <span className="usage-sep" />
       {tooltip.anchor && (

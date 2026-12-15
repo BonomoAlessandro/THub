@@ -20,6 +20,11 @@ interface TabProps {
   onPointerDown(e: PointerEvent<HTMLDivElement>): void;
   /** Rechtsklick: das Menü des Tabs an dieser Stelle im Fenster. */
   onContextMenu(x: number, y: number): void;
+  /**
+   * Der Tab lässt sich schliessen (×, mittlere Maustaste); ohne Angabe ja. Nur zum Ansehen (Ticket 65: ein entfernter
+   * Rechner) fehlt der Knopf.
+   */
+  closable?: boolean;
 }
 
 /** Ein Tab der Tab-Leiste, wie im Prototyp: Symbol-Platz, Name, Schliessen-Knopf. */
@@ -35,6 +40,7 @@ export function Tab({
   onHover,
   onPointerDown,
   onContextMenu,
+  closable = true,
 }: TabProps) {
   const className = ['tab', active && 'active', renaming && 'renaming', dragging && 'dragging']
     .filter(Boolean)
@@ -45,7 +51,7 @@ export function Tab({
     // Mittlere Maustaste schliesst den Tab, wie im Prototyp.
     if (e.button === 1) {
       e.preventDefault();
-      onClose();
+      if (closable) onClose();
     }
   };
 
@@ -80,16 +86,18 @@ export function Tab({
       ) : (
         <>
           <span className="tab-name">{tab.name}</span>
-          <button
-            className="tab-close"
-            aria-label="Tab schliessen"
-            onClick={(e) => {
-              e.stopPropagation();
-              onClose();
-            }}
-          >
-            <CloseIcon />
-          </button>
+          {closable && (
+            <button
+              className="tab-close"
+              aria-label="Tab schliessen"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
+            >
+              <CloseIcon />
+            </button>
+          )}
         </>
       )}
     </div>

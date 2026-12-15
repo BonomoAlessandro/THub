@@ -5,10 +5,15 @@ import { menuKey } from './menuKeys';
 import { useMenuOpenMark } from './menuOpenMark';
 import { usePopupOpen } from './popups';
 
-/** Ein Eintrag im Menü: Überschrift eines Abschnitts, Trennlinie oder wählbarer Eintrag. */
+/** Ein Eintrag im Menü: Überschrift eines Abschnitts, Trennlinie, gedämpfter oder wählbarer Eintrag. */
 export type MenuEntry =
   | { kind: 'header'; label: string }
   | { kind: 'separator' }
+  /**
+   * Ein Eintrag, der sich gerade nicht wählen lässt, gedämpft, etwa ein nicht erreichbarer Rechner mit seinem Grund
+   * (Ticket 65). Maus und Tastatur übergehen ihn.
+   */
+  | { kind: 'muted'; label: string; icon?: ReactNode }
   | {
       kind: 'item';
       label: string;
@@ -162,6 +167,14 @@ export function Menu({ label, entries, anchor, highlightFirst = false, onClose }
           );
         }
         if (entry.kind === 'separator') return <div key={i} className="menu-sep" role="separator" />;
+        if (entry.kind === 'muted') {
+          return (
+            <div key={i} className="mi muted" role="menuitem" aria-disabled="true">
+              <span className="mi-ic">{entry.icon}</span>
+              <span className="mi-label">{entry.label}</span>
+            </div>
+          );
+        }
         const own = ++index;
         return (
           <button

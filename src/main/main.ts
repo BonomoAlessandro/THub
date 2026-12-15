@@ -1,17 +1,48 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, Notification, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeTheme,
+  net,
+  Notification,
+  powerMonitor,
+  safeStorage,
+  session,
+  shell,
+} from 'electron';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import type { RelaySetupCommand } from '../shared/relaySetup';
+import type { RemoteCommand } from '../shared/remote';
+import { TERMINAL_COLORS } from '../shared/terminalColors';
 import { IPC, type DirectoryPurpose, type WorkspaceCommand } from '../shared/types';
 import { createAutostart } from './autostart';
+import { createClipboard, type ClipboardPort } from './clipboard';
 import { createClaudeAccounts } from './claudeAccounts';
 import { dataFolders, takeOverLegacyData, type DataFolders } from './dataFolder';
+import { createEnergy, testPowerFromEnv } from './energy';
 import { checkExecutionPolicy, type ExecutionPolicyCheck } from './executionPolicy';
 import { writeHookFiles } from './hookFile';
 import { LocalApiServer } from './localApi';
 import { openTabFolder } from './openFolder';
 import { openWebLink } from './openLink';
 import { PtyManager } from './ptyManager';
+import { QuitGuard } from './quitQuestion';
+import { createRelayConnector, type ElectronWebSocketClass } from './relayConnection';
+import { startRelaySetup } from './relaySetupMain';
+import { MirrorHub } from './mirror/mirrors';
+import { remoteStartup } from './remote/enabled';
+import type { RelaySetupController } from './remote/relaySetup';
+import { emptyComputerSnapshot } from './remote/guestState';
+import { createRemoteControl, type RemoteControl } from './remote/remoteControl';
+import { FolderSuggester, nodeFolderFs } from './remote/folderSuggestions';
+import { startRemoteSides, type RemoteSides } from './remote/remoteSides';
+import { REMOTE_FILE_NAME, RemoteFileStore } from './remoteStore';
+import { createSecrets } from './secrets';
 import { shellEnv } from './shellEnv';
 import { shellIntegrationDir } from './shellLaunch';
 import { detectShells } from './shells';
@@ -21,11 +52,12 @@ import { createProcessProbe } from './processProbe';
 import { createKeepAwake } from './keepAwake';
 import { createNotifications, setAppId } from './notifications';
 import { hostSystem, systemClock } from './system';
-import { DEV_MENU } from './devMenu';
+import { devMenu } from './devMenu';
 import type { LocalApiInfo } from './workspace/claude';
-import type { ShellInfo } from './workspace/ports';
-import { createThemeSource, followTheme, followThemeSetting, windowChrome, type ThemeSource } from './theme';
-import { createWorkspace, type Workspace } from './workspace/workspace';
+import type { Energy, ShellInfo } from './workspace/ports';
+import { frontForOwn } from './ownWindow';
+import { createThemeSource, followTheme, followThemeSetting, showRemoteChrome, windowChrome, type ThemeSource } from './theme';
+import { createWorkspace, LOCAL_SIDE, type Workspace } from './workspace/workspace';
 
 // Datenordner %APPDATA%\THub, unpaketiert (npm start) %APPDATA%\THub-dev, damit die Entwicklung die
 // installierte App nie berührt. Muss vor dem ersten Zugriff auf userData und vor dem ready-Ereignis
@@ -47,9 +79,29 @@ let mainWindow: BrowserWindow | null = null;
  * werden nicht gespeichert, und ein zweiter Start holt es nicht nach vorne. Gilt auch für die gebaute App.
  */
 const TEST_HIDDEN = process.env.THUB_TEST_HIDDEN === '1';
+/**
+ * Wie die Fernsteuerung startet (Tickets 62 und 72), entschieden an einer Stelle (remote/enabled.ts): Es gibt sie seit
+ * Ticket 72 auch in der installierten THub; ohne eingerichteten Vermittler bleibt sie ohne Wirkung. Nur im Testmodus und im
+ * Entwicklungsstart gelten Testvariablen: `THUB_TEST_REMOTE=0` schaltet sie für Prüfungen aus (dann entsteht keine
+ * Verbindung, keine Datei und kein Bereich in den Einstellungen), ein Vermittler auf 127.0.0.1 ohne TLS und einer aus
+ * `THUB_TEST_RELAY` zählen.
+ */
+const REMOTE_STARTUP = remoteStartup({ testMode: TEST_HIDDEN, packaged: app.isPackaged, env: process.env });
+const REMOTE = REMOTE_STARTUP.enabled;
 let workspace: Workspace | null = null;
+let remote: RemoteControl | null = null;
+/** Gastgeber- und Gast-Seite (Ticket 65); nur mit Fernsteuerung. */
+let sides: RemoteSides | null = null;
+/** Das Fenster zeigt gerade einen entfernten Rechner (Ticket 65): Die Fensterknöpfe tragen dann seine Farbe. */
+let showsRemote = false;
+/** Einrichten des Vermittlers bei Cloudflare (Ticket 63); nur mit Fernsteuerung. */
+let relaySetup: RelaySetupController | null = null;
 let localApi: LocalApiServer | null = null;
 let shutdown: 'running' | 'stopping' | 'done' = 'running';
+/** Das geltende Design; der Spiegel nennt seine Terminal-Farben, wenn ein Programm danach fragt (Ticket 66). */
+let themeSource: ThemeSource | null = null;
+/** Rückfrage beim Schliessen, solange die Freigabe an ist (Ticket 70); entsteht mit dem Fenster. */
+let quitGuard: QuitGuard | null = null;
 
 // Nur eine Instanz: Ein zweiter Start gibt hier sofort auf, bevor er Zustand lädt, Shells oder die lokale
 // Schnittstelle startet oder Dateien (Zustand, Hook-Datei) schreibt. Die laufende Instanz bekommt dafür
@@ -74,8 +126,9 @@ if (app.requestSingleInstanceLock()) {
  * @param executionPolicy die laufende Prüfung, ob die Shells den claude-Ersatz bekommen
  */
 async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: ExecutionPolicyCheck): Promise<void> {
-  // Im Dev-Modus ein Menü mit DevTools und Neu laden, aber ohne Zoom; die installierte App hat keines.
-  Menu.setApplicationMenu(app.isPackaged ? null : Menu.buildFromTemplate(DEV_MENU));
+  // Im Dev-Modus ein Menü mit DevTools und Neu laden, aber ohne Zoom; die installierte App hat keines. Mit
+  // Fernsteuerung gehört Ctrl+Shift+R dem Umschalter (Ticket 65), „Neu laden erzwingen“ bekommt ein anderes Kürzel.
+  Menu.setApplicationMenu(app.isPackaged ? null : Menu.buildFromTemplate(devMenu(REMOTE)));
 
   // Erst nach der Einzelinstanz-Sperre, damit nie zwei Starts zugleich übernehmen, und vor dem Laden.
   takeOverOldData(folders);
@@ -85,6 +138,18 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
   // Eine Sonde für Kern und Terminal-Backend: Der Kern liest daraus den Status und beendet geschlossene Tabs samt
   // ihren Nachfahren, das Backend räumt damit den Konsolen-Host einer beendeten Shell weg.
   const processes = createProcessProbe();
+  // Die Spiegel der Terminals (Ticket 66): nur mit Fernsteuerung, und auch dann erst mit der Freigabe. `@xterm/headless`
+  // lädt erst der erste.
+  const mirrors = REMOTE ? new MirrorHub({ colors: () => TERMINAL_COLORS[themeSource?.current() ?? 'dark'] }) : undefined;
+  // Port Energie (Tickets 62 und 70): Einschlafen und Aufwachen für die Verbindung, Netzteil und Eingaben nach dem
+  // Aufwachen für das Wachhalten durch die Freigabe; nur mit Fernsteuerung. Im Testmodus steht das Netzteil fest
+  // (`THUB_TEST_POWER`), und echte Werte liest THub dort nie.
+  const energy = REMOTE
+    ? createEnergy(powerMonitor, {
+        ...(TEST_HIDDEN ? { testPower: testPowerFromEnv(process.env) } : { readings: powerMonitor }),
+        now: () => performance.now(),
+      })
+    : undefined;
   workspace = createWorkspace(
     {
       // Die Integrationsdateien liegen im Paket ausserhalb des asar-Archivs (extraResources). Den claude-Ersatz
@@ -108,8 +173,13 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
       }),
       // Windows-Benachrichtigungen der Erinnerungen (Ticket 47); im Testmodus nur eine Zeile in der Ausgabe.
       notifications: createNotifications({ testMode: TEST_HIDDEN, Notification }),
-      // Ein Klick auf eine Windows-Benachrichtigung holt das Fenster nach vorne (Ticket 47).
-      window: { bringToFront: bringWindowToFront },
+      // Ein Klick auf eine Windows-Benachrichtigung holt das Fenster nach vorne (Ticket 47), mit dem eigenen Rechner
+      // (Ticket 65): Zeigte es einen entfernten, schaltet die Oberfläche zuerst zurück.
+      window: {
+        ...frontForOwn(bringWindowToFront, () => sendToRenderer(IPC.windowShowOwn)),
+        // Für den Stand des Spiegels löst der Kern die Bremse der Oberfläche kurz (Ticket 66).
+        releaseThrottle: releaseRendererThrottle,
+      },
       // „Mit Windows starten“ (Ticket 48); im Testmodus und im Entwicklungsstart nur eine Zeile in der Ausgabe.
       autostart: createAutostart({ testMode: TEST_HIDDEN, app }),
       // Claude-Konten (Ticket 53): Ordner im Datenordner, Anmeldestand und Abmelden über `claude auth`, mit `claude` aus
@@ -121,6 +191,8 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
         env: () => shellEnv(),
         testMode: TEST_HIDDEN,
       }),
+      mirrors,
+      energy,
     },
     {
       shells,
@@ -136,11 +208,132 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
   // Design hell/dunkel nach der Wahl in den Einstellungen; bei „System“ folgt es Windows (nativeTheme)
   // und zieht bei jedem Wechsel sofort mit. Vor dem Fenster, damit es gleich richtig erscheint.
   const theme = createThemeSource(nativeTheme);
+  themeSource = theme;
   followThemeSetting(theme, workspace);
   ipcMain.handle(IPC.themeCurrent, () => theme.current());
+  // Zeigt das Fenster einen entfernten Rechner, tragen die Fensterknöpfe die Farbe seiner Titelleiste (Ticket 65).
+  ipcMain.on(IPC.windowShowsRemote, (_e, next: unknown) => {
+    showsRemote = next === true;
+    if (mainWindow) showRemoteChrome(mainWindow, theme.current(), showsRemote);
+  });
 
-  registerIpc(workspace);
+  // Port Zwischenablage (Ticket 68): im Testmodus eine eigene im Speicher, nie die echte des Nutzers; was ein anderes
+  // Programm dort ablegt, kommt dann aus der Datei `THUB_TEST_CLIPBOARD`.
+  const clipboardPort = createClipboard({
+    testMode: TEST_HIDDEN,
+    text: clipboard,
+    clock: systemClock,
+    testFile: process.env.THUB_TEST_CLIPBOARD,
+  });
+  registerIpc(workspace, clipboardPort);
+  // Fernsteuerung (Ticket 62): erst nach `ready`, weil `net.WebSocket` und die Session vorher werfen.
+  remote = REMOTE && energy ? startRemote(energy) : null;
+  // Gastgeber- und Gast-Seite (Ticket 65): Tabs dieses Rechners für Gäste, Tabs der Rechner, die dieser steuern kann.
+  sides = remote ? startSides(workspace, remote, mirrors, clipboardPort) : null;
+  relaySetup = remote
+    ? startRelaySetup({
+        remote,
+        sessionFetch: (url, init) => session.defaultSession.fetch(url, init),
+        appPath: app.getAppPath(),
+        clock: systemClock,
+        testMode: TEST_HIDDEN,
+        env: process.env,
+        openExternal: (url) => shell.openExternal(url),
+        send: (view) => sendToRenderer(IPC.relaySetupEvent, view),
+      })
+    : null;
+  registerRemoteIpc();
   createWindow(workspace, theme);
+}
+
+/**
+ * Startet die Fernsteuerung mit ihren echten Ports: Verbindung über Chromium (`net.WebSocket` und `fetch` der
+ * Standard-Session, damit Proxy und Zertifikate von Windows gelten), Geheimnisse über `safeStorage`, Einschlafen und
+ * Aufwachen über `powerMonitor`, `fernsteuerung.json` im Datenordner. Im Testmodus und im Entwicklungsstart gilt ein
+ * Vermittler aus `THUB_TEST_RELAY` und `THUB_TEST_RELAY_KEY` als eingerichtet, in der installierten THub nie. Ohne
+ * Vermittler entsteht keine Datei und keine Verbindung.
+ */
+function startRemote(energy: Energy): RemoteControl {
+  const control = createRemoteControl({
+    connector: createRelayConnector({
+      WebSocket: net.WebSocket as unknown as ElectronWebSocketClass,
+      session: session.defaultSession,
+      online: () => net.isOnline(),
+    }),
+    clock: systemClock,
+    storage: new RemoteFileStore(path.join(app.getPath('userData'), REMOTE_FILE_NAME)),
+    secrets: createSecrets(safeStorage),
+    energy,
+    allowLocalRelay: REMOTE_STARTUP.allowLocalRelay,
+    // Ticket 64: Vorgabe für den Namen dieses Rechners und die Version im ersten Austausch einer Sitzung.
+    hostName: os.hostname(),
+    appVersion: app.getVersion(),
+  });
+  control.subscribe(() => sendToRenderer(IPC.remoteEvent, control.fullView()));
+  control
+    .start(REMOTE_STARTUP.testRelay)
+    .catch((err: unknown) => console.error('Fernsteuerung konnte nicht starten:', err));
+  return control;
+}
+
+/**
+ * Gastgeber- und Gast-Seite (Ticket 65): Die Gast-Seite meldet der Oberfläche die Liste der Rechner, die dieser steuern
+ * kann, und jeden neuen Stand eines davon.
+ */
+function startSides(
+  ws: Workspace,
+  control: RemoteControl,
+  mirrors: MirrorHub | undefined,
+  clipboardPort: ClipboardPort,
+): RemoteSides {
+  // Dauern misst die Fernsteuerung monoton (Ticket 67): Eine korrigierte Uhrzeit macht keine Eingabe alt. Zwischenablage
+  // und Vorschläge für Ordner bringt Ticket 68.
+  const started = startRemoteSides(ws, control, systemClock, mirrors, () => performance.now(), {
+    clipboard: clipboardPort,
+    folders: new FolderSuggester(nodeFolderFs, systemClock),
+  });
+  started.guest.subscribe({
+    computers: (view) => sendToRenderer(IPC.computersEvent, view),
+    event: (computerId, event) => sendToRenderer(IPC.computerEvent, computerId, event),
+  });
+  return started;
+}
+
+/** Kanäle des Bereichs „Fernsteuerung“; ohne Fernsteuerung liefert er `null`, und die Oberfläche zeigt keinen Bereich. */
+function registerRemoteIpc(): void {
+  ipcMain.handle(IPC.remoteView, () => remote?.fullView() ?? null);
+  ipcMain.on(IPC.remoteCommand, (_e, command: RemoteCommand) => remote?.command(command));
+  // Einrichten bei Cloudflare (Ticket 63): Der Schlüssel kommt nur mit `start` herein und bleibt im Hauptprozess.
+  ipcMain.handle(IPC.relaySetupView, () => relaySetup?.view() ?? null);
+  ipcMain.on(IPC.relaySetupCommand, (_e, command: RelaySetupCommand) => relaySetup?.command(command));
+  // Die Rechner, die dieser steuern kann, und ihr Stand (Ticket 65); ohne Fernsteuerung keine bzw. ein leerer.
+  ipcMain.handle(IPC.computersView, () => sides?.guest.computers() ?? null);
+  ipcMain.handle(IPC.computerSnapshot, (_e, computerId: unknown) =>
+    sides && typeof computerId === 'string' ? sides.guest.snapshot(computerId) : emptyComputerSnapshot(),
+  );
+  // Welchen entfernten Rechner das Fenster sichtbar zeigt (Ticket 66): Nur dessen angezeigter Tab bekommt Bild und Ausgabe.
+  ipcMain.on(IPC.computersWatch, (_e, computerId: unknown, visible: unknown, foreground: unknown) =>
+    sides?.guest.setShown(typeof computerId === 'string' ? computerId : null, visible === true, foreground === true),
+  );
+  // Befehle und Abfragen an einen entfernten Rechner (Ticket 67); die Gast-Seite prüft, der Gastgeber entscheidet.
+  ipcMain.on(IPC.computerCommand, (_e, computerId: unknown, command: WorkspaceCommand) => {
+    if (typeof computerId === 'string') sides?.guest.command(computerId, command);
+  });
+  ipcMain.handle(IPC.computerRecentDirs, (_e, computerId: unknown) =>
+    sides && typeof computerId === 'string' ? sides.guest.recentDirs(computerId) : [],
+  );
+  ipcMain.handle(IPC.computerClosedTabs, (_e, computerId: unknown) =>
+    sides && typeof computerId === 'string' ? sides.guest.closedTabs(computerId) : [],
+  );
+  // Ticket 68: Einfügen über die Zwischenablage des Gastgebers (PowerShell) und Vorschläge für Ordner auf ihm.
+  ipcMain.on(IPC.computerPaste, (_e, computerId: unknown, tabId: unknown, text: unknown) => {
+    if (typeof computerId === 'string' && typeof tabId === 'string' && typeof text === 'string') {
+      sides?.guest.pasteViaClipboard(computerId, tabId, text);
+    }
+  });
+  ipcMain.handle(IPC.computerFolders, (_e, computerId: unknown, input: unknown) =>
+    sides && typeof computerId === 'string' && typeof input === 'string' ? sides.guest.folders(computerId, input) : null,
+  );
 }
 
 /**
@@ -210,6 +403,10 @@ function onBeforeQuit(event: Electron.Event): void {
   event.preventDefault();
   if (shutdown === 'stopping') return;
   shutdown = 'stopping';
+  // Die Verbindung zum Vermittler endet sofort, ohne auf ihr `close` zu warten (Ticket 62); ein Einrichten ebenso.
+  relaySetup?.shutdown();
+  sides?.stop();
+  remote?.shutdown();
   workspace
     .shutdown()
     .catch((err: unknown) => console.error('Zustand konnte beim Beenden nicht gesichert werden:', err))
@@ -218,6 +415,25 @@ function onBeforeQuit(event: Electron.Event): void {
       shutdown = 'done';
       app.quit();
     });
+}
+
+/**
+ * Löst die Bremse der Oberfläche, damit sie trotz minimiertem Fenster sofort antwortet (Ticket 66, Stand für den
+ * Spiegel); wie lange, bestimmt der Kern (höchstens 5 Sekunden). Danach gilt sie wieder, und die Oberfläche meldet ihre
+ * Sichtbarkeit neu: Gelöst meldete sie sich immer als sichtbar. Beim Beenden bleibt sie gelöst (`handleWindowEnd`).
+ */
+function releaseRendererThrottle(): () => void {
+  const win = mainWindow;
+  if (!win || win.isDestroyed()) return () => undefined;
+  win.webContents.setBackgroundThrottling(false);
+  // Gelöst meldet sich auch ein minimiertes Fenster als sichtbar; die Gast-Seite holt dafür nichts.
+  sides?.guest.pauseVisibility(true);
+  return () => {
+    sides?.guest.pauseVisibility(false);
+    if (shutdown !== 'running' || win.isDestroyed()) return;
+    win.webContents.setBackgroundThrottling(true);
+    win.webContents.send(IPC.windowReportVisible);
+  };
 }
 
 function sendToRenderer(channel: string, ...args: unknown[]): void {
@@ -288,7 +504,8 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
       ws.reopenClosedTab(typeof command.tabId === 'string' ? command.tabId : undefined);
       return;
     case 'viewReady':
-      ws.viewReady(command.tabId, command.cols, command.rows);
+      // Die Ansichten der Oberfläche folgen der Grösse eines steuernden Gasts (Ticket 67).
+      ws.viewReady(command.tabId, command.cols, command.rows, LOCAL_SIDE, { follows: command.follows === true });
       return;
     case 'resizeTab':
       ws.resizeTab(command.tabId, command.cols, command.rows);
@@ -301,6 +518,10 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
       return;
     case 'saveHistory':
       ws.saveHistory(command.tabId, command.content);
+      return;
+    // Der Stand eines Terminals für seinen Spiegel (Ticket 66); der Kern prüft ihn wie Daten von aussen.
+    case 'mirrorState':
+      ws.mirrorState(command.tabId, command.seq, command.image);
       return;
     case 'windowForeground':
       ws.windowForeground(command.foreground === true);
@@ -395,6 +616,10 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
     case 'accountSwitch':
       ws.accountSwitch(command.tabId, command.accountId);
       return;
+    // „Steuerung zurückholen“ am eigenen Rechner (Ticket 67).
+    case 'takeControl':
+      ws.reclaimControl();
+      return;
   }
 }
 
@@ -411,7 +636,7 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
-function registerIpc(ws: Workspace): void {
+function registerIpc(ws: Workspace, clipboardPort: ClipboardPort): void {
   ipcMain.handle(IPC.workspaceSnapshot, () => ws.snapshot());
   ipcMain.on(IPC.workspaceCommand, (_e, command: WorkspaceCommand) => handleCommand(ws, command));
   ipcMain.handle(IPC.workspaceRecentDirs, () => ws.recentDirs());
@@ -451,14 +676,13 @@ function registerIpc(ws: Workspace): void {
   // Version für die Versionszeile im Einstellungsdialog (Ticket 30).
   ipcMain.handle(IPC.appInfo, () => ({ version: app.getVersion(), packaged: app.isPackaged }));
 
+  // Antwort auf die Rückfrage beim Schliessen eines freigegebenen Rechners (Ticket 70); ohne offene Frage ohne Wirkung.
+  ipcMain.on(IPC.windowAnswerQuit, (_e, quit: unknown) => quitGuard?.answer(quit));
+
   // Im Testmodus eine eigene Zwischenablage im Speicher: Prüfungen von „Pfad kopieren“ oder Kopieren im Terminal
-  // dürfen die echte Zwischenablage des Nutzers weder lesen noch überschreiben.
-  let testClipboard = '';
-  ipcMain.handle(IPC.clipboardRead, () => (TEST_HIDDEN ? testClipboard : clipboard.readText()));
-  ipcMain.handle(IPC.clipboardWrite, (_e, text: string) => {
-    if (TEST_HIDDEN) testClipboard = String(text);
-    else clipboard.writeText(text);
-  });
+  // dürfen die echte Zwischenablage des Nutzers weder lesen noch überschreiben. Beides über den Port (Ticket 68).
+  ipcMain.handle(IPC.clipboardRead, () => clipboardPort.readText());
+  ipcMain.handle(IPC.clipboardWrite, (_e, text: string) => clipboardPort.writeText(String(text)));
 
   // Ctrl+Klick auf einen Link im Terminal. Die Adresse prüft der Hauptprozess selbst noch einmal (nur http und https),
   // bevor er sie im Standardbrowser öffnet. Im Testmodus geht kein Browser auf dem Desktop auf; die Adresse steht nur
@@ -522,7 +746,7 @@ function createWindow(ws: Workspace, theme: ThemeSource): void {
   win.on('closed', () => {
     mainWindow = null;
   });
-  win.once('closed', followTheme(win, theme));
+  win.once('closed', followTheme(win, theme, () => showsRemote));
   handleWindowEnd(win, ws);
 
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
@@ -539,18 +763,43 @@ function createWindow(ws: Workspace, theme: ThemeSource): void {
 /**
  * Beenden über das Fenster (`×`, Alt+F4, Taskleiste): Das Schliessen wird abgefangen und läuft als
  * geordnetes Beenden (onBeforeQuit), solange der Renderer noch lebt und dem Kern den Verlauf liefern
- * kann. Erst danach schliesst sich das Fenster wirklich.
+ * kann. Erst danach schliesst sich das Fenster wirklich. Ist die Freigabe an, fragt THub vorher (Ticket 70).
  * Bei einer Windows-Abmeldung oder einem Neustart schreibt der Kern sofort, ohne auf den Renderer zu warten.
  */
 function handleWindowEnd(win: BrowserWindow, ws: Workspace): void {
+  // Ticket 70: Ist die Freigabe an, fragt THub erst nach (quitQuestion.ts); sonst und nach „THub schliessen“ wie bisher.
+  const guard = new QuitGuard({
+    sharing: () => remote?.fullView().machines?.sharing === true,
+    controller: () => {
+      const controller = ws.controller();
+      return controller.side === 'guest' ? controller.name : null;
+    },
+    front: bringWindowToFront,
+    // Zustand und Aufgaben sind danach geschrieben, der Verlauf ist angestossen (aus den Spiegeln meist in Millisekunden);
+    // im Testmodus meldet eine zweite Zeile, wenn alles geschrieben ist.
+    save: () => {
+      void ws.saveNow().then((saved) => {
+        if (!TEST_HIDDEN) return;
+        console.log(
+          saved
+            ? 'Testmodus: Zustand und Verlauf für die Rückfrage sind gesichert.'
+            : 'Testmodus: Zustand und Verlauf für die Rückfrage liessen sich nicht vollständig sichern.',
+        );
+      });
+    },
+    ask: (question) => {
+      if (TEST_HIDDEN) console.log('Testmodus: Rückfrage beim Schliessen; Sichern von Zustand und Verlauf angestossen.');
+      sendToRenderer(IPC.windowAskQuit, question);
+    },
+    quit: () => closeWindowNow(win),
+    schedule: (ms, callback) => systemClock.schedule(ms, callback),
+  });
+  quitGuard = guard;
   win.on('close', (event) => {
     if (shutdown === 'done') return;
     event.preventDefault();
-    // Das Fenster verschwindet sofort wie bisher. Versteckt darf der Renderer nicht gebremst werden,
-    // sonst käme seine Antwort mit dem Verlauf womöglich erst nach dem Zeitlimit.
-    win.webContents.setBackgroundThrottling(false);
-    win.hide();
-    app.quit();
+    if (shutdown === 'running') guard.close();
+    else closeWindowNow(win);
   });
 
   const onSessionEnd = (): void => {
@@ -560,6 +809,26 @@ function handleWindowEnd(win: BrowserWindow, ws: Workspace): void {
       console.error('Zustand konnte bei der Windows-Abmeldung nicht gesichert werden:', err);
     }
   };
-  win.on('query-session-end', onSessionEnd);
-  win.on('session-end', onSessionEnd);
+  // Bei Abmeldung, Neustart und Herunterfahren fragt THub nie nach (Ticket 70); endet die Sitzung nach der Anfrage nicht
+  // innert 30 Sekunden, war das Herunterfahren abgebrochen, und THub fragt wieder.
+  win.on('query-session-end', () => {
+    guard.sessionQuery();
+    onSessionEnd();
+  });
+  win.on('session-end', () => {
+    guard.sessionEnd();
+    onSessionEnd();
+  });
+}
+
+/**
+ * Das Fenster verschwindet sofort, und THub endet geordnet (onBeforeQuit). Versteckt darf der Renderer nicht gebremst
+ * werden, sonst käme seine Antwort mit dem Verlauf womöglich erst nach dem Zeitlimit.
+ */
+function closeWindowNow(win: BrowserWindow): void {
+  if (!win.isDestroyed()) {
+    win.webContents.setBackgroundThrottling(false);
+    win.hide();
+  }
+  app.quit();
 }

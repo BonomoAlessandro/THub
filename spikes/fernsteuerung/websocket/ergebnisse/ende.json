@@ -1,0 +1,937 @@
+{
+ "teil": "ende",
+ "datum": "2026-12-09T08:54:59.117Z",
+ "versionen": {
+  "nodeServer": "24.22.1",
+  "ws": "8.21.0",
+  "electronPaket": "45.4.1"
+ },
+ "optionen": {},
+ "ereignisse": [
+  {
+   "q": "runner",
+   "t": 1796806481402,
+   "art": "electron-gestartet",
+   "pid": 50364,
+   "teil": "ende",
+   "zusatz": {
+    "fall": "quit"
+   },
+   "rel": 1
+  },
+  {
+   "q": "client",
+   "t": 1796806481553,
+   "art": "ready",
+   "versionen": {
+    "electron": "45.4.1",
+    "chrome": "156.0.8078.100",
+    "node": "24.22.3"
+   },
+   "online": true,
+   "isOnline": true,
+   "rel": 152
+  },
+  {
+   "t": 1796806481671,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/ende-quit",
+   "kopf": [
+    "Host",
+    "127.0.0.1:49223",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:49223",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "ttKD8G/T55a3dr6dYFfWNQ==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 270
+  },
+  {
+   "t": 1796806481672,
+   "q": "roh",
+   "id": "ende-quit",
+   "art": "offen",
+   "lesen": true,
+   "rel": 271
+  },
+  {
+   "q": "client",
+   "t": 1796806481672,
+   "fall": "ende-quit",
+   "art": "ws-open",
+   "nachMs": 114,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:49223/roh/ende-quit",
+   "binaryType": "nodebuffer",
+   "rel": 271
+  },
+  {
+   "q": "client",
+   "t": 1796806481879,
+   "fall": "quit",
+   "art": "aktion",
+   "aktion": "quit",
+   "rel": 478
+  },
+  {
+   "q": "client",
+   "t": 1796806481879,
+   "fall": "quit",
+   "art": "app-before-quit",
+   "readyState": 1,
+   "rel": 478
+  },
+  {
+   "q": "client",
+   "t": 1796806481879,
+   "fall": "quit",
+   "art": "app-will-quit",
+   "readyState": 1,
+   "rel": 478
+  },
+  {
+   "q": "client",
+   "t": 1796806481879,
+   "fall": "quit",
+   "art": "process-exit",
+   "code": 0,
+   "readyState": 1,
+   "rel": 478
+  },
+  {
+   "q": "client",
+   "t": 1796806481880,
+   "fall": "quit",
+   "art": "app-quit",
+   "readyState": 1,
+   "rel": 479
+  },
+  {
+   "t": 1796806481882,
+   "q": "roh",
+   "id": "ende-quit",
+   "art": "close-frame-vom-client",
+   "code": 1001,
+   "grund": "",
+   "rel": 481
+  },
+  {
+   "t": 1796806481884,
+   "q": "server",
+   "art": "upgrade-socket-fehler",
+   "pfad": "/roh/ende-quit",
+   "fehler": "ECONNRESET",
+   "rel": 483
+  },
+  {
+   "t": 1796806481884,
+   "q": "roh",
+   "id": "ende-quit",
+   "art": "socket-fehler",
+   "fehler": "ECONNRESET",
+   "rel": 483
+  },
+  {
+   "t": 1796806481884,
+   "q": "roh",
+   "id": "ende-quit",
+   "art": "socket-zu",
+   "fehler": true,
+   "rel": 483
+  },
+  {
+   "q": "runner",
+   "t": 1796806481990,
+   "art": "electron-beendet",
+   "code": 0,
+   "signal": null,
+   "laufzeitMs": 588,
+   "rel": 589
+  },
+  {
+   "q": "runner",
+   "t": 1796806484014,
+   "art": "electron-gestartet",
+   "pid": 54700,
+   "teil": "ende",
+   "zusatz": {
+    "fall": "exit"
+   },
+   "rel": 2613
+  },
+  {
+   "q": "client",
+   "t": 1796806484162,
+   "art": "ready",
+   "versionen": {
+    "electron": "45.4.1",
+    "chrome": "156.0.8078.100",
+    "node": "24.22.3"
+   },
+   "online": true,
+   "isOnline": true,
+   "rel": 2761
+  },
+  {
+   "t": 1796806484276,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/ende-exit",
+   "kopf": [
+    "Host",
+    "127.0.0.1:49223",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:49223",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "WOtzgPhSiKGfHjpknHUOJw==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 2875
+  },
+  {
+   "t": 1796806484277,
+   "q": "roh",
+   "id": "ende-exit",
+   "art": "offen",
+   "lesen": true,
+   "rel": 2876
+  },
+  {
+   "q": "client",
+   "t": 1796806484277,
+   "fall": "ende-exit",
+   "art": "ws-open",
+   "nachMs": 110,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:49223/roh/ende-exit",
+   "binaryType": "nodebuffer",
+   "rel": 2876
+  },
+  {
+   "q": "client",
+   "t": 1796806484483,
+   "fall": "exit",
+   "art": "aktion",
+   "aktion": "exit",
+   "rel": 3082
+  },
+  {
+   "q": "client",
+   "t": 1796806484483,
+   "fall": "exit",
+   "art": "process-exit",
+   "code": 0,
+   "readyState": 1,
+   "rel": 3082
+  },
+  {
+   "q": "client",
+   "t": 1796806484483,
+   "fall": "exit",
+   "art": "app-quit",
+   "readyState": 1,
+   "rel": 3082
+  },
+  {
+   "t": 1796806484484,
+   "q": "roh",
+   "id": "ende-exit",
+   "art": "close-frame-vom-client",
+   "code": 1001,
+   "grund": "",
+   "rel": 3083
+  },
+  {
+   "t": 1796806484484,
+   "q": "server",
+   "art": "upgrade-socket-fehler",
+   "pfad": "/roh/ende-exit",
+   "fehler": "ECONNRESET",
+   "rel": 3083
+  },
+  {
+   "t": 1796806484484,
+   "q": "roh",
+   "id": "ende-exit",
+   "art": "socket-fehler",
+   "fehler": "ECONNRESET",
+   "rel": 3083
+  },
+  {
+   "t": 1796806484484,
+   "q": "roh",
+   "id": "ende-exit",
+   "art": "socket-zu",
+   "fehler": true,
+   "rel": 3083
+  },
+  {
+   "q": "runner",
+   "t": 1796806484740,
+   "art": "electron-beendet",
+   "code": 0,
+   "signal": null,
+   "laufzeitMs": 726,
+   "rel": 3339
+  },
+  {
+   "q": "runner",
+   "t": 1796806486771,
+   "art": "electron-gestartet",
+   "pid": 47320,
+   "teil": "ende",
+   "zusatz": {
+    "fall": "process-exit"
+   },
+   "rel": 5370
+  },
+  {
+   "q": "client",
+   "t": 1796806486935,
+   "art": "ready",
+   "versionen": {
+    "electron": "45.4.1",
+    "chrome": "156.0.8078.100",
+    "node": "24.22.3"
+   },
+   "online": true,
+   "isOnline": true,
+   "rel": 5534
+  },
+  {
+   "t": 1796806487032,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/ende-process-exit",
+   "kopf": [
+    "Host",
+    "127.0.0.1:49223",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:49223",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "2/9dOkVZIxAIO1KaOOv9Ag==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 5631
+  },
+  {
+   "t": 1796806487032,
+   "q": "roh",
+   "id": "ende-process-exit",
+   "art": "offen",
+   "lesen": true,
+   "rel": 5631
+  },
+  {
+   "q": "client",
+   "t": 1796806487032,
+   "fall": "ende-process-exit",
+   "art": "ws-open",
+   "nachMs": 92,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:49223/roh/ende-process-exit",
+   "binaryType": "nodebuffer",
+   "rel": 5631
+  },
+  {
+   "q": "client",
+   "t": 1796806487237,
+   "fall": "process-exit",
+   "art": "aktion",
+   "aktion": "process-exit",
+   "rel": 5836
+  },
+  {
+   "q": "client",
+   "t": 1796806487237,
+   "fall": "process-exit",
+   "art": "process-exit",
+   "code": 0,
+   "readyState": 1,
+   "rel": 5836
+  },
+  {
+   "q": "client",
+   "t": 1796806487237,
+   "fall": "process-exit",
+   "art": "app-quit",
+   "readyState": 1,
+   "rel": 5836
+  },
+  {
+   "t": 1796806487238,
+   "q": "roh",
+   "id": "ende-process-exit",
+   "art": "close-frame-vom-client",
+   "code": 1001,
+   "grund": "",
+   "rel": 5837
+  },
+  {
+   "t": 1796806487239,
+   "q": "server",
+   "art": "upgrade-socket-fehler",
+   "pfad": "/roh/ende-process-exit",
+   "fehler": "ECONNRESET",
+   "rel": 5838
+  },
+  {
+   "t": 1796806487239,
+   "q": "roh",
+   "id": "ende-process-exit",
+   "art": "socket-fehler",
+   "fehler": "ECONNRESET",
+   "rel": 5838
+  },
+  {
+   "t": 1796806487239,
+   "q": "roh",
+   "id": "ende-process-exit",
+   "art": "socket-zu",
+   "fehler": true,
+   "rel": 5838
+  },
+  {
+   "q": "runner",
+   "t": 1796806487340,
+   "art": "electron-beendet",
+   "code": 0,
+   "signal": null,
+   "laufzeitMs": 569,
+   "rel": 5939
+  },
+  {
+   "q": "runner",
+   "t": 1796806489385,
+   "art": "electron-gestartet",
+   "pid": 19084,
+   "teil": "ende",
+   "zusatz": {
+    "fall": "close-dann-quit"
+   },
+   "rel": 7984
+  },
+  {
+   "q": "client",
+   "t": 1796806489541,
+   "art": "ready",
+   "versionen": {
+    "electron": "45.4.1",
+    "chrome": "156.0.8078.100",
+    "node": "24.22.3"
+   },
+   "online": true,
+   "isOnline": true,
+   "rel": 8140
+  },
+  {
+   "t": 1796806489634,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/ende-close-dann-quit",
+   "kopf": [
+    "Host",
+    "127.0.0.1:49223",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:49223",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "WR/r4TOBe2kXbkVy0h4FKg==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 8233
+  },
+  {
+   "t": 1796806489634,
+   "q": "roh",
+   "id": "ende-close-dann-quit",
+   "art": "offen",
+   "lesen": true,
+   "rel": 8233
+  },
+  {
+   "q": "client",
+   "t": 1796806489635,
+   "fall": "ende-close-dann-quit",
+   "art": "ws-open",
+   "nachMs": 89,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:49223/roh/ende-close-dann-quit",
+   "binaryType": "nodebuffer",
+   "rel": 8234
+  },
+  {
+   "q": "client",
+   "t": 1796806489849,
+   "fall": "close-dann-quit",
+   "art": "aktion",
+   "aktion": "close-dann-quit",
+   "rel": 8448
+  },
+  {
+   "q": "client",
+   "t": 1796806489849,
+   "fall": "close-dann-quit",
+   "art": "close-1001-wirft",
+   "name": "InvalidAccessError",
+   "message": "The close code must be either 1000, or between 3000 and 4999. 1001 is neither.",
+   "rel": 8448
+  },
+  {
+   "t": 1796806489849,
+   "q": "roh",
+   "id": "ende-close-dann-quit",
+   "art": "close-frame-vom-client",
+   "code": 1000,
+   "grund": "THub endet",
+   "rel": 8448
+  },
+  {
+   "q": "client",
+   "t": 1796806489849,
+   "fall": "close-dann-quit",
+   "art": "nach-close",
+   "readyState": 2,
+   "rel": 8448
+  },
+  {
+   "q": "client",
+   "t": 1796806489849,
+   "fall": "close-dann-quit",
+   "art": "app-before-quit",
+   "readyState": 2,
+   "rel": 8448
+  },
+  {
+   "q": "client",
+   "t": 1796806489849,
+   "fall": "close-dann-quit",
+   "art": "app-will-quit",
+   "readyState": 2,
+   "rel": 8448
+  },
+  {
+   "q": "client",
+   "t": 1796806489849,
+   "fall": "close-dann-quit",
+   "art": "process-exit",
+   "code": 0,
+   "readyState": 2,
+   "rel": 8448
+  },
+  {
+   "q": "client",
+   "t": 1796806489849,
+   "fall": "close-dann-quit",
+   "art": "app-quit",
+   "readyState": 2,
+   "rel": 8448
+  },
+  {
+   "t": 1796806489850,
+   "q": "roh",
+   "id": "ende-close-dann-quit",
+   "art": "fin-vom-client",
+   "rel": 8449
+  },
+  {
+   "t": 1796806489850,
+   "q": "roh",
+   "id": "ende-close-dann-quit",
+   "art": "socket-zu",
+   "fehler": false,
+   "rel": 8449
+  },
+  {
+   "q": "runner",
+   "t": 1796806489942,
+   "art": "electron-beendet",
+   "code": 0,
+   "signal": null,
+   "laufzeitMs": 557,
+   "rel": 8541
+  },
+  {
+   "q": "runner",
+   "t": 1796806491997,
+   "art": "electron-gestartet",
+   "pid": 54604,
+   "teil": "ende",
+   "zusatz": {
+    "fall": "quit-mit-rueckstau"
+   },
+   "rel": 10596
+  },
+  {
+   "q": "client",
+   "t": 1796806492165,
+   "art": "ready",
+   "versionen": {
+    "electron": "45.4.1",
+    "chrome": "156.0.8078.100",
+    "node": "24.22.3"
+   },
+   "online": true,
+   "isOnline": true,
+   "rel": 10764
+  },
+  {
+   "t": 1796806492271,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/ende-quit-mit-rueckstau?lesen=nein",
+   "kopf": [
+    "Host",
+    "127.0.0.1:49223",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:49223",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "qlc8u08tFJldG6YpDnxx0Q==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 10870
+  },
+  {
+   "t": 1796806492271,
+   "q": "roh",
+   "id": "ende-quit-mit-rueckstau",
+   "art": "offen",
+   "lesen": false,
+   "rel": 10870
+  },
+  {
+   "q": "client",
+   "t": 1796806492271,
+   "fall": "ende-quit-mit-rueckstau",
+   "art": "ws-open",
+   "nachMs": 99,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:49223/roh/ende-quit-mit-rueckstau?lesen=nein",
+   "binaryType": "nodebuffer",
+   "rel": 10870
+  },
+  {
+   "q": "client",
+   "t": 1796806492584,
+   "fall": "quit-mit-rueckstau",
+   "art": "rueckstau",
+   "bufferedMiB": 19.375343322753906,
+   "rel": 11183
+  },
+  {
+   "q": "client",
+   "t": 1796806492787,
+   "fall": "quit-mit-rueckstau",
+   "art": "aktion",
+   "aktion": "quit-mit-rueckstau",
+   "rel": 11386
+  },
+  {
+   "q": "client",
+   "t": 1796806492787,
+   "fall": "quit-mit-rueckstau",
+   "art": "app-before-quit",
+   "readyState": 1,
+   "rel": 11386
+  },
+  {
+   "q": "client",
+   "t": 1796806492787,
+   "fall": "quit-mit-rueckstau",
+   "art": "app-will-quit",
+   "readyState": 1,
+   "rel": 11386
+  },
+  {
+   "q": "client",
+   "t": 1796806492787,
+   "fall": "quit-mit-rueckstau",
+   "art": "process-exit",
+   "code": 0,
+   "readyState": 1,
+   "rel": 11386
+  },
+  {
+   "q": "client",
+   "t": 1796806492787,
+   "fall": "quit-mit-rueckstau",
+   "art": "app-quit",
+   "readyState": 1,
+   "rel": 11386
+  },
+  {
+   "q": "runner",
+   "t": 1796806492905,
+   "art": "electron-beendet",
+   "code": 0,
+   "signal": null,
+   "laufzeitMs": 908,
+   "rel": 11504
+  },
+  {
+   "q": "runner",
+   "t": 1796806494949,
+   "art": "electron-gestartet",
+   "pid": 48548,
+   "teil": "ende",
+   "zusatz": {
+    "fall": "hart"
+   },
+   "rel": 13548
+  },
+  {
+   "q": "client",
+   "t": 1796806495228,
+   "art": "ready",
+   "versionen": {
+    "electron": "45.4.1",
+    "chrome": "156.0.8078.100",
+    "node": "24.22.3"
+   },
+   "online": true,
+   "isOnline": true,
+   "rel": 13827
+  },
+  {
+   "t": 1796806495465,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/roh/ende-hart",
+   "kopf": [
+    "Host",
+    "127.0.0.1:49223",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:49223",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "edYaPPxUdtnsa2cFnW175g==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 14064
+  },
+  {
+   "t": 1796806495465,
+   "q": "roh",
+   "id": "ende-hart",
+   "art": "offen",
+   "lesen": true,
+   "rel": 14064
+  },
+  {
+   "q": "client",
+   "t": 1796806495467,
+   "fall": "ende-hart",
+   "art": "ws-open",
+   "nachMs": 232,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "",
+   "protocol": "",
+   "url": "ws://127.0.0.1:49223/roh/ende-hart",
+   "binaryType": "nodebuffer",
+   "rel": 14066
+  },
+  {
+   "q": "client",
+   "t": 1796806495681,
+   "fall": "hart",
+   "art": "aktion",
+   "aktion": "hart",
+   "rel": 14280
+  },
+  {
+   "q": "client",
+   "t": 1796806495681,
+   "fall": "hart",
+   "art": "bitte-hart-beenden",
+   "rel": 14280
+  },
+  {
+   "q": "runner",
+   "t": 1796806495681,
+   "art": "taskkill",
+   "rel": 14280
+  },
+  {
+   "t": 1796806496512,
+   "q": "server",
+   "art": "upgrade-socket-fehler",
+   "pfad": "/roh/ende-hart",
+   "fehler": "ECONNRESET",
+   "rel": 15111
+  },
+  {
+   "t": 1796806496512,
+   "q": "roh",
+   "id": "ende-hart",
+   "art": "socket-fehler",
+   "fehler": "ECONNRESET",
+   "rel": 15111
+  },
+  {
+   "t": 1796806496512,
+   "q": "roh",
+   "id": "ende-hart",
+   "art": "socket-zu",
+   "fehler": true,
+   "rel": 15111
+  },
+  {
+   "q": "runner",
+   "t": 1796806496529,
+   "art": "electron-beendet",
+   "code": 1,
+   "signal": null,
+   "laufzeitMs": 1580,
+   "rel": 15128
+  }
+ ],
+ "stderr": []
+}

@@ -1,0 +1,238 @@
+{
+ "teil": "diagnose",
+ "datum": "2026-12-09T08:45:33.728Z",
+ "versionen": {
+  "nodeServer": "24.22.1",
+  "ws": "8.21.0",
+  "electronPaket": "45.4.1"
+ },
+ "optionen": {},
+ "ereignisse": [
+  {
+   "q": "runner",
+   "t": 1796805895693,
+   "art": "electron-gestartet",
+   "pid": 20164,
+   "teil": "diagnose",
+   "zusatz": {},
+   "rel": 3
+  },
+  {
+   "q": "client",
+   "t": 1796805896314,
+   "art": "ready",
+   "versionen": {
+    "electron": "45.4.1",
+    "chrome": "156.0.8078.100",
+    "node": "24.22.3"
+   },
+   "online": true,
+   "isOnline": true,
+   "rel": 624
+  },
+  {
+   "q": "client",
+   "t": 1796805896730,
+   "fall": "diagnose",
+   "art": "resolveProxy",
+   "session": "standard",
+   "ziel": "ws",
+   "ms": 399,
+   "ergebnis": "DIRECT",
+   "rel": 1040
+  },
+  {
+   "q": "client",
+   "t": 1796805896730,
+   "fall": "diagnose",
+   "art": "resolveProxy",
+   "session": "standard",
+   "ziel": "http",
+   "ms": 0,
+   "ergebnis": "DIRECT",
+   "rel": 1040
+  },
+  {
+   "q": "client",
+   "t": 1796805896757,
+   "fall": "diagnose",
+   "art": "resolveProxy",
+   "session": "neue-partition",
+   "ziel": "ws",
+   "ms": 26,
+   "ergebnis": "DIRECT",
+   "rel": 1067
+  },
+  {
+   "q": "client",
+   "t": 1796805896757,
+   "fall": "diagnose",
+   "art": "resolveProxy",
+   "session": "neue-partition",
+   "ziel": "http",
+   "ms": 0,
+   "ergebnis": "DIRECT",
+   "rel": 1067
+  },
+  {
+   "t": 1796805896896,
+   "q": "server",
+   "art": "http-anfrage",
+   "methode": "GET",
+   "pfad": "/reject/429",
+   "kopf": [
+    "Host",
+    "127.0.0.1:62429",
+    "Connection",
+    "keep-alive",
+    "Sec-Fetch-Site",
+    "none",
+    "Sec-Fetch-Mode",
+    "no-cors",
+    "Sec-Fetch-Dest",
+    "empty",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de"
+   ],
+   "rel": 1206
+  },
+  {
+   "q": "client",
+   "t": 1796805896918,
+   "fall": "diagnose-net.fetch",
+   "art": "fetch",
+   "nachMs": 160,
+   "status": 429,
+   "statusText": "Too Many Requests",
+   "kopf": {
+    "connection": "keep-alive",
+    "content-type": "application/json; charset=utf-8",
+    "date": "Wed, 09 Dec 2026 08:44:56 GMT",
+    "keep-alive": "timeout=5",
+    "retry-after": "3600",
+    "transfer-encoding": "chunked",
+    "x-grund": "tageslimit"
+   },
+   "body": "{\"grund\":\"tageslimit\",\"text\":\"Tageslimit erreicht\"}",
+   "rel": 1228
+  },
+  {
+   "t": 1796805896923,
+   "q": "server",
+   "art": "upgrade",
+   "pfad": "/echo",
+   "kopf": [
+    "Host",
+    "127.0.0.1:62429",
+    "Connection",
+    "Upgrade",
+    "Pragma",
+    "no-cache",
+    "Cache-Control",
+    "no-cache",
+    "Upgrade",
+    "websocket",
+    "Origin",
+    "http://127.0.0.1:62429",
+    "Sec-WebSocket-Version",
+    "13",
+    "User-Agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) THub-Spike-WebSocket/45.4.1 Chrome/156.0.8078.100 Electron/45.4.1 Safari/537.36",
+    "Accept-Encoding",
+    "gzip, deflate, br, zstd",
+    "Accept-Language",
+    "de",
+    "Sec-WebSocket-Key",
+    "m3eVy6En2T9DeWgwAR3ArA==",
+    "Sec-WebSocket-Extensions",
+    "permessage-deflate; client_max_window_bits"
+   ],
+   "rel": 1233
+  },
+  {
+   "t": 1796805896930,
+   "q": "server",
+   "art": "echo-verbunden",
+   "extensions": "permessage-deflate",
+   "protocol": "",
+   "rel": 1240
+  },
+  {
+   "q": "client",
+   "t": 1796805896931,
+   "fall": "diagnose-ws",
+   "art": "ws-open",
+   "nachMs": 13,
+   "readyState": 1,
+   "buffered": 0,
+   "ereignis": {
+    "type": "open",
+    "klasse": "Event",
+    "felder": []
+   },
+   "extensions": "permessage-deflate",
+   "protocol": "",
+   "url": "ws://127.0.0.1:62429/echo",
+   "binaryType": "nodebuffer",
+   "rel": 1241
+  },
+  {
+   "q": "client",
+   "t": 1796805896931,
+   "fall": "diagnose",
+   "art": "ws",
+   "offen": true,
+   "rel": 1241
+  },
+  {
+   "q": "client",
+   "t": 1796805896939,
+   "fall": "diagnose-ws",
+   "art": "ws-close",
+   "nachMs": 21,
+   "readyState": 3,
+   "buffered": 0,
+   "ereignis": {
+    "type": "close",
+    "klasse": "CloseEvent",
+    "code": 1005,
+    "reason": "",
+    "wasClean": true,
+    "felder": [
+     "code",
+     "reason",
+     "wasClean"
+    ]
+   },
+   "rel": 1249
+  },
+  {
+   "q": "client",
+   "t": 1796805896940,
+   "art": "fertig",
+   "rel": 1250
+  },
+  {
+   "t": 1796805896941,
+   "q": "server",
+   "art": "echo-zu",
+   "code": 1005,
+   "grund": "",
+   "rel": 1251
+  },
+  {
+   "q": "runner",
+   "t": 1796805932678,
+   "art": "electron-beendet",
+   "code": 0,
+   "signal": null,
+   "laufzeitMs": 36985,
+   "rel": 36988
+  }
+ ],
+ "stderr": []
+}

@@ -1,7 +1,7 @@
 # THub: Fernsteuerung zwischen Rechnern
 
 > Status: `ready-for-agent`
-> Entstanden aus einer Befragung am 2026-12-07 (vier Runden), am 2026-12-08 nach zwei Reviews präzisiert. Baut auf THub 2 auf ([termhub-v2.md](termhub-v2.md)): Begriffe wie „Workspace-Kern“, „Port“, „Ansicht bereit“, „Hinweis“, „Claude-Tab“, „pausiert“ und „Datenordner“ haben dort ihre Bedeutung; den Aufgaben-Tab beschreibt [aufgaben.md](aufgaben.md), Konten und Verbrauchsbalken [claude-konten.md](claude-konten.md). Umsetzung in den Tickets 59 bis 72 ([docs/tickets](../tickets/README.md#fernsteuerung)).
+> Entstanden aus einer Befragung am 2026-12-07 (vier Runden), am 2026-12-08 nach zwei Reviews präzisiert, am 2026-12-09 nach der Vorprüfung ([Spike](../spikes/fernsteuerung.md), Ticket 59), am 2026-12-11 um das ergänzt, was die Umsetzung anders gemacht hat (siehe [unten](#was-die-umsetzung-anders-gemacht-hat-tickets-60-bis-72)). Baut auf THub 2 auf ([termhub-v2.md](termhub-v2.md)): Begriffe wie „Workspace-Kern“, „Port“, „Ansicht bereit“, „Hinweis“, „Claude-Tab“, „pausiert“ und „Datenordner“ haben dort ihre Bedeutung; den Aufgaben-Tab beschreibt [aufgaben.md](aufgaben.md), Konten und Verbrauchsbalken [claude-konten.md](claude-konten.md). Umsetzung in den Tickets 59 bis 72 ([docs/tickets](../tickets/README.md#fernsteuerung)).
 
 ## Problemstellung
 
@@ -60,7 +60,7 @@ Beispiele in dieser Spezifikation nennen den Gastgeber „Zuhause“ und den Gas
 
 12. Als Nutzer möchte ich am Rechner, der gesteuert werden soll, „Rechner koppeln“ wählen und einen kurzen Code sehen, der zehn Minuten gilt.
 13. Als Nutzer möchte ich auf dem anderen Rechner nur die Adresse des Vermittlers und diesen Code eingeben, ohne dort etwas bei Cloudflare zu tun.
-14. Als Nutzer möchte ich auf beiden Rechnern dieselbe sechsstellige Prüfzahl sehen und am zu steuernden Rechner „Erlauben“ klicken, damit niemand dazwischen sitzen kann.
+14. Als Nutzer möchte ich auf beiden Rechnern dieselbe sechsstellige Prüfzahl sehen, am zu steuernden Rechner „Erlauben“ und am anderen „Zahl stimmt überein“ klicken, damit niemand dazwischen sitzen kann, auch nicht gegenüber dem Rechner, der steuern will.
 15. Als Nutzer möchte ich „Ablehnen“ klicken können, wenn die Zahlen nicht übereinstimmen, und dass danach nichts gekoppelt ist.
 16. Als Nutzer möchte ich, dass ein Code nur einmal gilt und nach mehreren falschen Versuchen verfällt.
 17. Als Nutzer möchte ich mehrere Rechner koppeln können, etwa Zuhause, Büro und Notebook.
@@ -210,11 +210,13 @@ flowchart LR
 - **Aufbau:** ein Cloudflare Worker mit einem Durable Object (mit SQLite-Speicher, weil das Gratis-Angebot nur diese Art erlaubt) und der WebSocket-API mit „Hibernation“. Ruhende Verbindungen bleiben damit offen und kosten keine Laufzeit.
 - **Eine Verbindung pro Rechner:** Jede THub hält genau eine WebSocket-Verbindung, auch wenn sie mehrere Rechner kennt. Jedes Paket nennt den Empfänger; der Vermittler setzt den Absender ein und leitet weiter. Den Inhalt kann er nicht lesen.
 - **Zugang:** Beim Einrichten erzeugt THub einen zufälligen Zugangsschlüssel (256 Bit) und hinterlegt ihn als Geheimnis im Worker. Jede Verbindung schickt ihn in einer Kopfzeile, nie in der Adresse. Ohne ihn lehnt der Worker ab, bevor das Durable Object beteiligt ist. Einzige Ausnahme ist das Beitreten zu einem Raum beim Koppeln, über einen eigenen Pfad: Eine solche Verbindung erreicht nur den offenen Raum, mit Nachrichten bis 4 KB, und endet mit ihm.
-- **Kennung beweisen:** Jeder Rechner hat neben dem Schlüssel für die Sitzungen ein Schlüsselpaar zum Unterschreiben (Ed25519); seine Kennung ist dessen Hash. Beim Verbinden unterschreibt er Adresse, Kennung und Zeit, und der Worker prüft das (höchstens fünf Minuten alt). Geht die Uhr eines Rechners falsch, nennt der Vermittler seine Zeit; THub rechnet die Abweichung ein und unterschreibt neu. So kann auch ein früher gekoppelter Rechner, der den Zugangsschlüssel noch kennt, keinen anderen verdrängen oder in dessen Namen senden.
-- **Anwesenheit:** Der Vermittler meldet jedem Rechner, wenn ein anderer mit ihm verbunden oder getrennt ist, nur mit dessen Kennung.
+- **Kennung beweisen:** Jeder Rechner hat neben dem Schlüssel für die Sitzungen ein Schlüsselpaar zum Unterschreiben (Ed25519); seine Kennung ist dessen Hash. Beim Verbinden unterschreibt er Adresse (Host samt Port und Pfad, ohne Schema, weil der Worker `https` sieht, wo THub `wss` öffnet), Kennung und Zeit, und der Worker prüft das (höchstens fünf Minuten alt). Geht die Uhr eines Rechners falsch, nennt der Vermittler seine Zeit; THub rechnet die Abweichung ein und unterschreibt neu. So kann auch ein früher gekoppelter Rechner, der den Zugangsschlüssel noch kennt, keinen anderen verdrängen oder in dessen Namen senden.
+- **Anwesenheit:** Der Vermittler meldet jedem Rechner, wenn ein anderer mit ihm verbunden oder getrennt ist, nur mit dessen Kennung. Getrennt ist eine Verbindung auch, wenn sie mit einem Fehler endet (`webSocketError`); ein hart beendeter Rechner endet so.
+- **Kein Speicher im Weg:** Beim Weiterleiten und bei Meldungen zur Anwesenheit schreibt das Durable Object nichts in seinen Speicher, auch keine Zähler. Jeder Schreibvorgang hielte das Paket bis zur Bestätigung auf und verdoppelte die Zeit durch den Vermittler. Angaben zu einer Verbindung stehen nur an ihr selbst.
 - **Nichts gespeichert:** Der Vermittler hält keine Pakete vor. Ist der Empfänger nicht verbunden, verwirft er das Paket und sagt es dem Absender. Eine Zusicherung ist das nicht; ob etwas ankam, klären die Rechner selbst (siehe „Verbindung“ → „Quittungen“).
-- **Lebenszeichen:** alle 60 Sekunden eine feste Nachricht, die Cloudflare beantwortet, ohne das Durable Object zu wecken. Bleiben zwei Antworten aus, gilt die eigene Verbindung als unterbrochen.
-- **Verschwundene Rechner:** Schläft ein Rechner ein oder fällt sein Netz aus, schliesst sich seine Verbindung nicht von selbst. Der Vermittler wertet deshalb aus, wann Cloudflare ihm zuletzt ein Lebenszeichen beantwortet hat, anfangs ab dem Verbinden: beim Weiterleiten und alle zwei Minuten über einen Alarm, solange mindestens zwei Rechner verbunden sind. Nach 150 Sekunden ohne Lebenszeichen trennt er ihn und meldet ihn als getrennt. Vor dem Einschlafen trennt sich THub selbst.
+- **Lebenszeichen:** alle 60 Sekunden genau ein fester Text, nie Teil eines Pakets, den Cloudflare beantwortet, ohne das Durable Object zu wecken; jeder andere Text weckte es. Bleiben zwei Antworten aus, gilt die eigene Verbindung als unterbrochen.
+- **Verschwundene Rechner:** Schläft ein Rechner ein oder fällt sein Netz aus, schliesst sich seine Verbindung nicht von selbst. Der Vermittler wertet deshalb aus, wann Cloudflare ihm zuletzt ein Lebenszeichen beantwortet hat, anfangs ab dem Verbinden: beim Weiterleiten und alle zwei Minuten über einen Alarm, solange mindestens zwei Rechner verbunden sind. Nach 150 Sekunden ohne Lebenszeichen trennt er ihn und meldet ihn als getrennt. Weil eine verstummte Verbindung bis zum Abbruch von TCP bei ihm bleibt, vermerkt er das an ihr und übergeht sie danach überall. Vor dem Einschlafen trennt sich THub selbst.
+- **Antworten des Workers** sind JSON mit einer eigenen Kennzeichnung, auch bei eigenen Fehlern; was keine trägt (etwa eine Ablehnung durch einen Proxy), gilt als Fehler bzw. Proxy. `permessage-deflate` handelt er nicht aus; die Pakete sind ohnehin verschlüsselt.
 - **Version:** Der Vermittler nennt beim Verbinden seine Version. Braucht THub eine neuere, steht das im Bereich „Fernsteuerung“ mit „Vermittler aktualisieren“.
 - **Verworfen:**
   - ein VPN wie Tailscale (zusätzliche Software);
@@ -228,8 +230,8 @@ flowchart LR
 2. Der Nutzer fügt den Schlüssel in THub ein. THub prüft ihn und liest die erreichbaren Cloudflare-Konten; bei mehreren wählt der Nutzer.
 3. THub liest die `workers.dev`-Adresse des Kontos. Fehlt sie, legt THub eine an, und der Nutzer bestätigt den vorgeschlagenen Namen.
 4. THub lädt den Worker hoch, samt Bindung an das Durable Object, dessen Migration und dem Zugangsschlüssel, und schaltet ihn auf `workers.dev` frei. Er heisst `thub-` und sechs zufällige Zeichen: Der Name des Kontos steht in öffentlichen Verzeichnissen von Zertifikaten, und wer die Adresse kennt, könnte das Tageslimit mit abgelehnten Anfragen aufbrauchen.
-5. THub wartet, bis der Vermittler antwortet. Direkt nach dem ersten Hochladen kann Cloudflare rund eine Minute lang Fehler liefern; THub versucht es bis zu zwei Minuten.
-6. THub speichert Adresse und Zugangsschlüssel des Vermittlers und verwirft den Cloudflare-Schlüssel. Er steht nie in einer Datei, einer Ausgabe oder einer Fehlermeldung.
+5. THub wartet, bis der Vermittler antwortet. Direkt nach dem ersten Hochladen kann Cloudflare rund eine Minute lang Fehler liefern; THub versucht es bis zu zwei Minuten. *Seit dem Probelauf (Ticket 72): ohne Cloudflare-Schlüssel, erst über DNS über HTTPS, bis zu 45 Minuten, und über einen Neustart hinweg; siehe „Probelauf mit echtem Cloudflare (Ticket 72)“ unten.*
+6. THub speichert Adresse und Zugangsschlüssel des Vermittlers und verwirft den Cloudflare-Schlüssel. Er steht nie in einer Datei, einer Ausgabe oder einer Fehlermeldung. *Seit Ticket 72 verwirft THub ihn schon nach dem Freischalten.*
 
 - **Aktualisieren** läuft gleich, mit demselben Zugangsschlüssel; alle Kopplungen bleiben gültig.
 - **Schon ein Vermittler im Konto**, dessen Zugangsschlüssel dieser Rechner nicht kennt: THub überschreibt ihn nicht von selbst. Es erklärt, dass ein Ersetzen alle bisherigen Kopplungen trennt, und schlägt vor, stattdessen zu koppeln.
@@ -247,9 +249,10 @@ flowchart LR
      - Der andere schickt seine Schlüssel und seinen Zufall.
      - Der erste deckt Schlüssel und Zufall auf, und der andere prüft den Hash; stimmt er nicht, bricht er ab.
      - Aus dem Hash über den ganzen Austausch entsteht auf beiden Seiten die sechsstellige Prüfzahl. Ohne den frischen Zufall könnte ein Vermittler, der die dauerhaften Schlüssel kennt, in Minuten passende eigene suchen.
-  4. Am zu steuernden Rechner steht „Notebook möchte diesen Rechner steuern“ mit der Prüfzahl, „Erlauben“ und „Ablehnen“. Der andere zeigt dieselbe Zahl und wartet.
-  5. Nach „Erlauben“ schickt der zu steuernde Rechner über den schon verschlüsselten Weg seinen Namen und den Zugangsschlüssel des Vermittlers. Beide speichern die Kopplung.
-- **Schutz:** Der Vermittler hat höchstens einen offenen Raum; ein neuer ersetzt den alten. Wer beitritt, schickt den Hash des Codes. Ein falscher zählt gegen den offenen Raum, und nach zwanzig falschen schliesst ihn der Vermittler; bei rund einer Billion möglicher Codes ist das sicher genug. Der Code gilt einmal und für höchstens einen Teilnehmer. Gegen den Vermittler selbst schützt nicht der Code, sondern die Prüfzahl.
+  4. Beide Rechner bestätigen die Prüfzahl, in beliebiger Reihenfolge. Am zu steuernden Rechner steht „Notebook möchte diesen Rechner steuern“ mit der Prüfzahl, „Erlauben“ und „Ablehnen“. Der andere zeigt dieselbe Zahl mit „Zahl stimmt überein“ und „Abbrechen“. (Entschieden nach dem Review von Ticket 64: Bestätigte nur der zu steuernde Rechner, könnte ein Vermittler dem anderen einen eigenen Rechner unterschieben und sofort „Erlauben“ schicken.)
+  5. Erst nach „Erlauben“ schickt der zu steuernde Rechner über den schon verschlüsselten Weg seinen Namen und den Zugangsschlüssel des Vermittlers und speichert die Kopplung. Der andere speichert erst, wenn sein Nutzer die Zahl bestätigt hat und „Erlauben“ da ist, und meldet „gespeichert“. Bricht er vorher ab oder scheitert das Speichern, nimmt der zu steuernde Rechner ihn wieder heraus; eine einseitige Kopplung bleibt nie.
+- **Schutz:** Der Vermittler hat höchstens einen offenen Raum; ein neuer ersetzt den alten. Er endet auch, wenn sich der Rechner, der ihn öffnete, neu mit dem Vermittler verbindet. Wer beitritt, schickt den Hash des Codes. Ein falscher zählt gegen den offenen Raum, und nach zwanzig falschen schliesst ihn der Vermittler; bei rund einer Billion möglicher Codes ist das sicher genug. Der Code gilt einmal und für höchstens einen Teilnehmer. Gegen den Vermittler selbst schützt nicht der Code, sondern die Prüfzahl.
+  - **Bekannte Grenze:** Beitreten geht ohne Zugangsschlüssel. Wer die Adresse kennt, kann deshalb mit vielen Versuchen Anfragen vom Tageslimit verbrauchen und einen offenen Raum mit zwanzig falschen Codes schliessen; dann beginnt man das Koppeln neu. Gewöhnliche Anfragen an den Pfad zum Beitreten beantwortet der Worker selbst, ohne das Durable Object; dorthin geht nur ein WebSocket-Aufbau mit gültig geformtem Hash.
 - **Eine Richtung pro Kopplung:** Bestätigt wird am Rechner, der gesteuert werden soll, und nur das gilt. Für die Gegenrichtung koppelt man dort noch einmal. Die Einstellungen führen deshalb zwei Listen: „Dürfen diesen Rechner steuern“ und „Diese Rechner kann ich steuern“.
 - **Entfernen:** auf jeder Seite, nach einer Rückfrage. Der Gastgeber trennt den Gast sofort und lehnt ihn danach ab. Die andere Seite zeigt den Rechner als „nicht mehr gekoppelt“, bis man ihn dort auch entfernt. Diese Meldung kann der Gast nicht prüfen; sie ist nur Anzeige und löscht nie etwas.
 - **Verlorenes Gerät:** Am Gastgeber entfernen. Ist man unterwegs, löscht man den Vermittler bei Cloudflare; dann kommt niemand mehr durch. Entfernen allein entzieht dem Gerät nicht den Zugang zum Vermittler: Es kann sich dort noch anmelden, sieht die Kennungen der verbundenen Rechner und kann das Tageslimit aufbrauchen, aber nichts mehr lesen oder steuern. Ganz aussperren lässt es sich, indem man den Vermittler ersetzt und neu koppelt. Das Handbuch beschreibt das.
@@ -265,8 +268,9 @@ flowchart LR
 
 ### Verbindung
 
-- **Über Chromium:** Die Verbindung läuft über `WebSocket` aus dem Modul `net` von Electron, also über den Netzwerk-Teil von Chromium. Damit gelten der Proxy und die Zertifikate von Windows, auch in Firmennetzen, die verschlüsselte Verbindungen prüfen. Node hat ein eigenes `WebSocket`, das beides nicht berücksichtigt. Aus demselben Grund laufen die Aufrufe beim Einrichten über `net.fetch`.
-- **Grund einer Ablehnung:** `WebSocket` nennt bei einem gescheiterten Aufbau weder Status noch Text. THub fragt danach einmal mit `net.fetch` denselben Vermittler und wertet dessen Antwort aus: Zugang abgelehnt, Tageslimit, Fehler. Fehler des Durable Object übersetzt der Worker in eine eigene Antwort.
+- **Über Chromium:** Die Verbindung läuft über `WebSocket` aus dem Modul `net` von Electron, also über den Netzwerk-Teil von Chromium. Damit gelten der Proxy und die Zertifikate von Windows, auch in Firmennetzen, die verschlüsselte Verbindungen prüfen. Node hat ein eigenes `WebSocket`, das beides nicht berücksichtigt. Aus demselben Grund laufen die Aufrufe beim Einrichten und die Frage nach dem Grund über `fetch` derselben Session wie die Verbindung; `net.fetch` liefe an einem Proxy der Session vorbei. Beides geht erst nach `app.whenReady()`.
+- **Grund einer Ablehnung:** `WebSocket` nennt bei einem gescheiterten Aufbau nur einen Text von Chromium im Grund des `close` (Status oder Kennung wie `net::ERR_CONNECTION_REFUSED`), nie die Antwort selbst. THub liest daraus nur über Muster, ob überhaupt eine Antwort kam, und fragt dann einmal mit `fetch` denselben Vermittler: Zugang abgelehnt, Uhr, Tageslimit, Fehler. Fehler des Durable Object übersetzt der Worker in eine eigene Antwort. Proxy-Fehler sind ein eigener Grund; ein Proxy mit Anmeldung über Basic geht nicht.
+- **Zeitgrenzen:** 20 Sekunden für den Aufbau (Chromium gibt sonst erst nach 240 Sekunden auf) und eine eigene für die Frage nach dem Grund. Auf das Ereignis `close` wartet THub nie; es kann gegen eine stumme Gegenseite eine Minute und länger dauern. Eine aufgegebene Verbindung gilt sofort als beendet, ihre späteren Ereignisse übergeht THub.
 - **Wann:** THub verbindet sich nach dem Start, sobald ein Vermittler eingerichtet ist und die Freigabe an ist oder eine der beiden Listen nicht leer ist. So kann ein Rechner auch „nicht freigegeben“ antworten und meldet es den anwesenden Gästen, sobald die Freigabe wieder an ist. Ohne Freigabe und Kopplung bleibt THub getrennt, und der Bereich „Fernsteuerung“ zeigt „bereit, noch kein Rechner gekoppelt“. Zu jedem anwesenden steuerbaren Rechner baut es eine Sitzung auf.
 - **Neu verbinden:** nach 1 Sekunde, danach mit wachsendem Abstand bis 30 Sekunden, nach dem Aufwachen und bei wiederkehrendem Netz sofort. Ob es ein Netz gibt, fragt THub nur während eines Unterbruchs ab, alle 5 Sekunden.
 - **Quittungen:** Der Gastgeber bestätigt jede Eingabe und jede Bildanforderung zusammen mit der nächsten Ausgabe, ohne Ausgabe gesammelt nach höchstens 1 Sekunde; Mausbewegungen ohne gedrückte Taste brauchen keine. Ist etwas unbestätigt und kommt 5 Sekunden lang gar kein gültiges Paket, gilt die Sitzung als unterbrochen, und der Gast baut eine neue auf. Eine langsame, aber lebende Verbindung bleibt so bestehen.
@@ -302,7 +306,7 @@ Die Gastgeber-Seite filtert, nicht die Oberfläche des Gasts. Erlaubt ist nur, w
   - Der eigene Rechner übernimmt mit „Steuerung zurückholen“.
   - Die Steuerung bleibt sonst, wo sie ist, auch wenn der Gast zurückschaltet oder die Verbindung abbricht.
   - Freigabe aus oder Kopplung entfernt: zurück zum eigenen Rechner.
-- **Wirkung:** Befehle zu Tabs zählen nur von der steuernden Seite. Andere übergeht der Kern. Das Ereignis zum Wechsel geht an alle Seiten. Den Verlauf zum Sichern liefert immer der eigene Rechner, auch wenn ein Gast steuert, und nie ein Gast.
+- **Wirkung:** Befehle zu Tabs zählen nur von der steuernden Seite. Andere übergeht der Kern. Das Ereignis zum Wechsel geht an alle Seiten. Den Verlauf zum Sichern liefert immer der eigene Rechner, auch wenn ein Gast steuert, und nie ein Gast: mit Spiegel der Spiegel, sonst die Oberfläche.
 - **Bereit und Grösse je Seite:** „Ansicht bereit“ und Grösse merkt sich der Kern für jede Seite, auch für die zuschauende; wirksam ist die Angabe der steuernden. Beim Wechsel der Steuerung gilt sofort die gemerkte der neuen. Ausgabe, für die am eigenen Rechner noch keine Ansicht da ist, hält der Kern zurück, bis sie bereit ist.
 - **Grösse:** Es gilt die Grösse der steuernden Seite. Ein Gast bestimmt die Grösse eines Tabs, wenn er ihn anzeigt; Tabs, die er nie anzeigt, behalten ihre. Holt der eigene Rechner die Steuerung zurück, bekommt jeder abweichende Tab wieder dessen Grösse. Jede Seite ausser dem selbst steuernden eigenen Rechner ändert ihre Ansicht erst mit dem nummerierten Ereignis des Kerns, auch der steuernde Gast; er schickt vorher nur die gewünschte Grösse. Sonst landete Ausgabe für die alte Grösse in einer neuen Ansicht. Gemeldet wird immer die Grösse, die in die eigene Fläche passt, auch beim Zuschauen, nie die der gerade angezeigten Ansicht; nur so stellt das Zurückholen die richtige wieder her.
 - **Start einer Shell:** Wie heute erst nach „Ansicht bereit“, jetzt von der steuernden Seite. Ein Tab, den ein Gast kurz vor einem Abbruch öffnet, startet nach dem Verbinden oder wenn der eigene Rechner übernimmt.
@@ -314,30 +318,31 @@ Die Gastgeber-Seite filtert, nicht die Oberfläche des Gasts. Erlaubt ist nur, w
 
 ### Spiegel und Bild
 
-- **Warum:** Den Inhalt eines Terminals kennt heute nur die Oberfläche. Bei minimiertem Fenster oder gesperrtem Bildschirm bremst Chromium sie stark, und genau dann wird gesteuert. Das Bremsen abzuschalten geht nicht ohne Nebenwirkung: Die Seite meldete sich dann immer als sichtbar, und die Countdowns der Hinweise (Ticket 33) liefen falsch.
-- **Lösung:** Solange die Freigabe an ist, führt der Hauptprozess pro laufender Shell ein xterm.js ohne Anzeige (`@xterm/headless`, dieselbe Version wie in der Oberfläche) mit 1000 Zeilen Scrollback. Es bekommt dieselbe Ausgabe und dieselben Grössen. Ohne Freigabe gibt es keine Spiegel und keine Kosten. Der Aufgaben-Tab hat nie einen.
-- **Einschalten bei laufenden Shells:** Der Spiegel beginnt mit dem Inhalt, den die Oberfläche in diesem Moment liefert, ähnlich wie beim Sichern des Verlaufs, aber mit Vollbild-Puffer und Modi. Antwortet sie nicht, beginnt er leer und füllt sich mit der weiteren Ausgabe.
+- **Warum:** Den Inhalt eines Terminals kennt heute nur die Oberfläche. Bei minimiertem Fenster oder gesperrtem Bildschirm bremst Chromium sie stark, und genau dann wird gesteuert. Gemessen antwortet eine minimierte Oberfläche je nach Vorgeschichte nach 0,1 Sekunden oder nach über 30 Minuten nicht, mit laufender Ausgabe gar nicht mehr. Das Bremsen dauerhaft abzuschalten geht nicht ohne Nebenwirkung: Die Seite meldete sich dann immer als sichtbar, und die Countdowns der Hinweise (Ticket 33) liefen falsch.
+- **Lösung:** Solange die Freigabe an ist, führt der Hauptprozess pro laufender Shell ein xterm.js ohne Anzeige (`@xterm/headless`, genau dieselbe Version wie in der Oberfläche, mit `allowProposedApi`) mit 1000 Zeilen Scrollback. Es bekommt dieselbe Ausgabe und dieselben Grössen. Ohne Freigabe gibt es keine Spiegel und keine Kosten. Der Aufgaben-Tab hat nie einen.
+- **Einschalten bei laufenden Shells:** Der Spiegel beginnt mit dem Inhalt, den die Oberfläche in diesem Moment liefert, ähnlich wie beim Sichern des Verlaufs, aber mit Vollbild-Puffer und Modi. Für diese Abfrage löst der Hauptprozess die Bremse der Oberfläche höchstens 5 Sekunden lang und setzt sie danach wieder; solange übergeht der Kern ihre Meldung, sie sei sichtbar. Antwortet sie trotzdem nicht, beginnt der Spiegel leer und füllt sich mit der weiteren Ausgabe.
 - **Auch was THub selbst ins Terminal schreibt** (wiederhergestellter Verlauf, Hinweise, „Prozess beendet“, der leere Bereich vor einem Neustart der Shell), steht im Spiegel. Diese Texte entstehen deshalb an einer gemeinsamen Stelle für Oberfläche und Spiegel.
-- **Bild:** Der Spiegel serialisiert den normalen Puffer, den Vollbild-Puffer und die Modi. Der Serialisierer von xterm.js lässt einiges aus, das Programme wie Claude brauchen, mindestens die Kodierung der Mausmeldungen (`?1006`) und den versteckten Cursor; der Spiegel merkt sich das selbst und ergänzt es. Auch eine angefangene Escape-Sequenz am Ende der Ausgabe kennt er nicht; der Spiegel führt sie mit und hängt sie roh ans Bild.
+- **Bild:** Der Spiegel serialisiert den normalen Puffer, den Vollbild-Puffer und die Modi, mit einem eigenen Serialisierer, abgeleitet von dem in xterm.js. Der von xterm.js reicht nicht: Er macht Links zu unterstrichenem Text, verliert Unterstreichungsart und -farbe, setzt beim Vollbild-Puffer falsche Farben und lässt aus, was Programme wie Claude brauchen, etwa die Kodierung der Mausmeldungen (`?1006`; ohne sie kämen Klicks des Gasts nie an) und den versteckten Cursor. Was die öffentliche Schnittstelle nicht zeigt (Scrollbereich, gespeicherter Cursor, Zeichensätze, Tabstopps), liest der eigene aus internen Feldern von xterm.js, statt es mitzuverfolgen; so taugt er auch für den Stand aus der Oberfläche. Deshalb gilt für xterm.js genau eine Version, und ein Test prüft die benutzten internen Felder. Eine angefangene Escape-Sequenz oder ein halbes Zeichen am Ende der Ausgabe kennt kein Serialisierer; der Spiegel erkennt sie und hängt sie roh ans Bild.
 - **Gleiche Einstellungen:** Spiegel und Ansicht des Gasts laufen mit derselben Angabe zu ConPTY wie die Ansicht des eigenen Rechners. Eine neue Grösse gilt überall erst, nachdem alle frühere Ausgabe verarbeitet ist; xterm.js zöge sie sonst vor.
-- **Überlauf:** xterm.js wirft ab 50 MB unverarbeiteter Ausgabe einen Fehler. Der Spiegel fängt ihn ab und beginnt neu, die Shell merkt nichts.
+- **Überlauf:** xterm.js wirft ab 50 MB unverarbeiteter Ausgabe einen Fehler und verarbeitet das Angenommene trotzdem noch sekundenlang. Der Spiegel lässt es nie so weit kommen: Er schreibt in Stücken bis 64 KB mit Rückruf, hält höchstens 1 MB bei xterm.js und den Rest in einer eigenen Liste. Wächst sie über 8 MB, verwirft er sie und beginnt mit einem neuen Terminal; Gäste bekommen ein neues Bild, die Shell merkt nichts.
+- **Verlauf:** Solange ein Tab einen Spiegel hat, liefert der Spiegel den Verlauf zum Sichern, regelmässig und beim Schliessen, statt der womöglich gebremsten Oberfläche.
 - **Ohne Lücke:** Die Ausgabe jedes Tabs ist fortlaufend nummeriert. Das Bild nennt die letzte enthaltene Nummer, danach bekommt der Gast alles ab der nächsten. So geht nichts verloren und nichts kommt doppelt.
 - **Pro Anzeige ein neues Bild:** Zeigt der Gast einen Tab an, baut er dessen Ansicht aus einem neuen Bild auf, auch beim Zurückwechseln.
-- **Antworten an Programme:** Programme fragen das Terminal nach Merkmalen, Cursor und Farben. Antworten darf nur eine Stelle. Solange ein Tab einen Spiegel hat, ist das immer der Spiegel, egal wer steuert; die Ansichten des eigenen Rechners und des Gasts unterdrücken ihre Antworten und schicken nur echte Eingaben, Mausmeldungen und Fokus. Ohne Spiegel antwortet wie heute die Oberfläche. Den Übergang gibt es damit nur beim Ein- und Ausschalten der Freigabe, gebunden an die Nummer der Ausgabe. Eine Antwort nach der steuernden Seite zu verteilen ginge schief: Die Oberfläche liest verzögert und beantwortete beim Wechsel Anfragen doppelt oder gar nicht.
+- **Antworten an Programme:** Programme fragen das Terminal nach Merkmalen, Cursor und Farben. Antworten darf nur eine Stelle. Solange ein Tab einen Spiegel hat, ist das immer der Spiegel, egal wer steuert; die Ansichten des eigenen Rechners und des Gasts unterdrücken ihre Antworten und schicken nur echte Eingaben, Mausmeldungen und Fokus. Gemessen fragen nur die ConPTY (bei jedem Start) und Claude (beim Start); ohne Antwort startet jede Shell 3 Sekunden später. Eine Ansicht, die sich aus einem Bild aufbaut, verwirft die Fokusmeldung, die xterm.js beim Einschalten der Fokusmeldungen von selbst schickt. Ohne Spiegel antwortet wie heute die Oberfläche. Den Übergang gibt es damit nur beim Ein- und Ausschalten der Freigabe, gebunden an die Nummer der Ausgabe. Eine Antwort nach der steuernden Seite zu verteilen ginge schief: Die Oberfläche liest verzögert und beantwortete beim Wechsel Anfragen doppelt oder gar nicht.
 - **Farben für Antworten:** Der Spiegel nennt die Terminal-Farben des geltenden Designs. Sie stehen dafür an einer Stelle, die Hauptprozess und Oberfläche lesen; ein Test hält sie mit den Design-Variablen gleich.
 
 ### Übertragung und Limit
 
 Im Gratis-Angebot von Cloudflare sind 100'000 Anfragen pro Tag enthalten, und jede Nachricht an den Vermittler zählt dazu. Für die Abrechnung zählt Cloudflare 20 eingehende WebSocket-Nachrichten als eine Anfrage; ob das auch für das Gratis-Limit gilt, sagt die Doku nicht. THub plant deshalb ohne diesen Vorteil. Ausgehende Nachrichten des Vermittlers sind kostenlos.
 
-- **Bündeln:** Ausgabe nach einer Ruhepause und die erste nach einer Eingabe gehen sofort weg, damit ein Echo ohne Verzögerung kommt. Bis eine halbe Sekunde nach einer Eingabe folgt weitere höchstens alle 100 ms, sonst höchstens alle 250 ms.
+- **Bündeln:** Die erste Ausgabe nach einer Eingabe geht sofort weg, damit ein Echo ohne Verzögerung kommt; sonst sammelt Ausgabe höchstens 250 ms. Gemessen spart das gegenüber „sofort nach jeder Ruhepause“ rund 30 % der Nachrichten, ohne dass die grösste Verzögerung über 250 ms steigt; ein kürzerer Abstand nach einer Eingabe brachte in Claude nichts und verdoppelte die Nachrichten beim Tippen, während Claude zeichnet.
 - **Zustand** (Tabs, Verbrauch, Hinweise) fährt mit der Ausgabe mit. Gibt es keine, geht er gebündelt, höchstens alle 250 ms und nur bei Änderungen.
 - **Eingaben** gehen sofort; was innerhalb von 15 ms dazukommt, geht zusammen. Ein Bündel behält die einzelnen Stücke, und der Gastgeber gibt sie einzeln an den Kern, weil der aus einzelnen Tasten den Claude-Status ableitet.
-- **Mausbewegungen:** Claude im Vollbild lässt sich jede Bewegung melden. Von Bewegungen ohne gedrückte Taste geht nur die letzte, höchstens alle 250 ms, und sie zählen beim Bündeln nicht als Eingabe.
-- **Komprimieren:** Bilder und grössere Bündel werden vor dem Verschlüsseln komprimiert.
-- **Rückstau:** Der Gast bestätigt die zuletzt verarbeitete Nummer der Ausgabe, spätestens alle 128 KB oder 5 Sekunden, möglichst zusammen mit einer Eingabe. Sind mehr als 256 KB unbestätigt, verwirft der Gastgeber aufgelaufene Ausgabe und schickt stattdessen ein neues Bild, sobald der Gast aufgeholt hat. Der Sendepuffer allein genügt nicht: Er zeigt nur den Weg bis Cloudflare, nicht eine langsame Leitung des Gasts. Ein `cat` einer grossen Datei blockiert so weder die Shell noch die Eingabe.
-- **Verbrauch:** Eine durchgehend sichtbare, ständig zeichnende Session braucht höchstens 14'400 Nachrichten pro Stunde für die Ausgabe, dazu bis 720 Bestätigungen und 120 Lebenszeichen. Das Limit reicht damit gut 6 Stunden, mit der Sparstufe rund 11. Ein gemischter Tag mit 4 Stunden ständig zeichnender Session und 10'000 Tastendrücken bleibt darunter.
-- **Sparstufe:** Jede Seite zählt ihre gesendeten Nachrichten pro Tag (UTC). Die Zahl fährt in Nachrichten mit, die ohnehin gehen, und löst nie selbst eine aus. Ab 70 % des Limits bündelt THub grober, höchstens eine Ausgabe pro Sekunde ausser direkt nach einer Eingabe.
+- **Mausbewegungen:** Claude im Vollbild lässt sich jede Bewegung melden. Von Bewegungen ohne gedrückte Taste geht nur die letzte, höchstens alle 250 ms, in der Sparstufe jede Sekunde, und sie zählen beim Bündeln nicht als Eingabe.
+- **Komprimieren:** Bilder und grössere Bündel werden vor dem Verschlüsseln komprimiert, mit `deflateRaw` Stufe 1 (ein Bild aus 1000 Zeilen wird drei- bis viermal kleiner in wenigen Millisekunden). Entpackt wird höchstens 16 MiB.
+- **Rückstau:** Der Gast bestätigt die zuletzt verarbeitete Nummer der Ausgabe, spätestens alle 128 KB oder 5 Sekunden, möglichst zusammen mit einer Eingabe. Sind mehr als 256 KB unbestätigt, verwirft der Gastgeber aufgelaufene Ausgabe und schickt stattdessen ein neues Bild, sobald der Gast aufgeholt hat. Der Sendepuffer allein genügt nicht: `bufferedAmount` zeigt nur, was Electron noch nicht an das Netz gegeben hat, nicht den Weg bis Cloudflare und schon gar nicht eine langsame Leitung des Gasts. Er hat auch keine Grenze; ab 1 MiB darin sendet THub deshalb keine Ausgabe mehr und gibt die Verbindung ab 8 MiB auf. Ein `cat` einer grossen Datei blockiert so weder die Shell noch die Eingabe.
+- **Verbrauch:** Gemessen braucht eine durchgehend sichtbare, ständig zeichnende Claude-Session rund 9'900 Nachrichten pro Stunde für die Ausgabe und 10'700 samt Bestätigungen und Lebenszeichen. Das Limit reicht damit rund 6,5 Stunden bis zur Sparstufe und insgesamt rund 13,5. Ein gemischter Tag mit 4 Stunden ständig zeichnender Session und 10'000 Tastendrücken kommt auf rund 73'000.
+- **Sparstufe:** Jede Seite zählt ihre gesendeten Nachrichten pro Tag (UTC). Die Zahl fährt in Nachrichten mit, die ohnehin gehen, und löst nie selbst eine aus. Ab 70 % des Limits bündelt THub grober, höchstens eine Ausgabe pro Sekunde ausser dem Echo nach einer Eingabe.
 - **Limit erreicht:** Lehnt Cloudflare deshalb ab, zeigt THub „Tageslimit bei Cloudflare erreicht, weiter ab 01:00“ mit der lokalen Uhrzeit von 00:00 UTC und versucht es erst dann wieder. Das Handbuch nennt das Bezahlangebot als Ausweg.
 
 ### Oberfläche
@@ -372,7 +377,7 @@ Im Gratis-Angebot von Cloudflare sind 100'000 Anfragen pro Tag enthalten, und je
 - **Einfügen:** Der Gast liest seine eigene Zwischenablage und schickt den Text als Einfügung. Wo THub heute `Ctrl+V` dem Programm überlässt (PowerShell ohne Bracketed Paste), legt der Gastgeber den Text vorher in seine Zwischenablage und schickt dann `^V`.
 - **Zurück zum Gast:** Ändert sich der Text in der Zwischenablage des Gastgebers, während der Gast steuert und den Rechner im Vordergrund zeigt, übernimmt ihn der Gast. Was schon vorher darin stand, wird nie übertragen, ebenso nicht, was THub selbst dort abgelegt hat.
 - **Erkennen** über die Änderungsnummer der Zwischenablage von Windows, ohne den Inhalt laufend zu lesen, und nur in dieser Zeit.
-- **Ausgenommen** ist Text, den ein Programm als nicht zu überwachen oder nicht zu übertragen markiert (`ExcludeClipboardContentFromMonitorProcessing`, `CanUploadToCloudClipboard`), wie es Passwortmanager tun, und Text über 1 MB.
+- **Ausgenommen** ist Text, den ein Programm als nicht zu überwachen oder nicht zu übertragen markiert (`ExcludeClipboardContentFromMonitorProcessing`, `CanUploadToCloudClipboard`), wie es Passwortmanager tun, und Text über 1 MB. Umgesetzt (Ticket 68) zählt auch `Clipboard Viewer Ignore`; Text, der nur aus dem Verlauf der Zwischenablage ausgenommen ist (`CanIncludeInClipboardHistory`), gilt nicht als vertraulich.
 
 ### Hinweise
 
@@ -409,15 +414,17 @@ Im Gratis-Angebot von Cloudflare sind 100'000 Anfragen pro Tag enthalten, und je
   - Adresse, Name und Version des Vermittlers;
   - Name dieses Rechners, Freigabe, Wachhalten durch die Freigabe;
   - beide Listen von Kopplungen: Kennung, öffentlicher Schlüssel, zuletzt gemeldeter Name, gekoppelt am, zuletzt verbunden am;
-  - Zählung der gesendeten Nachrichten für den laufenden Tag.
+  - Zählung der gesendeten Nachrichten für den laufenden Tag;
+  - seit Ticket 72 ein hochgeladener Vermittler, der noch auf seine erste Antwort wartet (`pendingRelay`: Adresse, Name, Konto, Zugangsschlüssel verschlüsselt, ob er einen bisherigen ersetzt, hochgeladen am).
 - **Geheimnisse** (eigene private Schlüssel, Zugangsschlüssel des Vermittlers) stehen darin nur über den Port Geheimnisse verschlüsselt. Lassen sie sich nicht mehr lesen, etwa auf einem anderen Windows-Konto, gelten alle Kopplungen als verloren, und der Bereich „Fernsteuerung“ erklärt das.
+  - **Bekannte Grenze** (gemessen in Ticket 64): In einem neuen Datenordner schreibt Chromium den Schlüssel von `safeStorage` erst rund 10 Sekunden nach dem ersten Verschlüsseln in die Datei `Local State`. Wird THub vorher hart beendet (Absturz, Task-Manager, Installer), lassen sich danach alle Geheimnisse nicht mehr lesen: neue Kennung, Vermittler und Kopplungen verloren. Gemessen mit einer Test-App: nach 4 Sekunden verloren, nach 15 Sekunden nicht. Electron bietet keine Schnittstelle, die Datei früher zu schreiben.
 - **Löschen:** Die Datei liegt im Datenordner und verschwindet mit „alle Daten löschen“ im Deinstaller; dessen Text nennt die Kopplungen. Der Vermittler bleibt bei Cloudflare, bis man ihn dort löscht.
 - **Entwicklungs-THub:** eigener Datenordner, also eigene Schlüssel und Kopplungen.
 
 ### Entwicklung und Testmodus
 
 - **Zwei THub auf einem Rechner:** Zwei Test-THub mit je eigenem Datenordner (den gibt es im Testmodus schon) laufen nebeneinander und koppeln sich.
-- **Bis zur Freischaltung versteckt:** Eine einzige Stelle entscheidet, ob es die Fernsteuerung gibt, samt Bereich, Tastenkürzel und Einträgen der Palette. Bis zum letzten Ticket nur im Testmodus und im Entwicklungsstart, nie in der installierten THub.
+- **Bis zur Freischaltung versteckt:** Eine einzige Stelle entscheidet, ob es die Fernsteuerung gibt, samt Bereich, Tastenkürzel und Einträgen der Palette. Bis zum letzten Ticket nur im Testmodus und im Entwicklungsstart, nie in der installierten THub. Seit Ticket 72 gibt es sie überall; `THUB_TEST_REMOTE=0` schaltet sie im Testmodus und im Entwicklungsstart für Prüfungen aus, und ohne eingerichteten Vermittler bleibt sie ohne Wirkung.
 - **Lokaler Vermittler:** Im Testmodus und im Entwicklungsstart darf die Adresse ein Vermittler auf `127.0.0.1` ohne TLS sein. Die installierte THub nimmt nur `https`-Adressen.
 - **Nie echt im Testmodus:** kein Aufruf bei Cloudflare, keine echte Zwischenablage, kein echtes Wachhalten, kein Browser.
 
@@ -435,7 +442,7 @@ Wie in THub 2: Getestet wird äusseres Verhalten an den bestehenden Teststellen,
 
 Die wichtigste Teststelle, als Erweiterung des bestehenden Gerüsts: zwei Workspace-Kerne mit ihren nachgemachten Ports und der echten Fernsteuerung, verbunden über die echten Regeln des Vermittlers im Arbeitsspeicher. Die Uhr ist steuerbar. Die Verbindung lässt sich trennen, verzögern und stauen. Verschlüsselung und Spiegel laufen echt.
 
-- **Koppeln:** gleiche Prüfzahl, Erlauben, Ablehnen, falscher Code, abgelaufener Code, zweiter Versuch mit demselben Code, dritter Teilnehmer, vertauschte Schlüssel durch einen Angreifer in der Mitte ergeben verschiedene Prüfzahlen, dieselben Rechner ergeben bei jedem Versuch eine andere Prüfzahl, eine falsche Aufdeckung bricht ab, nur eine Richtung, Neustart beider Seiten.
+- **Koppeln:** gleiche Prüfzahl, Erlauben, Ablehnen, falscher Code, abgelaufener Code, zweiter Versuch mit demselben Code, dritter Teilnehmer, vertauschte Schlüssel durch einen Angreifer in der Mitte ergeben verschiedene Prüfzahlen, dieselben Rechner ergeben bei jedem Versuch eine andere Prüfzahl, eine falsche Aufdeckung bricht ab, nur eine Richtung, Neustart beider Seiten; beide bestätigen in beliebiger Reihenfolge, ein Vermittler, der dem anderen Rechner einen eigenen unterschiebt und sofort „Erlauben“ schickt, führt ohne dessen Bestätigung nie zu einer gespeicherten Kopplung, und ein Abbruch nach „Erlauben“ lässt keine einseitige Kopplung zurück.
 - **Freigabe:** aus heisst kein Zugriff, Ausschalten trennt und gibt die Steuerung zurück, Entfernen trennt sofort, unbekannter Schlüssel abgelehnt.
 - **Filter:** kein Aufgaben-Tab, keine Aufgaben, Einstellungen und Erinnerungen im Zustand des Gasts; jeder nicht erlaubte Befehl ohne Wirkung, auch mit Steuerung; Befehle zu Tabs ohne Steuerung ohne Wirkung.
 - **Steuern:** Umschalten übernimmt, Eingabe kommt an, Grösse folgt, Zurückholen stellt die Grössen wieder her, Zurückschalten behält die Steuerung, dritter Rechner übernimmt, neuer Tab startet mit der Grösse des Gasts, pausierter Claude-Tab setzt fort, Schliessen mit Rückfrage, Aufgaben-Tab am gesteuerten Rechner bleibt bedienbar.
@@ -511,8 +518,8 @@ Ein eigener Testlauf wie der für die echten Shells: Das Programm für Cloudflar
   - [Vorlagen-Adresse für Zugangsschlüssel](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/), [Hochladen mit Durable Object, Migration und Geheimnis](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/) und [Freischalten auf `workers.dev`](https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/subdomain/) gehen über die API.
   - Für die `workers.dev`-Adresse des Kontos [genügt das Recht, Worker zu bearbeiten](https://developers.cloudflare.com/api/resources/workers/subresources/subdomains/methods/update/).
   - Durable Objects lassen sich auf zwei Wegen anlegen, [`migrations` oder das neuere `exports`](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/). Ein Worker kann nur einen benutzen, und von `exports` führt kein Weg zurück. THub nimmt `migrations`, weil die Doku zum Hochladen über die API diesen Weg beschreibt.
-  - **Nicht belegt** und in der Abnahme zu prüfen: welche Berechtigung das Auflisten der Konten braucht (die Doku nennt keine; angefragt wird `account_settings`, lesen) und ob sich die `workers.dev`-Adresse in einem ganz neuen Konto über die API anlegen lässt. Für beides gibt es einen Ausweg von Hand: die Kontokennung eingeben bzw. den Namen einmal bei Cloudflare anlegen.
-- **Vorprüfung** (Wegwerf-Code, ohne Cloudflare-Konto), Befunde in eigenen Spike-Notizen:
+  - **Nicht belegt** und in der Abnahme zu prüfen (offen bis zum Probelauf, Fragen im [Spike](../spikes/fernsteuerung.md#offen-bis-zum-probelauf-ticket-72)): welche Berechtigung das Auflisten der Konten braucht (die Doku nennt keine; angefragt wird `account_settings`, lesen) und ob sich die `workers.dev`-Adresse in einem ganz neuen Konto über die API anlegen lässt. Für beides gibt es einen Ausweg von Hand: die Kontokennung eingeben bzw. den Namen einmal bei Cloudflare anlegen. *Im Probelauf (Ticket 72) belegt: Der Schlüssel aus der Vorlagen-Adresse durfte die Konten auflisten, und THub legte die Adresse in einem neuen Konto über die API an.*
+- **Vorprüfung** (Ticket 59, erledigt am 2026-12-09, Befunde und Entscheidungen in [docs/spikes/fernsteuerung.md](../spikes/fernsteuerung.md)). Geprüft wurde:
   1. Ein laufendes Claude, auch im Vollbild, über Spiegel und Bild in einem zweiten xterm.js, auch mitten in einer Escape-Sequenz: Was fehlt im Bild, welche Anfragen stellen ConPTY, Claude und die Shells, und beantwortet der Spiegel sie richtig?
   2. Grössenwechsel bei laufendem Claude hin und zurück.
   3. Kosten der Spiegel bei 20 Tabs und starker Ausgabe.
@@ -525,9 +532,9 @@ Ein eigener Testlauf wie der für die echten Shells: Das Programm für Cloudflar
   - 65 Umschalter und Tabs eines entfernten Rechners; 66 Terminals live mitsehen; 67 Steuern und übernehmen.
   - 68 Zwischenablage, Ordner und Links; 69 Hinweise von allen Rechnern; 70 Wachhalten und Schliessen; 71 sparsam übertragen und Tageslimit.
   - 72 Freischalten, Handbuch und Abnahme mit echtem Cloudflare.
-- **Auslieferung:** ein Installer mit der Fernsteuerung erst, wenn alle Schritte fertig sind. Bis dahin darf ein Zwischenstand auf `main` in einem anderen Installer mitgehen, weil die Fernsteuerung in der installierten THub bis Ticket 72 versteckt ist.
+- **Auslieferung:** ein Installer mit der Fernsteuerung erst, wenn alle Schritte fertig sind. Bis dahin darf ein Zwischenstand auf `main` in einem anderen Installer mitgehen, weil die Fernsteuerung in der installierten THub bis Ticket 72 versteckt ist. Seit dem Freischalten in Ticket 72 zeigt jeder Installer aus diesem Stand sie; ausgeliefert wird erst nach dem Probelauf und auf Wunsch des Nutzers.
 - **Doku anpassen:** Abschnitt „Fernsteuerung“ im Handbuch samt Einrichten, verlorenem Gerät und Grenzen; Aufbau und Teststelle 3 in der Entwicklungsdoku; in der Spezifikation von THub 2 und im Handbuch die Stellen zu Wachhalten (jetzt auch durch die Freigabe), Schliessen, Titelleiste und Deinstallation.
-- **Abnahme von Hand** (Sammlung für die Prüflisten der Tickets), mit zwei echten Rechnern:
+- **Abnahme von Hand** (Sammlung für die Prüflisten der Tickets; ausgearbeitet in [docs/abnahme.md](../abnahme.md), Abschnitt „Fernsteuerung“, F1 bis F37), mit zwei echten Rechnern:
   - Vermittler in einem neuen Cloudflare-Konto einrichten, danach den Schlüssel bei Cloudflare löschen;
   - koppeln, Prüfzahl vergleichen, einmal ablehnen;
   - aus dem Firmennetz, über einen Hotspot und im gleichen WLAN: verbinden, tippen, Claude im Vollbild bedienen;
@@ -537,3 +544,117 @@ Ein eigener Testlauf wie der für die echten Shells: Das Programm für Cloudflar
   - mehrzeiliger Text in PowerShell, `/copy` in Claude, ein Passwort aus dem Passwortmanager;
   - einen Arbeitstag lang benutzen und den Verbrauch bei Cloudflare ablesen;
   - Wachhalten aussetzen, einschlafen lassen, von Hand wecken, wieder verbinden.
+
+## Was die Umsetzung anders gemacht hat (Tickets 60 bis 72)
+
+Gesammelt aus den „Hinweisen aus der Umsetzung“ der Tickets, nach den Abschnitten oben. Wo hier etwas anderes steht als oben, gilt das hier; Einzelheiten in den Tickets und in [docs/entwicklung.md](../entwicklung.md), Abschnitt „Fernsteuerung“.
+
+### Freischalten (Ticket 72)
+
+- Eine Stelle entscheidet beim Start alles zur Fernsteuerung (`remoteStartup` in `src/main/remote/enabled.ts`): Es gibt sie überall; Testvariablen gelten nur im Testmodus und im Entwicklungsstart: `THUB_TEST_REMOTE=0` schaltet sie für Prüfungen aus, und ein Vermittler ohne TLS sowie einer aus der Umgebung zählen. Die installierte THub beachtet keine davon (`THUB_TEST_REMOTE` seit der Nacharbeit nach dem Review).
+- Die Übersicht der Tastenkürzel nennt „Rechner wechseln“ (`Ctrl+Shift+R`) schon, bevor ein Rechner gekoppelt ist; die Taste selbst geht bis dahin ans Terminal. Sonst ändert sich ohne eingerichteten Vermittler ausser dem Bereich „Fernsteuerung“ nichts.
+- Das Häkchen des Deinstallers ist drei Zeilen hoch, damit der längere Text Platz hat.
+
+### Vermittler und Verbindung (Ticket 62)
+
+- Bezeichner, Pfade und Nachrichten sind englisch wie der übrige Code (`/connect`, `/join`, `hello`, `joined`, `left`); eigene Close-Codes 4001 (ersetzt), 4002 (verstummt), 4010 und 4011 (Raum).
+- `permessage-deflate` verhindert das Durable Object mit `Sec-WebSocket-Extensions: none` in seiner Antwort; anders liess es sich in `miniflare` nicht abschalten.
+- „Ersetzt“ (eine andere THub mit derselben Kennung) ist ein eigener Grund ohne weiteren Versuch bis zum nächsten Aufwachen oder Start; sonst verdrängten sich zwei solche THub gegenseitig. Die Abstände beginnen erst nach `hello` wieder bei 1 Sekunde. Ein zweites „Uhr“ hintereinander wartet die üblichen Abstände ab.
+- Das Tageslimit erkennt der Worker am Text des Fehlers aus dem Durable Object, THub zusätzlich am Fehler 1027 von Cloudflare, aber nur mit einem Status ab 400 (Ticket 71); ein 429 allein ist ein gewöhnlicher Unterbruch.
+- Prüfbindungen (`TEST_HOOKS`, `TEST_SILENT_MS`, `TEST_CHECK_MS`) gibt es nur in Teststelle 3; das Einrichten setzt sie nie.
+
+### Einrichten bei Cloudflare (Ticket 63)
+
+- Ein Kontoschlüssel aus der Vorlagen-Adresse lässt sich nur über `/accounts/{konto}/tokens/verify` prüfen. THub liest deshalb zuerst die Konten und prüft dann; ein Benutzerschlüssel geht ebenso. Die Aufrufe für Worker sind in der Doku als „deprecated“ markiert, aber nur sie beschreiben Migrationen beim Hochladen.
+- Speichern ist ein eigener Schritt nach dem Warten; ab dort gibt es kein „Abbrechen“ mehr. Beim Warten zählt nur „bereit“ mit der Version des mitgelieferten Programms; das Tageslimit und ein Zugang, der eine Minute lang abgelehnt bleibt, beenden es mit eigenem Text.
+- Weitere Fehler: „Konto unbekannt“, „Zugang abgelehnt“, „Tageslimit erreicht“. Was kein Schlüssel sein kann, scheitert sofort als „Schlüssel ungültig“, ohne Aufruf.
+- Ein halb eingerichteter Vermittler steht nur im Arbeitsspeicher; nach einem Neustart von THub gilt er als fremd, und „Ersetzen“ lädt unter demselben Namen hoch. *Seit Ticket 72 steht er ab dem Freischalten als „wartet auf die erste Antwort“ in der Datei (siehe unten).* Ist der eigene Zugangsschlüssel unlesbar, bietet THub „Neu einrichten …“ mit neuem Zugangsschlüssel an.
+- Aktualisieren legt einen bei Cloudflare gelöschten Vermittler neu an, mit demselben Zugangsschlüssel. Darum gehört nach einem verlorenen Gerät „Vermittler vergessen“ und ein neues Einrichten dazu, nicht „Erneut hochladen“ (Handbuch).
+- Der vorgeschlagene Name der `workers.dev`-Adresse ist `thub-` und acht zufällige Zeichen, nicht der Name des Kontos.
+
+### Koppeln und Freigabe (Ticket 64)
+
+- Beide Rechner bestätigen die Prüfzahl (oben schon eingetragen).
+- Die Hinweise „unbekannt“ und „freigegeben“ gehen unverschlüsselt (für einen Unbekannten gibt es keinen Schlüssel); sie stossen nur einen Aufbau bzw. die Anzeige „nicht mehr gekoppelt“ an.
+- Der Gast zeigt „erreichbar“ erst mit `welcome` nach der zweiten gültigen Nachricht. Bleibt der Aufbau einer Sitzung ohne Antwort, versucht er es nach 5 Sekunden wieder, wachsend bis 60.
+- Ohne Vermittler ist der Schalter der Freigabe gesperrt. Verlässt man die Einstellungen mitten im Koppeln, bricht es ab. Eine andere Adresse beim Koppeln führt zu einer Rückfrage; gewechselt wird erst nach „Erlauben“.
+- Die Version des Vermittlers bleibt 1, weil noch keine Fassung ausgeliefert ist.
+
+### Workspace-Kern (Tickets 61 und 67)
+
+- `controller` steht auch im Schnappschuss, nicht nur im Ereignis; eine neu geladene Oberfläche weiss sonst nicht, wer steuert.
+- Was der Kern für den eigenen Rechner zurückhält, ist auf 2 MB Zeichen begrenzt; darüber fallen ganze Ausgaben weg, und an der Lücke steht „Hier fehlt ältere Ausgabe …“.
+- Ansichten und Grössen eines Gasts merkt sich der Kern über sein Abmelden hinaus. Die eigene Ansicht, die beim Zuschauen der Grösse eines Gasts folgt, meldet das mit `follows`; Zurückholen kann zwei Grössenwechsel ergeben.
+- Der zuschauende eigene Rechner erreicht und verlässt seinen Aufgaben-Tab auch mit `Ctrl+Tab` und `Ctrl+1` … `Ctrl+9`.
+
+### Gastgeber- und Gast-Seite (Tickets 65, 67 und 71)
+
+- Die Gastgeber-Seite schickt bei jeder Änderung den ganzen erlaubten Stand statt einzelner Ereignisse; nach einem Abbruch ist er so ohne Weiteres vollständig. Rückfrage und neue Gruppe gehen erst nach einem frischen Stand.
+- Zu den Konten gehen Name und Anmeldestand samt E-Mail-Adresse und Organisation, weil Tooltip und Auswahl des Verbrauchsbalkens sie zeigen.
+- Als zu alt gelten neben Eingaben alle Befehle, die Tabs ändern können, auch Übernehmen und Öffnen eines Hinweises; nicht die Grösse, Wegklicken und Anhalten eines Hinweises. Eine Nachricht ohne brauchbare Zeit gilt als zu alt. Nach zehn Minuten ohne Paket gilt die eben angekommene als die schnellste. Dauern misst THub mit einer monotonen Uhr, damit eine korrigierte Uhrzeit nichts beendet.
+- Grosse Eingaben gehen in Teilen zu höchstens 64 KB (als JSON gezählt), der nächste erst nach der Quittung des vorigen; höchstens 1024 Teile und 16 Mi Zeichen. Was der Gastgeber abwiese, schickt der Gast gar nicht und sagt „Der Text ist zu gross …“.
+- Ein Paket trägt mehrere Nachrichten (Stand, Hinweise, Ereignisse, Quittung, Ausgabe) und wird als Ganzes ab 512 Bytes komprimiert. Eingaben gehen am Ende des laufenden Ablaufs; ein Bündel hat höchstens 1000 Stücke. Als Echo gilt nur Ausgabe bis 500 ms nach einer Eingabe.
+- **Abweichung:** Hinweise ohne wartende Ausgabe gehen sofort als eigene Nachricht, nicht gebündelt höchstens alle 250 ms (Tickets 69 und 71); sie sind selten, und die Restzeit eines Countdowns störte sonst den Vergleich der Stände.
+- Der Rückstau von 256 KB zählt ohne Bilder; was unbestätigt unterwegs ist, zählt auch nach einem neuen Bild weiter.
+- Gezählt wird nur, was Cloudflare erreicht (ein Aufbau mit Antwort samt Frage nach dem Grund, Gesendetes über eine offene Verbindung). Jede Seite nennt alle Zahlen des Tages, die sie kennt; pro Rechner gilt die grösste. Gespeichert wird höchstens einmal pro Minute und beim geordneten Beenden. Die Zeile „Heute rund …“ steht im Bereich, sobald heute etwas gezählt ist, nicht erst in der Sparstufe.
+
+### Oberfläche (Tickets 65 bis 68)
+
+- Der eigene Rechner heisst im Umschalter und in der Palette „Dieser Rechner“, nicht wie im Bereich „Fernsteuerung“. Der Knopf trägt einen Punkt, wenn ein anderer Rechner etwas Wartendes oder Fertiges hat; ein API-Fehler zählt nicht mit.
+- Ist ein angezeigter Rechner nicht mehr freigegeben, nicht mehr gekoppelt oder braucht ein Update, steht statt „Verbindung unterbrochen“ der Grund mit „Zu diesem Rechner zurück“.
+- Die Farbe eines entfernten Rechners ist Petrol (`--titlebar-remote`, dunkel `#0d3436`, hell `#cfeee9`). Im Entwicklungsstart hat „Neu laden erzwingen“ `Ctrl+Shift+F5`.
+- Ein Klick auf eine Windows-Benachrichtigung einer Erinnerung schaltet auf den eigenen Rechner zurück.
+- Die Ansicht beim Gast wird über die Schriftgrösse verkleinert (halbe Pixel, nicht unter 6 px), nicht über eine Transformation; so treffen Markieren und Maus die richtigen Zellen. Was in die Fläche passt, misst ein unsichtbares xterm.js daneben.
+- Beim Zuschauen nimmt THub Rechtsklick und `Ctrl` + Klick ebenfalls selbst: Rechtsklick kopiert eine Markierung oder lässt den Balken aufleuchten, ein Link öffnet im eigenen Browser.
+
+### Spiegel und Bild (Ticket 66)
+
+- Der leere Bereich vor einem Neustart der Shell ist ein nummeriertes Ereignis des Kerns (`restart`); vorher schrieb ihn die Oberfläche beim ersten Tastendruck.
+- Auch beendete Shells bekommen beim Einschalten der Freigabe einen Spiegel, damit „Prozess beendet …“ zu sehen ist.
+- Ein Bild, das nicht in ein Paket passt, kommt beim nächsten Mal mit 200 Zeilen Scrollback, danach nur mit dem sichtbaren Bereich; aufgelaufene Ausgabe für einen Gast höchstens 512 KB, dann ein neues Bild. Fehlt dem Gast eine Nummer, holt er ein neues Bild.
+- Den Verlauf zum Sichern liefert nur ein Spiegel, der alles hat; sonst die Oberfläche wie vorher.
+
+### Zwischenablage, Ordner und Links (Ticket 68)
+
+- Der Rechtsklick fügt immer als Eingabe ein, auch in PowerShell; nur `Ctrl+V` geht dort über die Zwischenablage des Gastgebers. Bis `^V` geschickt ist, warten weitere Eingaben und Befehle desselben Gasts.
+- Die Grenze von 1 MB zählt als JSON (ein Steuerzeichen bis sechs Bytes), damit jede Nachricht in ein Paket passt.
+- Die Änderungsnummer fragt THub alle 300 ms ab, solange jemand beobachtet. Was THub selbst ablegt, erkennt es an der Änderungsnummer und, bis etwas anderes kommt, am Text.
+- Ohne Steuerung liefert der Gastgeber keine Vorschläge für Ordner. Nach der Zeitgrenze ist offen, ob es den Ordner gibt; Enter öffnet dann trotzdem. Gesucht wird je Laufwerk bzw. Server nacheinander.
+- Erkannt als Adresse auf den Rechner selbst werden auch `[::]` und die Formen von `127.0.0.0/8` in IPv6. Der Hinweis dazu hat „Adresse kopieren“ und „Schliessen“.
+
+### Hinweise (Ticket 69)
+
+- Bricht ein Gast ab, verschwinden „wartet“, „fertig“ und API-Fehler, die keine verbundene Seite mehr zeigt; nach dem Verbinden kommen die, die eine Seite noch zeigt.
+- Die Kurzmeldung „Aufgabe erfasst auf …“ bekommt der steuernde Gast nur für Tabs, die er sieht, nicht für den Aufgaben-Tab. „+N weitere Aufgaben erfasst“ zählt sie nicht mit.
+- „Zuhause ist nicht erreichbar“ ist eine eigene Karte der Oberfläche. Lange Texte in Hinweisen für einen Gast kürzt der Gastgeber auf 8192 Zeichen.
+
+### Wachhalten und Schliessen (Ticket 70)
+
+- Der Gast sieht nur, ob der Rechner wach gehalten wird, ausgesetzt ist oder warum nichts wach hält, nicht wer ausgesetzt hat. Dazu gibt es den gedämpften Eintrag „dort gescheitert“.
+- Zurückholen beendet das Aussetzen nur, wenn ein Gast steuerte. Nach einem gescheiterten Wachhalten durch die Freigabe versucht THub es erst beim nächsten Wechsel des Grunds wieder.
+- `powerMonitor` unterscheidet „ohne Akku“ nicht von „am Netzteil“; im Betrieb gilt beides als Netzteil.
+- Mit Freigabe holt THub das Fenster bei jedem Schliessen nach vorne, nicht nur ein minimiertes. Nach einer Anfrage von Windows zum Abmelden oder Herunterfahren schliesst THub 30 Sekunden lang ohne Rückfrage; kommt das Ende nicht, war es abgebrochen, und THub fragt wieder. Bekannte Grenze von vorher: Der Kern bleibt nach einem abgebrochenen Herunterfahren eingefroren, bis THub neu startet.
+
+### Probelauf mit echtem Cloudflare (Ticket 72)
+
+Der Probelauf in einem neuen, kostenlosen Konto (Netz mit eigenem DNS-Server im LAN, ohne Proxy) ging bis „verbunden“, zeigte aber drei Abweichungen beim Warten auf die erste Antwort; Befunde im [Spike](../spikes/fernsteuerung.md#offen-bis-zum-probelauf-ticket-72) und in Ticket 72. Geändert ist deshalb:
+
+- **Warten bis zu 45 Minuten statt zwei**, mit dem Hinweis, dass Cloudflare die neue Adresse bereitstellt und das bei einem neuen Konto bis zu einer halben Stunde dauern kann. Begründung: Die neue Adresse kannte der öffentliche DNS von Cloudflare erst nach rund 7 Minuten (mit Aussetzern bis rund 23 Minuten), der DNS des lokalen Netzes bis rund 30 Minuten nach dem Hochladen nicht.
+- **Erst DNS über HTTPS, dann der Vermittler:** THub fragt einen neuen Namen zuerst bei `cloudflare-dns.com` (JSON, über `fetch` der Session wie die übrigen Aufrufe, also mit Proxy), alle 10 Sekunden, bis er drei Mal hintereinander auflöst; erst dann fragt es den Vermittler und damit den DNS des Netzes, alle 3 Sekunden. Kennt der DNS des Netzes die Adresse trotzdem nicht, fragt es nur jede Minute. Ist DNS über HTTPS zwei Minuten lang nicht erreichbar, fragt es den Vermittler direkt, jede Minute. Nicht bei der schon eingerichteten Adresse (Aktualisieren) und nicht bei einer IP-Adresse. Begründung: Die frühen Fragen von THub (alle 3 Sekunden ab Sekunde 0) liessen den DNS des Netzes „gibt es nicht“ merken (negatives Caching; das SOA von `workers.dev` nennt 1800 Sekunden).
+- **Ab dem Freischalten ohne Cloudflare-Schlüssel**, statt ihn bis nach dem Speichern zu behalten (oben Schritt 6): Der Versuch mit dem Schlüssel endet dort; das Warten braucht nur Adresse und Zugangsschlüssel.
+- **Geänderte Entscheidung „erst nach der ersten Antwort speichern“:** Ändert der neue Vermittler den eingerichteten (erstes Einrichten, Ersetzen, Neu einrichten), speichert THub ihn nach dem Freischalten als „wartet auf die erste Antwort“ (`pendingRelay` in `fernsteuerung.json`, Zugangsschlüssel verschlüsselt wie die übrigen Geheimnisse); eingerichtet ist er erst mit der ersten Antwort. Begründung: Der neue Versuch im Probelauf verlangte den Schlüssel noch einmal, obwohl nur Warten und Speichern fehlten; Cloudflare zeigt einen Schlüssel nur einmal, und der Nutzer hatte ihn nicht mehr. So übersteht das Warten „Abbrechen“ (es hält nur das Warten an; „Weiter warten“), das Schliessen der Einstellungen und einen Neustart von THub, nach dem es von selbst weiterwartet, wenn es beim Beenden lief. Ein angehaltenes Warten (abgebrochen oder gescheitert) steht als `paused` in der Datei und bleibt nach einem Neustart angehalten (Nacharbeit nach dem Review): Sonst ersetzte ein wartender aus „Ersetzen“ später ohne Zutun den eingerichteten samt Kopplungen. Ein neuer Versuch mit Schlüssel im selben Konto benutzt den wartenden weiter, auch nach einem Neustart. Beim Aktualisieren steht schon alles gespeichert; dort wartet THub nur im Arbeitsspeicher und vergisst einen älteren wartenden, der den eingerichteten sonst nach einem Neustart ersetzte.
+- **„Vermittler vergessen“** entfernt auch den wartenden und steht deshalb auch dann da, wenn nur er existiert. Ebenso beendet jedes andere Einrichten eines Vermittlers (etwa beim Koppeln übernommen) das Warten, auch noch während des Speicherns; sonst ersetzte der wartende ihn. Lässt sich sein Zugangsschlüssel beim Start nicht lesen, fällt er weg.
+- **Ersetzen erst nach dem Verschlüsseln** (Nacharbeit nach dem Review): Den bisherigen Vermittler vergisst `configure` mit `replace` erst, wenn der neue Zugangsschlüssel verschlüsselt ist. Scheitert das, bleiben der bisherige eingerichtet und der wartende gespeichert.
+- **Grund in Ausgabe und Ansicht:** Die Frage an den Vermittler nennt, warum keine Antwort kam (Name nicht auflösbar, keine Verbindung, TLS, HTTP-Status ohne Antwort des Vermittlers); das Warten schreibt jeden neuen Grund in die Ausgabe (mit dem Fehler des Netzes bzw. dem Status von DNS, nie mit einem Schlüssel) und zeigt ihn im Bereich in einem Satz, dazu „andere Version“, „Zugang abgelehnt“, „Uhr“ und die Gründe von DNS. „Vermittler antwortet nicht“ nennt den letzten.
+- **„Schlüssel ungültig“** sagt, dass Cloudflare einen Schlüssel nur einmal anzeigt und ein neuer über „Schlüssel bei Cloudflare erstellen“ schnell gemacht ist.
+
+### Sicherheitsprüfung (Ticket 72)
+
+Die Prüfung über die Tickets 62 bis 71 (Vorgehen von `/security-review`, in zwei Teilen) fand keinen Befund mit hoher Zuversicht. Diese Grenzen des Entwurfs bleiben bewusst; das Handbuch beschreibt sie für den Nutzer:
+
+- Wer die Adresse des Vermittlers kennt, kann über `/join` Anfragen erzeugen, die vom Tageslimit zählen, und einen offenen Raum mit zwanzig falschen Codes schliessen (oben unter „Koppeln“ → „Schutz“). Ob halb geschlossene Verbindungen über `/join` das Durable Object bis zu seiner Höchstzahl an Verbindungen füllen können, ist auch nach dem Probelauf weiter offen ([Spike](../spikes/fernsteuerung.md#offen-bis-zum-probelauf-ticket-72)).
+- Ein entfernter oder verlorener Rechner kennt den Zugangsschlüssel weiter (oben unter „Verlorenes Gerät“).
+- Ein Proxy, der TLS aufbricht, sieht den Zugangsschlüssel. Spielt er eine Anmeldung innert fünf Minuten erneut ab, verdrängt er den Rechner bis zum nächsten Aufwachen („ersetzt“); mitlesen kann er nicht, weil Noise KK Ende zu Ende verschlüsselt.
+- Beim Koppeln beweist der Gast nicht, dass ihm sein Ed25519-Schlüssel gehört. Das erlaubt höchstens, die Kopplung eines anderen Gasts zu stören, und nur mit Code und „Erlauben“ am Gastgeber.
+- Ob ein Gast steuert, sagt der Gastgeber; ein bösartiger Gastgeber kann deshalb auch einem nur zuschauenden Gast Text in die Zwischenablage legen.
+- Text, der nur `CanIncludeInClipboardHistory = 0` trägt, gilt nicht als vertraulich; erkannt werden `ExcludeClipboardContentFromMonitorProcessing`, `Clipboard Viewer Ignore` und `CanUploadToCloudClipboard = 0`, wie Passwortmanager sie setzen.

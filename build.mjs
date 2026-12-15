@@ -1,9 +1,37 @@
-// Bündelt Main-, Preload- und Renderer-Code mit esbuild nach dist/.
+// Bündelt Main-, Preload- und Renderer-Code mit esbuild nach dist/, dazu das Programm des Vermittlers (Ticket 62).
+// `--relay` baut nur den Vermittler und lässt den Rest von dist/ stehen (Teststelle 3 und `relay:dev`).
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 
 const dev = process.argv.includes('--dev');
+const relayOnly = process.argv.includes('--relay');
+
+/**
+ * Programm des Vermittlers für Cloudflare (Ticket 62): eine Datei als ES-Modul, die THub mitliefert, Teststelle 3 und
+ * `relay:dev` in `miniflare` starten und Ticket 63 hochlädt. `cloudflare:workers` stellt die Laufzeit. Nicht verkleinert,
+ * damit sich das hochgeladene Programm lesen lässt.
+ */
+function buildRelay() {
+  rmSync('dist/relay', { recursive: true, force: true });
+  return build({
+    bundle: true,
+    entryPoints: ['src/relay/worker.ts'],
+    outfile: 'dist/relay/worker.js',
+    platform: 'neutral',
+    format: 'esm',
+    target: 'es2022',
+    external: ['cloudflare:workers'],
+    sourcemap: false,
+    minify: false,
+    logLevel: 'info',
+  });
+}
+
+if (relayOnly) {
+  await buildRelay();
+  process.exit(0);
+}
 
 rmSync('dist', { recursive: true, force: true });
 
@@ -39,8 +67,9 @@ await Promise.all([
     format: 'cjs',
     target: 'node22',
     // node-pty und koffi sind native Module und werden zur Laufzeit aus node_modules geladen (koffi lässt sich
-    // nicht bündeln; seine Binärdatei liegt im optionalen Paket @koromix/koffi-win32-*).
-    external: ['electron', 'node-pty', 'koffi'],
+    // nicht bündeln; seine Binärdatei liegt im optionalen Paket @koromix/koffi-win32-*). xterm.js ohne Anzeige und sein
+    // Serialisierer für die Spiegel (Ticket 66) kommen ebenso aus node_modules, erst mit dem ersten Spiegel.
+    external: ['electron', 'node-pty', 'koffi', '@xterm/headless', '@xterm/addon-serialize'],
     // Das spät geladene koffi (`await import('koffi')`) wird zu require: so lädt es wie node-pty über den
     // CommonJS-Lader von Electron, der Module im Paket aus app.asar.unpacked holt.
     supported: { 'dynamic-import': false },
@@ -65,6 +94,7 @@ await Promise.all([
     jsx: 'automatic',
     define: { 'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production') },
   }),
+  buildRelay(),
 ]);
 
 mkdirSync('dist/renderer', { recursive: true });

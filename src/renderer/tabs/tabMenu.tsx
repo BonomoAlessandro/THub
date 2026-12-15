@@ -1,4 +1,4 @@
-import type { GroupSnapshot, TabSnapshot } from '../../shared/types';
+import type { Computer, GroupSnapshot, TabSnapshot } from '../../shared/types';
 import { closeOtherTabs, closeTab, createGroup, removeFromGroup } from '../commands';
 import {
   CloseIcon,
@@ -11,10 +11,9 @@ import {
   FolderPlusIcon,
   PencilIcon,
 } from '../icons';
+import { ownApi } from '../ownComputer';
 import type { MenuEntry } from '../popup/Menu';
 import { shortcutHint } from '../shortcuts';
-
-const api = window.thub;
 
 /**
  * Einträge des Rechtsklick-Menüs am Tab, wie im Prototyp. Ordner und Pfad sind der aktuelle Ordner des Tabs, wie im
@@ -26,10 +25,27 @@ const api = window.thub;
  * auf einen Tab in der Liste einer Gruppe.
  * Der Aufgaben-Tab (Ticket 44) heisst fest „Aufgaben“, kommt in keine Gruppe und gibt es nur einmal: Bei ihm fehlen
  * Umbenennen, Duplizieren und die Einträge zu Gruppen.
+ * Befehle zum Tab gehen an seinen Rechner (Ticket 60); „Pfad kopieren“ legt den Pfad in die eigene Zwischenablage.
+ * „Ordner im Explorer öffnen“ gibt es nur beim eigenen Rechner; der Hauptprozess kennt nur dessen Tabs.
+ * Lassen sich die Tabs nur ansehen (Ticket 65: die eines entfernten Rechners), bleibt allein „Pfad kopieren“.
+ * @param computer der Rechner, zu dem der Tab gehört
  * @param groups alle Gruppen, in der Reihenfolge der Leiste
  * @param onRename startet das Umbenennen des Tabs, wie Doppelklick oder F2
  */
-export function tabMenuEntries(tab: TabSnapshot, groups: readonly GroupSnapshot[], onRename: () => void): MenuEntry[] {
+export function tabMenuEntries(
+  computer: Computer,
+  tab: TabSnapshot,
+  groups: readonly GroupSnapshot[],
+  onRename: () => void,
+  options: { viewOnly?: boolean } = {},
+): MenuEntry[] {
+  const copyPath: MenuEntry = {
+    kind: 'item',
+    label: 'Pfad kopieren',
+    icon: <CopyIcon />,
+    run: () => void ownApi.writeClipboard(tab.cwd),
+  };
+  if (options.viewOnly) return [copyPath];
   const own: MenuEntry[] = tab.special
     ? []
     : [
@@ -38,44 +54,49 @@ export function tabMenuEntries(tab: TabSnapshot, groups: readonly GroupSnapshot[
           kind: 'item',
           label: 'Duplizieren',
           icon: <DuplicateIcon />,
-          run: () => api.send({ type: 'duplicateTab', tabId: tab.id }),
+          run: () => computer.send({ type: 'duplicateTab', tabId: tab.id }),
         },
         { kind: 'separator' },
-        ...groupEntries(tab, groups),
+        ...groupEntries(computer, tab, groups),
         { kind: 'separator' },
+      ];
+  const explorer: MenuEntry[] = computer.remote
+    ? []
+    : [
+        {
+          kind: 'item',
+          label: 'Ordner im Explorer öffnen',
+          icon: <FolderOpenIcon />,
+          run: () => void ownApi.openTabFolder(tab.id),
+        },
       ];
   return [
     ...own,
-    {
-      kind: 'item',
-      label: 'Ordner im Explorer öffnen',
-      icon: <FolderOpenIcon />,
-      run: () => void api.openTabFolder(tab.id),
-    },
-    { kind: 'item', label: 'Pfad kopieren', icon: <CopyIcon />, run: () => void api.writeClipboard(tab.cwd) },
+    ...explorer,
+    copyPath,
     { kind: 'separator' },
     {
       kind: 'item',
       label: 'Schliessen',
       icon: <CloseIcon />,
       kbd: shortcutHint('closeTab'),
-      run: () => closeTab(tab.id),
+      run: () => closeTab(computer, tab.id),
     },
     {
       kind: 'item',
       label: 'Andere Tabs schliessen',
       icon: <CloseOthersIcon />,
-      run: () => closeOtherTabs(tab.id),
+      run: () => closeOtherTabs(computer, tab.id),
     },
   ];
 }
 
 /** Die Einträge zu Gruppen: neue Gruppe, in eine andere Gruppe, aus der Gruppe. */
-function groupEntries(tab: TabSnapshot, groups: readonly GroupSnapshot[]): MenuEntry[] {
+function groupEntries(computer: Computer, tab: TabSnapshot, groups: readonly GroupSnapshot[]): MenuEntry[] {
   const entries: MenuEntry[] = [];
   // Gruppen in Gruppen gibt es nicht: Eine neue Gruppe entsteht nur aus einem einzelnen Tab.
   if (tab.groupId === undefined) {
-    entries.push({ kind: 'item', label: 'Neue Gruppe', icon: <FolderPlusIcon />, run: () => createGroup(tab.id) });
+    entries.push({ kind: 'item', label: 'Neue Gruppe', icon: <FolderPlusIcon />, run: () => createGroup(computer, tab.id) });
   }
   for (const group of groups) {
     if (group.id === tab.groupId) continue;
@@ -83,7 +104,7 @@ function groupEntries(tab: TabSnapshot, groups: readonly GroupSnapshot[]): MenuE
       kind: 'item',
       label: `In Gruppe „${group.name}“`,
       icon: <FolderInputIcon />,
-      run: () => api.send({ type: 'moveTabToGroup', tabId: tab.id, groupId: group.id }),
+      run: () => computer.send({ type: 'moveTabToGroup', tabId: tab.id, groupId: group.id }),
     });
   }
   if (tab.groupId !== undefined) {
@@ -91,7 +112,7 @@ function groupEntries(tab: TabSnapshot, groups: readonly GroupSnapshot[]): MenuE
       kind: 'item',
       label: 'Aus Gruppe nehmen',
       icon: <FolderOutputIcon />,
-      run: () => removeFromGroup(tab.id),
+      run: () => removeFromGroup(computer, tab.id),
     });
   }
   return entries;

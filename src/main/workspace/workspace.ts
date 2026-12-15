@@ -20,6 +20,7 @@ import { barEntries, entryTabs, type BarEntry } from '../../shared/barEntries';
 import type { LaterChoice } from '../../shared/reminders';
 import { isTaskDate } from '../../shared/taskDates';
 import { isOpen, LIST_COLORS, tooManyTermine, type ListColor } from '../../shared/tasks';
+import { readTerminalImage } from '../../shared/terminalImage';
 import type {
   AccountLimits,
   AccountLogin,
@@ -27,6 +28,7 @@ import type {
   BusyTab,
   ClaudeError,
   ClosedTabInfo,
+  Controller,
   GroupSnapshot,
   RecentDir,
   ReminderAction,
@@ -40,6 +42,7 @@ import type {
   TasksSnapshot,
   TasksView,
   ToastKind,
+  ToastSnapshot,
   UsageSnapshot,
   WorkspaceEvent,
   WorkspaceSnapshot,
@@ -63,6 +66,7 @@ import {
 import { CwdReportScanner } from './cwdReport';
 import { folderName, rememberDir, uniqueName, type NamingContext } from './folders';
 import { entryBoundary, groupDisplay } from './groups';
+import { higherLevel, KeepAwakeReasons, type KeepAwakeReason } from './keepAwakeReasons';
 import { findOpenPoints, openPointsContext } from './openPoints';
 import {
   KeepAwakeError,
@@ -73,6 +77,8 @@ import {
   type ProcessInfo,
   type ShellInfo,
   type StartOrder,
+  type TerminalMirror,
+  type TerminalStreamItem,
   type WorkspacePorts,
 } from './ports';
 import {
@@ -115,7 +121,7 @@ import {
 import { TaskReminders } from './taskReminders';
 import { TaskCore, type PlacedTask, type TaskChange } from './tasks';
 import { callTaskTool, type ToolResult } from './taskTools';
-import { STATUS_TOASTS, ToastBoard } from './toasts';
+import { STATUS_TOASTS, ToastBoard, type ToastInfo } from './toasts';
 import { mergeLimits, nextTabUsage, readStatusLine } from './usage';
 import { placeWindow } from './windowPlacement';
 
@@ -175,6 +181,27 @@ const ACCOUNT_SWITCH_EXIT_MS = 5000;
  * der Wechsel nach dieser Pause erneut, bis die Frist abläuft.
  */
 const ACCOUNT_SWITCH_RETRY_MS = 250;
+/**
+ * So viel hält der Kern für den eigenen Rechner pro Tab höchstens zurück, solange dessen Ansicht noch nicht bereit ist
+ * (Ticket 61), gezählt in Zeichen von Verlauf, Hinweisen und Ausgabe. Darüber fallen die ältesten Ausgaben weg, immer
+ * ganz; Verlauf, Hinweise und das Ende der Shell bleiben.
+ */
+const HELD_FOR_LOCAL_LIMIT = 2 * 1024 * 1024;
+/** Der Hinweis im Terminal, wo zurückgehaltene Ausgabe weggefallen ist (`HELD_FOR_LOCAL_LIMIT`). */
+const HELD_GAP_NOTICE = 'Hier fehlt ältere Ausgabe: Bevor der Tab hier angezeigt wurde, kamen mehr als 2 MB.';
+/**
+ * So lange wartet ein Spiegel beim Einschalten der Freigabe höchstens auf den Stand der Oberfläche (Ticket 66), und so
+ * lange ist ihre Bremse höchstens gelöst. Antwortet sie nicht, beginnt er leer.
+ */
+export const MIRROR_STATE_WAIT_MS = 5000;
+
+/**
+ * Eine Seite, die die Tabs dieses Rechners zeigt (Ticket 61): der eigene Rechner (`LOCAL_SIDE`) oder ein Gast mit
+ * seiner Kennung. Genau eine Seite steuert.
+ */
+export type SideId = string;
+/** Die Seite „eigener Rechner“; es gibt sie immer, und nach einem Neustart steuert sie. */
+export const LOCAL_SIDE: SideId = 'local';
 
 export interface WorkspaceOptions {
   /** Die erkannten Shells (Shell-Erkennung), in der Reihenfolge des Pfeil-Menüs; mindestens eine. */
@@ -206,15 +233,84 @@ export interface NewTabOptions {
   shellId?: string;
 }
 
+/** Ein Gast als Seite (Ticket 61): seine Kennung und der Name, unter dem ihn die anderen Seiten sehen. */
+export interface GuestInfo {
+  id: SideId;
+  name: string;
+}
+
 /**
  * Der Kern. Die Eingänge von Starter und Claude Code (`claudeLaunch`, `claudeStarted`, `claudeExit`,
  * `claudeHook`) beschreibt `ClaudeReceiver`.
+ *
+ * Seiten (Ticket 61): Die Tabs dieses Rechners zeigen der eigene Rechner und angemeldete Gäste; genau eine Seite
+ * steuert. Befehle zu Tabs, Gruppen und Terminals nennen mit `side` ihre Seite, ohne Angabe der eigene Rechner. Sie
+ * zählen nur von der steuernden Seite; andere übergeht der Kern ohne Rückmeldung. Den Aufgaben-Tab bedient immer der
+ * eigene Rechner, auch ohne zu steuern (anzeigen, Eingabe, Grösse, Start, Schliessen), und ein Gast nie; Befehle eines
+ * Gasts zählen ihn auch bei Positionen nicht mit. Befehle zu Aufgaben, Einstellungen, Konten und Wachhalten haben keine
+ * Seite: Sie gelten vom eigenen Rechner, unabhängig von der Steuerung.
  */
 export interface Workspace extends ClaudeReceiver {
-  /** Vollständiger Zustand für den Renderer. */
+  /** Vollständiger Zustand für den Renderer des eigenen Rechners. */
   snapshot(): WorkspaceSnapshot;
-  /** Änderungsereignisse abonnieren; liefert die Abmeldung. */
+  /**
+   * Änderungsereignisse für den eigenen Rechner abonnieren; liefert die Abmeldung. Er bekommt alle Ereignisse ausser
+   * denen, die nur einem Gast gelten; die zum Terminal eines Tabs erst, wenn seine Ansicht des Tabs bereit ist.
+   */
   subscribe(listener: (event: WorkspaceEvent) => void): () => void;
+
+  /**
+   * Ein Gast meldet sich an (Ticket 61, später über die Fernsteuerung): Er ist ab jetzt eine Seite und bekommt über
+   * `listener` die Ereignisse, die nicht nur einer anderen Seite gelten, und zwar sofort, auch die zum Terminal eines
+   * Tabs. Nie etwas zum Aufgaben-Tab oder zu den Aufgaben und keine gespeicherten Verläufe; von den Hinweisen nur die, die
+   * ein Gast bekommt (Ticket 69, siehe `guestToasts`). Im Ereignis `tabs` fehlt der Aufgaben-Tab, und aktiv ist der
+   * gemeinsame Tab. Wirft `listener`, ist der Gast danach abgemeldet. Meldet er sich mit derselben Kennung wieder an,
+   * gelten der neue Name und Empfänger.
+   * Anmelden übernimmt nie die Steuerung; steuerte der Gast vor dem Abmelden, steuert er weiter. Leere Kennungen, die
+   * des eigenen Rechners (`LOCAL_SIDE`) und unbrauchbare Werte ändern nichts.
+   */
+  connectGuest(guest: GuestInfo, listener: (event: WorkspaceEvent) => void): void;
+  /**
+   * Ein angemeldeter Gast heisst jetzt anders (Ticket 67): Nur der Name ändert sich; Empfänger, Vordergrund und „zeigt
+   * diesen Rechner“ bleiben. Steuert er, kommt das Ereignis `control` mit dem neuen Namen.
+   */
+  renameGuest(guestId: SideId, name: string): void;
+  /**
+   * Der Gast ist nicht mehr verbunden und bekommt nichts mehr. Steuerte er, steuert er weiter, bis eine andere Seite
+   * übernimmt; bis dahin gilt kein Tab als angeschaut. Was er an Ansichten und Grössen gemeldet hat, merkt sich der
+   * Kern.
+   */
+  disconnectGuest(guestId: SideId): void;
+  /**
+   * Das Fenster des Gasts (Ticket 61): ob es im Vordergrund ist und ob es diesen Rechner zeigt; bis zur ersten Meldung
+   * nach dem Anmelden beides nicht. Zeigt er diesen Rechner, zeigt er den gemeinsamen Tab; steuert er dabei, setzt ein
+   * pausierter Claude-Tab fort, und im Vordergrund gilt der Tab als angeschaut.
+   */
+  guestWindow(guestId: SideId, state: { foreground: boolean; showsHost: boolean }): void;
+  /**
+   * Hinweise beim Gast (Ticket 69): ob bei ihm „Hinweise im Fenster“ an ist und ob sein Fenster sichtbar ist, egal,
+   * welchen Rechner es zeigt; bis zur ersten Meldung nach dem Anmelden beides nicht.
+   * - Ein Gast bekommt „wartet“, „fertig“, API-Fehler und offene Punkte der Tabs, die er sieht, den Fehler beim
+   *   Wachhalten und den gescheiterten Wechsel des Kontos eines solchen Tabs; „wartet“, „fertig“ und den API-Fehler nur,
+   *   solange er „Hinweise im Fenster“ an hat. Nie Erinnerungen, Sammelhinweise, Hinweise zu Aufgaben, übrige Hinweise zu
+   *   Konten und nichts zum Aufgaben-Tab. Offene Punkte richten sich nach der Einstellung dieses Rechners.
+   * - Diese Hinweise entstehen, sobald eine verbundene Seite sie will, auch wenn der eigene Rechner sie ausgeschaltet
+   *   hat; jede Seite bekommt sie nach ihrer eigenen Einstellung. Will sie keine verbundene Seite mehr, verschwinden sie.
+   * - Der Countdown von „fertig“ läuft, solange das Fenster einer Seite sichtbar ist, die ihn zeigt.
+   */
+  guestToasts(guestId: SideId, view: { notifications: boolean; visible: boolean }): void;
+  /**
+   * „Übernehmen“: Der angemeldete Gast steuert ab jetzt. Jeder Tab, für den er eine Ansicht gemeldet hat, bekommt
+   * sofort deren Grösse; ein Tab, der noch auf seinen Start wartet, startet damit. Zeigt er den gemeinsamen Tab, setzt
+   * ein pausierter Claude-Tab fort. Ein Wechsel kommt als Ereignis `control` an alle Seiten.
+   */
+  takeControl(guestId: SideId): void;
+  /** „Zurückholen“: Der eigene Rechner steuert wieder, mit seinen Grössen, wie bei `takeControl`. */
+  reclaimControl(): void;
+  /** „Entziehen“ (Freigabe aus, Kopplung entfernt): Steuert dieser Gast, steuert danach der eigene Rechner. */
+  revokeControl(guestId: SideId): void;
+  /** Wer steuert; nach einem Neustart der eigene Rechner. */
+  controller(): Controller;
 
   /**
    * Legt einen einzelnen Tab am Ende der Leiste an, nie in einer Gruppe, macht ihn aktiv und liefert seine Kennung
@@ -222,7 +318,7 @@ export interface Workspace extends ClaudeReceiver {
    * „ 3“ usw.; der Name ändert sich danach nicht mehr von selbst. Der Startordner kommt an die Spitze
    * der zuletzt benutzten Ordner. Der Tab behält seine Shell, auch über einen Neustart.
    */
-  createTab(options?: NewTabOptions): string;
+  createTab(options?: NewTabOptions, side?: SideId): string;
   /**
    * Dupliziert einen Tab (Rechtsklick-Menü): ein neuer Tab rechts neben ihm, auch wenn er nicht aktiv ist, im aktuellen
    * Ordner des Tabs (gibt es ihn nicht mehr, wie beim Start der Shell: Startordner → Standardordner → Benutzerordner),
@@ -230,16 +326,16 @@ export interface Workspace extends ClaudeReceiver {
    * Shell, ohne Verlauf; bei einem Claude-Tab nur das Terminal, ohne Claude-Session. Das Duplikat eines Tabs in einer
    * Gruppe bleibt in der Gruppe, direkt nach dem Original. Liefert seine Kennung, leer für unbekannte Tabs.
    */
-  duplicateTab(tabId: string): string;
+  duplicateTab(tabId: string, side?: SideId): string;
   /** Leere Namen werden ignoriert. Ein so vergebener Name wird nie automatisch überschrieben. */
-  renameTab(tabId: string, name: string): void;
+  renameTab(tabId: string, name: string, side?: SideId): void;
   /**
    * Verschiebt den einzelnen Tab an Position `index` der Leiste (ab 0); gezählt werden die Einträge der Leiste,
    * einzelne Tabs und Gruppen. Die anderen behalten ihre Reihenfolge, der aktive Tab bleibt aktiv. Eine Position
    * ausserhalb der Leiste gilt als das nächste Ende. Die Reihenfolge übersteht einen Neustart, und Ctrl+1 … Ctrl+9
    * (`activateTabAt`) folgen ihr. Ein Tab in einer Gruppe wandert nur mit ihr (`moveGroup`).
    */
-  moveTab(tabId: string, index: number): void;
+  moveTab(tabId: string, index: number, side?: SideId): void;
   /**
    * Der aktuelle Ordner des Tabs, wie ihn der Tooltip zeigt: der zuletzt gemeldete, sonst der Startordner. Ihn öffnet
    * „Ordner im Explorer öffnen“; `undefined` für unbekannte Tabs.
@@ -247,19 +343,21 @@ export interface Workspace extends ClaudeReceiver {
   tabFolder(tabId: string): string | undefined;
   /**
    * Zeigt den Tab an; ein pausierter Claude-Tab setzt dabei seine Session fort. Ein Tab in einer Gruppe wird dabei ihr
-   * gewählter Tab, wie auf jedem anderen Weg, auf dem er angezeigt wird.
+   * gewählter Tab, wie auf jedem anderen Weg, auf dem er angezeigt wird. Er wird der gemeinsame aktive Tab, ausser dem
+   * Aufgaben-Tab (Ticket 61): Den zeigt nur der eigene Rechner, auch ohne zu steuern, und der gemeinsame bleibt.
+   * Zuschauend verlässt der eigene Rechner mit einem anderen Tab nur den Aufgaben-Tab und zeigt wieder den gemeinsamen.
    */
-  activateTab(tabId: string): void;
+  activateTab(tabId: string, side?: SideId): void;
   /**
    * Aktiviert den Eintrag der Leiste `offset` Plätze weiter, über die Enden hinweg im Kreis. Eine Gruppe zählt als ihr
    * gewählter Tab; die anderen Tabs einer Gruppe erreicht man über ihre Liste und die Befehlspalette.
    */
-  activateRelativeTab(offset: number): void;
+  activateRelativeTab(offset: number, side?: SideId): void;
   /**
    * Aktiviert den Eintrag an Position `index` der Leiste (ab 0), eine Gruppe als ihren gewählten Tab; gibt es dort
    * keinen, bleibt alles, wie es ist.
    */
-  activateTabAt(index: number): void;
+  activateTabAt(index: number, side?: SideId): void;
 
   /**
    * „Aufgaben öffnen“ (Knopf, Ctrl+Shift+A, Befehlspalette; Ticket 44): zeigt den Aufgaben-Tab an, oder er entsteht als
@@ -352,7 +450,8 @@ export interface Workspace extends ClaudeReceiver {
   /**
    * „Anmelden“: öffnet einen neuen Tab „Anmeldung · <Name>“ im Standardordner, der `claude auth login` mit dem
    * Konfigurationsordner des Kontos ausführt, und liefert seine Kennung. Läuft schon eine Anmeldung für das Konto, zeigt
-   * er deren Tab. Endet sie, holt der Kern den Anmeldestand neu; der Tab bleibt ein normales Terminal.
+   * er deren Tab. Endet sie, holt der Kern den Anmeldestand neu; der Tab bleibt ein normales Terminal. Das holt die
+   * Steuerung zum eigenen Rechner zurück (Ticket 61).
    */
   accountLogin(accountId: string): string;
   /**
@@ -380,7 +479,7 @@ export interface Workspace extends ClaudeReceiver {
    * bisherige fortzusetzen. Das alte Gespräch setzt THub nicht mehr fort. Für das Konto, mit dem der Tab schon läuft,
    * für einen unbekannten Tab oder ein unbekanntes Konto und während eines Wechsels ändert sich nichts.
    */
-  accountSwitch(tabId: string, accountId: string): void;
+  accountSwitch(tabId: string, accountId: string, side?: SideId): void;
 
   /**
    * „Neue Gruppe“ (Ticket 36): Eine Gruppe mit diesem einzelnen Tab entsteht an seiner Stelle. Sie heisst wie der
@@ -388,44 +487,45 @@ export interface Workspace extends ClaudeReceiver {
    * Danach meldet der Kern `groupCreated`, damit der Gruppen-Tab ins Umbenennen geht. Liefert die Kennung der Gruppe,
    * leer für unbekannte Tabs und für Tabs, die schon in einer Gruppe stehen (Gruppen in Gruppen gibt es nicht).
    */
-  createGroup(tabId: string): string;
+  createGroup(tabId: string, side?: SideId): string;
   /**
    * Der Tab kommt ans Ende der Gruppe („In Gruppe „…““, Ziehen auf den Gruppen-Tab), auch aus einer anderen Gruppe.
    * Wird er gerade angezeigt, ist er danach der gewählte Tab seiner neuen Gruppe.
    */
-  moveTabToGroup(tabId: string, groupId: string): void;
+  moveTabToGroup(tabId: string, groupId: string, side?: SideId): void;
   /**
    * „Aus Gruppe nehmen“: Der Tab steht danach als einzelner Tab rechts neben der Gruppe. War er ihr letzter Tab,
    * verschwindet die Gruppe, und er bleibt an ihrer Stelle.
    */
-  removeTabFromGroup(tabId: string): void;
+  removeTabFromGroup(tabId: string, side?: SideId): void;
   /** Leere Namen werden ignoriert. */
-  renameGroup(groupId: string, name: string): void;
+  renameGroup(groupId: string, name: string, side?: SideId): void;
   /** Verschiebt die Gruppe als Ganzes an Position `index` der Leiste (ab 0), gezählt wie bei `moveTab`. */
-  moveGroup(groupId: string, index: number): void;
+  moveGroup(groupId: string, index: number, side?: SideId): void;
   /** „Gruppe auflösen“: Die Tabs bleiben offen und stehen in ihrer Reihenfolge einzeln an der Stelle der Gruppe. */
-  dissolveGroup(groupId: string): void;
+  dissolveGroup(groupId: string, side?: SideId): void;
   /** „Gruppe schliessen“: wie `requestClose` für alle Tabs der Gruppe, mit höchstens einer gemeinsamen Rückfrage. */
-  closeGroup(groupId: string): void;
+  closeGroup(groupId: string, side?: SideId): void;
   /**
    * „Neues Terminal“ in der Gruppe: ein Tab am Ende der Gruppe, im aktuellen Ordner ihres gewählten Tabs (wie beim
    * Duplizieren: gibt es ihn nicht mehr, Startordner → Standardordner → Benutzerordner), mit der Standard-Shell und einem
    * Namen nach dem Ordner. Er wird angezeigt und damit der gewählte Tab. Liefert seine Kennung, leer für unbekannte
    * Gruppen.
    */
-  newTabInGroup(groupId: string): string;
+  newTabInGroup(groupId: string, side?: SideId): string;
   /**
    * Der Nutzer will diese Tabs schliessen (×, Ctrl+Shift+W, „Andere Tabs schliessen“). Ruhen alle, schliessen sie
    * sofort (`closeTabs`), auch ruhende Claude-Tabs. Wartet Claude in einem davon, arbeitet Claude oder laufen darin
    * Prozesse, schliesst nichts: Der Kern meldet eine einzige Rückfrage (`askClose`) mit den betroffenen Tabs. Massgeblich
-   * sind diese Merkmale, nicht das angezeigte Symbol: Ein grüner Tab mit laufendem Dev-Server fragt nach.
+   * sind diese Merkmale, nicht das angezeigte Symbol: Ein grüner Tab mit laufendem Dev-Server fragt nach. Die
+   * Rückfrage geht nur an die Seite, die schliessen will (Ticket 61).
    */
-  requestClose(tabIds: string[]): void;
+  requestClose(tabIds: string[], side?: SideId): void;
   /**
    * „Andere Tabs schliessen“, wie `requestClose`: bei einem einzelnen Tab alle anderen Einträge der Leiste samt Gruppen,
-   * bei einem Tab in einer Gruppe die anderen Tabs dieser Gruppe.
+   * bei einem Tab in einer Gruppe die anderen Tabs dieser Gruppe. Bei einem Gast bleibt der Aufgaben-Tab offen.
    */
-  closeOtherTabs(tabId: string): void;
+  closeOtherTabs(tabId: string, side?: SideId): void;
   /**
    * Schliesst die Tabs ohne Rückfrage, in dieser Reihenfolge. Jeder wird eingefroren und kommt mit Name, Shell, Ordnern,
    * Claude-Zuordnung und seiner Gruppe (Kennung, Name, Stelle in der Gruppe) an die Spitze der zuletzt geschlossenen
@@ -437,11 +537,11 @@ export interface Workspace extends ClaudeReceiver {
    * Schliesst sich der gewählte Tab einer Gruppe, wird der nächste Tab der Gruppe gewählt (sonst der vorherige); war die
    * Gruppe aktiv, wird dieser Tab angezeigt. Schliesst sich der letzte Tab einer Gruppe, verschwindet die Gruppe. War
    * ein geschlossener Tab aktiv und bleibt in seiner Gruppe keiner, wird der Nachbar in der Leiste aktiv (eine Gruppe
-   * mit ihrem gewählten Tab).
+   * mit ihrem gewählten Tab). Der gemeinsame aktive Tab wird dabei nie der Aufgaben-Tab (Ticket 61).
    */
-  closeTabs(tabIds: string[]): void;
+  closeTabs(tabIds: string[], side?: SideId): void;
   /** Wie `closeTabs` für einen Tab. */
-  closeTab(tabId: string): void;
+  closeTab(tabId: string, side?: SideId): void;
   /**
    * Öffnet den zuletzt geschlossenen Tab wieder, mit `tabId` genau diesen. Er kommt an seiner alten Position zurück und
    * wird aktiv, wie nach einem Neustart: ein normaler Tab mit seinem Verlauf im zuletzt aktiven Ordner, ein
@@ -451,7 +551,7 @@ export interface Workspace extends ClaudeReceiver {
    * Gibt es die Gruppe nicht mehr, entsteht sie neu mit Namen und Stelle; weitere wieder geöffnete Tabs derselben
    * Gruppe kommen dazu. So holt Ctrl+Shift+Z nach „Gruppe schliessen“ die Gruppe Tab für Tab zurück.
    */
-  reopenClosedTab(tabId?: string): string;
+  reopenClosedTab(tabId?: string, side?: SideId): string;
   /** Die zuletzt geschlossenen Tabs, neueste zuerst, höchstens zehn. */
   closedTabs(): ClosedTabInfo[];
 
@@ -471,18 +571,69 @@ export interface Workspace extends ClaudeReceiver {
    * Startbefehl „Starter mit `--resume <Kennung>`“. Ist er pausiert (`TabSnapshot.paused`), startet er erst, wenn er
    * angezeigt wird; die Grösse merkt sich der Kern bis dahin. Meldet der Starter danach innerhalb von 30 Sekunden
    * keinen Start, läuft Claude ohne Erfassung: Die Claude-Zuordnung fällt weg, die Session läuft in der Shell weiter.
+   *
+   * Seiten (Ticket 61): „Bereit“ und Grösse merkt sich der Kern für jede Seite, auch die zuschauende; wirksam ist die
+   * Meldung der steuernden. Die Ansicht des eigenen Rechners bekommt mit „bereit“, was der Kern für sie zurückgehalten
+   * hat (Verlauf, Hinweise, Ausgabe, Ende der Shell; höchstens 2 MB, darüber fallen die ältesten Ausgaben ganz weg,
+   * und an ihrer Stelle stehen ein leerer Bereich und ein Hinweis; den Verlauf behält der Kern immer).
+   *
+   * Mit `follows` (Ticket 67) folgt die Ansicht des eigenen Rechners den Grössen eines steuernden Gasts: Sie bekommt jede
+   * Grösse, die ein Gast setzt, als Ereignis `resize` an ihrer Stelle in der Ausgabe, und beim „bereit“, wenn sie nicht
+   * steuert, die geltende. Eine Ansicht ohne `follows` bekommt keines.
    */
-  viewReady(tabId: string, cols: number, rows: number): void;
-  resizeTab(tabId: string, cols: number, rows: number): void;
-  writeToTab(tabId: string, data: string): void;
+  viewReady(tabId: string, cols: number, rows: number, side?: SideId, options?: { follows?: boolean }): void;
+  /** Die Ansicht hat eine neue Grösse; vor ihrem „bereit“ zählt nur die dort gemeldete. */
+  resizeTab(tabId: string, cols: number, rows: number, side?: SideId): void;
+  writeToTab(tabId: string, data: string, side?: SideId): void;
   /** Startet eine beendete Shell neu. */
-  restartTab(tabId: string): void;
+  restartTab(tabId: string, side?: SideId): void;
 
   /**
    * Der Renderer liefert den Verlauf eines Tabs, meist als Antwort auf `requestHistory`. Der Kern
-   * sichert ihn sofort. Für geschlossene Tabs wird nichts mehr gesichert.
+   * sichert ihn sofort. Für geschlossene Tabs wird nichts mehr gesichert. Den Verlauf liefert immer der eigene Rechner,
+   * auch wenn ein Gast steuert; von einem Gast hat er keine Wirkung (Ticket 61).
    */
-  saveHistory(tabId: string, content: string): void;
+  saveHistory(tabId: string, content: string, side?: SideId): void;
+
+  /**
+   * Freigabe an oder aus (Ticket 66): Mit ihr hat jede Shell, die läuft oder lief, einen Spiegel (nie der Aufgaben-Tab,
+   * kein pausierter Claude-Tab); ohne sie keinen. Beim Einschalten beginnen die Spiegel laufender Shells mit dem Stand der
+   * Oberfläche (`mirrorState`), der Hauptprozess löst dafür ihre Bremse höchstens 5 Sekunden lang. Ab der Stelle des
+   * Wechsels beantwortet der Spiegel die Anfragen der Programme bzw. wieder die Ansicht.
+   */
+  mirrorTerminals(on: boolean): void;
+  /**
+   * Der Stand eines Terminals für seinen Spiegel, als Antwort auf das Ereignis `mirror` mit `wantState` und mit dessen
+   * Nummer; nur von der Oberfläche des eigenen Rechners. Ein anderer oder verspäteter Stand hat keine Wirkung.
+   */
+  mirrorState(tabId: string, seq: number, image: unknown, side?: SideId): void;
+
+  // ---------- Wachhalten durch die Freigabe und Schliessen (Ticket 70) ----------
+
+  /**
+   * Freigabe an oder aus und ihre Einstellung „Rechner wach halten, solange die Freigabe an ist“: Sind beide an und hängt
+   * der Rechner am Netzteil oder hat keinen Akku (Port Energie), hält der Kern ihn mindestens auf „nur Rechner“ wach.
+   * Geht die Freigabe aus, endet ein Aussetzen.
+   */
+  sharingKeepAwake(state: { sharing: boolean; keepAwake: boolean }): void;
+  /**
+   * „Wach halten“ eines Gasts (Ticket 70): `pause` setzt das Wachhalten aus beiden Gründen aus, sonst geht es weiter.
+   * Nur von einem verbundenen Gast, auch ohne Steuerung, und nur im Arbeitsspeicher: Die Einstellungen bleiben. Das
+   * Aussetzen endet auch, wenn nach dem nächsten Aufwachen jemand den Rechner benutzt, jemand am Rechner die Steuerung
+   * zurückholt oder das Wachhalten von Hand einschaltet, die Freigabe ausgeht, und mit THub.
+   */
+  pauseKeepAwake(pause: boolean, side?: SideId): void;
+  /**
+   * Sichert Zustand und Verlauf sofort, ohne einzufrieren (Ticket 70): wenn die Rückfrage beim Schliessen erscheint, weil
+   * der Installer THub danach womöglich hart beendet. Den Verlauf liefern die Spiegel, die alles haben, sonst die Ansicht
+   * des eigenen Rechners wie bei der regelmässigen Sicherung. Danach läuft alles weiter.
+   *
+   * Wirft nie: Ein Fehler beim Schreiben steht in der Ausgabe (Nacharbeit nach dem Review), damit die Rückfrage trotzdem
+   * erscheint. Erfüllt sich, sobald der Verlauf aller angeforderten Tabs geschrieben ist (oder keiner kommt), höchstens nach
+   * 2 Sekunden, mit `true`, wenn alles gesichert ist; `false` nach einem Fehler, nach Ablauf der Zeit, eingefroren oder
+   * während des Beendens.
+   */
+  saveNow(): Promise<boolean>;
 
   updateSettings(patch: Partial<Settings>): void;
   /**
@@ -503,10 +654,14 @@ export interface Workspace extends ClaudeReceiver {
    */
   windowChanged(state: WindowState): void;
   /**
-   * Das Fenster ist im Vordergrund bzw. nicht mehr (der Renderer meldet es beim Laden und bei jedem Wechsel).
-   * Bis zur ersten Meldung gilt es als im Hintergrund. Nur im Vordergrund gilt der aktive Tab als angeschaut:
-   * Kommt das Fenster mit einem fertigen Claude-Tab nach vorne, verschwinden dessen „fertig“ und sein Hinweis.
-   * Auf die Countdowns der Hinweise wirkt der Vordergrund nicht (Ticket 33, siehe `windowVisible`).
+   * Das Fenster des eigenen Rechners ist im Vordergrund bzw. nicht mehr (der Renderer meldet es beim Laden und bei
+   * jedem Wechsel). Bis zur ersten Meldung gilt es als im Hintergrund. Nur im Vordergrund gilt der aktive Tab als
+   * angeschaut: Kommt das Fenster mit einem fertigen Claude-Tab nach vorne, verschwinden dessen „fertig“ und sein
+   * Hinweis. Auf die Countdowns der Hinweise wirkt der Vordergrund nicht (Ticket 33, siehe `windowVisible`).
+   *
+   * Angeschaut (Ticket 61) ist ein Tab, wenn die steuernde Seite ihn als gemeinsamen Tab zeigt und ihr Fenster im
+   * Vordergrund ist; der eigene Rechner zeigt ihn nicht, solange er den Aufgaben-Tab zeigt, ein Gast nur, wenn er
+   * verbunden ist und diesen Rechner zeigt (`guestWindow`). Beim Aufgaben-Tab zählt immer das eigene Fenster.
    */
   windowForeground(foreground: boolean): void;
   /**
@@ -520,16 +675,25 @@ export interface Workspace extends ClaudeReceiver {
   /**
    * Klick auf einen Hinweis: zeigt seinen Tab an wie `activateTab`. Ein Hinweis mit offenen Punkten verschwindet dabei,
    * auch aus dem gespeicherten Zustand; „wartet“ und „fertig“ verschwinden wie bei jedem Anzeigen des Tabs. Bei einer
-   * Erinnerung wie „Öffnen“ (`reminderAction`). Ein Hinweis, der nicht mehr steht, ändert nichts.
+   * Erinnerung wie „Öffnen“ (`reminderAction`). Ein Hinweis, der nicht mehr steht, ändert nichts. Der Klick am eigenen
+   * Rechner holt die Steuerung zurück, ausser bei einem Hinweis zum Aufgaben-Tab (Ticket 61).
+   *
+   * Von einem Gast (Ticket 69) zählt der Klick nur, wenn er steuert und den Hinweis bekommt, und nur bei einem Hinweis zu
+   * einem Tab; er zeigt den Tab, wie `activateTab` von ihm.
    */
-  openToast(toastId: string): void;
+  openToast(toastId: string, side?: SideId): void;
   /**
    * Nimmt einen Hinweis weg (× am Hinweis), ohne den Tab anzuzeigen; offene Punkte sind damit auch im gespeicherten
-   * Zustand weg, eine Erinnerung ist quittiert.
+   * Zustand weg, eine Erinnerung ist quittiert. Ein Gast (Ticket 69) braucht dafür keine Steuerung, aber nur Hinweise, die
+   * er bekommt, zählen: Die Kennungen sind fortlaufend, eine erratene einer anderen Art bewirkt nichts.
    */
-  dismissToast(toastId: string): void;
-  /** Die Maus steht auf dem Hinweis bzw. nicht mehr: Solange hält sein Countdown an. */
-  holdToast(toastId: string, hold: boolean): void;
+  dismissToast(toastId: string, side?: SideId): void;
+  /**
+   * Die Maus steht auf dem Hinweis bzw. nicht mehr: Solange hält sein Countdown an, auf welcher Seite auch immer
+   * (Ticket 69). Von einem Gast anhalten wie `dismissToast` nur für Hinweise, die er bekommt; loslassen immer, was er
+   * selbst anhält. Zeigt eine Seite einen Hinweis nicht mehr (Einstellung aus, Abbruch), hält sie ihn auch nicht mehr an.
+   */
+  holdToast(toastId: string, hold: boolean, side?: SideId): void;
 
   /**
    * THub beendet sich selbst (etwa bei einer Windows-Abmeldung): Die Claude-Zuordnungen werden eingefroren
@@ -563,11 +727,51 @@ export function createWorkspace(ports: WorkspacePorts, options: WorkspaceOptions
   );
 }
 
+/** Spalten und Zeilen eines Terminals. */
+interface TerminalSize {
+  cols: number;
+  rows: number;
+}
+
+/**
+ * Die Ereignisse zum Terminal eines Tabs, die der eigene Rechner erst mit seiner Ansicht bekommt (Ticket 61), seit
+ * Ticket 66 auch der Neustart und der Wechsel, wer Anfragen beantwortet.
+ */
+type TerminalEvent = Extract<
+  WorkspaceEvent,
+  { type: 'restoreHistory' | 'notice' | 'output' | 'exit' | 'restart' | 'mirror' | 'resize' }
+>;
+
+/**
+ * Was der Kern für den eigenen Rechner zu einem Tab zurückhält (Ticket 61), in der Reihenfolge, und wie viel es ist.
+ * Eine Lücke (`gap`) steht, wo ältere Ausgabe weggefallen ist.
+ */
+interface HeldForLocal {
+  events: (TerminalEvent | { type: 'gap' })[];
+  /** Zeichen von Verlauf, Hinweisen und Ausgabe zusammen (`HELD_FOR_LOCAL_LIMIT`). */
+  size: number;
+}
+
 /** Laufzeit-Angaben eines Tabs; werden nicht gespeichert. */
 interface TabRuntime {
   process: TabProcessState;
-  /** Grösse der Ansicht; fehlt, solange die Ansicht nicht bereit ist. */
-  view?: { cols: number; rows: number };
+  /**
+   * „Ansicht bereit“ und Grösse je Seite (Ticket 61), auch der zuschauenden; eine Seite fehlt, solange ihre Ansicht nicht
+   * bereit ist.
+   */
+  views: Map<SideId, TerminalSize>;
+  /**
+   * Die Grösse, in der die Shell läuft bzw. startet: die der steuernden Seite, seit sie ihre Ansicht gemeldet hat. Fehlt,
+   * solange keine steuernde Seite eine gemeldet hat.
+   */
+  size?: TerminalSize;
+  /** Was der eigene Rechner zu diesem Tab noch nicht bekommen hat, weil seine Ansicht nicht bereit ist (Ticket 61). */
+  heldForLocal?: HeldForLocal;
+  /**
+   * Die Ansicht des eigenen Rechners folgt den Grössen eines steuernden Gasts (`follows` bei „bereit“, Ticket 67): Sie
+   * bekommt das Ereignis `resize`.
+   */
+  localFollows?: boolean;
   /** Kennzeichen des laufenden Prozesses, damit Meldungen früherer Prozesse ins Leere gehen. */
   run?: object;
   pid?: number;
@@ -645,6 +849,15 @@ interface TabRuntime {
   continuedFrom?: string;
   /** Zählt die Ausgabestücke der Shell; daran erkennt die Sicherung, ob sich der Inhalt geändert hat. */
   output: number;
+  /**
+   * Nummer des letzten Stücks, das das Bild des Terminals geändert hat (Ticket 66): Ausgabe, Grösse und was THub selbst
+   * schreibt, fortlaufend ab 1.
+   */
+  seq: number;
+  /** Der Spiegel des Tabs, solange die Freigabe an ist und seine Shell lief (Ticket 66). */
+  mirror?: TerminalMirror;
+  /** Der Spiegel wartet auf den Stand der Oberfläche an dieser Nummer (Freigabe bei laufender Shell eingeschaltet). */
+  mirrorWait?: number;
   /** Stand von `output`, als der Verlauf zuletzt angefordert wurde. */
   requested: number;
   /** Stand von `output`, den der gesicherte Verlauf enthält. */
@@ -679,6 +892,23 @@ interface AccountSwitch {
   retry?: CancelTimer;
 }
 
+/** Ein Gast als Seite (Ticket 61), auch nachdem er sich abgemeldet hat. */
+interface GuestSide {
+  name: string;
+  /** Empfänger seiner Ereignisse; fehlt, solange er nicht verbunden ist. */
+  listener?: (event: WorkspaceEvent) => void;
+  /** Sein Fenster ist im Vordergrund (`guestWindow`). */
+  foreground: boolean;
+  /** Sein Fenster zeigt diesen Rechner, also den gemeinsamen Tab (`guestWindow`). */
+  showsHost: boolean;
+  /** Bei ihm ist „Hinweise im Fenster“ an (`guestToasts`, Ticket 69). */
+  notifications: boolean;
+  /** Sein Fenster ist sichtbar, egal, welchen Rechner es zeigt (`guestToasts`, Ticket 69): für den Countdown. */
+  visible: boolean;
+  /** Die Hinweise, die er zuletzt bekam, als Text; ein Ereignis `toasts` bekommt er nur, wenn sie anders sind. */
+  lastToasts: string;
+}
+
 /** Die Shell eines geschlossenen Tabs, solange sie noch auf die Prozess-Sonde wartet (siehe `endShells`). */
 interface ClosingShell {
   tabId: string;
@@ -701,9 +931,11 @@ interface AnswerCheck {
 function newRuntime(restorePending: boolean): TabRuntime {
   return {
     process: 'pending',
+    views: new Map(),
     restorePending,
     paused: false,
     output: 0,
+    seq: 0,
     requested: 0,
     saved: 0,
     claude: IDLE_CLAUDE,
@@ -725,8 +957,31 @@ class WorkspaceCore implements Workspace {
   private cancelHistoryTimer: CancelTimer | null = null;
   /** Beim Beenden: Tabs, deren Verlauf noch aussteht, und wie es danach weitergeht. */
   private quitHistory: { pending: Set<string>; finish: () => void } | null = null;
-  /** Das Fenster ist im Vordergrund; bis zur ersten Meldung des Renderers nicht. */
+  /** Ticket 70: `saveNow`, die noch auf den Verlauf von Tabs warten. */
+  private readonly saveWaits = new Set<{ pending: Set<string>; finish: () => void }>();
+  /** Das Fenster des eigenen Rechners ist im Vordergrund; bis zur ersten Meldung des Renderers nicht. */
   private foreground = false;
+  /**
+   * Das Fenster des eigenen Rechners ist sichtbar (`windowVisible`); bis zur ersten Meldung des Renderers nicht. Davon
+   * hängen nur die Countdowns der Hinweise ab (Ticket 33).
+   */
+  private localVisible = false;
+  /** Die Kennungen der Hinweise, die der eigene Rechner zuletzt bekam (Ticket 69, `localToastIds`). */
+  private lastLocalToastIds = '';
+  /** Die Seite, die steuert (Ticket 61); nur im Arbeitsspeicher, nach einem Neustart der eigene Rechner. */
+  private controlling: SideId = LOCAL_SIDE;
+  /** Die Gäste, die sich seit dem Start angemeldet haben, nach Kennung (Ticket 61). */
+  private readonly guests = new Map<SideId, GuestSide>();
+  /**
+   * Der gemeinsame aktive Tab (Ticket 61): für alle Seiten derselbe, nie der Aufgaben-Tab; `null`, wenn es ausser dem
+   * Aufgaben-Tab keinen gibt.
+   */
+  private sharedTabId: string | null;
+  /**
+   * Der eigene Rechner zeigt den Aufgaben-Tab statt des gemeinsamen (Ticket 61). Der gehört nur ihm; solange bleibt der
+   * gemeinsame im Hintergrund derselbe.
+   */
+  private localTasks: boolean;
   /** Wertet die Abfragen der Prozess-Sonde aus. */
   private readonly processTracker = new ProcessTracker();
   /** Nächste Abfrage der Prozess-Sonde; `null` nach dem Beenden. */
@@ -735,6 +990,18 @@ class WorkspaceCore implements Workspace {
   private probing = false;
   /** Ein Fehler der Sonde wurde schon gemeldet; danach nicht bei jedem Takt wieder. */
   private probeErrorLogged = false;
+  /** Die Freigabe ist an: Jede Shell, die läuft oder lief, hat einen Spiegel (Ticket 66). */
+  private mirroring = false;
+  /**
+   * Beim Einschalten der Freigabe: Die Bremse der Oberfläche ist gelöst, bis sie den Stand der laufenden Shells geliefert
+   * hat oder die Zeit um ist (`MIRROR_STATE_WAIT_MS`); `restore` setzt sie wieder.
+   */
+  private stateWindow: { cancel: CancelTimer; restore: (() => void) | null } | null = null;
+  /**
+   * Spiegel, deren Freigabe aus ist, während sie noch auf den Stand der Oberfläche warteten (nach Tab): Mit dem Stand
+   * beantworten sie die Anfragen bis zum Ausschalten und enden; kommt er nicht, enden sie mit dem Fenster ohne Antworten.
+   */
+  private readonly closingWaits = new Map<string, { mirror: TerminalMirror; seq: number }>();
   /** Geschlossene Tabs, deren Verlauf beim Schliessen angefordert wurde und noch aussteht. */
   private readonly closedHistory = new Set<string>();
   /** Shells geschlossener Tabs, die noch auf die Prozess-Sonde warten, nach Tab. */
@@ -743,6 +1010,12 @@ class WorkspaceCore implements Workspace {
   private readonly toasts: ToastBoard;
   /** Die zuletzt an den Port Wachhalten gemeldete Stufe; `null` vor der ersten Meldung beim Start. */
   private keepAwakeLevel: KeepAwakeLevel | null = null;
+  /** Ticket 70: Wachhalten von Hand und durch die Freigabe, Aussetzen durch einen Gast. */
+  private readonly keepAwakeReasons: KeepAwakeReasons;
+  /** Welcher Grund die gemeldete Stufe hält; ein Fehler beim Senken gehört ihm. */
+  private keepAwakeBy: KeepAwakeReason = 'hand';
+  /** Der zuletzt gemeldete Stand des Wachhaltens als Text (Ereignis `keepAwake`). */
+  private keepAwakeShown = '';
   /** Der Aufgaben-Kern (Ticket 42): Listen und Aufgaben, eigene Datei `aufgaben.json`. */
   private readonly tasks: TaskCore;
   /** Seine Erinnerungen (Ticket 47): Uhr, Hinweise und Windows-Benachrichtigungen. */
@@ -778,7 +1051,12 @@ class WorkspaceCore implements Workspace {
     private readonly managedMcpConfig: string | undefined,
   ) {
     if (shells.length === 0) throw new Error('Der Workspace-Kern braucht mindestens eine Shell.');
-    this.toasts = new ToastBoard(ports.clock, () => this.emit({ type: 'toasts', toasts: this.toasts.snapshot() }));
+    // Jede Seite bekommt die Hinweise, die sie zeigt (Ticket 69); ein Countdown läuft, solange eine davon sichtbar ist.
+    this.toasts = new ToastBoard(
+      ports.clock,
+      () => this.emitToasts(),
+      (toast) => this.toastRuns(toast),
+    );
     // Eine unlesbare Aufgaben-Datei liegt beiseite; THub beginnt mit leeren Aufgaben und sagt, wo sie liegt. Jede
     // Änderung, auch durch Claude, geht als ganzer Stand an die Oberfläche (Ticket 44).
     this.tasks = new TaskCore(ports.tasks, ports.clock, tasksFolder, () => this.tasksChanged());
@@ -793,6 +1071,18 @@ class WorkspaceCore implements Workspace {
       defaultShellId: this.automaticShell().id,
     });
     this.state = loaded.state;
+    // Zeigte der eigene Rechner den Aufgaben-Tab, steht der gemeinsame aktive Tab daneben (Ticket 61).
+    const active = this.state.activeTabId === null ? undefined : this.findTab(this.state.activeTabId);
+    this.localTasks = active?.special === 'tasks';
+    this.sharedTabId = this.localTasks ? (this.state.sharedActiveTabId ?? null) : this.state.activeTabId;
+    // Ticket 70: Wachhalten von Hand und durch die Freigabe; diese ist beim Start aus, bis die Fernsteuerung sie meldet.
+    this.keepAwakeReasons = new KeepAwakeReasons({
+      clock: ports.clock,
+      energy: ports.energy,
+      hand: () => (this.state.settings.keepAwake ? this.state.settings.keepAwakeMode : 'off'),
+      changed: () => this.keepAwakeChanged(),
+    });
+    this.keepAwakeShown = JSON.stringify(this.keepAwakeReasons.state());
     // Ein eingeschaltetes Wachhalten läuft nach einem Neustart von selbst wieder, mit derselben Stufe.
     this.reportKeepAwake();
     // „Mit Windows starten“: Die Einstellung gilt; geschrieben wird nur, wenn der Eintrag abweicht (Ticket 48).
@@ -800,7 +1090,7 @@ class WorkspaceCore implements Workspace {
     this.autostart.start(this.state.settings.openAtLogin);
     let restoredChanged = false;
     for (const tab of this.state.tabs) {
-      restoredChanged = this.restoreTab(tab, tab.id === this.state.activeTabId) || restoredChanged;
+      restoredChanged = this.restoreTab(tab, tab.id === this.localTabId()) || restoredChanged;
     }
 
     restoredChanged = this.restoreOpenPoints() || restoredChanged;
@@ -823,15 +1113,18 @@ class WorkspaceCore implements Workspace {
     return {
       tabs: this.tabSnapshots(),
       groups: this.groupSnapshots(),
-      activeTabId: this.state.activeTabId,
+      activeTabId: this.localTabId(),
+      sharedActiveTabId: this.sharedTabId,
+      controller: this.controller(),
       settings: structuredClone(this.state.settings),
       shells: this.shells.map((s) => ({ id: s.id, name: s.name })),
       defaultShellId: this.defaultShell().id,
       homeDir: this.ports.system.homeDir(),
-      toasts: this.toasts.snapshot(),
+      toasts: this.toastsFor(LOCAL_SIDE),
       usage: this.usageSnapshot(),
       tasks: this.tasksSnapshot(),
       accountLogins: this.loginsSnapshot(),
+      keepAwake: this.keepAwakeReasons.state(),
     };
   }
 
@@ -840,33 +1133,163 @@ class WorkspaceCore implements Workspace {
     return () => this.listeners.delete(listener);
   }
 
+  // ---------- Gäste und Steuerung (Ticket 61) ----------
+
+  connectGuest(guest: GuestInfo, listener: (event: WorkspaceEvent) => void): void {
+    const id = guest?.id;
+    const name = guest?.name;
+    if (this.stopping || typeof id !== 'string' || !id.trim() || id === LOCAL_SIDE || typeof name !== 'string') return;
+    if (typeof listener !== 'function') return;
+    const renamed = this.guests.has(id) && this.guests.get(id)?.name !== name;
+    const guestSide: GuestSide = {
+      name,
+      listener,
+      foreground: false,
+      showsHost: false,
+      notifications: false,
+      visible: false,
+      lastToasts: '[]',
+    };
+    this.guests.set(id, guestSide);
+    // Anmelden übernimmt nie; steuerte der Gast schon, steuert er weiter, nur sein Name kann neu sein.
+    if (renamed && this.controlling === id) this.emit({ type: 'control', controller: this.controller() });
+    // Hinweise, die schon stehen, bekommt er gleich (Ticket 69).
+    this.emitGuestToasts(id, guestSide);
+  }
+
+  renameGuest(guestId: SideId, name: string): void {
+    const guest = this.guests.get(guestId);
+    if (this.stopping || !guest?.listener || typeof name !== 'string' || guest.name === name) return;
+    guest.name = name;
+    if (this.controlling === guestId) this.emit({ type: 'control', controller: this.controller() });
+  }
+
+  disconnectGuest(guestId: SideId): void {
+    const guest = this.guests.get(guestId);
+    if (!guest?.listener) return;
+    guest.listener = undefined;
+    guest.foreground = false;
+    guest.showsHost = false;
+    // Seine Maus hält keinen Countdown mehr an, und sein Fenster zählt nicht mehr (Ticket 69). „Wartet“, „fertig“ und
+    // API-Fehler, die keine verbundene Seite mehr zeigt, verschwinden wie beim Ausschalten; was eine andere noch zeigt,
+    // bekommt er nach dem Verbinden wieder.
+    guest.notifications = false;
+    guest.visible = false;
+    guest.lastToasts = '[]';
+    this.toasts.release(guestId);
+    this.dropUnwantedStatusToasts();
+    this.toasts.refresh();
+  }
+
+  guestWindow(guestId: SideId, state: { foreground: boolean; showsHost: boolean }): void {
+    const guest = this.guests.get(guestId);
+    if (this.stopping || !guest?.listener || typeof state?.foreground !== 'boolean') return;
+    if (typeof state.showsHost !== 'boolean') return;
+    if (guest.foreground === state.foreground && guest.showsHost === state.showsHost) return;
+    guest.foreground = state.foreground;
+    guest.showsHost = state.showsHost;
+    // Zeigt der steuernde Gast jetzt den gemeinsamen Tab, setzt ein pausierter Claude-Tab fort.
+    const resumed = this.showCurrent();
+    if (this.markShownTabSeen() || resumed) this.emitTabs();
+  }
+
+  guestToasts(guestId: SideId, view: { notifications: boolean; visible: boolean }): void {
+    const guest = this.guests.get(guestId);
+    if (this.stopping || !guest?.listener || typeof view?.notifications !== 'boolean') return;
+    if (typeof view.visible !== 'boolean') return;
+    if (guest.notifications === view.notifications && guest.visible === view.visible) return;
+    const switchedOff = guest.notifications && !view.notifications;
+    guest.notifications = view.notifications;
+    guest.visible = view.visible;
+    // Will keine verbundene Seite mehr „wartet“, „fertig“ und API-Fehler, verschwinden sie, wie lokal beim Ausschalten.
+    // Was er nicht mehr zeigt, hält er auch nicht mehr an.
+    if (switchedOff) {
+      this.dropUnwantedStatusToasts();
+      this.toasts.release(guestId, (toast) => !this.sideShows(guestId, toast));
+    }
+    this.toasts.refresh();
+    this.emitGuestToasts(guestId, guest);
+  }
+
+  takeControl(guestId: SideId): void {
+    if (guestId === LOCAL_SIDE || !this.connected(guestId)) return;
+    this.setController(guestId);
+  }
+
+  reclaimControl(): void {
+    // Ticket 70: Wer am Rechner selbst die Steuerung zurückholt, beendet ein Aussetzen des Wachhaltens.
+    if (!this.stopping && this.controlling !== LOCAL_SIDE && this.keepAwakeReasons.endPauseHere()) this.keepAwakeChanged();
+    this.setController(LOCAL_SIDE);
+  }
+
+  revokeControl(guestId: SideId): void {
+    if (guestId !== LOCAL_SIDE && this.controlling === guestId) this.setController(LOCAL_SIDE);
+  }
+
+  controller(): Controller {
+    const id = this.controlling;
+    if (id === LOCAL_SIDE) return { side: 'local' };
+    return { side: 'guest', guestId: id, name: this.guests.get(id)?.name ?? '' };
+  }
+
+  /**
+   * Die Steuerung wechselt zu dieser Seite: das Ereignis an alle Seiten, dann sofort die gemerkten Grössen der neuen
+   * Seite. Ein Tab ohne ihre Ansicht behält seine Grösse; einer, der noch auf seinen Start wartet (etwa weil die vorige
+   * Seite ihn geöffnet und nie angezeigt hat), startet jetzt in ihrer. Zeigt sie den gemeinsamen Tab, setzt ein
+   * pausierter Claude-Tab fort; zeigt der eigene Rechner beim Zurückfallen den Aufgaben-Tab, nichts.
+   */
+  private setController(side: SideId): void {
+    if (this.stopping || side === this.controlling) return;
+    this.controlling = side;
+    this.emit({ type: 'control', controller: this.controller() });
+    for (const tab of this.state.tabs) {
+      const runtime = this.runtimes.get(tab.id);
+      // Der Aufgaben-Tab gehört immer dem eigenen Rechner; für ihn ändert sich nichts.
+      const view = tab.special ? undefined : runtime?.views.get(side);
+      if (!runtime || !view) continue;
+      if (runtime.process === 'pending') {
+        if (runtime.paused) continue;
+        this.setSize(tab.id, runtime, view, side);
+        this.startPending(tab, runtime);
+        continue;
+      }
+      if (runtime.size?.cols === view.cols && runtime.size.rows === view.rows) continue;
+      this.setSize(tab.id, runtime, view, side);
+      if (runtime.process === 'running') this.ports.terminal.resize(tab.id, view.cols, view.rows);
+    }
+    this.showCurrent();
+    this.markShownTabSeen();
+    this.tabsChanged();
+  }
+
   // ---------- Tabs ----------
 
-  createTab(options: NewTabOptions = {}): string {
-    if (this.stopping) return '';
+  createTab(options: NewTabOptions = {}, side: SideId = LOCAL_SIDE): string {
+    if (this.stopping || !this.controls(side)) return '';
     // Am Ende der Leiste, egal welcher Tab aktiv ist (Ticket 26, Wunsch aus der Abnahme). Nur Duplizieren und
     // Wiederöffnen legen den Tab an eine bestimmte Stelle.
     const shellId = (this.findShell(options.shellId) ?? this.defaultShell()).id;
-    return this.insertNewTab(this.state.tabs.length, this.newTabDir(options.cwd), shellId);
+    return this.insertNewTab(this.state.tabs.length, this.newTabDir(options.cwd), shellId, side);
   }
 
-  duplicateTab(tabId: string): string {
+  duplicateTab(tabId: string, side: SideId = LOCAL_SIDE): string {
     const source = this.findTab(tabId);
     // Den Aufgaben-Tab gibt es höchstens einmal (Ticket 44).
-    if (this.stopping || !source || source.special) return '';
+    if (this.stopping || !source || source.special || !this.controls(side)) return '';
     // Dieselbe Shell-Kennung, auch wenn die Shell auf diesem Rechner fehlt: Dann startet das Duplikat wie die Quelle
     // mit der Standard-Shell und kommt mit seiner Shell zurück, sobald es sie wieder gibt. Direkt nach der Quelle, in
     // ihrer Gruppe, falls sie in einer steht.
     const index = this.state.tabs.indexOf(source) + 1;
-    return this.insertNewTab(index, this.resolveCwd(source), source.shellId, source.groupId);
+    return this.insertNewTab(index, this.resolveCwd(source), source.shellId, side, source.groupId);
   }
 
   /**
-   * Legt einen neuen Tab an Position `index` an und macht ihn aktiv: automatischer Name nach dem Startordner, keine
-   * Claude-Zuordnung, kein Verlauf. Der Startordner kommt an die Spitze der zuletzt benutzten Ordner.
+   * Legt einen neuen Tab an Position `index` an und macht ihn zum gemeinsamen aktiven Tab: automatischer Name nach dem
+   * Startordner, keine Claude-Zuordnung, kein Verlauf. Der Startordner kommt an die Spitze der zuletzt benutzten Ordner.
+   * @param side die steuernde Seite, die ihn anlegt
    * @param groupId die Gruppe, in die der Tab kommt; `index` liegt dann in oder direkt hinter ihren Tabs
    */
-  private insertNewTab(index: number, startCwd: string, shellId: string, groupId?: string): string {
+  private insertNewTab(index: number, startCwd: string, shellId: string, side: SideId, groupId?: string): string {
     const tab: PersistedTab = {
       id: randomUUID(),
       name: this.autoTabName(startCwd),
@@ -877,46 +1300,51 @@ class WorkspaceCore implements Workspace {
     if (groupId !== undefined) tab.groupId = groupId;
     this.state.tabs.splice(index, 0, tab);
     this.runtimes.set(tab.id, newRuntime(false));
-    this.state.activeTabId = tab.id;
+    this.setShown(tab, side);
     this.rememberRecentDir(startCwd);
     this.tabsChanged();
     return tab.id;
   }
 
-  renameTab(tabId: string, name: string): void {
+  renameTab(tabId: string, name: string, side: SideId = LOCAL_SIDE): void {
     const tab = this.findTab(tabId);
     const trimmed = name.trim();
     // Der Aufgaben-Tab heisst fest „Aufgaben“ (Ticket 44).
-    if (this.stopping || !tab || tab.special || !trimmed || trimmed === tab.name) return;
+    if (this.stopping || !tab || tab.special || !trimmed || trimmed === tab.name || !this.controls(side)) return;
     tab.name = trimmed;
     tab.nameIsManual = true;
     this.tabsChanged();
   }
 
-  moveTab(tabId: string, index: number): void {
+  moveTab(tabId: string, index: number, side: SideId = LOCAL_SIDE): void {
     const tab = this.findTab(tabId);
     // Ein Tab in einer Gruppe steht nicht selbst in der Leiste; er wandert mit seiner Gruppe (`moveGroup`).
-    if (!tab || tab.groupId !== undefined) return;
-    this.moveEntry((entry) => entry.kind === 'tab' && entry.tab === tab, index);
+    if (!tab || tab.groupId !== undefined || !this.commands(side, tab)) return;
+    this.moveEntry((entry) => entry.kind === 'tab' && entry.tab === tab, index, side);
   }
 
-  moveGroup(groupId: string, index: number): void {
-    this.moveEntry((entry) => entry.kind === 'group' && entry.groupId === groupId, index);
+  moveGroup(groupId: string, index: number, side: SideId = LOCAL_SIDE): void {
+    if (!this.controls(side)) return;
+    this.moveEntry((entry) => entry.kind === 'group' && entry.groupId === groupId, index, side);
   }
 
   /**
    * Verschiebt einen Eintrag der Leiste an Position `index` (ab 0, ausserhalb gilt das nächste Ende). Eine Gruppe wandert
-   * als Ganzes; ihre Tabs bleiben zusammen und in ihrer Reihenfolge.
+   * als Ganzes; ihre Tabs bleiben zusammen und in ihrer Reihenfolge. Ein Gast zählt die Stellen in seiner Leiste ohne den
+   * Aufgaben-Tab (Ticket 61); der bleibt an seiner Stelle.
    */
-  private moveEntry(match: (entry: BarEntry<PersistedTab>) => boolean, index: number): void {
+  private moveEntry(match: (entry: BarEntry<PersistedTab>) => boolean, index: number, side: SideId): void {
     if (this.stopping || !Number.isInteger(index)) return;
     const entries = barEntries(this.state.tabs);
+    const tasksAt = side === LOCAL_SIDE ? -1 : entries.findIndex((entry) => entryTabs(entry).some((t) => t.special));
+    const tasksEntry = tasksAt < 0 ? undefined : entries.splice(tasksAt, 1)[0];
     const from = entries.findIndex(match);
     if (from < 0) return;
     const to = Math.max(0, Math.min(index, entries.length - 1));
     if (to === from) return;
     const [entry] = entries.splice(from, 1);
     entries.splice(to, 0, entry);
+    if (tasksEntry) entries.splice(tasksAt, 0, tasksEntry);
     this.state.tabs.splice(0, this.state.tabs.length, ...entries.flatMap(entryTabs));
     this.tabsChanged();
   }
@@ -926,25 +1354,39 @@ class WorkspaceCore implements Workspace {
     return tab && (tab.lastCwd ?? tab.startCwd);
   }
 
-  activateTab(tabId: string): void {
-    if (this.stopping || !this.findTab(tabId) || this.state.activeTabId === tabId) return;
-    this.state.activeTabId = tabId;
-    this.showTab(tabId);
+  activateTab(tabId: string, side: SideId = LOCAL_SIDE): void {
+    const tab = this.findTab(tabId);
+    if (this.stopping || !tab) return;
+    if (tab.special) {
+      // Den Aufgaben-Tab zeigt nur der eigene Rechner, auch ohne zu steuern; der gemeinsame Tab bleibt (Ticket 61).
+      if (side !== LOCAL_SIDE || this.localTasks) return;
+      this.localTasks = true;
+    } else if (side === LOCAL_SIDE && !this.controls(LOCAL_SIDE)) {
+      // Zuschauend verlässt ein Klick auf einen anderen Tab nur den Aufgaben-Tab und zeigt wieder den gemeinsamen.
+      if (!this.localTasks) return;
+      this.localTasks = false;
+    } else {
+      if (!this.controls(side)) return;
+      if (this.sharedTabId === tabId && (side !== LOCAL_SIDE || !this.localTasks)) return;
+      this.setShown(tab, side);
+    }
+    this.showCurrent();
     this.markShownTabSeen();
     this.tabsChanged();
   }
 
-  activateRelativeTab(offset: number): void {
-    const entries = barEntries(this.state.tabs);
+  activateRelativeTab(offset: number, side: SideId = LOCAL_SIDE): void {
+    const entries = this.barEntriesFor(side);
     if (entries.length === 0 || !Number.isInteger(offset)) return;
-    const current = entries.findIndex((entry) => entryTabs(entry).some((t) => t.id === this.state.activeTabId));
+    const shown = this.shownBy(side);
+    const current = entries.findIndex((entry) => entryTabs(entry).some((t) => t.id === shown));
     const next = (((current + offset) % entries.length) + entries.length) % entries.length;
-    this.activateTab(this.entryShownTab(entries[next]).id);
+    this.activateTab(this.entryShownTab(entries[next]).id, side);
   }
 
-  activateTabAt(index: number): void {
-    const entry = Number.isInteger(index) ? barEntries(this.state.tabs)[index] : undefined;
-    if (entry) this.activateTab(this.entryShownTab(entry).id);
+  activateTabAt(index: number, side: SideId = LOCAL_SIDE): void {
+    const entry = Number.isInteger(index) ? this.barEntriesFor(side)[index] : undefined;
+    if (entry) this.activateTab(this.entryShownTab(entry).id, side);
   }
 
   // ---------- Aufgaben-Tab (Ticket 44) ----------
@@ -969,7 +1411,8 @@ class WorkspaceCore implements Workspace {
     const runtime = newRuntime(false);
     this.runtimes.set(tab.id, runtime);
     this.prepareTasksClaude(tab, runtime);
-    this.state.activeTabId = tab.id;
+    // Ihn zeigt nur der eigene Rechner, auch ohne zu steuern; der gemeinsame Tab bleibt derselbe (Ticket 61).
+    this.localTasks = true;
     this.tabsChanged();
     return tab.id;
   }
@@ -1240,10 +1683,12 @@ class WorkspaceCore implements Workspace {
     if (hadLimits) this.emitUsage();
   }
 
-  accountSwitch(tabId: string, accountId: string): void {
+  accountSwitch(tabId: string, accountId: string, side: SideId = LOCAL_SIDE): void {
     const tab = typeof tabId === 'string' ? this.findTab(tabId) : undefined;
     const runtime = tab && this.runtimes.get(tab.id);
     if (this.stopping || this.frozen || !tab?.claude || !runtime || !hasAccount(this.accounts(), accountId)) return;
+    // Er zählt zu den Befehlen zu Tabs (Ticket 61).
+    if (!this.ownsTab(side, tab)) return;
     // Ein zweiter Wechsel wartet nicht in einer Schlange; das Konto, mit dem der Tab läuft, ist schon gewählt.
     if (runtime.accountSwitch || this.linkAccount(tab.claude) === accountId) return;
     if (runtime.process !== 'running') {
@@ -1262,6 +1707,8 @@ class WorkspaceCore implements Workspace {
   accountLogin(accountId: string): string {
     const accounts = this.accounts();
     if (this.stopping || !hasAccount(accounts, accountId)) return '';
+    // Eine ausdrückliche Handlung am eigenen Rechner, die einen Tab braucht: Sie holt die Steuerung zurück (Ticket 61).
+    this.reclaimControl();
     // Läuft die Anmeldung dieses Kontos schon in einem Tab, geht es dorthin statt in einen zweiten.
     const running = this.state.tabs.find((tab) => {
       const runtime = this.runtimes.get(tab.id);
@@ -1282,7 +1729,7 @@ class WorkspaceCore implements Workspace {
     const runtime = newRuntime(false);
     runtime.loginNext = accountId;
     this.runtimes.set(tab.id, runtime);
-    this.state.activeTabId = tab.id;
+    this.setShown(tab, LOCAL_SIDE);
     this.tabsChanged();
     return tab.id;
   }
@@ -1535,12 +1982,16 @@ class WorkspaceCore implements Workspace {
     runtime.accountSwitch = undefined;
     const accounts = this.accounts();
     const current = tab.claude ? this.linkAccount(tab.claude) : (this.chosenAccount(tab) ?? accounts.defaultId);
-    this.toasts.showAccountNotice({
-      kind: 'switchFailed',
-      account: accountName(accounts, pending.accountId),
-      current: accountName(accounts, current),
-      tab: tab.name,
-    });
+    // Ein Gast bekommt den Hinweis, wenn er den Tab sieht (Ticket 69); zum Aufgaben-Tab nie.
+    this.toasts.showAccountNotice(
+      {
+        kind: 'switchFailed',
+        account: accountName(accounts, pending.accountId),
+        current: accountName(accounts, current),
+        tab: tab.name,
+      },
+      !tab.special,
+    );
     this.emitTabs();
   }
 
@@ -1652,22 +2103,23 @@ class WorkspaceCore implements Workspace {
 
   // ---------- Gruppen ----------
 
-  createGroup(tabId: string): string {
+  createGroup(tabId: string, side: SideId = LOCAL_SIDE): string {
     const tab = this.findTab(tabId);
     // Der Aufgaben-Tab kommt in keine Gruppe (Ticket 44).
-    if (this.stopping || !tab || tab.groupId !== undefined || tab.special) return '';
+    if (this.stopping || !tab || tab.groupId !== undefined || tab.special || !this.controls(side)) return '';
     const group: PersistedGroup = { id: randomUUID(), name: this.autoGroupName(tab), selectedTabId: tab.id };
     this.state.groups.push(group);
     tab.groupId = group.id;
     this.tabsChanged();
-    this.emit({ type: 'groupCreated', groupId: group.id });
+    // Ins Umbenennen geht nur die Seite, die die Gruppe angelegt hat (Ticket 61).
+    this.emit({ type: 'groupCreated', groupId: group.id }, side);
     return group.id;
   }
 
-  moveTabToGroup(tabId: string, groupId: string): void {
+  moveTabToGroup(tabId: string, groupId: string, side: SideId = LOCAL_SIDE): void {
     const tab = this.findTab(tabId);
     const group = this.findGroup(groupId);
-    if (this.stopping || !tab || !group || tab.groupId === group.id || tab.special) return;
+    if (this.stopping || !tab || !group || tab.groupId === group.id || tab.special || !this.controls(side)) return;
     this.leaveGroup(tab);
     const { tabs } = this.state;
     tabs.splice(tabs.indexOf(tab), 1);
@@ -1678,10 +2130,10 @@ class WorkspaceCore implements Workspace {
     this.tabsChanged();
   }
 
-  removeTabFromGroup(tabId: string): void {
+  removeTabFromGroup(tabId: string, side: SideId = LOCAL_SIDE): void {
     const tab = this.findTab(tabId);
     const group = tab && this.groupOf(tab);
-    if (this.stopping || !tab || !group) return;
+    if (this.stopping || !tab || !group || !this.controls(side)) return;
     const last = this.members(group)
       .filter((t) => t !== tab)
       .at(-1);
@@ -1694,34 +2146,34 @@ class WorkspaceCore implements Workspace {
     this.tabsChanged();
   }
 
-  renameGroup(groupId: string, name: string): void {
+  renameGroup(groupId: string, name: string, side: SideId = LOCAL_SIDE): void {
     const group = this.findGroup(groupId);
     const trimmed = typeof name === 'string' ? name.trim() : '';
-    if (this.stopping || !group || !trimmed || trimmed === group.name) return;
+    if (this.stopping || !group || !trimmed || trimmed === group.name || !this.controls(side)) return;
     group.name = trimmed;
     this.tabsChanged();
   }
 
-  dissolveGroup(groupId: string): void {
+  dissolveGroup(groupId: string, side: SideId = LOCAL_SIDE): void {
     const group = this.findGroup(groupId);
-    if (this.stopping || !group) return;
+    if (this.stopping || !group || !this.controls(side)) return;
     for (const tab of this.members(group)) delete tab.groupId;
     this.removeGroup(group);
     this.tabsChanged();
   }
 
-  closeGroup(groupId: string): void {
+  closeGroup(groupId: string, side: SideId = LOCAL_SIDE): void {
     const group = this.findGroup(groupId);
-    if (group) this.requestClose(this.members(group).map((t) => t.id));
+    if (group) this.requestClose(this.members(group).map((t) => t.id), side);
   }
 
-  newTabInGroup(groupId: string): string {
+  newTabInGroup(groupId: string, side: SideId = LOCAL_SIDE): string {
     const group = this.findGroup(groupId);
-    if (this.stopping || !group) return '';
+    if (this.stopping || !group || !this.controls(side)) return '';
     const members = this.members(group);
     const selected = this.findTab(group.selectedTabId) ?? members[0];
     const index = this.state.tabs.indexOf(members[members.length - 1]) + 1;
-    return this.insertNewTab(index, this.resolveCwd(selected), this.defaultShell().id, group.id);
+    return this.insertNewTab(index, this.resolveCwd(selected), this.defaultShell().id, side, group.id);
   }
 
   private findGroup(groupId: string): PersistedGroup | undefined {
@@ -1782,20 +2234,21 @@ class WorkspaceCore implements Workspace {
   }
 
   /**
-   * Der angezeigte Tab ist immer der gewählte Tab seiner Gruppe, auf welchem Weg er auch angezeigt wurde (Klick, Liste,
-   * Hinweis, Befehlspalette, Tastenkürzel, Wiederöffnen, Schliessen des Nachbarn).
+   * Der Tab, den die steuernde Seite zeigt, ist immer der gewählte Tab seiner Gruppe, auf welchem Weg er auch angezeigt
+   * wurde (Klick, Liste, Hinweis, Befehlspalette, Tastenkürzel, Wiederöffnen, Schliessen des Nachbarn).
    */
   private selectShownTab(): void {
-    const active = this.state.activeTabId === null ? undefined : this.findTab(this.state.activeTabId);
+    const id = this.shownBy(this.controlling);
+    const active = id === null ? undefined : this.findTab(id);
     const group = active && this.groupOf(active);
     if (active && group) group.selectedTabId = active.id;
   }
 
   // ---------- Schliessen und wieder öffnen ----------
 
-  requestClose(tabIds: string[]): void {
+  requestClose(tabIds: string[], side: SideId = LOCAL_SIDE): void {
     if (this.stopping) return;
-    const tabs = this.openTabs(tabIds);
+    const tabs = this.openTabs(tabIds).filter((tab) => this.ownsTab(side, tab));
     if (tabs.length === 0) return;
     const busy: BusyTab[] = [];
     for (const tab of tabs) {
@@ -1806,31 +2259,45 @@ class WorkspaceCore implements Workspace {
       busy.push({ id: tab.id, name: tab.name, reason, resumes });
     }
     const ids = tabs.map((t) => t.id);
-    if (busy.length === 0) this.closeTabs(ids);
-    else this.emit({ type: 'askClose', tabIds: ids, busy });
+    if (busy.length === 0) this.closeTabs(ids, side);
+    // Die Rückfrage erscheint nur auf der Seite, die schliessen will (Ticket 61).
+    else this.emit({ type: 'askClose', tabIds: ids, busy }, side);
   }
 
-  closeOtherTabs(tabId: string): void {
+  closeOtherTabs(tabId: string, side: SideId = LOCAL_SIDE): void {
     const tab = this.findTab(tabId);
-    if (!tab) return;
-    // In einer Gruppe nur die anderen Tabs dieser Gruppe; ein einzelner Tab räumt die ganze Leiste ab, samt Gruppen.
+    if (!tab || !this.commands(side, tab)) return;
+    // In einer Gruppe nur die anderen Tabs dieser Gruppe; ein einzelner Tab räumt die ganze Leiste ab, samt Gruppen. Die
+    // Leiste eines Gasts hat keinen Aufgaben-Tab; der bleibt offen (Ticket 61).
     const group = this.groupOf(tab);
     const scope = group ? this.members(group) : this.state.tabs;
-    this.requestClose(scope.filter((t) => t !== tab).map((t) => t.id));
+    const others = scope.filter((t) => t !== tab && (side === LOCAL_SIDE || !t.special));
+    this.requestClose(others.map((t) => t.id), side);
   }
 
-  closeTab(tabId: string): void {
-    this.closeTabs([tabId]);
+  closeTab(tabId: string, side: SideId = LOCAL_SIDE): void {
+    this.closeTabs([tabId], side);
   }
 
-  closeTabs(tabIds: string[]): void {
+  closeTabs(tabIds: string[], side: SideId = LOCAL_SIDE): void {
     if (this.stopping) return;
-    const tabs = this.openTabs(tabIds);
+    const tabs = this.openTabs(tabIds).filter((tab) => this.ownsTab(side, tab));
     if (tabs.length === 0) return;
     const shells: { tabId: string; root?: ShellRoot }[] = [];
     const changed: string[] = [];
-    const activeBefore = this.state.activeTabId;
+    const localBefore = this.localTabId();
+    const sharedBefore = this.sharedTabId;
+    // Was die schliessende Seite zeigt, und der gemeinsame Tab: Schliesst ihr Tab, rücken beide auf einen Nachbarn in
+    // ihrer Leiste. Der gemeinsame wird dabei nie der Aufgaben-Tab (Ticket 61).
+    let shown = this.shownBy(side);
+    let shared = sharedBefore;
     let usageDropped = false;
+    /**
+     * Die Spiegel der geschlossenen Tabs (Ticket 66): Wer alles hat, liefert noch den Verlauf und endet danach; ein
+     * Spiegel, der leer begann, überlief oder noch wartet, endet sofort, den Verlauf liefert dann die Ansicht.
+     */
+    const historyMirrors = new Map<string, TerminalMirror>();
+    const endingMirrors: { id: string; how: 'drain' | 'now' }[] = [];
     for (const tab of tabs) {
       const index = this.state.tabs.indexOf(tab);
       // Zuerst austragen und so einfrieren: Das Ende der Shell und Meldungen von Starter und Claude gehören dann zu
@@ -1841,12 +2308,22 @@ class WorkspaceCore implements Workspace {
       if (runtime?.usage) usageDropped = true;
       // Mit dem Tab endet auch eine Anmeldung darin (Ticket 53).
       if (runtime) this.loginEnded(runtime);
+      if (runtime?.mirror) {
+        if (runtime.mirror.complete) historyMirrors.set(tab.id, runtime.mirror);
+        endingMirrors.push({ id: tab.id, how: runtime.mirror.complete ? 'drain' : 'now' });
+      }
+      // Ein Spiegel, dessen Freigabe schon aus ist und der noch auf den Stand wartete, hat nichts mehr zu beantworten.
+      this.closingWaits.get(tab.id)?.mirror.dispose();
+      this.closingWaits.delete(tab.id);
       this.runtimes.delete(tab.id);
       this.toasts.dismissTab(tab.id);
       shells.push({ tabId: tab.id, root: runtime && shellRoot(runtime) });
       // Claude-Tabs haben keinen Verlauf; sonst nur, wenn es seit der letzten Sicherung Neues gibt. Der Aufgaben-Tab hat
-      // nie einen (Ticket 44).
-      if (!tab.claude && !tab.special && runtime && runtime.output !== runtime.saved) changed.push(tab.id);
+      // nie einen (Ticket 44). Den Verlauf liefert der Spiegel oder der eigene Rechner, also nur mit seiner Ansicht
+      // (Tickets 61 und 66).
+      if (!tab.claude && !tab.special && runtime && runtime.output !== runtime.saved && hasHistorySource(runtime)) {
+        changed.push(tab.id);
+      }
       // Seine Gruppe merkt sich der geschlossene Tab für das Wiederöffnen; die Gruppe wählt einen anderen Tab.
       const group = this.groupOf(tab);
       const place = group && { id: group.id, name: group.name, position: this.members(group).indexOf(tab) };
@@ -1858,36 +2335,51 @@ class WorkspaceCore implements Workspace {
         // Der Aufgaben-Tab kommt nicht in „Zuletzt geschlossen“ (Ticket 44): Knopf und Kürzel öffnen ihn wieder, und
         // seine Claude-Session steht in `tasksView`.
         this.deleteHistory(tab.id);
+        this.localTasks = false;
       } else {
         const closed: ClosedTab = { tab: structuredClone(tab), index, closedAt: this.ports.clock.now() };
         if (place) closed.group = place;
         this.state.closedTabs.unshift(closed);
         this.rememberRecentDir(tab.lastCwd ?? tab.startCwd);
       }
-      if (this.state.activeTabId === tab.id) {
-        // In der Gruppe der nächste (sonst der vorherige) Tab; ohne ihn der Nachbar in der Leiste.
-        const neighbour = successor ?? this.neighbourAt(index);
-        this.state.activeTabId = neighbour?.id ?? null;
-      }
+      // In der Gruppe der nächste (sonst der vorherige) Tab; ohne ihn der Nachbar in der Leiste.
+      if (shown === tab.id) shown = (successor ?? this.neighbourAt(index, side !== LOCAL_SIDE))?.id ?? null;
+      if (shared === tab.id) shared = (successor ?? this.neighbourAt(index, true))?.id ?? null;
     }
+    // Steuert der eigene Rechner, zeigt er danach den Nachbarn, auch den Aufgaben-Tab, wie ohne Gäste; zuschauend
+    // schliesst er nur den Aufgaben-Tab und zeigt wieder den gemeinsamen.
+    if (side === LOCAL_SIDE && this.controls(LOCAL_SIDE)) {
+      if (shown !== null && this.findTab(shown)?.special) this.localTasks = true;
+      else shared = shown;
+    }
+    this.sharedTabId = shared;
     this.trimClosedTabs();
     // Noch vor dem Ereignis ohne die Tabs: Bis dahin zeigt der Renderer ihren Inhalt.
     const awaited = changed.filter((id) => this.isClosedTab(id));
     if (awaited.length > 0) {
       for (const id of awaited) this.closedHistory.add(id);
-      this.emit({ type: 'requestHistory', tabIds: awaited });
+      const fromView = awaited.filter((id) => !historyMirrors.has(id));
+      if (fromView.length > 0) this.emit({ type: 'requestHistory', tabIds: fromView }, LOCAL_SIDE);
+      for (const id of awaited) {
+        const mirror = historyMirrors.get(id);
+        if (mirror) this.historyFromMirror(id, mirror);
+      }
     }
+    // Ein Spiegel, der den Verlauf liefert, endet, nachdem er verarbeitet hat, was er schon hat; so enthält der Verlauf
+    // alles. Wartete einer der geschlossenen Tabs noch auf den Stand der Oberfläche, gilt die Bremse vielleicht wieder.
+    for (const { id, how } of endingMirrors) this.ports.mirrors?.remove(id, how);
+    this.checkStateWindow();
     this.endShells(shells);
-    if (this.state.activeTabId !== activeBefore) {
-      this.showTab(this.state.activeTabId);
+    if (this.localTabId() !== localBefore || this.sharedTabId !== sharedBefore) {
+      this.showCurrent();
       this.markShownTabSeen();
     }
     this.tabsChanged();
     if (usageDropped) this.emitUsage();
   }
 
-  reopenClosedTab(tabId?: string): string {
-    if (this.stopping) return '';
+  reopenClosedTab(tabId?: string, side: SideId = LOCAL_SIDE): string {
+    if (this.stopping || !this.controls(side)) return '';
     const { closedTabs } = this.state;
     const at = tabId === undefined ? 0 : closedTabs.findIndex((entry) => entry.tab.id === tabId);
     const entry = closedTabs[at];
@@ -1907,8 +2399,8 @@ class WorkspaceCore implements Workspace {
     this.state.tabs.splice(this.reopenIndex(entry), 0, tab);
     // Wie nach einem Neustart, als angezeigter Tab: Verlauf bzw. sofortiges Fortsetzen der Claude-Session.
     this.restoreTab(tab, true);
-    this.state.activeTabId = tab.id;
-    this.showTab(tab.id);
+    this.setShown(tab, side);
+    this.showCurrent();
     this.markShownTabSeen();
     this.tabsChanged();
     return tab.id;
@@ -1983,9 +2475,13 @@ class WorkspaceCore implements Workspace {
   /**
    * Der Nachbar in der Leiste, nachdem an Position `index` der Liste ein Eintrag verschwunden ist: der nächste Eintrag,
    * sonst der vorherige; eine Gruppe mit ihrem gewählten Tab.
+   * @param withoutTasks in der Leiste ohne den Aufgaben-Tab, wie ein Gast sie sieht und wie sie für den gemeinsamen
+   *   Tab gilt (Ticket 61)
    */
-  private neighbourAt(index: number): PersistedTab | undefined {
-    const tab = this.state.tabs[index] ?? this.state.tabs[index - 1];
+  private neighbourAt(index: number, withoutTasks = false): PersistedTab | undefined {
+    const { tabs } = this.state;
+    const counts = (t: PersistedTab) => !withoutTasks || !t.special;
+    const tab = tabs.slice(index).find(counts) ?? tabs.slice(0, index).findLast(counts);
     return tab && this.shownTab(tab);
   }
 
@@ -2082,55 +2578,116 @@ class WorkspaceCore implements Workspace {
 
   // ---------- Ansichten und Shells ----------
 
-  viewReady(tabId: string, cols: number, rows: number): void {
+  viewReady(
+    tabId: string,
+    cols: number,
+    rows: number,
+    side: SideId = LOCAL_SIDE,
+    options: { follows?: boolean } = {},
+  ): void {
     const tab = this.findTab(tabId);
     const runtime = this.runtimes.get(tabId);
-    if (this.stopping || !tab || !runtime || !isValidSize(cols, rows)) return;
-    runtime.view = { cols, rows };
+    if (this.stopping || !tab || !runtime || !isValidSize(cols, rows) || !this.seesTab(side, tab)) return;
+    // Gemerkt für jede Seite, auch die zuschauende: Die Oberfläche meldet „bereit“ nur einmal (Ticket 61).
+    runtime.views.set(side, { cols, rows });
+    if (side === LOCAL_SIDE) runtime.localFollows = options?.follows === true;
+    // Steuert ein Gast, zeigt eine folgende Ansicht des eigenen Rechners zuerst seine Grösse, etwa nach einem Neuladen
+    // der Oberfläche (Ticket 67), vor allem, was sie bekommt: Sonst stünden Verlauf und Ausgabe in ihrer eigenen.
+    const effective = runtime.size;
+    if (side === LOCAL_SIDE && runtime.localFollows && effective && this.controllerOf(tab) !== LOCAL_SIDE) {
+      this.deliverLocal({ type: 'resize', tabId, cols: effective.cols, rows: effective.rows });
+    }
+    // Was der eigene Rechner zu diesem Tab noch nicht bekommen hat, kommt jetzt, in der richtigen Reihenfolge.
+    if (side === LOCAL_SIDE) this.releaseHeldForLocal(tabId, runtime, rows);
+    // Hat der Spiegel des Tabs schon eine Ansicht des eigenen Rechners (nach einem Neuladen der Oberfläche), bekommt die
+    // neue Ansicht wieder gesagt, dass sie nicht antwortet (Ticket 66).
+    if (side === LOCAL_SIDE && runtime.mirror) {
+      this.emit({ type: 'mirror', tabId, on: true, seq: runtime.seq }, LOCAL_SIDE);
+    }
+    if (side !== this.controllerOf(tab)) return;
+    const changed = this.setSize(tabId, runtime, { cols, rows }, side);
     // Ein pausierter Claude-Tab startet erst, wenn er angezeigt wird (`showTab`).
     if (runtime.paused) return;
-    if (runtime.process === 'pending') {
-      // Erst der Verlauf, dann der Startauftrag: So steht er vor der ersten Ausgabe der Shell.
-      this.restoreHistory(tabId, runtime);
-      this.startShell(tab, runtime, true);
-    } else if (runtime.process === 'running') this.ports.terminal.resize(tabId, cols, rows);
+    if (runtime.process === 'pending') this.startPending(tab, runtime);
+    // Nur bei einer anderen Grösse: Ein Gast meldet „bereit“ bei jedem Bild (Ticket 67), und ein Vollbildprogramm
+    // zeichnete sonst jedes Mal neu.
+    else if (runtime.process === 'running' && changed) this.ports.terminal.resize(tabId, cols, rows);
   }
 
-  resizeTab(tabId: string, cols: number, rows: number): void {
+  resizeTab(tabId: string, cols: number, rows: number, side: SideId = LOCAL_SIDE): void {
+    const tab = this.findTab(tabId);
     const runtime = this.runtimes.get(tabId);
     // Vor „Ansicht bereit“ zählt nur die dort gemeldete Grösse.
-    if (this.stopping || !runtime?.view || !isValidSize(cols, rows)) return;
-    runtime.view = { cols, rows };
+    if (this.stopping || !tab || !runtime?.views.has(side) || !isValidSize(cols, rows)) return;
+    if (!this.seesTab(side, tab)) return;
+    runtime.views.set(side, { cols, rows });
+    // Es gilt die Grösse der steuernden Seite; die der anderen gilt erst, wenn sie übernehmen (Ticket 61).
+    if (side !== this.controllerOf(tab)) return;
+    this.setSize(tabId, runtime, { cols, rows }, side);
     if (runtime.process === 'running') this.ports.terminal.resize(tabId, cols, rows);
   }
 
-  writeToTab(tabId: string, data: string): void {
+  /**
+   * Die Grösse, in der die Shell läuft, ändert sich. Eine neue Grösse ist Teil des Bilds und bekommt ihre Nummer in der
+   * Ausgabe (Ticket 66): Der Spiegel ändert seine erst, wenn er alles davor verarbeitet hat. Kommt sie von einem Gast,
+   * bekommt sie die Ansicht des eigenen Rechners an derselben Stelle (Ticket 67), wenn sie folgt; seine eigene hat sie
+   * schon.
+   * @param by die Seite, deren Grösse jetzt gilt
+   * @returns ob sich die Grösse geändert hat
+   */
+  private setSize(tabId: string, runtime: TabRuntime, size: TerminalSize, by: SideId): boolean {
+    const changed = runtime.size?.cols !== size.cols || runtime.size?.rows !== size.rows;
+    runtime.size = { cols: size.cols, rows: size.rows };
+    if (!changed) return false;
+    const item: TerminalStreamItem = { kind: 'resize', cols: size.cols, rows: size.rows };
+    if (by === LOCAL_SIDE) this.streamItem(runtime, item);
+    else this.terminalEvent(runtime, { type: 'resize', tabId, cols: size.cols, rows: size.rows }, item, LOCAL_SIDE);
+    return true;
+  }
+
+  writeToTab(tabId: string, data: string, side: SideId = LOCAL_SIDE): void {
+    const tab = this.findTab(tabId);
     const runtime = this.runtimes.get(tabId);
-    if (this.stopping || runtime?.process !== 'running') return;
+    if (this.stopping || !tab || runtime?.process !== 'running' || !this.ownsTab(side, tab)) return;
     this.ports.terminal.write(tabId, data);
     this.takeInput(tabId, runtime, data);
   }
 
-  restartTab(tabId: string): void {
+  restartTab(tabId: string, side: SideId = LOCAL_SIDE): void {
     const tab = this.findTab(tabId);
     const runtime = this.runtimes.get(tabId);
-    if (this.stopping || !tab || runtime?.process !== 'exited' || !runtime.view) return;
+    if (this.stopping || !tab || runtime?.process !== 'exited' || !runtime.size || !this.ownsTab(side, tab)) return;
+    // Die neue Shell beginnt oben links in einem leeren Bereich; das Bisherige bleibt im Scrollback (Ticket 66: wie jeder
+    // Text von THub an einer Stelle mit Nummer, damit der Spiegel ihn genauso hat).
+    this.terminalEvent(runtime, { type: 'restart', tabId }, { kind: 'restart' });
     this.startShell(tab, runtime, false);
+  }
+
+  /**
+   * Erster Start eines Tabs, sobald die steuernde Seite seine Ansicht kennt: erst der Verlauf, dann der Startauftrag. So
+   * steht der Verlauf vor der ersten Ausgabe der Shell. Mit Freigabe entsteht davor der Spiegel (Ticket 66).
+   */
+  private startPending(tab: PersistedTab, runtime: TabRuntime): void {
+    this.ensureMirror(tab, runtime);
+    this.restoreHistory(tab.id, runtime);
+    this.startShell(tab, runtime, true);
   }
 
   /** @param firstStart erster Start in der noch leeren Ansicht; nur dann kommt der Hinweis auf eine fehlende Shell */
   private startShell(tab: PersistedTab, runtime: TabRuntime, firstStart: boolean): void {
-    const view = runtime.view;
+    const view = runtime.size;
     if (!view) return;
+    // Der Spiegel steht vor dem Startauftrag: Er beantwortet die erste Anfrage der ConPTY (DA1), ohne die sie die Shell
+    // erst 3 Sekunden später startet.
+    this.ensureMirror(tab, runtime);
     const shell = this.shellFor(tab);
     if (firstStart && shell.id !== tab.shellId) {
-      this.emit({
-        type: 'notice',
-        tabId: tab.id,
-        level: 'info',
-        text: `${shellLabel(tab.shellId)} wurde auf diesem Rechner nicht gefunden. Der Tab startet mit der Standard-Shell ${shell.name}.`,
-        beforeStart: true,
-      });
+      const text = `${shellLabel(tab.shellId)} wurde auf diesem Rechner nicht gefunden. Der Tab startet mit der Standard-Shell ${shell.name}.`;
+      this.terminalEvent(
+        runtime,
+        { type: 'notice', tabId: tab.id, level: 'info', text, beforeStart: true },
+        { kind: 'notice', level: 'info', text, beforeStart: true },
+      );
     }
     const resume = this.resumeStart(tab, runtime, shell);
     const fresh = resume ? undefined : this.newSessionStart(runtime, shell);
@@ -2165,7 +2722,7 @@ class WorkspaceCore implements Workspace {
           if (!isCurrent()) return;
           runtime.output++;
           // Die Ordner-Meldungen bleiben im Strom; xterm.js ignoriert sie.
-          this.emit({ type: 'output', tabId: tab.id, data: chunk });
+          this.terminalEvent(runtime, { type: 'output', tabId: tab.id, data: chunk }, { kind: 'output', data: chunk });
           this.takeReportedCwd(tab, cwdReports.feed(chunk));
         },
         exit: (exitCode) => {
@@ -2182,7 +2739,7 @@ class WorkspaceCore implements Workspace {
           this.cancelAccountSwitch(runtime);
           // Mit der Shell endet auch ein Claude darin: Der Tab wird ein normales Terminal.
           if (!this.frozen) this.setClaudeLink(tab, undefined);
-          this.emit({ type: 'exit', tabId: tab.id, exitCode });
+          this.terminalEvent(runtime, { type: 'exit', tabId: tab.id, exitCode }, { kind: 'exit', exitCode });
           this.emitTabs();
         },
       });
@@ -2202,12 +2759,12 @@ class WorkspaceCore implements Workspace {
         runtime.process = 'exited';
         runtime.run = undefined;
       }
-      this.emit({
-        type: 'notice',
-        tabId: tab.id,
-        level: 'error',
-        text: `Shell konnte nicht gestartet werden: ${err instanceof Error ? err.message : String(err)}`,
-      });
+      const text = `Shell konnte nicht gestartet werden: ${err instanceof Error ? err.message : String(err)}`;
+      this.terminalEvent(
+        runtime,
+        { type: 'notice', tabId: tab.id, level: 'error', text },
+        { kind: 'notice', level: 'error', text, beforeStart: false },
+      );
     }
     this.emitTabs();
   }
@@ -2320,14 +2877,33 @@ class WorkspaceCore implements Workspace {
     return JSON.stringify(tab.claude) !== before;
   }
 
-  /** Der Tab wird angezeigt: Ein pausierter Claude-Tab setzt jetzt seine Session fort. */
-  private showTab(tabId: string | null): void {
+  /**
+   * Der Tab wird angezeigt: Ein pausierter Claude-Tab setzt jetzt seine Session fort. Liefert, ob er pausiert war.
+   */
+  private showTab(tabId: string | null): boolean {
     const tab = tabId ? this.findTab(tabId) : undefined;
     const runtime = tabId ? this.runtimes.get(tabId) : undefined;
-    if (!tab || !runtime?.paused) return;
+    if (!tab || !runtime?.paused) return false;
     runtime.paused = false;
-    // Hat der Renderer die Ansicht schon gemeldet, startet die Shell sofort, sonst mit „Ansicht bereit“.
-    if (runtime.view && runtime.process === 'pending') this.startShell(tab, runtime, true);
+    // Kennt der Kern die Ansicht der steuernden Seite schon, startet die Shell sofort, sonst mit deren „Ansicht bereit“.
+    const controller = this.controllerOf(tab);
+    const view = runtime.views.get(controller);
+    if (view && runtime.process === 'pending') {
+      this.setSize(tab.id, runtime, view, controller);
+      this.startShell(tab, runtime, true);
+    }
+    return true;
+  }
+
+  /**
+   * Was die Seiten jetzt zeigen, gilt als angezeigt (Ticket 61): der Aufgaben-Tab, wenn der eigene Rechner ihn zeigt,
+   * und der gemeinsame Tab, wenn die steuernde Seite ihn zeigt. Ein pausierter Claude-Tab setzt dabei fort; ein
+   * gemeinsamer Tab, den nur Zuschauer zeigen, nicht. Liefert, ob einer pausiert war.
+   */
+  private showCurrent(): boolean {
+    let resumed = this.localTasks && this.showTab(this.tasksTab()?.id ?? null);
+    if (this.showsShared(this.controlling)) resumed = this.showTab(this.sharedTabId) || resumed;
+    return resumed;
   }
 
   /**
@@ -2390,7 +2966,9 @@ class WorkspaceCore implements Workspace {
 
   // ---------- Verlauf ----------
 
-  saveHistory(tabId: string, content: string): void {
+  saveHistory(tabId: string, content: string, side: SideId = LOCAL_SIDE): void {
+    // Den Verlauf liefert immer der eigene Rechner, auch wenn ein Gast steuert, und nie ein Gast (Ticket 61).
+    if (side !== LOCAL_SIDE) return;
     const runtime = this.runtimes.get(tabId);
     const quit = this.quitHistory;
     const awaited = quit?.pending.has(tabId) ?? false;
@@ -2409,9 +2987,13 @@ class WorkspaceCore implements Workspace {
       quit.pending.delete(tabId);
       if (quit.pending.size === 0) quit.finish();
     }
+    this.historyArrived(tabId);
   }
 
-  /** Gibt der Ansicht eines wiederhergestellten Tabs seinen Verlauf, einmal und vor dem ersten Start. */
+  /**
+   * Gibt der Ansicht eines wiederhergestellten Tabs seinen Verlauf, einmal und vor dem ersten Start. Gespeicherte
+   * Verläufe bekommt nur der eigene Rechner, nie ein Gast (Ticket 61).
+   */
   private restoreHistory(tabId: string, runtime: TabRuntime): void {
     if (!runtime.restorePending) return;
     runtime.restorePending = false;
@@ -2419,7 +3001,14 @@ class WorkspaceCore implements Workspace {
       this.ports.storage.loadHistory(tabId),
     );
     if (history?.content) {
-      this.emit({ type: 'restoreHistory', tabId, content: history.content, savedAt: history.savedAt });
+      // Im Terminal steht er auch für den Spiegel (Ticket 66); ein Gast sieht ihn so im Bild wie im Fenster, bekommt aber
+      // nie das Ereignis.
+      this.terminalEvent(
+        runtime,
+        { type: 'restoreHistory', tabId, content: history.content, savedAt: history.savedAt },
+        { kind: 'history', content: history.content, savedAt: history.savedAt },
+        LOCAL_SIDE,
+      );
     }
   }
 
@@ -2431,25 +3020,195 @@ class WorkspaceCore implements Workspace {
     });
   }
 
-  /** Normale Tabs mit Ausgabe seit der letzten Sicherung, in der Reihenfolge der Leiste; Claude-Tabs haben keinen Verlauf. */
+  /**
+   * Normale Tabs mit Ausgabe seit der letzten Sicherung, in der Reihenfolge der Leiste; Claude-Tabs haben keinen Verlauf.
+   * Nur Tabs mit Spiegel (Ticket 66) oder mit einer Ansicht des eigenen Rechners: Nur sie liefern den Verlauf (Ticket 61),
+   * und sonst käme keine Antwort.
+   */
   private changedTabIds(): string[] {
     return this.state.tabs
       .filter((tab) => !tab.claude && !tab.special)
       .map((tab) => tab.id)
       .filter((id) => {
         const runtime = this.runtimes.get(id);
-        return runtime !== undefined && runtime.output !== runtime.saved;
+        return runtime !== undefined && runtime.output !== runtime.saved && hasHistorySource(runtime);
       });
   }
 
-  /** Fordert den Verlauf dieser Tabs beim Renderer an; er antwortet je Tab mit `saveHistory`. */
+  /**
+   * Fordert den Verlauf dieser Tabs an. Hat ein Tab einen Spiegel, der alles hat, liefert ihn der Spiegel (Ticket 66),
+   * auch wenn die Oberfläche gebremst ist; sonst der eigene Rechner, der je Tab mit `saveHistory` antwortet. Ein Spiegel,
+   * der leer begann oder überlief, hätte nur einen Teil und überschriebe den gesicherten Verlauf damit.
+   */
   private requestHistory(tabIds: string[]): void {
-    if (tabIds.length === 0) return;
+    const fromView: string[] = [];
     for (const id of tabIds) {
       const runtime = this.runtimes.get(id);
       if (runtime) runtime.requested = runtime.output;
+      if (runtime?.mirror?.complete) this.historyFromMirror(id, runtime.mirror);
+      else if (!runtime || runtime.views.has(LOCAL_SIDE)) fromView.push(id);
+      else this.historyUnavailable(id);
     }
-    this.emit({ type: 'requestHistory', tabIds });
+    if (fromView.length > 0) this.emit({ type: 'requestHistory', tabIds: fromView }, LOCAL_SIDE);
+  }
+
+  /**
+   * Der Spiegel liefert den Verlauf, sobald er alle bisherige Ausgabe verarbeitet hat; er gilt wie vom eigenen Rechner.
+   * Hat er dann nicht mehr alles (Überlauf), fragt der Kern die Ansicht des eigenen Rechners, solange es sie gibt.
+   */
+  private historyFromMirror(tabId: string, mirror: TerminalMirror): void {
+    void mirror.history().then((content) => {
+      if (content !== null) {
+        this.saveHistory(tabId, content, LOCAL_SIDE);
+        return;
+      }
+      const runtime = this.runtimes.get(tabId);
+      if (runtime?.views.has(LOCAL_SIDE) && !this.stopping) this.emit({ type: 'requestHistory', tabIds: [tabId] }, LOCAL_SIDE);
+      else this.historyUnavailable(tabId);
+    });
+  }
+
+  /** Für diesen Tab kommt kein Verlauf: Das Beenden wartet nicht darauf, und ein geschlossener Tab behält den gesicherten. */
+  private historyUnavailable(tabId: string): void {
+    this.closedHistory.delete(tabId);
+    const quit = this.quitHistory;
+    if (quit?.pending.delete(tabId) && quit.pending.size === 0) quit.finish();
+    this.historyArrived(tabId);
+  }
+
+  /** Ticket 70: Der Verlauf dieses Tabs ist geschrieben bzw. kommt nicht; ein `saveNow` ohne offene Tabs ist fertig. */
+  private historyArrived(tabId: string): void {
+    for (const wait of [...this.saveWaits]) {
+      if (wait.pending.delete(tabId) && wait.pending.size === 0) wait.finish();
+    }
+  }
+
+  // ---------- Spiegel (Ticket 66) ----------
+
+  mirrorTerminals(on: boolean): void {
+    if (this.stopping || typeof on !== 'boolean' || on === this.mirroring || !this.ports.mirrors) return;
+    this.mirroring = on;
+    if (!on) {
+      for (const [tabId, runtime] of this.runtimes) this.dropMirror(tabId, runtime);
+      this.checkStateWindow();
+      return;
+    }
+    // Shells, die schon liefen: Der Spiegel beginnt mit dem Stand der Oberfläche. Tabs, deren Shell noch nicht lief, und
+    // pausierte Claude-Tabs bekommen ihren mit dem Start.
+    let waiting = false;
+    for (const tab of this.state.tabs) {
+      const runtime = this.runtimes.get(tab.id);
+      if (!runtime || runtime.paused || runtime.process === 'pending') continue;
+      if (this.ensureMirror(tab, runtime, true)) waiting = true;
+    }
+    if (waiting) this.openStateWindow();
+  }
+
+  mirrorState(tabId: string, seq: number, image: unknown, side: SideId = LOCAL_SIDE): void {
+    // Den Stand liefert nur die Oberfläche des eigenen Rechners.
+    if (this.stopping || side !== LOCAL_SIDE) return;
+    const runtime = this.runtimes.get(tabId);
+    const closing = this.closingWaits.get(tabId);
+    const waiting = runtime?.mirror && runtime.mirrorWait === seq ? runtime.mirror : closing?.seq === seq ? closing.mirror : null;
+    if (!waiting) return;
+    const state = readTerminalImage(image);
+    if (!state || state.seq !== seq) return;
+    if (waiting === runtime?.mirror) runtime.mirrorWait = undefined;
+    else this.closingWaits.delete(tabId);
+    waiting.begin(state);
+    this.checkStateWindow();
+  }
+
+  /**
+   * Gibt einem Tab seinen Spiegel, falls die Freigabe an ist und er keinen hat; nie dem Aufgaben-Tab. Die Ansicht des
+   * eigenen Rechners unterdrückt ab dieser Stelle der Ausgabe ihre Antworten (`mirror`), der Spiegel antwortet.
+   * @param fromState die Shell lief schon: Der Spiegel beginnt mit dem Stand, den die Oberfläche genau hier liefert
+   * @returns ob der Spiegel auf diesen Stand wartet
+   */
+  private ensureMirror(tab: PersistedTab, runtime: TabRuntime, fromState = false): boolean {
+    const mirrors = this.ports.mirrors;
+    if (!this.mirroring || !mirrors || tab.special || runtime.mirror || !runtime.size) return false;
+    const tabId = tab.id;
+    runtime.mirror = mirrors.create(tabId, {
+      cols: runtime.size.cols,
+      rows: runtime.size.rows,
+      seq: runtime.seq,
+      answer: (data) => this.mirrorAnswer(tabId, runtime, data),
+      awaitState: fromState,
+    });
+    if (fromState) runtime.mirrorWait = runtime.seq;
+    this.emit({ type: 'mirror', tabId, on: true, seq: runtime.seq, ...(fromState ? { wantState: true } : {}) }, LOCAL_SIDE);
+    return fromState;
+  }
+
+  /**
+   * Der Spiegel eines Tabs endet (Freigabe aus): Er verarbeitet noch, was er hat, und beantwortet die Anfragen darin; ab
+   * hier antwortet wieder die Ansicht. Wartet er noch auf den Stand der Oberfläche, wartet er weiter (`closingWaits`):
+   * Nur mit ihm beantwortet er die Anfragen bis hier richtig; die Ansicht schweigt für diesen Abschnitt schon.
+   */
+  private dropMirror(tabId: string, runtime: TabRuntime): void {
+    const mirror = runtime.mirror;
+    if (!mirror) return;
+    if (runtime.mirrorWait !== undefined) this.closingWaits.set(tabId, { mirror, seq: runtime.mirrorWait });
+    runtime.mirror = undefined;
+    runtime.mirrorWait = undefined;
+    this.emit({ type: 'mirror', tabId, on: false, seq: runtime.seq }, LOCAL_SIDE);
+    this.ports.mirrors?.remove(tabId, 'drain');
+  }
+
+  /** Antwort des Spiegels auf eine Anfrage eines Programms: an die Shell, ohne als Eingabe zu zählen. */
+  private mirrorAnswer(tabId: string, runtime: TabRuntime, data: string): void {
+    if (this.stopping || this.runtimes.get(tabId) !== runtime || runtime.process !== 'running') return;
+    this.ports.terminal.write(tabId, data);
+  }
+
+  /**
+   * Die Oberfläche soll ihren Stand liefern: Der Hauptprozess löst ihre Bremse höchstens `MIRROR_STATE_WAIT_MS` lang.
+   * Solange gilt ihre Meldung `windowVisible` nicht; gelöst meldet sie sich immer als sichtbar.
+   */
+  private openStateWindow(): void {
+    if (this.stateWindow) return;
+    const restore = this.ports.window.releaseThrottle?.() ?? null;
+    const cancel = this.ports.clock.schedule(MIRROR_STATE_WAIT_MS, () => this.closeStateWindow());
+    this.stateWindow = { cancel, restore };
+  }
+
+  /** Wartet kein Spiegel mehr auf den Stand der Oberfläche, gilt die Bremse sofort wieder. */
+  private checkStateWindow(): void {
+    if (!this.stateWindow || this.closingWaits.size > 0) return;
+    if ([...this.runtimes.values()].some((r) => r.mirrorWait !== undefined)) return;
+    this.closeStateWindow();
+  }
+
+  /**
+   * Zeit um oder alle Stände da: Wer noch wartet, beginnt leer; ein Spiegel, dessen Freigabe schon aus ist, endet ohne
+   * Antworten (leer antwortete er aus einem falschen Stand). Die Bremse gilt wieder.
+   */
+  private closeStateWindow(): void {
+    const window = this.stateWindow;
+    if (!window) return;
+    this.stateWindow = null;
+    window.cancel();
+    for (const runtime of this.runtimes.values()) {
+      if (runtime.mirrorWait === undefined) continue;
+      runtime.mirrorWait = undefined;
+      runtime.mirror?.begin(null);
+    }
+    for (const { mirror } of this.closingWaits.values()) mirror.dispose();
+    this.closingWaits.clear();
+    window.restore?.();
+  }
+
+  /** Ein Stück des Bilds eines Tabs bekommt seine Nummer und geht an den Spiegel. */
+  private streamItem(runtime: TabRuntime, item: TerminalStreamItem): void {
+    runtime.seq++;
+    runtime.mirror?.push(runtime.seq, item);
+  }
+
+  /** Ein Ereignis zum Terminal eines Tabs: nummeriert für den Spiegel, als Ereignis an die Seiten. */
+  private terminalEvent(runtime: TabRuntime, event: TerminalEvent, item: TerminalStreamItem, to?: SideId): void {
+    this.streamItem(runtime, item);
+    this.emit(event, to);
   }
 
   /**
@@ -2520,13 +3279,28 @@ class WorkspaceCore implements Workspace {
     if (JSON.stringify(next) === JSON.stringify(this.state.settings)) return;
     const reminderTimeChanged = next.reminderTime !== this.state.settings.reminderTime;
     const openAtLoginChanged = next.openAtLogin !== this.state.settings.openAtLogin;
+    const keepAwakeTurnedOn = next.keepAwake && !this.state.settings.keepAwake;
+    const notificationsChanged = next.notifications !== this.state.settings.notifications;
     this.state.settings = next;
     // Offene Punkte ausgeschaltet: Auch die gespeicherten verschwinden; wieder eingeschaltet kommen nur neue.
     if (!next.openPoints) for (const tab of this.state.tabs) delete tab.openPoints;
     this.save();
+    // Ticket 70: Von Hand eingeschaltet endet ein Aussetzen; der Stand des Wachhaltens kommt vor den Einstellungen.
+    if (keepAwakeTurnedOn) this.keepAwakeReasons.endPauseHere();
+    this.emitKeepAwake();
     this.emit({ type: 'settings', settings: structuredClone(next), defaultShellId: this.defaultShell().id });
-    // Ausgeschaltet: Auch die Hinweise, die gerade stehen, verschwinden; jede Einstellung für ihre Arten.
-    if (!next.notifications) this.toasts.clear(STATUS_TOASTS);
+    // Ausgeschaltet: Auch die Hinweise, die gerade stehen, verschwinden; jede Einstellung für ihre Arten. „Wartet“,
+    // „fertig“ und der API-Fehler bleiben, solange ein verbundener Gast sie will (Ticket 69); der eigene Rechner zeigt sie
+    // dann nicht, und eingeschaltet wieder.
+    if (notificationsChanged) {
+      if (!next.notifications) {
+        this.dropUnwantedStatusToasts();
+        // Die Karte unter der Maus verschwand ohne `mouseleave`: Was der eigene Rechner nicht mehr zeigt, hält er nicht an.
+        this.toasts.release(LOCAL_SIDE, (toast) => !this.sideShows(LOCAL_SIDE, toast));
+      }
+      this.toasts.refresh();
+      if (this.localToastIds() !== this.lastLocalToastIds) this.emitToasts();
+    }
     if (!next.openPoints) this.toasts.clear(['openPoints']);
     this.reportKeepAwake();
     // Die Uhrzeit für Termine ohne Uhrzeit gehört zum Stand der Aufgaben (Ticket 44); mit ihr ändern sich die Zeitpunkte
@@ -2539,22 +3313,30 @@ class WorkspaceCore implements Workspace {
   }
 
   /**
-   * Meldet dem Port Wachhalten die Stufe, die nach den Einstellungen gilt, aber nur, wenn sie sich geändert hat: beim
-   * Start einmal, danach bei jeder Änderung von an/aus oder (eingeschaltet) der Stufe. Beenden und Einfrieren melden
-   * nichts; Windows gibt die Anforderung mit dem Prozess frei, und die Einstellung bleibt für den nächsten Start.
+   * Meldet dem Port Wachhalten die wirksame Stufe, aber nur, wenn sie sich geändert hat: beim Start einmal, danach bei
+   * jeder Änderung von an/aus oder (eingeschaltet) der Stufe. Seit Ticket 70 die höhere aus der eigenen Wahl und der
+   * Freigabe (`KeepAwakeReasons`); bleibt beim Wechsel des Grunds dieselbe Stufe, meldet der Kern nichts, und es entsteht
+   * keine Lücke. Beenden und Einfrieren melden nichts; Windows gibt die Anforderung mit dem Prozess frei, und die
+   * Einstellung bleibt für den nächsten Start.
    */
   private reportKeepAwake(): void {
-    const { keepAwake, keepAwakeMode } = this.state.settings;
-    const level: KeepAwakeLevel = keepAwake ? keepAwakeMode : 'off';
-    if (level === this.keepAwakeLevel) return;
+    const level = this.keepAwakeReasons.level();
+    const holder = this.keepAwakeReasons.owner(level);
+    if (level === this.keepAwakeLevel) {
+      this.keepAwakeBy = holder;
+      return;
+    }
+    // Ein Fehler gehört beim Erhöhen dem Grund der neuen Stufe, beim Senken dem, der die alte hielt.
+    const by = higherLevel(level, this.keepAwakeLevel ?? 'off') ? holder : this.keepAwakeBy;
     this.keepAwakeLevel = level;
+    this.keepAwakeBy = holder;
     let done: Promise<void>;
     try {
       done = this.ports.keepAwake.set(level);
     } catch (err) {
       done = Promise.reject(err);
     }
-    done.catch((err: unknown) => this.keepAwakeFailed(level, err));
+    done.catch((err: unknown) => this.keepAwakeFailed(level, err, by));
   }
 
   /**
@@ -2562,15 +3344,19 @@ class WorkspaceCore implements Workspace {
    * wird ausgeschaltet und gespeichert, die Stufe bleibt. Scheiterte nur das Aufheben, bleibt die Einstellung, wie
    * gewählt. In beiden Fällen erscheint der Fehler-Hinweis, unabhängig von „Hinweise im Fenster“. Ein Fehler für eine
    * Stufe, die inzwischen nicht mehr gewünscht ist, ändert nichts.
+   *
+   * Ticket 70: Gehörte die Stufe der Freigabe, bleiben Freigabe und Einstellungen, und der Hinweis sagt es; die Freigabe
+   * versucht es erst beim nächsten Wechsel ihres Grunds wieder. Nach einem gescheiterten Setzen von Hand ebenso.
    */
-  private keepAwakeFailed(level: KeepAwakeLevel, err: unknown): void {
+  private keepAwakeFailed(level: KeepAwakeLevel, err: unknown, by: KeepAwakeReason = 'hand'): void {
     console.error(`Rechner wach halten (${level}):`, err);
     if (this.stopping || level !== this.keepAwakeLevel) return;
     const known = err instanceof KeepAwakeError ? err : undefined;
     const phase = known?.phase ?? (level === 'off' ? 'clear' : 'set');
     if (phase === 'set') {
       this.keepAwakeLevel = 'off';
-      if (this.state.settings.keepAwake) {
+      this.keepAwakeReasons.setFailed();
+      if (by === 'hand' && this.state.settings.keepAwake) {
         this.state.settings = { ...this.state.settings, keepAwake: false };
         this.save();
         this.emit({ type: 'settings', settings: structuredClone(this.state.settings), defaultShellId: this.defaultShell().id });
@@ -2580,7 +3366,75 @@ class WorkspaceCore implements Workspace {
       action: phase === 'set' ? 'on' : 'off',
       reason: known?.reason ?? 'other',
       ...(known?.code !== undefined ? { code: known.code } : {}),
+      ...(by === 'sharing' ? { sharing: true as const } : {}),
     });
+    this.emitKeepAwake();
+  }
+
+  // ---------- Wachhalten durch die Freigabe (Ticket 70) ----------
+
+  sharingKeepAwake(state: { sharing: boolean; keepAwake: boolean }): void {
+    if (this.stopping || typeof state?.sharing !== 'boolean' || typeof state.keepAwake !== 'boolean') return;
+    this.keepAwakeReasons.sharingChanged(state.sharing, state.keepAwake);
+  }
+
+  pauseKeepAwake(pause: boolean, side: SideId = LOCAL_SIDE): void {
+    const guest = side === LOCAL_SIDE ? undefined : this.guests.get(side);
+    // Daten von aussen: nur ein Wahrheitswert, nur von einem verbundenen Gast; die Einstellungen ändert es nie.
+    if (this.stopping || typeof pause !== 'boolean' || !guest?.listener) return;
+    if (pause) this.keepAwakeReasons.pause(guest.name);
+    else this.keepAwakeReasons.unpause();
+  }
+
+  saveNow(): Promise<boolean> {
+    if (this.stopping || this.frozen) return Promise.resolve(false);
+    // Erst den Zustand: Er ist sofort geschrieben. Ein Fehler beim Schreiben bricht nichts ab (die Rückfrage muss kommen).
+    let saved = true;
+    const attempt = (failure: string, write: () => void): void => {
+      try {
+        write();
+      } catch (err) {
+        saved = false;
+        console.error(`${failure}:`, err);
+      }
+    };
+    attempt('Zustand konnte vor der Rückfrage nicht gesichert werden', () => {
+      this.saveWindowNow();
+      this.ports.storage.flush();
+    });
+    attempt('Aufgaben konnten vor der Rückfrage nicht gesichert werden', () => this.tasks.flush());
+    // Dann der Verlauf wie bei der regelmässigen Sicherung, nur sofort; die Spiegel liefern auch bei gebremster Oberfläche.
+    const tabIds = this.changedTabIds();
+    if (tabIds.length === 0) return Promise.resolve(saved);
+    return new Promise((resolve) => {
+      const wait = {
+        pending: new Set(tabIds),
+        finish: (complete = true) => {
+          cancel();
+          this.saveWaits.delete(wait);
+          resolve(saved && complete);
+        },
+      };
+      const cancel = this.ports.clock.schedule(HISTORY_QUIT_TIMEOUT_MS, () => wait.finish(false));
+      this.saveWaits.add(wait);
+      attempt('Verlauf konnte vor der Rückfrage nicht angefordert werden', () => this.requestHistory(tabIds));
+    });
+  }
+
+  /** Der Grund oder seine Lage hat sich geändert: die wirksame Stufe melden, den Stand an die Oberfläche. */
+  private keepAwakeChanged(): void {
+    if (this.stopping) return;
+    this.reportKeepAwake();
+    this.emitKeepAwake();
+  }
+
+  /** Schickt den Stand des Wachhaltens, wenn er sich geändert hat. */
+  private emitKeepAwake(): void {
+    const state = this.keepAwakeReasons.state();
+    const key = JSON.stringify(state);
+    if (key === this.keepAwakeShown) return;
+    this.keepAwakeShown = key;
+    this.emit({ type: 'keepAwake', state });
   }
 
   stepFontSize(step: number): void {
@@ -2614,15 +3468,23 @@ class WorkspaceCore implements Workspace {
 
   windowVisible(visible: boolean): void {
     if (this.stopping || typeof visible !== 'boolean') return;
-    this.toasts.setWindowVisible(visible);
+    // Solange der Hauptprozess die Bremse für den Stand des Spiegels gelöst hat, meldet sich die Seite immer als sichtbar
+    // (Ticket 66); danach meldet sie sich neu.
+    if (this.stateWindow || visible === this.localVisible) return;
+    this.localVisible = visible;
+    this.toasts.refresh();
   }
 
   // ---------- Hinweise ----------
 
-  openToast(toastId: string): void {
+  openToast(toastId: string, side: SideId = LOCAL_SIDE): void {
     if (this.stopping || typeof toastId !== 'string') return;
     const toast = this.toasts.find(toastId);
     if (!toast) return;
+    if (side !== LOCAL_SIDE) {
+      this.guestOpensToast(toastId, toast, side);
+      return;
+    }
     // Eine Erinnerung öffnet die Aufgabe, ein Sammelhinweis die Übersicht (Ticket 47).
     if (this.reminders.owns(toastId)) {
       this.reminders.act(toastId, 'open');
@@ -2635,11 +3497,27 @@ class WorkspaceCore implements Workspace {
     }
     // Offene Punkte sind mit dem Klick angeschaut (Ticket 27); das blosse Anzeigen des Tabs lässt sie stehen.
     if (toast.kind === 'openPoints') this.dismissToast(toastId);
+    // Ein Klick am eigenen Rechner holt die Steuerung zurück, ausser zum Aufgaben-Tab; der gehört ihm ohnehin
+    // (Ticket 61).
+    const tab = this.findTab(toast.tabId);
+    if (tab && !tab.special) this.reclaimControl();
     this.activateTab(toast.tabId);
   }
 
-  dismissToast(toastId: string): void {
+  /**
+   * Ein Gast klickt auf einen Hinweis (Ticket 69): nur, wenn er steuert und den Hinweis bekommt, und nur zu einem Tab.
+   * Offene Punkte sind damit angeschaut; der Tab wird der gemeinsame, wie `activateTab` von ihm.
+   */
+  private guestOpensToast(toastId: string, toast: ToastInfo, side: SideId): void {
+    if (!this.controls(side) || !this.sideShows(side, toast) || toast.tabId === undefined) return;
+    if (toast.kind === 'openPoints') this.dismissToast(toastId, side);
+    this.activateTab(toast.tabId, side);
+  }
+
+  dismissToast(toastId: string, side: SideId = LOCAL_SIDE): void {
     if (this.stopping || typeof toastId !== 'string') return;
+    // Ein Gast nimmt nur Hinweise weg, die er bekommt (Ticket 69); eine erratene Kennung einer anderen Art bewirkt nichts.
+    if (side !== LOCAL_SIDE && !this.guestGetsToast(side, toastId)) return;
     // Schliessen quittiert eine Erinnerung (Ticket 47).
     if (this.reminders.owns(toastId)) {
       this.reminders.act(toastId, 'dismiss');
@@ -2653,18 +3531,21 @@ class WorkspaceCore implements Workspace {
     }
   }
 
-  holdToast(toastId: string, hold: boolean): void {
+  holdToast(toastId: string, hold: boolean, side: SideId = LOCAL_SIDE): void {
     if (this.stopping || typeof toastId !== 'string' || typeof hold !== 'boolean') return;
-    this.toasts.hold(toastId, hold);
+    // Loslassen geht immer: Es löst nur, was diese Seite selbst anhält, auch wenn sie den Hinweis inzwischen nicht mehr
+    // bekommt. Sonst stünde der Countdown bis zu ihrem Abbruch still.
+    if (side !== LOCAL_SIDE && hold && !this.guestGetsToast(side, toastId)) return;
+    this.toasts.hold(toastId, hold, side);
   }
 
   /**
    * Hinweis für einen Tab, der gerade nicht sichtbar ist: Claude wartet dort auf dich bzw. ist fertig. Ein „wartet“-
    * oder „fertig“-Hinweis, den der Tab schon hat, verschwindet dafür. Ausgeschaltet in den Einstellungen gibt es keine;
-   * die Status-Symbole bleiben.
+   * die Status-Symbole bleiben. Seit Ticket 69 entsteht er, sobald eine verbundene Seite, die ihn zeigen würde, ihn will.
    */
   private notify(tabId: string, kind: Extract<ToastKind, 'waiting' | 'finished'>): void {
-    if (this.state.settings.notifications && !this.isVisible(tabId)) this.toasts.show(tabId, kind);
+    if (this.wantsStatusToast(tabId) && !this.isVisible(tabId)) this.toasts.show(tabId, kind);
   }
 
   /**
@@ -2676,7 +3557,7 @@ class WorkspaceCore implements Workspace {
       this.notify(tabId, 'finished');
       return;
     }
-    if (this.state.settings.notifications && !this.isVisible(tabId)) this.toasts.show(tabId, 'claudeError', failure);
+    if (this.wantsStatusToast(tabId) && !this.isVisible(tabId)) this.toasts.show(tabId, 'claudeError', failure);
   }
 
   /**
@@ -2727,6 +3608,119 @@ class WorkspaceCore implements Workspace {
       }
     }
     return changed;
+  }
+
+  // ---------- Hinweise für mehrere Seiten (Ticket 69) ----------
+
+  /**
+   * Ob die Seite diesen Hinweis zeigt: der eigene Rechner jeden, „wartet“, „fertig“ und den API-Fehler nur mit „Hinweise
+   * im Fenster“; ein verbundener Gast nur, was er bekommt (`guestToastKind`), die drei ebenso nur mit seiner Einstellung.
+   */
+  private sideShows(side: SideId, toast: ToastInfo): boolean {
+    const status = STATUS_TOASTS.includes(toast.kind);
+    if (side === LOCAL_SIDE) return !status || this.state.settings.notifications;
+    const guest = this.guests.get(side);
+    if (!guest?.listener || !this.guestToastKind(toast)) return false;
+    return !status || guest.notifications;
+  }
+
+  /**
+   * Ob ein Gast einen Hinweis dieser Art bekommt, als Aufzählung des Erlaubten: „wartet“, „fertig“, API-Fehler und offene
+   * Punkte eines Tabs, den er sieht (nie des Aufgaben-Tabs), der Fehler beim Wachhalten und der gescheiterte Wechsel des
+   * Kontos eines solchen Tabs. Jede Art steht hier ausdrücklich, damit eine neue entschieden werden muss.
+   */
+  private guestToastKind(toast: ToastInfo): boolean {
+    switch (toast.kind) {
+      case 'waiting':
+      case 'finished':
+      case 'claudeError':
+      case 'openPoints': {
+        const tab = toast.tabId === undefined ? undefined : this.findTab(toast.tabId);
+        return tab !== undefined && !tab.special;
+      }
+      case 'keepAwakeError':
+        return true;
+      case 'accountNotice':
+        return toast.guests === true;
+      case 'tasksLoadError':
+      case 'taskDeleted':
+      case 'reminder':
+      case 'reminderBatch':
+        return false;
+    }
+  }
+
+  /** Der Gast ist verbunden und bekommt den Hinweis mit dieser Kennung; eine erratene Kennung einer anderen Art nicht. */
+  private guestGetsToast(side: SideId, toastId: string): boolean {
+    const toast = this.toasts.find(toastId);
+    return toast !== undefined && this.sideShows(side, toast);
+  }
+
+  /** Der Countdown eines Hinweises läuft: Das Fenster einer Seite, die ihn zeigt, ist sichtbar. */
+  private toastRuns(toast: ToastInfo): boolean {
+    if (this.localVisible && this.sideShows(LOCAL_SIDE, toast)) return true;
+    for (const [id, guest] of this.guests) {
+      if (guest.visible && this.sideShows(id, toast)) return true;
+    }
+    return false;
+  }
+
+  /** Ein „wartet“, „fertig“ oder API-Fehler zu diesem Tab entsteht: Eine verbundene Seite, die ihn zeigte, will ihn. */
+  private wantsStatusToast(tabId: string): boolean {
+    const toast: ToastInfo = { kind: 'waiting', tabId };
+    if (this.sideShows(LOCAL_SIDE, toast)) return true;
+    return [...this.guests.keys()].some((id) => this.sideShows(id, toast));
+  }
+
+  /** „Wartet“, „fertig“ und API-Fehler, die keine verbundene Seite mehr zeigt, verschwinden. */
+  private dropUnwantedStatusToasts(): void {
+    const shown = (toast: ToastInfo) =>
+      this.sideShows(LOCAL_SIDE, toast) || [...this.guests.keys()].some((id) => this.sideShows(id, toast));
+    this.toasts.clearWhere((toast) => STATUS_TOASTS.includes(toast.kind) && !shown(toast));
+  }
+
+  /** Die Hinweise, die eine Seite zeigt, in der Reihenfolge ihres Erscheinens. */
+  private toastsFor(side: SideId): ToastSnapshot[] {
+    return this.toasts.snapshotFor((toast) => this.sideShows(side, toast));
+  }
+
+  /** Die Kennungen der Hinweise, die der eigene Rechner zeigt, um zu erkennen, ob ihm die Einstellung andere zeigt. */
+  private localToastIds(): string {
+    return this.toastsFor(LOCAL_SIDE)
+      .map((t) => t.id)
+      .join(' ');
+  }
+
+  /**
+   * Jede Seite bekommt die Hinweise, die sie zeigt: der eigene Rechner bei jeder Änderung, wie bisher, ein Gast nur, wenn
+   * sich seine ändern.
+   */
+  private emitToasts(): void {
+    const local = this.toastsFor(LOCAL_SIDE);
+    this.lastLocalToastIds = local.map((t) => t.id).join(' ');
+    this.emit({ type: 'toasts', toasts: local }, LOCAL_SIDE);
+    for (const [id, guest] of this.guests) this.emitGuestToasts(id, guest);
+  }
+
+  /** Ein Gast bekommt seine Hinweise, wenn sie anders sind als die, die er zuletzt bekam. */
+  private emitGuestToasts(id: SideId, guest: GuestSide): void {
+    if (!guest.listener) return;
+    const toasts = this.toastsFor(id);
+    const text = JSON.stringify(toasts);
+    if (text === guest.lastToasts) return;
+    guest.lastToasts = text;
+    this.emit({ type: 'toasts', toasts }, id);
+  }
+
+  /**
+   * Die Kurzmeldung „Aufgabe erfasst“ beim steuernden Gast: nur der Titel, und nur, wenn Claude in einem Tab erfasst hat,
+   * den er sieht. Am Aufgaben-Tab arbeitet immer der eigene Rechner. Andere Gäste bekommen nichts.
+   */
+  private captureForController(tabId: string | undefined, title: string): void {
+    const side = this.controlling;
+    const tab = tabId === undefined ? undefined : this.findTab(tabId);
+    if (side === LOCAL_SIDE || !this.connected(side) || !tab || tab.special) return;
+    this.emit({ type: 'guestTaskCaptured', title }, side);
   }
 
   // ---------- Claude ----------
@@ -2816,7 +3810,14 @@ class WorkspaceCore implements Workspace {
     // Ein von THub gestartetes Fortsetzen, von dem Claude sich nie gemeldet hat, endet mit einem Fehler: unbekannte
     // Kennung oder abgelehnter Vertrauensdialog. `/exit` und zweimal Ctrl+C enden mit 0. Der Tab bleibt offen.
     if (resuming !== undefined && exitCode !== 0 && (sessionId === undefined || sessionId === resuming)) {
-      this.emit({ type: 'notice', tabId, level: 'error', text: 'Claude-Session konnte nicht fortgesetzt werden' });
+      const text = 'Claude-Session konnte nicht fortgesetzt werden';
+      if (runtime) {
+        this.terminalEvent(
+          runtime,
+          { type: 'notice', tabId, level: 'error', text },
+          { kind: 'notice', level: 'error', text, beforeStart: false },
+        );
+      }
       // Der Aufgaben-Tab vergisst diese Session (Ticket 44), etwa nachdem Claude alte Sessions aufgeräumt hat: Das nächste
       // Öffnen beginnt eine neue, statt wieder daran zu scheitern.
       if (tab.special && this.state.tasksView.claude?.sessionId === resuming) {
@@ -2983,6 +3984,8 @@ class WorkspaceCore implements Workspace {
     });
     // Die Aufgabe steht in der Übersicht, auch wenn das Schreiben gleich scheitert; die Kurzmeldung sagt es.
     if (captured) this.emit({ type: 'taskCaptured', capture: taskCapture(captured) });
+    // Ticket 69: Der steuernde Gast bekommt nur den Titel.
+    if (captured) this.captureForController(tabId, captured.task.title);
     try {
       this.tasks.flush();
     } catch (err) {
@@ -3189,29 +4192,35 @@ class WorkspaceCore implements Workspace {
   // ---------- Status am Tab ----------
 
   /**
-   * Der Tab ist sichtbar im Sinne von „angeschaut“: aktiv, und das Fenster ist im Vordergrund. Ob das Fenster auf dem
-   * Bildschirm sichtbar ist, zählt hier nicht; das wirkt nur auf den Countdown der Hinweise (Ticket 33).
+   * Der Tab ist sichtbar im Sinne von „angeschaut“ (Ticket 61): Die steuernde Seite zeigt ihn als gemeinsamen Tab, und
+   * ihr Fenster ist im Vordergrund. Der eigene Rechner zeigt den gemeinsamen Tab nicht, solange er den Aufgaben-Tab
+   * zeigt; den Aufgaben-Tab schaut immer der eigene Rechner an, mit seinem Fenster. Ob das Fenster auf dem Bildschirm
+   * sichtbar ist, zählt hier nicht; das wirkt nur auf den Countdown der Hinweise (Ticket 33).
    */
   private isVisible(tabId: string): boolean {
-    return this.foreground && this.state.activeTabId === tabId;
+    if (this.tasksTab()?.id === tabId) return this.foreground && this.localTasks;
+    return tabId === this.sharedTabId && this.showsShared(this.controlling) && this.inForeground(this.controlling);
   }
 
   /**
-   * Der aktive Tab wird gerade angezeigt (Tab gewechselt, auf welchem Weg auch immer, oder Fenster nach vorne
-   * gekommen): Sein „fertig, noch nicht angeschaut“ und sein API-Fehler (Ticket 49) entfallen, und seine Hinweise
+   * Die angezeigten Tabs werden gerade angeschaut (Tab gewechselt, auf welchem Weg auch immer, oder Fenster nach vorne
+   * gekommen): Ihr „fertig, noch nicht angeschaut“ und ihr API-Fehler (Ticket 49) entfallen, und ihre Hinweise
    * „wartet“, „fertig“ und der Fehler-Hinweis verschwinden; offene Punkte bleiben, bis sie mit × geschlossen werden, die
-   * Hinweise der anderen Tabs ohnehin. Liefert, ob sich dabei der Status des Tabs geändert hat (die Hinweise meldet der
-   * Kern selbst).
+   * Hinweise der anderen Tabs ohnehin. Das sind der gemeinsame Tab und der Aufgaben-Tab, wenn sie als angeschaut gelten
+   * (`isVisible`). Liefert, ob sich dabei der Status eines Tabs geändert hat (die Hinweise meldet der Kern selbst).
    */
   private markShownTabSeen(): boolean {
-    const id = this.state.activeTabId;
-    if (!id || !this.isVisible(id)) return false;
-    this.toasts.dismissTab(id, STATUS_TOASTS);
-    const runtime = this.runtimes.get(id);
-    if (!runtime || (!runtime.finished && !runtime.failed)) return false;
-    runtime.finished = false;
-    runtime.failed = undefined;
-    return true;
+    let changed = false;
+    for (const id of [this.tasksTab()?.id, this.sharedTabId]) {
+      if (!id || !this.isVisible(id)) continue;
+      this.toasts.dismissTab(id, STATUS_TOASTS);
+      const runtime = this.runtimes.get(id);
+      if (!runtime || (!runtime.finished && !runtime.failed)) continue;
+      runtime.finished = false;
+      runtime.failed = undefined;
+      changed = true;
+    }
+    return changed;
   }
 
   private tabStatus(tab: PersistedTab): TabStatus {
@@ -3370,11 +4379,20 @@ class WorkspaceCore implements Workspace {
       }
       // Unquittierte Erinnerungen kommen beim nächsten Start wieder; ihre Windows-Benachrichtigungen gehen jetzt.
       this.reminders.stop();
+      // Ticket 70: Ein Aussetzen endet mit THub; der Port Energie meldet nichts mehr.
+      this.keepAwakeReasons.stop();
       this.toasts.clear();
       // Sofort einfrieren: Ab jetzt ändern Meldungen von Starter und Claude die Zuordnungen nicht mehr.
       this.frozen = true;
       // Erst den Verlauf, solange die Shells noch laufen und der Renderer ihn zeigt; dann sichern und beenden.
       this.stopping = this.collectHistory().then(() => {
+        // Die Spiegel haben ihren Verlauf geliefert (Ticket 66); sie enden mit THub.
+        for (const [tabId, runtime] of this.runtimes) {
+          if (!runtime.mirror) continue;
+          runtime.mirror = undefined;
+          this.ports.mirrors?.remove(tabId, 'now');
+        }
+        this.closeStateWindow();
         // Die Shells werden auch dann beendet, wenn das Sichern scheitert; der Fehler kommt danach.
         let saveError: unknown = null;
         try {
@@ -3412,6 +4430,208 @@ class WorkspaceCore implements Workspace {
   sessionEnding(): void {
     // Einfrieren und synchron sichern; der Verlauf liegt von der letzten periodischen Sicherung schon auf der Platte.
     this.freeze();
+  }
+
+  // ---------- Seiten und Steuerung (Ticket 61) ----------
+
+  /** Der Tab, den der eigene Rechner zeigt: der Aufgaben-Tab oder der gemeinsame. */
+  private localTabId(): string | null {
+    const tasks = this.localTasks ? this.tasksTab() : undefined;
+    return tasks ? tasks.id : this.sharedTabId;
+  }
+
+  /** Der Tab, den diese Seite zeigt: beim eigenen Rechner `localTabId`, bei einem Gast der gemeinsame. */
+  private shownBy(side: SideId): string | null {
+    return side === LOCAL_SIDE ? this.localTabId() : this.sharedTabId;
+  }
+
+  /** Der Aufgaben-Tab, falls er offen ist. */
+  private tasksTab(): PersistedTab | undefined {
+    return this.state.tabs.find((t) => t.special === 'tasks');
+  }
+
+  /**
+   * Die Seite zeigt jetzt diesen Tab: den Aufgaben-Tab nur der eigene Rechner, ohne den gemeinsamen zu ändern; jeder
+   * andere wird der gemeinsame, und der eigene Rechner verlässt dabei den Aufgaben-Tab, wenn er ihn selbst wählt.
+   */
+  private setShown(tab: PersistedTab, side: SideId): void {
+    if (tab.special) {
+      this.localTasks = true;
+      return;
+    }
+    this.sharedTabId = tab.id;
+    if (side === LOCAL_SIDE) this.localTasks = false;
+  }
+
+  /** Die Einträge der Leiste, wie diese Seite sie sieht: ein Gast ohne den Aufgaben-Tab. */
+  private barEntriesFor(side: SideId): BarEntry<PersistedTab>[] {
+    return barEntries(side === LOCAL_SIDE ? this.state.tabs : this.state.tabs.filter((t) => !t.special));
+  }
+
+  /** Die Seite ist da: der eigene Rechner immer, ein Gast, solange er verbunden ist. */
+  private connected(side: SideId): boolean {
+    return side === LOCAL_SIDE || this.guests.get(side)?.listener !== undefined;
+  }
+
+  /** Die Seite steuert, und ihre Befehle zu Tabs, Gruppen und Terminals zählen. */
+  private controls(side: SideId): boolean {
+    return side === this.controlling && this.connected(side);
+  }
+
+  /**
+   * Ein Befehl der Seite zu Tabs und Gruppen, der diesen Tab nennt, zählt: Sie steuert, und ein Gast nennt nie den
+   * Aufgaben-Tab.
+   */
+  private commands(side: SideId, tab: PersistedTab): boolean {
+    return this.controls(side) && (side === LOCAL_SIDE || !tab.special);
+  }
+
+  /**
+   * Wer einen Tab bedient (Eingabe, Grösse, Start, Schliessen): beim Aufgaben-Tab immer der eigene Rechner, auch ohne zu
+   * steuern, sonst die steuernde Seite.
+   */
+  private controllerOf(tab: PersistedTab): SideId {
+    return tab.special ? LOCAL_SIDE : this.controlling;
+  }
+
+  /** Die Seite bedient diesen Tab (`controllerOf`) und ist da. */
+  private ownsTab(side: SideId, tab: PersistedTab): boolean {
+    return side === this.controllerOf(tab) && this.connected(side);
+  }
+
+  /** Die Seite ist da und zeigt den Tab in ihrer Leiste: ein Gast nie den Aufgaben-Tab. */
+  private seesTab(side: SideId, tab: PersistedTab): boolean {
+    return this.connected(side) && (side === LOCAL_SIDE || !tab.special);
+  }
+
+  /**
+   * Die Seite zeigt den gemeinsamen Tab: der eigene Rechner, solange er nicht den Aufgaben-Tab zeigt; ein Gast, solange
+   * er verbunden ist und sein Fenster diesen Rechner zeigt.
+   */
+  private showsShared(side: SideId): boolean {
+    if (side === LOCAL_SIDE) return !this.localTasks;
+    const guest = this.guests.get(side);
+    return guest?.listener !== undefined && guest.showsHost;
+  }
+
+  /** Das Fenster der Seite ist im Vordergrund; ein Gast, der nicht verbunden ist, hat keines. */
+  private inForeground(side: SideId): boolean {
+    if (side === LOCAL_SIDE) return this.foreground;
+    const guest = this.guests.get(side);
+    return guest?.listener !== undefined && guest.foreground;
+  }
+
+  /**
+   * Hält ein Ereignis zum Terminal eines Tabs für den eigenen Rechner zurück, bis seine Ansicht bereit ist: höchstens
+   * `HELD_FOR_LOCAL_LIMIT` Zeichen. Darüber fallen die ältesten Ausgaben weg, immer ganz, damit nie ein halbes Stück
+   * ankommt, etwa mitten in einer Escape-Sequenz. Den Verlauf behält der Kern immer: Fehlte er in der Ansicht,
+   * überschriebe ihn die nächste Sicherung. Wo die erste Ausgabe wegfällt, steht eine Lücke; alle späteren, die
+   * wegfallen, standen dahinter.
+   */
+  private holdForLocal(runtime: TabRuntime, event: TerminalEvent): void {
+    const held = (runtime.heldForLocal ??= { events: [], size: 0 });
+    held.events.push(event);
+    held.size += heldSize(event);
+    while (held.size > HELD_FOR_LOCAL_LIMIT) {
+      const index = held.events.findIndex((e) => e.type === 'output');
+      const oldest = held.events[index];
+      if (oldest?.type !== 'output') return;
+      held.events.splice(index, 1);
+      held.size -= heldSize(oldest);
+      if (!held.events.some((e) => e.type === 'gap')) held.events.splice(index, 0, { type: 'gap' });
+    }
+  }
+
+  /**
+   * Der Verbrauch, wie ihn ein Gast bekommt: Modell und Kosten nur der Tabs, die er sieht, also nie des Aufgaben-Tabs.
+   * Ein Stand der Limits nennt seinen Tab nur, wenn der Gast ihn sieht; sonst steht er ohne Tab da, wie die Oberfläche
+   * ihn auch sonst zeigen kann.
+   */
+  private usageForGuest(usage: UsageSnapshot): UsageSnapshot {
+    const seen = new Set(this.state.tabs.filter((t) => !t.special).map((t) => t.id));
+    const tabs = Object.fromEntries(Object.entries(usage.tabs).filter(([id]) => seen.has(id)));
+    const limits = Object.fromEntries(
+      Object.entries(usage.limits).map(([account, limit]) => [
+        account,
+        seen.has(limit.tabId) ? limit : { ...limit, tabId: '', tabName: '' },
+      ]),
+    );
+    return { tabs, limits };
+  }
+
+  /**
+   * Die Ansicht des eigenen Rechners ist bereit: Was er zum Tab noch nicht bekommen hat, kommt jetzt der Reihe nach. An
+   * einer Lücke kommen statt der weggefallenen Ausgabe ein leerer Bereich und darüber ein Hinweis; die Ausgabe danach
+   * beginnt so in einem sauberen Bereich.
+   * @param rows die Zeilen der eben gemeldeten Ansicht
+   */
+  private releaseHeldForLocal(tabId: string, runtime: TabRuntime, rows: number): void {
+    const held = runtime.heldForLocal;
+    runtime.heldForLocal = undefined;
+    for (const event of held?.events ?? []) {
+      // Grössen eines Gasts nur an eine Ansicht, die ihm folgt (Ticket 67).
+      if (event.type === 'resize' && !runtime.localFollows) continue;
+      if (event.type !== 'gap') {
+        this.deliverLocal(event);
+        continue;
+      }
+      this.deliverLocal({ type: 'output', tabId, data: clearedArea(rows) });
+      this.deliverLocal({ type: 'notice', tabId, level: 'info', text: HELD_GAP_NOTICE, beforeStart: true });
+    }
+  }
+
+  /**
+   * Was ein Gast von einem Ereignis bekommt (Ticket 61); `undefined`, wenn nichts. Nie etwas zum Aufgaben-Tab oder zu
+   * den Aufgaben: Der Aufgaben-Tab gehört immer dem eigenen Rechner. Im Ereignis `tabs` fehlt er, und aktiv ist der
+   * gemeinsame Tab; im Verbrauch fehlt er auch (`usageForGuest`). Von den Hinweisen nur die Arten, die ein Gast bekommt
+   * (Ticket 69, `guestToastKind`; welche davon er zeigt, wählt `emitGuestToasts`), und von einer erfassten Aufgabe nur
+   * der Titel, den der Kern ohnehin nur an den steuernden Gast schickt. Was ein Gast sonst nicht bekommt (etwa die
+   * Einstellungen), filtert die Gastgeber-Seite. Jede Art von Ereignis steht hier ausdrücklich, damit eine neue
+   * entschieden werden muss.
+   */
+  private forGuest(event: WorkspaceEvent): WorkspaceEvent | undefined {
+    const tasksId = this.tasksTab()?.id;
+    switch (event.type) {
+      case 'tasks':
+      case 'showTask':
+      case 'taskCaptured':
+        return undefined;
+      case 'toasts':
+        return {
+          type: 'toasts',
+          toasts: event.toasts.filter((t) => {
+            const info = this.toasts.find(t.id);
+            return info !== undefined && this.guestToastKind(info);
+          }),
+        };
+      case 'guestTaskCaptured':
+        return event;
+      case 'restoreHistory':
+      case 'notice':
+      case 'output':
+      case 'exit':
+      case 'restart':
+        return event.tabId === tasksId ? undefined : event;
+      // Wer Anfragen beantwortet, betrifft nur die Ansichten des eigenen Rechners (Ticket 66), ebenso die Grösse, die ein
+      // Gast setzt (Ticket 67); ein Gast bekommt sie mit der Ausgabe aus dem Spiegel.
+      case 'mirror':
+      case 'resize':
+        return undefined;
+      // Das Wachhalten (Ticket 70) bekommt ein Gast mit dem Stand der Gastgeber-Seite, nur Stand und Grund.
+      case 'keepAwake':
+        return undefined;
+      case 'tabs':
+        return { ...event, tabs: event.tabs.filter((t) => !t.special), activeTabId: event.sharedActiveTabId };
+      case 'usage':
+        return { ...event, usage: this.usageForGuest(event.usage) };
+      case 'groupCreated':
+      case 'control':
+      case 'settings':
+      case 'accountLogins':
+      case 'requestHistory':
+      case 'askClose':
+        return event;
+    }
   }
 
   // ---------- Intern ----------
@@ -3477,6 +4697,11 @@ class WorkspaceCore implements Workspace {
   }
 
   private save(): void {
+    // Gespeichert wird der Tab, den der eigene Rechner zeigt, und der gemeinsame nur, wenn er ein anderer ist (Ticket 61).
+    this.state.activeTabId = this.localTabId();
+    if (this.sharedTabId !== null && this.sharedTabId !== this.state.activeTabId) {
+      this.state.sharedActiveTabId = this.sharedTabId;
+    } else delete this.state.sharedActiveTabId;
     this.ports.storage.saveState(structuredClone(this.state));
   }
 
@@ -3493,11 +4718,40 @@ class WorkspaceCore implements Workspace {
       type: 'tabs',
       tabs: this.tabSnapshots(),
       groups: this.groupSnapshots(),
-      activeTabId: this.state.activeTabId,
+      activeTabId: this.localTabId(),
+      sharedActiveTabId: this.sharedTabId,
     });
   }
 
-  private emit(event: WorkspaceEvent): void {
+  /**
+   * Schickt ein Ereignis an alle Seiten oder, mit `to`, nur an diese (Ticket 61). Ereignisse zum Terminal eines Tabs hält
+   * der Kern für den eigenen Rechner zurück, bis dessen Ansicht des Tabs bereit ist.
+   */
+  private emit(event: WorkspaceEvent, to?: SideId): void {
+    if (to === undefined || to === LOCAL_SIDE) {
+      const runtime = isTerminalEvent(event) ? this.runtimes.get(event.tabId) : undefined;
+      if (runtime && isTerminalEvent(event) && !runtime.views.has(LOCAL_SIDE)) this.holdForLocal(runtime, event);
+      // Eine Grösse eines Gasts bekommt nur eine Ansicht, die ihm folgt (Ticket 67).
+      else if (event.type !== 'resize' || runtime?.localFollows) this.deliverLocal(event);
+    }
+    if (to === LOCAL_SIDE) return;
+    const receivers = [...this.guests].filter(([id, guest]) => guest.listener && (to === undefined || to === id));
+    const forGuest = receivers.length > 0 ? this.forGuest(event) : undefined;
+    if (!forGuest) return;
+    for (const [id, guest] of receivers) {
+      const listener = guest.listener;
+      if (!listener) continue;
+      // Ein Empfänger, der wirft, bricht nie ab, was der Kern gerade tut; der Gast ist danach abgemeldet.
+      try {
+        listener(forGuest);
+      } catch (err) {
+        console.error(`Gast ${id} hat ein Ereignis (${event.type}) nicht angenommen und ist abgemeldet:`, err);
+        this.disconnectGuest(id);
+      }
+    }
+  }
+
+  private deliverLocal(event: WorkspaceEvent): void {
     for (const listener of this.listeners) listener(event);
   }
 }
@@ -3532,6 +4786,52 @@ function taskCapture({ task, list, listCreated }: PlacedTask): TaskCapture {
     termine: [...task.termine],
     frist: task.frist,
   };
+}
+
+/** Ob jemand den Verlauf eines Tabs liefern kann: sein Spiegel (Ticket 66) oder die Ansicht des eigenen Rechners. */
+function hasHistorySource(runtime: TabRuntime): boolean {
+  return runtime.mirror?.complete === true || runtime.views.has(LOCAL_SIDE);
+}
+
+/** Ob ein Ereignis zum Terminal eines Tabs gehört (siehe `TerminalEvent`). */
+function isTerminalEvent(event: WorkspaceEvent): event is TerminalEvent {
+  switch (event.type) {
+    case 'restoreHistory':
+    case 'notice':
+    case 'output':
+    case 'exit':
+    case 'restart':
+    case 'mirror':
+    case 'resize':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Ein leerer sichtbarer Bereich mit dem Cursor oben links, wie `startArea` der Oberfläche: Was darin stand, rutscht in
+ * den Scrollback.
+ */
+function clearedArea(rows: number): string {
+  return `${'\r\n'.repeat(rows)}\x1b[H`;
+}
+
+/** Wie viel ein zurückgehaltenes Ereignis zählt (`HELD_FOR_LOCAL_LIMIT`): die Zeichen seines Inhalts. */
+function heldSize(event: TerminalEvent): number {
+  switch (event.type) {
+    case 'restoreHistory':
+      return event.content.length;
+    case 'notice':
+      return event.text.length;
+    case 'output':
+      return event.data.length;
+    case 'exit':
+    case 'restart':
+    case 'mirror':
+    case 'resize':
+      return 0;
+  }
 }
 
 function isValidSize(cols: number, rows: number): boolean {

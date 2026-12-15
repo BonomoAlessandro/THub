@@ -4,6 +4,10 @@
 // Fehler beim Wachhalten (Ticket 31), die unlesbare Aufgaben-Datei (Ticket 42), die gelöschte Aufgabe mit
 // „Rückgängig“ (Ticket 46) und die Erinnerungen (Ticket 47), die zu keinem Tab gehören. Wann ein Hinweis kommt und wann
 // er geht, entscheidet der Workspace-Kern, bei den Erinnerungen deren Teil des Aufgaben-Kerns (`taskReminders.ts`).
+//
+// Seit Ticket 69 zeigen mehrere Seiten dieselben Hinweise (Fernsteuerung): Welche Seite welchen Hinweis zeigt und ob ihr
+// Fenster sichtbar ist, weiss der Kern; die Tafel fragt ihn danach (`runs`). Ein Countdown läuft, solange eine Seite, die
+// den Hinweis zeigt, sichtbar ist, und hält an, solange auf irgendeiner Seite die Maus auf ihm steht.
 
 import type { Task } from '../../shared/tasks';
 import type { AccountNotice, ClaudeError, KeepAwakeFailure, ToastCountdown, ToastKind, ToastSnapshot } from '../../shared/types';
@@ -53,11 +57,27 @@ export type ReminderToastContent =
   | Omit<Extract<ToastSnapshot, { kind: 'reminder' }>, 'id' | 'tabId'>
   | Omit<Extract<ToastSnapshot, { kind: 'reminderBatch' }>, 'id' | 'tabId'>;
 
+/**
+ * Was der Kern an einem Hinweis braucht, um zu entscheiden, welche Seite ihn zeigt (Ticket 69): Art, Tab und bei einem
+ * Hinweis zu den Konten, ob er an Gäste darf.
+ */
+export interface ToastInfo {
+  kind: ToastKind;
+  tabId?: string;
+  /** Nur bei Hinweisen zu den Konten: Er darf an Gäste (der gescheiterte Wechsel des Kontos eines Tabs, den sie sehen). */
+  guests?: boolean;
+}
+
+/** Die Seite, deren Maus ohne Angabe auf einem Hinweis steht: der eigene Rechner (wie `LOCAL_SIDE` im Kern). */
+const OWN_SIDE = 'local';
+
 interface Toast {
   id: string;
   /** Der Tab des Hinweises; fehlt beim Fehler des Wachhaltens. */
   tabId?: string;
   kind: ToastKind;
+  /** Nur bei Hinweisen zu den Konten (Ticket 69): Er darf an Gäste. */
+  guests?: boolean;
   /** Nur bei offenen Punkten. */
   points?: string[];
   /** Nur beim API-Fehler von Claude (Ticket 49). */
@@ -80,8 +100,8 @@ interface Countdown {
   total: number;
   /** Übrig beim letzten Anhalten bzw. beim Start, in ms. */
   remaining: number;
-  /** Die Maus steht auf dem Hinweis. */
-  held: boolean;
+  /** Die Seiten, auf denen die Maus auf dem Hinweis steht (Ticket 69); solange eine da ist, hält er an. */
+  held: Set<string>;
   /** Seit wann er läuft (Uhr des Kerns), und der Zeitgeber bis zum Ende; beides fehlt, solange er anhält. */
   running?: { since: number; cancel: CancelTimer };
 }
@@ -93,15 +113,16 @@ interface Countdown {
 export class ToastBoard {
   private toasts: Toast[] = [];
   private nextId = 1;
-  /**
-   * Das Fenster ist sichtbar (nicht minimiert, versteckt, ganz verdeckt oder hinter dem Sperrbildschirm); nur dann laufen
-   * die Countdowns. Ob es den Fokus hat, zählt nicht (Ticket 33). Bis zur ersten Meldung gilt es als nicht sichtbar.
-   */
-  private windowVisible = false;
 
+  /**
+   * @param runs ob der Countdown dieses Hinweises laufen darf: Ein Fenster, das ihn zeigt, ist sichtbar (nicht minimiert,
+   *   versteckt, ganz verdeckt oder hinter dem Sperrbildschirm); ob es den Fokus hat, zählt nicht (Ticket 33). Seit
+   *   Ticket 69 das Fenster irgendeiner Seite, die ihn zeigt. Ändert sich die Antwort, meldet der Kern es mit `refresh`.
+   */
   constructor(
     private readonly clock: Clock,
     private readonly changed: () => void,
+    private readonly runs: (toast: ToastInfo) => boolean,
   ) {}
 
   /**
@@ -119,7 +140,7 @@ export class ToastBoard {
     if (kind === 'claudeError' && detail && !Array.isArray(detail)) toast.error = { ...detail };
     const lifetime = LIFETIME_MS[kind];
     if (lifetime !== undefined) {
-      toast.countdown = { total: lifetime, remaining: lifetime, held: false };
+      toast.countdown = { total: lifetime, remaining: lifetime, held: new Set() };
       this.resume(toast);
     }
     this.toasts.push(toast);
@@ -157,7 +178,7 @@ export class ToastBoard {
       id: `toast-${this.nextId++}`,
       kind: 'taskDeleted',
       task: structuredClone(task),
-      countdown: { total: TASK_DELETED_TOAST_MS, remaining: TASK_DELETED_TOAST_MS, held: false },
+      countdown: { total: TASK_DELETED_TOAST_MS, remaining: TASK_DELETED_TOAST_MS, held: new Set() },
     };
     this.resume(toast);
     this.toasts.push(toast);
@@ -167,10 +188,13 @@ export class ToastBoard {
   /**
    * Zeigt einen Hinweis zu den Claude-Konten (Ticket 53), etwa einen abgelehnten Befehl: ohne Tab, ohne Countdown, bis `×`
    * oder ein Klick ihn schliesst. Er ersetzt den vorigen.
+   * @param guests er darf auch an Gäste (Ticket 69): der gescheiterte Wechsel des Kontos eines Tabs, den sie sehen
    */
-  showAccountNotice(notice: AccountNotice): void {
+  showAccountNotice(notice: AccountNotice, guests = false): void {
     this.drop((t) => t.kind === 'accountNotice');
-    this.toasts.push({ id: `toast-${this.nextId++}`, kind: 'accountNotice', notice: structuredClone(notice) });
+    const toast: Toast = { id: `toast-${this.nextId++}`, kind: 'accountNotice', notice: structuredClone(notice) };
+    if (guests) toast.guests = true;
+    this.toasts.push(toast);
     this.changed();
   }
 
@@ -217,9 +241,9 @@ export class ToastBoard {
    * Zu welchem Tab der Hinweis mit dieser Kennung gehört (keiner beim Fehler des Wachhaltens) und welcher Art er ist;
    * nichts, wenn er nicht (mehr) steht.
    */
-  find(toastId: string): { tabId?: string; kind: ToastKind } | undefined {
+  find(toastId: string): ToastInfo | undefined {
     const toast = this.toasts.find((t) => t.id === toastId);
-    return toast && { tabId: toast.tabId, kind: toast.kind };
+    return toast && infoOf(toast);
   }
 
   /** Nimmt den Hinweis mit dieser Kennung weg (× am Hinweis); liefert, zu welchem Tab er gehörte und welcher Art er war. */
@@ -233,30 +257,59 @@ export class ToastBoard {
 
   /** Nimmt alle Hinweise weg; mit `kinds` nur die dieser Arten. */
   clear(kinds?: readonly ToastKind[]): void {
-    if (this.drop((t) => kinds === undefined || kinds.includes(t.kind))) this.changed();
+    this.clearWhere((t) => kinds === undefined || kinds.includes(t.kind));
   }
 
-  /** Die Maus steht auf dem Hinweis bzw. nicht mehr: Solange hält sein Countdown an. */
-  hold(toastId: string, hold: boolean): void {
+  /** Nimmt die Hinweise weg, die `pick` nimmt (Ticket 69: die keine Seite mehr zeigt). */
+  clearWhere(pick: (toast: ToastInfo) => boolean): void {
+    if (this.drop((t) => pick(infoOf(t)))) this.changed();
+  }
+
+  /**
+   * Die Maus steht auf dem Hinweis bzw. nicht mehr: Solange hält sein Countdown an. Seit Ticket 69 je Seite: Er hält an,
+   * solange sie auf irgendeiner Seite auf ihm steht.
+   */
+  hold(toastId: string, hold: boolean, side: string = OWN_SIDE): void {
     const toast = this.toasts.find((t) => t.id === toastId);
     const countdown = toast?.countdown;
-    if (!toast || !countdown || countdown.held === hold) return;
-    countdown.held = hold;
+    if (!toast || !countdown || countdown.held.has(side) === hold) return;
+    if (hold) countdown.held.add(side);
+    else countdown.held.delete(side);
     this.update(toast);
   }
 
-  /** Das Fenster ist sichtbar bzw. nicht mehr: Die Countdowns laufen weiter bzw. halten an. */
-  setWindowVisible(visible: boolean): void {
-    if (visible === this.windowVisible) return;
-    this.windowVisible = visible;
+  /**
+   * Eine Seite ist weg (Ticket 69, Abbruch): Ihre Maus hält keinen Countdown mehr an. Mit `pick` nur bei den Hinweisen,
+   * die `pick` nimmt, etwa denen, die sie nicht mehr zeigt: Deren Karte verschwand ohne `mouseleave`.
+   */
+  release(side: string, pick: (toast: ToastInfo) => boolean = () => true): void {
+    let changed = false;
+    for (const toast of this.toasts) {
+      if (!toast.countdown?.held.has(side) || !pick(infoOf(toast))) continue;
+      toast.countdown.held.delete(side);
+      changed = this.update(toast, false) || changed;
+    }
+    if (changed) this.changed();
+  }
+
+  /**
+   * Ein Fenster ist sichtbar geworden oder nicht mehr, oder eine Seite zeigt die Hinweise jetzt bzw. nicht mehr (`runs`):
+   * Die Countdowns laufen weiter bzw. halten an.
+   */
+  refresh(): void {
     let changed = false;
     for (const toast of this.toasts) changed = this.update(toast, false) || changed;
     if (changed) this.changed();
   }
 
   snapshot(): ToastSnapshot[] {
+    return this.snapshotFor(() => true);
+  }
+
+  /** Die Hinweise, die `pick` nimmt (Ticket 69: die, die eine Seite zeigt), in der Reihenfolge ihres Erscheinens. */
+  snapshotFor(pick: (toast: ToastInfo) => boolean): ToastSnapshot[] {
     const now = this.clock.now();
-    return this.toasts.map(({ id, tabId = '', kind, points, error, failure, backup, task, reminder, notice, countdown }): ToastSnapshot => {
+    return this.toasts.filter((toast) => pick(infoOf(toast))).map(({ id, tabId = '', kind, points, error, failure, backup, task, reminder, notice, countdown }): ToastSnapshot => {
       if (kind === 'reminder' || kind === 'reminderBatch') return { id, ...structuredClone(reminder as ReminderToastContent) };
       if (kind === 'accountNotice') return { id, kind, notice: structuredClone(notice ?? { kind: 'nameEmpty', action: 'rename' }) };
       if (kind === 'keepAwakeError') return { id, kind, failure: { ...(failure ?? { action: 'on', reason: 'other' }) } };
@@ -285,7 +338,7 @@ export class ToastBoard {
   private update(toast: Toast, notify = true): boolean {
     const countdown = toast.countdown;
     if (!countdown) return false;
-    const shouldRun = this.windowVisible && !countdown.held;
+    const shouldRun = countdown.held.size === 0 && this.runs(infoOf(toast));
     if (shouldRun === (countdown.running !== undefined)) return false;
     if (shouldRun) this.resume(toast);
     else this.pause(countdown);
@@ -293,10 +346,10 @@ export class ToastBoard {
     return true;
   }
 
-  /** Startet den Countdown, wenn das Fenster sichtbar ist und die Maus nicht auf dem Hinweis steht. */
+  /** Startet den Countdown, wenn ein Fenster, das ihn zeigt, sichtbar ist und die Maus nirgends auf dem Hinweis steht. */
   private resume(toast: Toast): void {
     const countdown = toast.countdown;
-    if (!countdown || countdown.running || !this.windowVisible || countdown.held) return;
+    if (!countdown || countdown.running || countdown.held.size > 0 || !this.runs(infoOf(toast))) return;
     countdown.running = {
       since: this.clock.now(),
       cancel: this.clock.schedule(countdown.remaining, () => {
@@ -322,4 +375,12 @@ export class ToastBoard {
     this.toasts = this.toasts.filter((t) => !match(t));
     return true;
   }
+}
+
+/** Was der Kern an einem Hinweis braucht (`ToastInfo`). */
+function infoOf(toast: Toast): ToastInfo {
+  const info: ToastInfo = { kind: toast.kind };
+  if (toast.tabId !== undefined) info.tabId = toast.tabId;
+  if (toast.guests) info.guests = true;
+  return info;
 }

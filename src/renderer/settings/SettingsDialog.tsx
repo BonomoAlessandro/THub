@@ -8,11 +8,13 @@ import {
   type Theme,
   type ToastSnapshot,
 } from '../../shared/types';
+import type { RemoteView } from '../../shared/remote';
 import { copyVersion, pickDefaultFolder } from '../commands';
 import { Dialog } from '../popup/Dialog';
 import { versionLabel } from '../version';
 import { AccountSettings } from './AccountSettings';
-import { FIRST_SETTINGS_SECTION, SETTINGS_SECTIONS, sectionAfterKey, type SettingsSectionId } from './settingsSections';
+import { RemoteSettings } from './RemoteSettings';
+import { FIRST_SETTINGS_SECTION, sectionAfterKey, settingsSections, type SettingsSectionId } from './settingsSections';
 import { ShortcutsSection } from './ShortcutList';
 import { TaskSettings } from './TaskSettings';
 
@@ -44,6 +46,11 @@ interface SettingsDialogProps {
    * Befehl „Tastenkürzel anzeigen“; ohne Angabe „Allgemein“. Gilt nur beim Öffnen.
    */
   initialSection?: SettingsSectionId;
+  /**
+   * Adresse und Zustand der Fernsteuerung (Ticket 62); ohne Angabe oder `null` gibt es sie nicht, und der Bereich
+   * „Fernsteuerung“ fehlt in der Seitenleiste.
+   */
+  remote?: RemoteView | null;
   onClose(): void;
 }
 
@@ -63,9 +70,13 @@ export function SettingsDialog({
   tabs,
   toasts,
   initialSection = FIRST_SETTINGS_SECTION,
+  remote = null,
   onClose,
 }: SettingsDialogProps) {
-  const [section, setSection] = useState<SettingsSectionId>(initialSection);
+  const sections = settingsSections(remote !== null);
+  const [chosen, setSection] = useState<SettingsSectionId>(initialSection);
+  // Ohne Fernsteuerung gibt es ihren Bereich nicht; dann gilt der erste.
+  const section = sections.some((s) => s.id === chosen) ? chosen : FIRST_SETTINGS_SECTION;
   const ids = useId();
   const tabId = (id: SettingsSectionId) => `${ids}-tab-${id}`;
   const panelId = (id: SettingsSectionId) => `${ids}-panel-${id}`;
@@ -78,14 +89,14 @@ export function SettingsDialog({
 
   // Pfeiltasten, Pos1 und Ende wechseln den Bereich sofort; der Fokus geht mit. Mit Ctrl, Shift, Alt oder Win nicht.
   const onTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const next = sectionAfterKey(section, e);
+    const next = sectionAfterKey(section, e, sections);
     if (next === null) return;
     e.preventDefault();
     setSection(next);
     document.getElementById(tabId(next))?.focus();
   };
 
-  const content: Record<SettingsSectionId, ReactNode> = {
+  const content: Partial<Record<SettingsSectionId, ReactNode>> = {
     general: <GeneralSection settings={settings} homeDir={homeDir} shells={shells} defaultShellId={defaultShellId} update={update} />,
     appearance: <AppearanceSection settings={settings} update={update} />,
     notices: <NoticesSection settings={settings} update={update} />,
@@ -101,7 +112,18 @@ export function SettingsDialog({
         onLoginOpened={onClose}
       />
     ),
-    shortcuts: <ShortcutsSection />,
+    remote: remote && (
+      <RemoteSettings
+        view={remote}
+        send={(command) => api.sendRemote(command)}
+        copy={(text) => api.writeClipboard(text)}
+        onForgotten={() => document.getElementById(tabId('remote'))?.focus()}
+        openAtLogin={settings.openAtLogin}
+        setOpenAtLogin={(on) => update({ openAtLogin: on })}
+      />
+    ),
+    // Mit Fernsteuerung auch ihre Kürzel (Ticket 65).
+    shortcuts: <ShortcutsSection remote={remote !== null} />,
   };
 
   return (
@@ -123,7 +145,7 @@ export function SettingsDialog({
         aria-label="Bereiche der Einstellungen"
         onKeyDown={onTabKeyDown}
       >
-        {SETTINGS_SECTIONS.map(({ id, name }) => {
+        {sections.map(({ id, name }) => {
           const selected = id === section;
           return (
             <button
@@ -144,7 +166,7 @@ export function SettingsDialog({
         })}
       </div>
       <div className="set-pages">
-        {SETTINGS_SECTIONS.map(({ id, name }) => (
+        {sections.map(({ id, name }) => (
           <section
             key={id}
             id={panelId(id)}

@@ -1,12 +1,16 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import type { ClaudeAccountSettings } from '../../shared/accounts';
 import { barEntries } from '../../shared/barEntries';
-import type { GroupSnapshot, KeepAwakeMode, RecentDir, ShellOption, TabSnapshot } from '../../shared/types';
+import type { Computer, GroupSnapshot, KeepAwakeMode, KeepAwakeState, RecentDir, ShellOption, TabSnapshot } from '../../shared/types';
 import { setKeepAwake } from '../commands';
 import { TasksButton } from '../tasks/TasksButton';
 import { tasksButtonTooltip, type TasksDue } from '../tasks/tasksOverview';
 import { ChevronIcon, GearIcon, PlusIcon } from '../icons';
 import { Menu, type MenuPoint } from '../popup/Menu';
+import { ComputerSwitcher, type SwitcherProps } from '../remote/ComputerSwitcher';
+import { notifyDenied } from '../remote/controlText';
+import { SharingButton, sharingTooltip, type SharingIndicator } from '../remote/SharingButton';
+import { shortcutHint } from '../shortcuts';
 import { focusTerminal } from '../terminal/terminalViews';
 import { groupTipRows } from './groupLabels';
 import { groupListEntries, groupMenuEntries } from './groupMenu';
@@ -19,8 +23,6 @@ import { TabTipContent } from './TabTip';
 import { Tooltip } from './Tooltip';
 import { useTabDrag } from './useTabDrag';
 
-const api = window.thub;
-
 /** So lange liegt die Maus auf einem Element, bis sein Tooltip erscheint. */
 const TOOLTIP_DELAY_MS = 550;
 /** Breite der weichen Kanten der Leiste bei Überlauf; ein angesteuerter Tab rückt ganz heraus. */
@@ -30,6 +32,11 @@ const FADE_PX = 28;
 export type RenameTarget = { kind: 'tab'; id: string } | { kind: 'group'; id: string };
 
 interface TabBarProps {
+  /**
+   * Der Rechner, dessen Tabs die Leiste zeigt (Ticket 60): Befehle zu Tabs und Gruppen gehen an ihn. Wachhalten, Aufgaben
+   * und Zahnrad gehören immer zum eigenen Rechner.
+   */
+  computer: Computer;
   /** Alle Tabs in der Reihenfolge der Leiste; die Tabs einer Gruppe stehen zusammen. */
   tabs: TabSnapshot[];
   /** Die Gruppen (Ticket 36); eine Gruppe ist ein einziger Eintrag der Leiste. */
@@ -49,6 +56,11 @@ interface TabBarProps {
   /** Rechner wach halten an/aus und die gewählte Stufe (Ticket 28), für den Schalter neben dem Zahnrad. */
   keepAwake: boolean;
   keepAwakeMode: KeepAwakeMode;
+  /**
+   * Ticket 70: Wachhalten durch die Freigabe und Aussetzen durch einen Gast; der Schalter zeigt weiter nur die eigene
+   * Wahl, sein Tooltip nennt das dazu. Ohne Angabe nichts.
+   */
+  keepAwakeState?: KeepAwakeState;
   /** Der Aufgaben-Tab wird angezeigt (Ticket 44); der Knopf „Aufgaben“ ist dann hervorgehoben. */
   tasksActive: boolean;
   /** Überfällige und heute fällige Aufgaben für die Zahl am Knopf „Aufgaben“ und seinen Tooltip (Ticket 45). */
@@ -57,6 +69,31 @@ interface TabBarProps {
   onOpenTasks(): void;
   /** Die Claude-Konten (Ticket 53): Ab zwei Konten nennt der Tooltip eines Claude-Tabs sein Konto. */
   accounts: ClaudeAccountSettings;
+  /**
+   * Symbol der Freigabe (Ticket 64) links neben dem Wachhalten, nur bei eingeschalteter Freigabe; ohne Angabe oder `null`
+   * gibt es keines. Gehört wie Wachhalten, Aufgaben und Zahnrad immer zum eigenen Rechner.
+   */
+  sharing?: SharingIndicator | null;
+  onTurnOffSharing?(): void;
+  onOpenRemoteSettings?(): void;
+  /**
+   * Umschalter ganz links (Ticket 65), nur wenn dieser Rechner einen anderen steuern kann; ohne Angabe oder `null` gibt
+   * es keinen.
+   */
+  switcher?: Omit<SwitcherProps, 'onHover'> | null;
+  /**
+   * Die Tabs lassen sich nur ansehen (Ticket 65; seit Ticket 67 beim Zuschauen): nicht wählen, verschieben, umbenennen
+   * oder schliessen, kein neuer Tab; das Rechtsklick-Menü hat nur „Pfad kopieren“. Ein Versuch lässt den Balken
+   * aufleuchten.
+   */
+  viewOnly?: boolean;
+  /**
+   * Beim Zuschauen am eigenen Rechner (Ticket 67): welche Tabs sich trotzdem wählen lassen, nämlich der Aufgaben-Tab und,
+   * während er angezeigt ist, jeder andere (zurück zum gemeinsamen Tab).
+   */
+  canActivate?(tabId: string): boolean;
+  /** Der Stand ist nicht aktuell (Verbindung unterbrochen, Ticket 65): Die Tabs stehen blass da. */
+  faded?: boolean;
 }
 
 /** Das offene Pfeil-Menü: die beim Öffnen abgefragten Ordner, und ob es per Tastatur geöffnet wurde. */
@@ -94,13 +131,15 @@ type TooltipState = TooltipContent & { anchor: DOMRect };
 
 /**
  * Titelleiste mit der Tab-Leiste, gestaltet wie im Prototyp: Tabs, `+` mit Pfeil-Menü, freie Fläche zum
- * Verschieben des Fensters, Schalter „Rechner wach halten“ mit Pfeil-Menü, Zahnrad; rechts daneben liegen die nativen
+ * Verschieben des Fensters, bei eingeschalteter Freigabe ihr Symbol (Ticket 64), Schalter „Rechner wach halten“ mit
+ * Pfeil-Menü, Zahnrad; rechts daneben liegen die nativen
  * Fensterknöpfe. Bei vielen Tabs
  * werden die Tabs schmaler und die Leiste scrollbar. Rechtsklick auf einen Tab öffnet sein Menü, Ziehen
  * sortiert die Tabs um. Eine Gruppe ist ein einziger Gruppen-Tab mit einer Liste ihrer Tabs (Ticket 36). Die Leiste
  * zeigt nur an und schickt Befehle; die Tab-Logik liegt im Kern.
  */
 export function TabBar({
+  computer,
   tabs,
   groups,
   activeTabId,
@@ -112,10 +151,18 @@ export function TabBar({
   onOpenSettings,
   keepAwake,
   keepAwakeMode,
+  keepAwakeState,
   tasksActive,
   tasksDue,
   onOpenTasks,
   accounts,
+  sharing = null,
+  onTurnOffSharing,
+  onOpenRemoteSettings,
+  switcher = null,
+  viewOnly = false,
+  canActivate,
+  faded = false,
 }: TabBarProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   const chevronRef = useRef<HTMLButtonElement>(null);
@@ -133,9 +180,9 @@ export function TabBar({
   const drag = useTabDrag(stripRef, {
     onMove: (entry, index) =>
       entry.kind === 'tab'
-        ? api.send({ type: 'moveTab', tabId: entry.id, index })
-        : api.send({ type: 'moveGroup', groupId: entry.id, index }),
-    onDropIntoGroup: (tabId, groupId) => api.send({ type: 'moveTabToGroup', tabId, groupId }),
+        ? computer.send({ type: 'moveTab', tabId: entry.id, index })
+        : computer.send({ type: 'moveGroup', groupId: entry.id, index }),
+    onDropIntoGroup: (tabId, groupId) => computer.send({ type: 'moveTabToGroup', tabId, groupId }),
     onStart: hideTooltip,
   });
   const draggingId = drag.state.draggingId;
@@ -148,13 +195,13 @@ export function TabBar({
       closeMenu();
       return;
     }
-    void api.loadRecentDirs().then((recentDirs) => setMenu({ recentDirs, viaKeyboard }));
+    void computer.loadRecentDirs().then((recentDirs) => setMenu({ recentDirs, viaKeyboard }));
   };
 
   // Nach dem Menü gehört der Fokus wieder dem Terminal; ein neuer Tab holt ihn sich beim Anzeigen selbst.
   const closeMenu = () => {
     setMenu(null);
-    focusTerminal(activeTabId);
+    focusTerminal(computer, activeTabId);
   };
 
   // Rechtsklick auf einen Tab (auch in der Liste einer Gruppe): sein Menü an der Stelle des Klicks. Der Tab wird dabei
@@ -170,7 +217,7 @@ export function TabBar({
 
   const closeTabMenu = () => {
     setTabMenu(null);
-    focusTerminal(activeTabId);
+    focusTerminal(computer, activeTabId);
   };
 
   // Die Liste einer Gruppe unter ihrem Gruppen-Tab; ein zweiter Klick schliesst sie wieder.
@@ -188,7 +235,7 @@ export function TabBar({
 
   const closeGroupList = () => {
     setGroupList(null);
-    focusTerminal(activeTabId);
+    focusTerminal(computer, activeTabId);
   };
 
   // Rechtsklick auf einen Gruppen-Tab: das Menü der Gruppe an der Stelle des Klicks.
@@ -203,7 +250,7 @@ export function TabBar({
 
   const closeGroupMenu = () => {
     setGroupMenu(null);
-    focusTerminal(activeTabId);
+    focusTerminal(computer, activeTabId);
   };
 
   const startRenameGroup = (groupId: string) => {
@@ -220,7 +267,7 @@ export function TabBar({
 
   const closeKeepAwakeMenu = () => {
     setKeepAwakeMenu(null);
-    focusTerminal(activeTabId);
+    focusTerminal(computer, activeTabId);
   };
 
   // Ein inzwischen geschlossener Tab hat kein Menü mehr, eine verschwundene Gruppe weder Liste noch Menü.
@@ -291,7 +338,14 @@ export function TabBar({
     if (!(document.activeElement instanceof HTMLInputElement)) e.preventDefault();
   };
 
-  const stripClass = ['tabstrip', fade.left && 'fade-l', fade.right && 'fade-r'].filter(Boolean).join(' ');
+  const stripClass = ['tabstrip', fade.left && 'fade-l', fade.right && 'fade-r', faded && 'faded']
+    .filter(Boolean)
+    .join(' ');
+  /** Nur ansehen: Was einen Tab ändern würde, tut nichts. */
+  const ignore = () => undefined;
+  /** Nur ansehen: Ein Versuch, etwas zu ändern, lässt den Balken aufleuchten (Ticket 67). */
+  const denied = () => notifyDenied();
+  const activates = (tabId: string) => !viewOnly || canActivate?.(tabId) === true;
   const tip = tooltip.state;
   const tipTab = tip?.kind === 'tab' ? tabs.find((t) => t.id === tip.tabId) : undefined;
   const tipGroup = tip?.kind === 'group' ? groups.find((g) => g.id === tip.groupId) : undefined;
@@ -306,11 +360,14 @@ export function TabBar({
       active={tab.id === activeTabId}
       renaming={renaming?.kind === 'tab' && renaming.id === tab.id}
       dragging={tab.id === draggingId}
-      onActivate={() =>
-        tab.id === activeTabId ? focusTerminal(tab.id) : api.send({ type: 'activateTab', tabId: tab.id })
-      }
-      onClose={() => api.send({ type: 'requestClose', tabIds: [tab.id] })}
-      onStartRename={() => onStartRename({ kind: 'tab', id: tab.id })}
+      onActivate={() => {
+        if (!activates(tab.id)) return denied();
+        if (tab.id === activeTabId) focusTerminal(computer, tab.id);
+        else computer.send({ type: 'activateTab', tabId: tab.id });
+      }}
+      onClose={() => (viewOnly ? denied() : computer.send({ type: 'requestClose', tabIds: [tab.id] }))}
+      closable={!viewOnly}
+      onStartRename={() => (viewOnly ? denied() : onStartRename({ kind: 'tab', id: tab.id }))}
       onFinishRename={(name) => onFinishRename({ kind: 'tab', id: tab.id }, name)}
       onHover={(el) =>
         el && !renaming && !anyTabMenu && !draggingId
@@ -318,7 +375,9 @@ export function TabBar({
           : hideTooltip()
       }
       // Der Aufgaben-Tab lässt sich verschieben, aber in keine Gruppe ziehen (Ticket 44).
-      onPointerDown={(e) => drag.startDrag(e, { kind: 'tab', id: tab.id, solo: tab.special !== undefined })}
+      onPointerDown={(e) =>
+        viewOnly ? ignore() : drag.startDrag(e, { kind: 'tab', id: tab.id, solo: tab.special !== undefined })
+      }
       onContextMenu={(x, y) => openTabMenu(tab.id, { x, y })}
     />
   );
@@ -344,25 +403,37 @@ export function TabBar({
         dropTarget={group.id === drag.state.intoGroupId}
         listOpen={groupList?.groupId === group.id}
         // Ein Klick zeigt den gewählten Tab an; ist die Gruppe schon aktiv, öffnet er die Liste.
-        onClick={(el) =>
-          active ? toggleGroupList(group.id, el, false) : api.send({ type: 'activateTab', tabId: selected.id })
-        }
-        onToggleList={(el, viaKeyboard) => toggleGroupList(group.id, el, viaKeyboard)}
-        onStartRename={() => startRenameGroup(group.id)}
+        onClick={(el) => {
+          if (viewOnly && (active || !activates(selected.id))) return denied();
+          if (active) toggleGroupList(group.id, el, false);
+          else computer.send({ type: 'activateTab', tabId: selected.id });
+        }}
+        onToggleList={(el, viaKeyboard) => (viewOnly ? denied() : toggleGroupList(group.id, el, viaKeyboard))}
+        onStartRename={() => (viewOnly ? denied() : startRenameGroup(group.id))}
         onFinishRename={(name) => onFinishRename(target, name)}
         onHover={(el) =>
           el && !renaming && !anyTabMenu && !draggingId
             ? tooltip.schedule(el, { kind: 'group', groupId: group.id })
             : hideTooltip()
         }
-        onPointerDown={(e) => drag.startDrag(e, { kind: 'group', id: group.id })}
-        onContextMenu={(x, y) => openGroupMenu(group.id, { x, y })}
+        onPointerDown={(e) => (viewOnly ? ignore() : drag.startDrag(e, { kind: 'group', id: group.id }))}
+        onContextMenu={(x, y) => (viewOnly ? denied() : openGroupMenu(group.id, { x, y }))}
       />
     );
   };
 
   return (
-    <header className="titlebar" onMouseDown={keepTerminalFocus}>
+    <header className={computer.remote ? 'titlebar remote' : 'titlebar'} onMouseDown={keepTerminalFocus}>
+      {switcher && (
+        <ComputerSwitcher
+          {...switcher}
+          onHover={(el) =>
+            el
+              ? tooltip.schedule(el, { kind: 'text', text: `Rechner wechseln (${shortcutHint('switchComputer')})` })
+              : hideTooltip()
+          }
+        />
+      )}
       <div
         ref={stripRef}
         className={stripClass}
@@ -386,7 +457,8 @@ export function TabBar({
         <button
           className="icon-btn"
           aria-label="Neues Terminal"
-          onClick={() => api.send({ type: 'createTab' })}
+          disabled={viewOnly}
+          onClick={() => computer.send({ type: 'createTab' })}
           onMouseEnter={(e) => tooltip.schedule(e.currentTarget, { kind: 'text', text: 'Neues Terminal (Ctrl+Shift+T)' })}
           onMouseLeave={hideTooltip}
           onMouseDown={hideTooltip}
@@ -400,6 +472,7 @@ export function TabBar({
           aria-label="Shell oder Ordner wählen"
           aria-haspopup="menu"
           aria-expanded={menu !== null}
+          disabled={viewOnly}
           // Per Tastatur ausgelöst (Enter, Leertaste) ist `detail` 0: dann gleich den ersten Eintrag hervorheben.
           onClick={(e) => toggleMenu(e.detail === 0)}
           onMouseEnter={(e) =>
@@ -414,6 +487,15 @@ export function TabBar({
       {/* Freie Fläche zum Verschieben des Fensters; Doppelklick maximiert. Sie bleibt mindestens
           56 px breit, auch wenn die Tab-Leiste überläuft. */}
       <div className="titlebar-space" />
+      {sharing && (
+        <SharingButton
+          sharing={sharing}
+          onTurnOff={() => onTurnOffSharing?.()}
+          onOpenSettings={() => onOpenRemoteSettings?.()}
+          onHover={(el) => (el ? tooltip.schedule(el, { kind: 'text', text: sharingTooltip(sharing) }) : hideTooltip())}
+          onMenuClosed={() => focusTerminal(computer, activeTabId)}
+        />
+      )}
       {/* Rechner wach halten (Ticket 28): Symbol und kleiner Schalter sind eine Schaltfläche; der Pfeil wählt die Stufe. */}
       <div className="keepawake">
         <button
@@ -426,7 +508,7 @@ export function TabBar({
             setKeepAwake(!keepAwake);
           }}
           onMouseEnter={(e) =>
-            tooltip.schedule(e.currentTarget, { kind: 'text', text: keepAwakeTooltip(keepAwake, keepAwakeMode) })
+            tooltip.schedule(e.currentTarget, { kind: 'text', text: keepAwakeTooltip(keepAwake, keepAwakeMode, keepAwakeState) })
           }
           onMouseLeave={hideTooltip}
           onMouseDown={hideTooltip}
@@ -473,7 +555,7 @@ export function TabBar({
       {menu && chevronRef.current && (
         <Menu
           label="Shell oder Ordner wählen"
-          entries={newTabMenuEntries(shells, defaultShellId, menu.recentDirs)}
+          entries={newTabMenuEntries(computer, shells, defaultShellId, menu.recentDirs)}
           anchor={chevronRef.current}
           highlightFirst={menu.viaKeyboard}
           onClose={closeMenu}
@@ -491,7 +573,9 @@ export function TabBar({
       {tabMenu && menuTab && (
         <Menu
           label={`Tab „${menuTab.name}“`}
-          entries={tabMenuEntries(menuTab, groups, () => onStartRename({ kind: 'tab', id: menuTab.id }))}
+          entries={tabMenuEntries(computer, menuTab, groups, () => onStartRename({ kind: 'tab', id: menuTab.id }), {
+            viewOnly,
+          })}
           anchor={tabMenu.at}
           onClose={closeTabMenu}
         />
@@ -499,7 +583,7 @@ export function TabBar({
       {groupList && listGroup && (
         <Menu
           label={`Tabs der Gruppe „${listGroup.name}“`}
-          entries={groupListEntries(listGroup, tabs, activeTabId, openTabMenu)}
+          entries={groupListEntries(computer, listGroup, tabs, activeTabId, openTabMenu)}
           anchor={groupList.anchor}
           highlightFirst={groupList.viaKeyboard}
           onClose={closeGroupList}
@@ -508,7 +592,7 @@ export function TabBar({
       {groupMenu && menuGroup && (
         <Menu
           label={`Gruppe „${menuGroup.name}“`}
-          entries={groupMenuEntries(menuGroup, () => startRenameGroup(menuGroup.id))}
+          entries={groupMenuEntries(computer, menuGroup, () => startRenameGroup(menuGroup.id))}
           anchor={groupMenu.at}
           onClose={closeGroupMenu}
         />

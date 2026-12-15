@@ -1,5 +1,6 @@
 // Ctrl+C und Ctrl+V im Terminal (Ticket 34): Beim Tastendruck entscheidet sich, ob THub kopiert, einfügt oder die Taste
-// dem Programm lässt. Ohne DOM und ohne `window.thub`, damit es sich in Node mit einem echten xterm.js prüfen lässt.
+// dem Programm lässt. Ohne DOM und ohne Schnittstelle zum Hauptprozess, damit es sich in Node mit einem echten xterm.js
+// prüfen lässt.
 
 import type { Terminal } from '@xterm/xterm';
 import type { ShellOption, TabSnapshot } from '../../shared/types';

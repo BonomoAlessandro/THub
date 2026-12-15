@@ -1,6 +1,6 @@
 # 59 – Vorprüfung: Fernsteuerung ohne Cloudflare-Konto
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `erledigt` · Typ: AFK
 Blockiert durch: –
 Herkunft: Spezifikation „Fernsteuerung zwischen Rechnern“ vom 2026-12-07, erster Schritt der Umsetzung. Der Nutzer hat entschieden, zuerst nur lokal zu prüfen; echtes Cloudflare kommt erst in Ticket 72.
 Spezifikation: [fernsteuerung.md](../specs/fernsteuerung.md), „Weitere Hinweise“ → „Vorprüfung“; „Spiegel und Bild“, „Übertragung und Limit“, „Verschlüsselte Sitzung“, „Verbindung“, „Vermittler“
@@ -31,12 +31,12 @@ Die Spezifikation baut auf Annahmen, die niemand gemessen hat: dass ein Terminal
 
 ## Akzeptanzkriterien
 
-- [ ] Die Befunde stehen in `docs/spikes/fernsteuerung.md`, mit Versionen (THub, Electron, xterm.js, Claude Code, `miniflare`), Aufbau und einer Antwort auf jede Frage aus Punkt 2, mit Zahlen, wo gemessen wurde.
-- [ ] Für das Bild steht dort eine Tabelle: Eigenschaft, im Serialisierer enthalten ja/nein, wie ergänzt. Für die Anfragen eine Tabelle: Anfrage, wer stellt sie, beantwortet der Spiegel sie, wie der Gast sie unterdrückt.
-- [ ] Die Aufzeichnung der ständig zeichnenden Session liegt unter `spikes/fernsteuerung/samples/`, ohne Pfade mit Benutzernamen, E-Mail-Adressen oder Kennungen. Sie dient Ticket 71 als Prüfstück.
-- [ ] Die Skripte lassen sich mit einer Zeile aus den Befunden erneut ausführen.
-- [ ] Spezifikation und Tickets 62 bis 71 passen zu den Befunden; sonst steht in den Befunden, dass der Plan gilt.
-- [ ] Nichts in `src/` ist geändert, `npm test` ist weiter grün, und das Paket von THub enthält kein neues Modul.
+- [x] Die Befunde stehen in `docs/spikes/fernsteuerung.md`, mit Versionen (THub, Electron, xterm.js, Claude Code, `miniflare`), Aufbau und einer Antwort auf jede Frage aus Punkt 2, mit Zahlen, wo gemessen wurde.
+- [x] Für das Bild steht dort eine Tabelle: Eigenschaft, im Serialisierer enthalten ja/nein, wie ergänzt. Für die Anfragen eine Tabelle: Anfrage, wer stellt sie, beantwortet der Spiegel sie, wie der Gast sie unterdrückt.
+- [x] Die Aufzeichnung der ständig zeichnenden Session liegt unter `spikes/fernsteuerung/samples/`, ohne Pfade mit Benutzernamen, E-Mail-Adressen oder Kennungen. Sie dient Ticket 71 als Prüfstück.
+- [x] Die Skripte lassen sich mit einer Zeile aus den Befunden erneut ausführen.
+- [x] Spezifikation und Tickets 62 bis 71 passen zu den Befunden; sonst steht in den Befunden, dass der Plan gilt.
+- [x] Nichts in `src/` ist geändert, `npm test` ist weiter grün, und das Paket von THub enthält kein neues Modul.
 
 ## Abnahme von Hand
 
@@ -50,3 +50,25 @@ Keine.
 - Das Repository ist öffentlich: Aufzeichnungen vor dem Einchecken lesen.
 - Schon geprüft (2026-12-07): X25519, AES-256-GCM und HKDF gibt es in Electron 45.4.1 über `node:crypto`, `chacha20-poly1305` nicht. `@xterm/headless` gibt es in 6.0.0.
 - Fundstellen: Start der Shells mit der mitgelieferten ConPTY in `src/main/ptyManager.ts`; heutiges Serialisieren in `src/renderer/terminal/history.ts`; `requestHistory` im Workspace-Kern; Aufbau früherer Messungen in `docs/spikes/claude-hooks.md`.
+
+## Hinweise aus der Umsetzung
+
+- **Ergebnis** in [docs/spikes/fernsteuerung.md](../spikes/fernsteuerung.md), Einzelheiten je Teil in `spikes/fernsteuerung/befunde-*.md`. Fünf Teile liefen parallel als eigene Agenten; die Zahlen streuen deshalb etwas zwischen Läufen.
+- **Der Plan trägt.** Drei Abweichungen sind entschieden und in Spezifikation und Tickets eingetragen: ein eigener Serialisierer für das Bild (Ticket 66), sparsameres Bündeln mit nur dem Echo sofort (Ticket 71) und der Grund einer Ablehnung über `fetch` derselben Session samt Zeitgrenzen und Obergrenze für den Rückstau (Ticket 62). Dazu Präzisierungen für Vermittler (62), Spiegel (66), Verlauf beim Schliessen (70) und die offenen Punkte für die Abnahme (72).
+- **Gefunden beim Einchecken:**
+  - Die Lock-Datei des Spikes nannte die interne Paketquelle des Rechners; sie zeigt jetzt auf die öffentliche npm-Quelle (gleiche Prüfsummen).
+  - `miniflare` holt ohne `cf: false` beim Start Angaben zum Standort bei Cloudflare und legt sie unter `.wrangler/` ab. Im Spike abgeschaltet, `.wrangler/` steht in `.gitignore`, und die Spielregeln verlangen `cf: false`.
+- **Ungeklärt:** In einem frischen Electron-Prozess erreichte zwei- bis dreimal keine WebSocket-Verbindung den Server, ohne jedes Ereignis, bei stark belastetem Rechner. Die Zeitgrenze für den Aufbau aus Ticket 62 fängt das ab.
+- **Review** (`/code-review`, Stufe high, über die Commits des Tickets), neun Befunde:
+  - **Behoben:**
+    - Die Tagesrechnung der Nachrichten rechnete die entschiedene Regel noch mit dem 100-ms-Fenster nach einer Eingabe. `simulieren.mjs` rechnet sie jetzt ausdrücklich; die Zahlen in Spezifikation, Ticket 71 und Befund sind nachgeführt (gemischter Tag 72'772, Tippen während Claude zeichnet 33'389 pro Stunde). An der Entscheidung ändert das nichts.
+    - Vorlage Vermittler: eine verstummte Verbindung wurde bei jedem Paket erneut als weg gemeldet, und eine ersetzte zählte bis zum Abbruch von TCP noch als Ziel und als anwesend. Beide gelten jetzt überall als aufgegeben.
+    - Vorlage Bild: Eine Farbsequenz, die setzt und zugleich fragt, verlor die gesetzten Farben; Unterstreichungsart und -farbe des gespeicherten und des aktuellen Attributs fehlten im Bild.
+    - Vorlage Noise: Eine zu grosse Nachricht liess den Handshake halb fortgeschritten zurück, und zu grosser Klartext beim Transport wurde gar nicht abgewiesen.
+    - Echo-Messung: Ein unlesbares Paket beendete den Lauf ohne Bericht.
+    - Kommentar und Bezeichnungen in `simulieren.mjs` nannten noch die verworfene Regel als „Plan“.
+  - **Nicht behoben:** Der Gastgeber im Echo-Spike ersetzt seine Sitzung bei jedem ersten Handshake und beendet sie bei einem unlesbaren Paket. Das ist Wegwerf-Code für die Zeitmessung; für die Umsetzung legen Spezifikation und Ticket 64 schon fest, dass eine Sitzung erst nach der zweiten gültigen Nachricht ersetzt wird. Dass ein nicht prüfbares Paket der eigenen Sitzung sie beendet, bleibt bewusst so: Ein Vermittler, der Pakete verfälscht, kann ohnehin welche verwerfen.
+  - Gegenprobe: Prüfungen von Noise und Vermittler (`noise-pruefen.mjs`, `vermittler-pruefen.mjs --schnell`) und die Simulation laufen ohne Fehler; die Korrekturen an Farben, Unterstreichung und Noise sind einzeln nachgeprüft.
+- **Nebenbefunde ausserhalb der Fernsteuerung** (keine Tickets dafür):
+  - Programme, die die Maus ohne SGR-Kodierung (`?1006`) einschalten, bekommen in THub keine Klicks, weil THub `onBinary` nicht weiterleitet. Claude ist nicht betroffen.
+  - Bei minimierter oder verdeckter THub fällt die regelmässige Sicherung des Verlaufs für unbestimmte Zeit aus, sobald die gebremste Oberfläche mit der Ausgabe in Rückstand gerät (gemessen bis 31 Minuten).

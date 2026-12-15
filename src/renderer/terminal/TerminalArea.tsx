@@ -1,16 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Task, TaskList } from '../../shared/tasks';
 import type { Timeline } from '../../shared/timeline';
-import { TASKS_CLAUDE_WIDTH, type TabSnapshot, type TasksView } from '../../shared/types';
+import { TASKS_CLAUDE_WIDTH, type Computer, type TabSnapshot, type TasksView } from '../../shared/types';
 import type { TaskActions } from '../commands';
 import { PanelOpenIcon } from '../icons';
+import { ControlBar } from '../remote/ControlBar';
+import type { ControlBarContent } from '../remote/controlText';
 import { TasksPanel } from '../tasks/TasksPanel';
 import { TasksSplitter } from '../tasks/TasksSplitter';
 import type { TasksOverview } from '../tasks/useTasksOverview';
 import { TerminalView } from './TerminalView';
-import { notifyTerminalChange, terminalViews } from './terminalViews';
-
-const api = window.thub;
+import { addTerminalView, notifyTerminalChange, removeTerminalView, terminalViews } from './terminalViews';
 
 /**
  * Der Aufbau des Aufgaben-Tabs (Ticket 44): seine Ansicht und wie die Oberfläche sie ändert, dazu was die Übersicht zeigt
@@ -39,6 +39,8 @@ export interface TasksLayout {
 }
 
 interface TerminalAreaProps {
+  /** Der Rechner, zu dem die Tabs gehören (Ticket 60): Die Ansichten zeigen seine Shells und schicken ihm Eingaben. */
+  computer: Computer;
   tabs: TabSnapshot[];
   activeTabId: string | null;
   /** Schriftgrösse aller Terminals. */
@@ -48,6 +50,17 @@ interface TerminalAreaProps {
    * ziehbare Linie. `null` bei jedem anderen Tab.
    */
   tasks: TasksLayout | null;
+  /**
+   * Das Fenster zeigt gerade einen anderen Rechner (Ticket 65): Die Fläche bleibt mit allen Ansichten bestehen und wird
+   * nur verdeckt. Ohne Fläche behalten die Ansichten Inhalt und Grösse und bekommen weiter Ausgabe; wieder sichtbar,
+   * passen sie sich an.
+   */
+  hidden?: boolean;
+  /**
+   * Ein Gast steuert diesen Rechner (Ticket 67): der Balken über dem Terminal („Wird von Notebook gesteuert“), nie im
+   * Aufgaben-Tab. Die Ansichten folgen seiner Grösse und schicken nichts ans Programm, ausser der des Aufgaben-Tabs.
+   */
+  watched?: { bar: ControlBarContent; onReclaim(): void } | null;
 }
 
 /**
@@ -60,7 +73,7 @@ interface TerminalAreaProps {
  * einem eigenen Teilbaum baute React die Ansicht neu auf, und ihr Inhalt ginge verloren. Ändert sich so die Breite der
  * Karte, passt sich die Ansicht über den Grössenbeobachter des Stapels an.
  */
-export function TerminalArea({ tabs, activeTabId, fontSize, tasks }: TerminalAreaProps) {
+export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks, hidden = false, watched = null }: TerminalAreaProps) {
   const areaRef = useRef<HTMLElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(activeTabId);
@@ -73,11 +86,11 @@ export function TerminalArea({ tabs, activeTabId, fontSize, tasks }: TerminalAre
     const stack = stackRef.current;
     if (!stack) return;
     const observer = new ResizeObserver(() => {
-      if (activeRef.current) terminalViews.get(activeRef.current)?.fit();
+      if (activeRef.current) terminalViews(computer).get(activeRef.current)?.fit();
     });
     observer.observe(stack);
     return () => observer.disconnect();
-  }, []);
+  }, [computer]);
 
   const collapsed = tasks !== null && tasks.view.claudeCollapsed;
   const claudeWidth = dragWidth ?? tasks?.view.claudeWidth ?? TASKS_CLAUDE_WIDTH.default;
@@ -90,11 +103,25 @@ export function TerminalArea({ tabs, activeTabId, fontSize, tasks }: TerminalAre
     wasCollapsed.current = collapsed;
     const id = activeRef.current;
     if (!id) return;
-    if (!collapsed) terminalViews.get(id)?.show();
-    notifyTerminalChange(id);
-  }, [collapsed]);
+    if (!collapsed) terminalViews(computer).get(id)?.show();
+    notifyTerminalChange(computer, id);
+  }, [computer, collapsed]);
 
-  const areaClass = ['terminal-area', tasks && 'tasks', collapsed && 'collapsed'].filter(Boolean).join(' ');
+  // Wieder sichtbar: Jede Ansicht passt sich der Fläche an (die Schrift kann sich inzwischen geändert haben), die aktive
+  // bekommt den Fokus.
+  const wasHidden = useRef(hidden);
+  useLayoutEffect(() => {
+    if (wasHidden.current === hidden) return;
+    wasHidden.current = hidden;
+    if (hidden) return;
+    for (const view of terminalViews(computer).values()) view.fit();
+    const id = activeRef.current;
+    if (id) terminalViews(computer).get(id)?.show();
+  }, [computer, hidden]);
+
+  const areaClass = ['terminal-area', tasks && 'tasks', collapsed && 'collapsed', hidden && 'hidden']
+    .filter(Boolean)
+    .join(' ');
   const areaStyle = tasks ? ({ '--claude-width': `${claudeWidth * 100}%` } as CSSProperties) : undefined;
 
   return (
@@ -118,24 +145,29 @@ export function TerminalArea({ tabs, activeTabId, fontSize, tasks }: TerminalAre
           }}
         />
       )}
-      <div className="terminal-card">
+      <div className={watched && !tasks ? 'terminal-card watched' : 'terminal-card'}>
+        {/* Zuschauen (Ticket 67): Der Aufgaben-Tab gehört immer dem eigenen Rechner und hat keinen Balken. */}
+        {watched && !tasks && <ControlBar content={watched.bar} onClick={watched.onReclaim} />}
         <div className="terminal-stack" ref={stackRef}>
           {tabs
             .filter((tab) => !tab.paused)
             .map((tab) => (
               <TerminalPane
                 key={tab.id}
+                computer={computer}
                 tabId={tab.id}
                 active={tab.id === activeTabId}
                 exited={tab.process === 'exited'}
                 fontSize={fontSize}
+                pinned={tab.special !== undefined}
+                following={watched !== null}
               />
             ))}
         </div>
         {tabs.length === 0 && (
           <div className="empty-state">
             <p>Kein Terminal offen.</p>
-            <button className="btn primary" onClick={() => api.send({ type: 'createTab' })}>
+            <button className="btn primary" onClick={() => computer.send({ type: 'createTab' })}>
               Neues Terminal
             </button>
           </div>
@@ -157,35 +189,48 @@ export function TerminalArea({ tabs, activeTabId, fontSize, tasks }: TerminalAre
 }
 
 interface TerminalPaneProps {
+  computer: Computer;
   tabId: string;
   active: boolean;
   exited: boolean;
   fontSize: number;
+  /** Die Ansicht gehört immer dem eigenen Rechner (der Aufgaben-Tab). */
+  pinned: boolean;
+  /** Ein Gast steuert (Ticket 67): Die Ansicht folgt seiner Grösse. */
+  following: boolean;
 }
 
-function TerminalPane({ tabId, active, exited, fontSize }: TerminalPaneProps) {
+function TerminalPane({ computer, tabId, active, exited, fontSize, pinned, following }: TerminalPaneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<TerminalView | null>(null);
   const fontSizeRef = useRef(fontSize);
   fontSizeRef.current = fontSize;
+  const followingRef = useRef(following);
+  followingRef.current = following;
 
   // Die Ansicht entsteht mit dem Tab und meldet sofort „bereit“; erst dann startet der Kern die Shell,
   // gleich in der Grösse, die zur eingestellten Schrift passt.
   useLayoutEffect(() => {
-    const view = new TerminalView(tabId, hostRef.current!, fontSizeRef.current);
+    const view = new TerminalView(computer, tabId, hostRef.current!, fontSizeRef.current, pinned);
     viewRef.current = view;
-    terminalViews.set(tabId, view);
+    addTerminalView(computer, tabId, view);
+    view.setFollowing(followingRef.current);
     view.reportReady();
     return () => {
-      terminalViews.delete(tabId);
+      removeTerminalView(computer, tabId);
       viewRef.current = null;
       view.dispose();
     };
-  }, [tabId]);
+  }, [computer, tabId]);
 
   useLayoutEffect(() => {
     viewRef.current?.setExited(exited);
   }, [exited]);
+
+  // Wer steuert (Ticket 67); die Ereignisse des Kerns melden es den Ansichten auch selbst, vor allem, was danach kommt.
+  useLayoutEffect(() => {
+    viewRef.current?.setFollowing(following);
+  }, [following]);
 
   useLayoutEffect(() => {
     if (active) viewRef.current?.show();

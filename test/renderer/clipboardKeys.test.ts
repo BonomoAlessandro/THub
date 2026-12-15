@@ -5,6 +5,7 @@ import { copySelection, pasteClipboard, type TerminalClipboard } from '../../src
 import type { TerminalView } from '../../src/renderer/terminal/TerminalView';
 import type { ShortcutAction } from '../../src/renderer/shortcuts';
 import type { ShellOption, TabSnapshot, THubApi } from '../../src/shared/types';
+import { clearTerminalViews, fakeComputer } from '../support/fakeComputer';
 
 // Ctrl+C und Ctrl+V im Terminal (Ticket 34), mit einem echten xterm.js (ohne Bildschirm): Bracketed Paste und Mausmeldung
 // schalten dieselben Bytes ein, die das Programm schickt; was THub einfügt, kommt wie getippt über `onData` heraus, also
@@ -18,7 +19,9 @@ import type { ShellOption, TabSnapshot, THubApi } from '../../src/shared/types';
 vi.stubGlobal('window', { thub: { send: () => undefined } satisfies Partial<THubApi> });
 const { runShortcut, takesSharedKey } = await import('../../src/renderer/commands');
 const { resolveShortcut } = await import('../../src/renderer/shortcuts');
-const { terminalViews } = await import('../../src/renderer/terminal/terminalViews');
+const { addTerminalView } = await import('../../src/renderer/terminal/terminalViews');
+/** Der Rechner, dessen Tabs die Oberfläche zeigt (Ticket 60). */
+const computer = fakeComputer('own');
 
 /** Claude Code im Vollbild, Mausmodus „full“: Klicks, Ziehen und Bewegung, Meldung im SGR-Format. */
 const CLAUDE_MOUSE_FULL = '\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h';
@@ -190,7 +193,7 @@ describe('Ctrl+C und Ctrl+V in der Oberfläche', () => {
     { id: 'gitbash', name: 'Git Bash' },
   ];
 
-  /** Ein Terminal je Tab, in `terminalViews` wie in der App; die Zwischenablage im Speicher. */
+  /** Ein Terminal je Tab, eingetragen wie in der App (`addTerminalView`); die Zwischenablage im Speicher. */
   function setup(shellId: string, options: { shells?: ShellOption[]; defaultShellId?: string } = {}) {
     const { term, view, sent } = createTerminal();
     const clipboard = memoryClipboard(CLIP);
@@ -216,7 +219,7 @@ describe('Ctrl+C und Ctrl+V in der Oberfläche', () => {
       copySelection: () => copySelection(view, clipboard),
       paste: () => pasteClipboard(view, clipboard),
     };
-    terminalViews.set(tab.id, terminalView as unknown as TerminalView);
+    addTerminalView(computer, tab.id, terminalView as unknown as TerminalView);
 
     /** Ein Tastendruck: `THub`, wenn die Oberfläche ihn nimmt, sonst `Programm` (dann schickt xterm.js ihn selbst). */
     function press(combo: string): 'THub' | 'Programm' {
@@ -230,10 +233,10 @@ describe('Ctrl+C und Ctrl+V in der Oberfläche', () => {
           altKey: parts.includes('Alt'),
           metaKey: false,
         },
-        (shared: ShortcutAction) => takesSharedKey(shared, workspace),
+        (shared: ShortcutAction) => takesSharedKey(computer, shared, workspace),
       );
       if (!action) return 'Programm';
-      runShortcut(action, { activeTabId: tab.id, startRename: vi.fn(), openPalette: vi.fn() });
+      runShortcut(action, { computer, activeTabId: tab.id, startRename: vi.fn(), openPalette: vi.fn() });
       return 'THub';
     }
 
@@ -243,7 +246,7 @@ describe('Ctrl+C und Ctrl+V in der Oberfläche', () => {
     return { term, view, sent, clipboard, workspace, press, settled };
   }
 
-  beforeEach(() => terminalViews.clear());
+  beforeEach(() => clearTerminalViews(computer));
 
   describe('in einem cmd-Tab', () => {
     it('Ctrl+C mit Markierung kopiert und hebt sie auf; ans Programm geht nichts. Das nächste Ctrl+C bricht ab', async () => {
@@ -342,7 +345,7 @@ describe('Ctrl+C und Ctrl+V in der Oberfläche', () => {
 
   it('ohne Terminal (etwa ein pausierter Claude-Tab) nimmt THub weder Ctrl+C noch Ctrl+V', () => {
     const { press } = setup('cmd');
-    terminalViews.clear();
+    clearTerminalViews(computer);
     expect(press('Ctrl+KeyC')).toBe('Programm');
     expect(press('Ctrl+KeyV')).toBe('Programm');
   });
