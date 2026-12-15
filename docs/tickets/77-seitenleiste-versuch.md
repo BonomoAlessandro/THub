@@ -180,3 +180,60 @@ Offen.
   - die Fernsteuerung mit zwei Test-Apps prüfen (Ziehen mit Steuerung, Zuschauen);
   - über Tastenkürzel entscheiden: Seitenleiste zuklappen, Gruppe auf- und zuklappen, `Ctrl+Tab` durch die sichtbaren Zeilen (bräuchte den Kern);
   - Handbuch („Tabs“ bis „Gruppen“, „Farbe pro Projekt“, „Tastenkürzel“), Spezifikation („Oberfläche (Renderer)“ mit Massen der Seitenleiste: 160 bis 400 px, Vorgabe 240 px, Symbolbreite 56 px, Zeilenhöhen), Changelog und Abnahme nachführen.
+
+## Ergänzung nach dem ersten Ausprobieren (2026-12-15)
+
+- **Wunsch des Nutzers:** Nach dem ersten Ausprobieren: „Irgendwie wirkt die linke Seite nun ziemlich leer.“ Unter den Tabs bleibt viel Höhe ungenutzt. Von vier Ideen hat er eine gewählt: einen Fuss, der unten in der Seitenleiste angedockt ist und den Überblick zeigt. Der Stand liegt wie der Versuch im Branch `versuch/seitenleiste`; ausprobieren wie oben unter „Ausprobieren“.
+- **Was gebaut ist** (Kern unverändert):
+  - **Fuss** (`sidebar/SideFooter.tsx`, CSS in `styles/sidebar.css`): unten angedockt, durch eine feine Linie von der Liste getrennt; die Liste scrollt darüber, der Fuss bleibt immer stehen. Die Seitenleiste nimmt ihn als `footer` entgegen. Oben die Aufgaben, darunter der Claude-Verbrauch, ganz unten Wachhalten und Zahnrad. Symbol und Text stehen bündig mit denen der Tabs, ruhend ohne Fläche wie die Zeilen.
+  - **Aufgaben:**
+    - Eine Zeile mit Aufgaben-Symbol und derselben Zahl wie früher am Knopf „Aufgaben“ (Überfällig und Heute aus der Zeitleiste, Ticket 45), als Text: „3 heute fällig“, nur Überfälliges „2 überfällig“, beides „3 fällig, davon 1 überfällig“; die Zahl ist rot, sobald etwas überfällig ist. Ohne Fälliges steht gedämpft „Nichts fällig“ da.
+    - Darunter gedämpft die nächste anstehende Aufgabe, etwa „16:47 Rechnung prüfen“; ohne Uhrzeit heute nur der Titel.
+    - **Was „nächste“ heisst:** die oberste Zeile der Übersicht im Aufgaben-Tab, soweit sie zur Zahl zählt, also der erste Eintrag von „Überfällig“, sonst von „Heute“. Die Zeitleiste ordnet genau so: zuerst Überfälliges, in jeder Gruppe zuerst, was früher ansteht, dann nach Erfassung. Was der Fuss nennt, steht deshalb beim Öffnen des Aufgaben-Tabs ganz oben. Ein heute schon vorbeigegangener Termin bleibt vorne, statt dem nächsten in der Zukunft Platz zu machen: Er ist noch offen und das Dringendste.
+    - **Welche Uhrzeit:** die des Werts, der die Aufgabe einordnet: bei einer überfälligen die Frist, sonst der frühere von massgeblichem Termin und Frist, bei Gleichstand die Frist (wie bei den Erinnerungen). Eine Frist steht als „bis 14:00“ da. Ist dieser Wert nicht heute mit Uhrzeit (liegengebliebener Termin, Frist gestern, Termin ohne Uhrzeit), steht nur der Titel da. Ohne Fälliges gibt es keine zweite Zeile, auch wenn morgen etwas ansteht.
+    - Ein Klick öffnet den Aufgaben-Tab wie bisher der Knopf und `Ctrl+Shift+A` (`openOwnTasks`, bei einem entfernten Rechner also zurück zum eigenen). Der Tooltip ist der des früheren Knopfs („Aufgaben (Ctrl+Shift+A) – 1 überfällig, 2 heute“). Solange der Aufgaben-Tab angezeigt wird, steht die Zeile in voller Textfarbe.
+    - Zahl und nächste Aufgabe gehen mit der Uhr der Oberfläche im Minutentakt, wie die Zahl am Knopf.
+  - **Claude-Verbrauch:**
+    - Session und Woche untereinander mit Stern, Bezeichnung, Mini-Balken und Prozent, im Look der Mini-Balken des Verbrauchsbalkens: 12 Segmente, ab 90 % orange, nach einem Reset gedämpft mit 0 %. Ohne Angaben gedämpft „Noch keine Angaben von Claude“. Immer sichtbar, auch in normalen Terminals.
+    - **Welche Werte:** in einem Claude-Tab die seines Kontos (während eines Wechsels die des neuen), genau wie der Verbrauchsbalken (`usageBarTab`, `shownAccount`); sonst, auch ohne angezeigten Tab, die zuletzt bekannten des Standard-Kontos (`claudeAccounts.defaultId`, mit dem neue Sessions ohne passende Regel starten).
+    - **Weg der Daten:** der Stand, den der Kern seit den Tickets 38 und 54 ohnehin für den Balken meldet (`UsageSnapshot.limits` je Konto; über einen Neustart nur der des heutigen Kontos). Der Kern bleibt unverändert. Der Fuss nimmt aus der Oberfläche des Balkens `usageBarItems` (Prozent, Segmente, Warnung, abgelaufen), `usageTooltip`, `otherAccountRows` und `UsageTooltipContent`.
+    - **Tooltip** wie der des Balkens, ohne Modell und Kosten: je Limit Prozent, Reset als Uhrzeit mit Restzeit, „Stand … aus Tab …“ und der Hinweis, woher die Limits kommen. Ab zwei Konten nennt der Titel das Konto („Verbrauch · Privat“, in einem normalen Terminal „Verbrauch · Privat (Standard-Konto)“), darunter stehen die anderen Konten.
+    - Der Verbrauchsbalken unten in Claude-Tabs ist unverändert.
+  - **Knöpfe:** Der Schalter „Rechner wach halten“ mit Pfeil-Menü und das Zahnrad stehen in einer Zeile ganz unten, links der Schalter, rechts das Zahnrad. Den Knopf „Aufgaben“ ersetzt die Zeile der Aufgaben.
+    - Verhalten wie bisher, auch der Fehlerzustand (Schalter wieder aus, roter Hinweis) und der Tooltip zur Freigabe (Ticket 70).
+    - Das Pfeil-Menü geht am unteren Rand von selbst nach oben auf und bleibt ganz im Fenster (bestehende Regel in `Menu`); die Tooltips im Fuss gehen über ihm auf.
+    - Der Schalter ist dafür ein eigener Teil (`tabs/KeepAwakeSwitch.tsx`), den auch `TitleButtons` der Tab-Leiste zeigt; dort sieht und verhält sich alles gleich.
+  - **Titelleiste** (`SideTitleBar`): ganz links der Knopf zum Zuklappen, daneben der Umschalter, rechts bei eingeschalteter Freigabe ihr Symbol, dann die Fensterknöpfe. Der Rest ist freie Fläche zum Verschieben.
+  - **Auf Symbolbreite** stehen nur Symbole untereinander, die Tooltips rechts daneben:
+    - das Aufgaben-Symbol mit der Zahl als kleinem Abzeichen, rot bei Überfälligem; der Tooltip nennt die Zahlen und die nächste Aufgabe;
+    - zwei schmale senkrechte Balken für Session und Woche, von unten gefüllt mit 12 Segmenten, ohne Angaben leer und gedämpft; Tooltip wie oben;
+    - Wachhalten als Symbol der Stufe mit kleinem Schalter; ein Klick schaltet;
+    - das Zahnrad.
+  - **Fernsteuerung:** Aufgaben, Wachhalten und Zahnrad gehören wie bisher immer zum eigenen Rechner; ein Klick auf die Aufgaben schaltet zum eigenen zurück. Der Verbrauch ist der des angezeigten Rechners wie beim Balken (sein Stand und seine Konten): in einem Claude-Tab das Konto des Tabs, sonst sein Standard-Konto. Solange von einem entfernten Rechner kein Stand da ist, steht „Noch keine Angaben von Claude“.
+  - **Reine Rechnungen** in `sidebar/sideFooterView.ts` (`tasksLine`, `nextTask`, `footUsage`, `footUsageTitle`); Tests samt Markup aufgeklappt und auf Symbolbreite in `test/renderer/sideFooter.test.ts` (21). `test/renderer/sidebar.test.ts` prüft die Titelleiste ohne diese Knöpfe und mit der Freigabe.
+- **Abweichungen:**
+  - **Wortlaut:** „3 heute fällig“ nur, wenn alles aus „Heute“ kommt. Die Zahl zählt auch Überfälliges, das nicht heute fällig ist; deshalb „2 überfällig“ bzw. „3 fällig, davon 1 überfällig“. So bleibt die Zahl die des früheren Knopfs.
+  - **Wachhalten auf Symbolbreite ohne Pfeil:** Für Symbol, Schalter und Pfeil reichen 56 px nicht. Die Stufe wählt dort ein Rechtsklick auf den Schalter (dasselbe Menü, neu) oder die Befehlspalette.
+  - **Ein Tooltip für beide Limits** statt einem pro Balken, wie beim Verbrauchsbalken.
+  - **Schmale Seitenleiste:** Unter 200 px entfällt der Stern vor den Limits, und die Segmente werden schmaler; die Zeile der Aufgaben wird hinten gekürzt („3 fällig, davon 1 ü…“).
+- **In der Test-App geprüft** (Testmodus mit eigenem Datenordner unter `C:\tmp`, zufälliger Debug-Port, `--disable-features=CalculateNativeWinOcclusion`, `Emulation.setFocusEmulationEnabled`, CDP nur auf der eigenen Seite und `Input.dispatchMouseEvent`, cmd-Tabs, ein eigenes `claude.cmd` vorne im PATH und der Ordner von `claude.exe` herausgenommen, Skalierung 150 %, Fenster 1200 × 800; 59 Prüfungen in zwei Starts, alle gut):
+  - ohne Aufgaben „Nichts fällig“; ohne Angaben „Noch keine Angaben von Claude“, auch im Claude-Tab vor der ersten Statuszeile;
+  - Aufgaben über MCP an die Test-App: „2 heute fällig“ mit „16:47 Rechnung prüfen“; dazu eine überfällige Frist: „3 fällig, davon 1 überfällig“, die Zahl rot, als nächste die überfällige ohne Uhrzeit; die Zahl gleich der Zahl der Aufgaben in `aufgaben.json`;
+  - Statuszeile an die Schnittstelle der Test-App (Session 38 %, Woche 21 %, wie in Ticket 38): Fuss und Balken mit denselben Werten, Mini-Balken mit 5 und 3 Segmenten; in einem normalen Tab kein Balken, der Fuss weiter mit den Werten des Standard-Kontos; Tooltip über dem Fuss mit Reset und Restzeit;
+  - ein Klick auf die Aufgaben-Zeile öffnet den Aufgaben-Tab mit Übersicht, die Zeile ist dann hervorgehoben; auf Symbolbreite ebenso über das Symbol;
+  - Wachhalten ein und aus (der Port im Testmodus schreibt nur seine Zeile), Pfeil-Menü nach oben und ganz im Fenster, Stufe „Rechner und Bildschirm“ gewählt; auf Symbolbreite Klick ein und aus, Rechtsklick mit den Stufen; zweiter Start mit `THUB_TEST_KEEPAWAKE_FAIL=1`: Schalter wieder aus, roter Hinweis;
+  - das Zahnrad öffnet die Einstellungen, Escape schliesst sie;
+  - zugeklappt: Abzeichen „3“ rot, zwei senkrechte Balken mit 5 und 3 Segmenten, alle Symbole in der Breite, Tooltip rechts daneben;
+  - 25 Tabs: Die Liste scrollt über dem Fuss, der Fuss steht beim Scrollen still und ganz im Fenster, der angezeigte Tab bleibt sichtbar; bei 160 px Breite sind die Prozente ganz sichtbar;
+  - `WM_NCHITTEST` an das eigene Fenster: Die freie Fläche der Titelleiste, auch über der Seitenleiste, verschiebt das Fenster (`HTCAPTION`); der Knopf zum Zuklappen, das Zahnrad im Fuss und die Seitenleiste gehören der Seite (`HTCLIENT`);
+  - Bildschirmfotos hell und dunkel (normale Breite mit drei Tabs, zugeklappt, 25 Tabs) liegen nicht im Repository.
+  - Nicht geprüft ist wie im übrigen Versuch die Fernsteuerung mit zwei Test-Apps.
+  - Für Prüfungen: Das Ereignis mit dem neuen Stand erreicht die Oberfläche kurz nach dem Schnappschuss. Wer gleich nach `window.thub.loadSnapshot()` wieder klickt (etwa auf den Schalter), schaltet mit dem alten Stand; vorher auf das DOM warten (`aria-checked`).
+- **Bei einer Übernahme müsste ein Folgeticket zusätzlich:**
+  - den Fuss ins Review nehmen, samt `KeepAwakeSwitch` und dem geänderten `TitleButtons`;
+  - entscheiden, ob der Fuss den Verbrauchsbalken in Claude-Tabs teilweise ersetzt (Session und Woche stehen dort jetzt doppelt) oder beides bleibt;
+  - bei „nur links“ `TasksButton` und `TitleButtons` samt Tests mit der Tab-Leiste entfernen; bei „wählbar“ beide Orte für Aufgaben, Wachhalten und Zahnrad pflegen;
+  - die Fernsteuerung mit zwei Test-Apps prüfen: Verbrauch des angezeigten Rechners, Aufgaben und Wachhalten des eigenen, ein Klick auf die Aufgaben schaltet zurück;
+  - klären, ob die Limits weiterer Konten einen Neustart überstehen sollen: Ist das Standard-Konto ein weiteres Konto, zeigt der Fuss in normalen Terminals nach einem Neustart „Noch keine Angaben von Claude“, bis Claude in einem Tab dieses Kontos antwortet (Regel aus Ticket 54);
+  - über einen Ausblick entscheiden, wenn nichts fällig ist (etwa die nächste Aufgabe von morgen);
+  - Handbuch („Aufgaben-Tab“ und „Übersicht und Zahl am Knopf“: Zeile im Fuss statt Knopf; „Rechner wach halten“: Lage des Schalters; ein Abschnitt zum Fuss beim „Verbrauchsbalken“; „Einstellungen“: Zahnrad im Fuss), die Spezifikationen (THub „Oberfläche (Renderer)“, Aufgaben „Knopf mit Zahl“), `docs/entwicklung.md` (Selektoren für Prüfungen: `.side-foot`, `.foot-tasks`, `.foot-count`, `.foot-next`, `.foot-usage`, `.foot-limit`, `.foot-vbars`, `.keepawake.compact`) und die Abnahme nachführen.
