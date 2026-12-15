@@ -1,84 +1,39 @@
-import { useId } from 'react';
 import type { ClaudeAccountSettings } from '../../../shared/accounts';
-import type { Timeline } from '../../../shared/timeline';
-import type { KeepAwakeMode, KeepAwakeState, TabSnapshot, UsageSnapshot } from '../../../shared/types';
-import { GearIcon, SparkIcon, TasksIcon } from '../../icons';
-import { tasksButtonTooltip, tasksDue } from '../../tasks/tasksOverview';
+import type { TabSnapshot, UsageSnapshot } from '../../../shared/types';
+import { SparkIcon } from '../../icons';
 import { otherAccountRows } from '../../usage/accountBar';
 import { UsageTooltipContent } from '../../usage/UsageBar';
 import { NO_DATA_TEXT, SEGMENTS, usageTooltip } from '../../usage/usageItems';
-import { KeepAwakeSwitch } from '../KeepAwakeSwitch';
 import { Tooltip } from '../Tooltip';
 import { useTooltip } from '../useTooltip';
-import { footUsage, footUsageTitle, nextTask, tasksLine, tasksLineText, type FootLimit, type NextTask } from './sideFooterView';
+import { footUsage, footUsageTitle, type FootLimit } from './sideFooterView';
 
 interface SideFooterProps {
-  /** Die Seitenleiste ist auf Symbolbreite zugeklappt: nur Symbole untereinander, alles Weitere im Tooltip. */
+  /** Die Seitenleiste ist auf Symbolbreite zugeklappt: zwei schmale senkrechte Balken, alles Weitere im Tooltip. */
   collapsed: boolean;
-
-  // ---------- Aufgaben: immer die des eigenen Rechners ----------
-  /** Die Zeitleiste der Aufgaben, wie für den Aufgaben-Tab gerechnet (Ticket 45). */
-  timeline: Timeline;
-  /** „Erinnern ohne Uhrzeit um“: für die Uhrzeit der nächsten Aufgabe. */
-  reminderTime: string;
-  /** Jetzt (ms seit 1970), neu zu Beginn jeder Minute; für die nächste Aufgabe und abgelaufene Limits. */
+  /** Jetzt (ms seit 1970), neu zu Beginn jeder Minute; für abgelaufene Limits. */
   now: number;
-  /** Der Aufgaben-Tab des eigenen Rechners wird angezeigt; die Aufgaben sind dann hervorgehoben. */
-  tasksActive: boolean;
-  /** Öffnet den Aufgaben-Tab oder springt zu ihm (schaltet bei Bedarf zum eigenen Rechner zurück). */
-  onOpenTasks(): void;
-
-  // ---------- Verbrauch: der angezeigte Rechner, wie beim Verbrauchsbalken ----------
+  // Der Verbrauch des angezeigten Rechners, wie beim Verbrauchsbalken.
   usage: UsageSnapshot;
   tabs: readonly TabSnapshot[];
   activeTabId: string | null;
   accounts: ClaudeAccountSettings;
-
-  // ---------- Wachhalten und Einstellungen: immer der eigene Rechner ----------
-  keepAwake: boolean;
-  keepAwakeMode: KeepAwakeMode;
-  keepAwakeState?: KeepAwakeState;
-  onOpenSettings(): void;
-  /** Nach dem Pfeil-Menü des Wachhaltens: der Fokus geht zurück ins Terminal. */
-  onMenuClosed(): void;
 }
-
-/** Was der Tooltip zeigt: die Aufgaben, den Verbrauch oder einen Text. */
-type FootTip = { kind: 'tasks' } | { kind: 'usage' } | { kind: 'text'; text: string };
 
 /**
  * Der Fuss der Seitenleiste (Ticket 77, Ergänzung nach dem ersten Ausprobieren): unten angedockt, durch eine feine Linie
- * von der Liste getrennt, die darüber scrollt. Er zeigt immer, auch in normalen Terminals:
- * - die Aufgaben: dieselbe Zahl wie früher am Knopf „Aufgaben“ als Text, darunter gedämpft die nächste anstehende Aufgabe;
- *   ein Klick öffnet den Aufgaben-Tab;
- * - den Claude-Verbrauch: Session und Woche mit Mini-Balken und Prozent, im Tooltip die Resets;
- * - ganz unten den Schalter „Rechner wach halten“ mit Pfeil-Menü und das Zahnrad, die dafür aus der Titelleiste kommen.
+ * von der Liste getrennt, die darüber scrollt. Er zeigt immer, auch in normalen Terminals, den Claude-Verbrauch: Session
+ * und Woche mit Mini-Balken und Prozent, im Tooltip die Resets. Aufgaben, Wachhalten und Zahnrad bleiben nach dem zweiten
+ * Ausprobieren in der Titelleiste.
  *
- * Auf Symbolbreite stehen nur Symbole untereinander: Aufgaben mit der Zahl als Abzeichen, zwei schmale senkrechte Balken,
- * der Schalter als Symbol mit seinem Zustand und das Zahnrad; Tooltips rechts daneben.
+ * Auf Symbolbreite stehen zwei schmale senkrechte Balken; der Tooltip steht rechts daneben.
  */
-export function SideFooter(props: SideFooterProps) {
-  const { collapsed, timeline, reminderTime, now, usage, tabs, activeTabId, accounts } = props;
-  const tooltip = useTooltip<FootTip>();
+export function SideFooter({ collapsed, now, usage, tabs, activeTabId, accounts }: SideFooterProps) {
+  const tooltip = useTooltip<{ usage: true }>();
   const hide = tooltip.hide;
-  const lineId = useId();
-
-  const due = tasksDue(timeline);
-  const line = tasksLine(due);
-  const next = nextTask(timeline, reminderTime, now);
   const view = footUsage(usage, tabs, activeTabId, accounts, now);
-
-  const tasksHandlers = {
-    onClick: () => {
-      hide();
-      props.onOpenTasks();
-    },
-    onMouseEnter: (e: { currentTarget: HTMLElement }) => tooltip.schedule(e.currentTarget, { kind: 'tasks' }),
-    onMouseLeave: hide,
-    onMouseDown: hide,
-  };
   const usageHandlers = {
-    onMouseEnter: (e: { currentTarget: HTMLElement }) => tooltip.schedule(e.currentTarget, { kind: 'usage' }),
+    onMouseEnter: (e: { currentTarget: HTMLElement }) => tooltip.schedule(e.currentTarget, { usage: true }),
     onMouseLeave: hide,
   };
 
@@ -88,50 +43,6 @@ export function SideFooter(props: SideFooterProps) {
 
   return (
     <div className={collapsed ? 'side-foot collapsed' : 'side-foot'}>
-      {collapsed ? (
-        <button
-          type="button"
-          className={props.tasksActive ? 'icon-btn foot-tasks on' : 'icon-btn foot-tasks'}
-          aria-label="Aufgaben"
-          aria-description={tasksLineText(line)}
-          aria-current={props.tasksActive ? 'page' : undefined}
-          {...tasksHandlers}
-        >
-          <TasksIcon />
-          {line.count > 0 && (
-            <span className="foot-badge" data-overdue={line.overdue || undefined}>
-              {line.count}
-            </span>
-          )}
-        </button>
-      ) : (
-        <button
-          type="button"
-          className={props.tasksActive ? 'foot-tasks on' : 'foot-tasks'}
-          aria-label="Aufgaben"
-          aria-describedby={lineId}
-          aria-current={props.tasksActive ? 'page' : undefined}
-          {...tasksHandlers}
-        >
-          <span className="foot-ic">
-            <TasksIcon />
-          </span>
-          <span className="foot-text" id={lineId}>
-            <span className="foot-line" data-none={line.count === 0 || undefined}>
-              {line.count > 0 && (
-                <>
-                  <span className="foot-count" data-overdue={line.overdue || undefined}>
-                    {line.count}
-                  </span>{' '}
-                </>
-              )}
-              {line.label}
-            </span>
-            {next && <NextTaskLine next={next} />}
-          </span>
-        </button>
-      )}
-
       {collapsed ? (
         <div
           className={view.items.length === 0 ? 'foot-vbars empty' : 'foot-vbars'}
@@ -175,44 +86,7 @@ export function SideFooter(props: SideFooterProps) {
         </div>
       )}
 
-      <div className="foot-buttons">
-        <KeepAwakeSwitch
-          compact={collapsed}
-          keepAwake={props.keepAwake}
-          keepAwakeMode={props.keepAwakeMode}
-          keepAwakeState={props.keepAwakeState}
-          onHover={(el, text) => (el && text ? tooltip.schedule(el, { kind: 'text', text }) : hide())}
-          onMenuClosed={props.onMenuClosed}
-        />
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Einstellungen"
-          aria-haspopup="dialog"
-          onClick={() => {
-            hide();
-            props.onOpenSettings();
-          }}
-          onMouseEnter={(e) => tooltip.schedule(e.currentTarget, { kind: 'text', text: 'Einstellungen' })}
-          onMouseLeave={hide}
-          onMouseDown={hide}
-        >
-          <GearIcon />
-        </button>
-      </div>
-
-      {tip?.kind === 'text' && (
-        <Tooltip anchor={tip.anchor} placement={placement}>
-          {tip.text}
-        </Tooltip>
-      )}
-      {tip?.kind === 'tasks' && (
-        <Tooltip anchor={tip.anchor} placement={placement}>
-          {tasksButtonTooltip(due)}
-          {collapsed && next && <p className="tip-note">{nextTaskText(next)}</p>}
-        </Tooltip>
-      )}
-      {tip?.kind === 'usage' && (
+      {tip && (
         <Tooltip anchor={tip.anchor} placement={placement}>
           <UsageTooltipContent
             title={footUsageTitle(accounts, view)}
@@ -223,20 +97,6 @@ export function SideFooter(props: SideFooterProps) {
       )}
     </div>
   );
-}
-
-/** Die nächste anstehende Aufgabe unter der Zeile: Uhrzeit (falls heute mit Uhrzeit) und Titel, gedämpft. */
-function NextTaskLine({ next }: { next: NextTask }) {
-  return (
-    <span className="foot-next" data-task-id={next.taskId} data-overdue={next.overdue || undefined}>
-      {next.time && <span className="foot-time">{next.time}</span>}
-      <span className="foot-title">{next.title}</span>
-    </span>
-  );
-}
-
-function nextTaskText(next: NextTask): string {
-  return next.time ? `${next.time} ${next.title}` : next.title;
 }
 
 /** Mini-Balken mit 12 Segmenten wie im Verbrauchsbalken; in einer schmalen Seitenleiste werden die Segmente schmaler. */

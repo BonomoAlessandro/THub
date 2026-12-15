@@ -1,55 +1,36 @@
-import type { Computer } from '../../../shared/types';
 import { SidebarCloseIcon, SidebarOpenIcon } from '../../icons';
 import { ComputerSwitcher, type SwitcherProps } from '../../remote/ComputerSwitcher';
-import { SharingButton, sharingTooltip, type SharingIndicator } from '../../remote/SharingButton';
 import { shortcutHint } from '../../shortcuts';
-import { focusTerminal } from '../../terminal/terminalViews';
+import { TitleButtons, type TitleButtonsProps } from '../TitleButtons';
 import { Tooltip } from '../Tooltip';
 import { useTooltip } from '../useTooltip';
 import { keepTerminalFocus } from './Sidebar';
 
-interface SideTitleBarProps {
-  /** Der Rechner, dessen Tabs das Fenster zeigt: Nach einem Menü geht der Fokus in das Terminal seines aktiven Tabs. */
-  computer: Computer;
-  activeTabId: string | null;
+interface SideTitleBarProps extends TitleButtonsProps {
   /** Die Seitenleiste ist auf Symbolbreite zugeklappt. */
   collapsed: boolean;
   /** Der Knopf ganz links klappt die Seitenleiste zu bzw. auf. */
   onToggleSidebar(): void;
   /** Umschalter zwischen den Rechnern (Ticket 65), nur wenn dieser Rechner einen anderen steuern kann. */
   switcher?: Omit<SwitcherProps, 'onHover'> | null;
-  /**
-   * Symbol der Freigabe (Ticket 64) rechts vor den Fensterknöpfen, nur bei eingeschalteter Freigabe; ohne Angabe oder
-   * `null` gibt es keines. Gehört immer zum eigenen Rechner.
-   */
-  sharing?: SharingIndicator | null;
-  onTurnOffSharing?(): void;
-  onOpenRemoteSettings?(): void;
 }
 
 /**
  * Die Titelleiste neben der Seitenleiste (Ticket 77, Versuch): ganz links der Knopf, der die Seitenleiste auf
- * Symbolbreite zu- und wieder aufklappt, daneben der Umschalter der Fernsteuerung; rechts bei eingeschalteter Freigabe ihr
- * Symbol vor den nativen Fensterknöpfen. Dazwischen ist alles freie Fläche zum Verschieben des Fensters; ein Doppelklick
- * maximiert es. Wachhalten, Aufgaben und Zahnrad stehen seit der Ergänzung nach dem ersten Ausprobieren im Fuss der
- * Seitenleiste (`SideFooter`).
+ * Symbolbreite zu- und wieder aufklappt, daneben der Umschalter der Fernsteuerung; rechts dieselben Knöpfe wie bei der
+ * Tab-Leiste (`TitleButtons`) vor den nativen Fensterknöpfen. Dazwischen ist alles freie Fläche zum Verschieben des
+ * Fensters; ein Doppelklick maximiert es.
  */
-export function SideTitleBar({
-  computer,
-  activeTabId,
-  collapsed,
-  onToggleSidebar,
-  switcher = null,
-  sharing = null,
-  onTurnOffSharing,
-  onOpenRemoteSettings,
-}: SideTitleBarProps) {
+export function SideTitleBar({ collapsed, onToggleSidebar, switcher = null, ...buttons }: SideTitleBarProps) {
   const tooltip = useTooltip<{ text: string }>();
   const hideTooltip = tooltip.hide;
   const label = collapsed ? 'Seitenleiste aufklappen' : 'Seitenleiste zuklappen';
   const tip = tooltip.state;
   return (
-    <header className={computer.remote ? 'titlebar with-sidebar remote' : 'titlebar with-sidebar'} onMouseDown={keepTerminalFocus}>
+    <header
+      className={buttons.computer.remote ? 'titlebar with-sidebar remote' : 'titlebar with-sidebar'}
+      onMouseDown={keepTerminalFocus}
+    >
       <button
         className="icon-btn side-toggle"
         aria-label={label}
@@ -74,15 +55,7 @@ export function SideTitleBar({
       )}
       {/* Freie Fläche zum Verschieben des Fensters; Doppelklick maximiert. */}
       <div className="titlebar-space" />
-      {sharing && (
-        <SharingButton
-          sharing={sharing}
-          onTurnOff={() => onTurnOffSharing?.()}
-          onOpenSettings={() => onOpenRemoteSettings?.()}
-          onHover={(el) => (el ? tooltip.schedule(el, { text: sharingTooltip(sharing) }) : hideTooltip())}
-          onMenuClosed={() => focusTerminal(computer, activeTabId)}
-        />
-      )}
+      <TitleButtons {...buttons} />
       {tip && <Tooltip anchor={tip.anchor}>{tip.text}</Tooltip>}
     </header>
   );

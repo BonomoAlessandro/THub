@@ -42,6 +42,7 @@ import { SideFooter } from './tabs/sidebar/SideFooter';
 import { SideTitleBar } from './tabs/sidebar/SideTitleBar';
 import { Sidebar } from './tabs/sidebar/Sidebar';
 import { closedGroupsOf, useSidebarPrefs } from './tabs/sidebar/sidebarPrefs';
+import { tasksDue } from './tasks/tasksOverview';
 import { useTasksOverview } from './tasks/useTasksOverview';
 import { TerminalArea } from './terminal/TerminalArea';
 import { useTaskCaptured } from './toasts/TaskCapturedNotes';
@@ -80,16 +81,16 @@ const NO_TABS: ShownView = {
  *
  * Versuch „Seitenleiste“ (Ticket 77, nur im Branch `versuch/seitenleiste`): Statt der Tab-Leiste stehen die Tabs links
  * in einer Seitenleiste unter der Titelleiste, bis zum unteren Rand; rechts davon Terminal-Fläche und Verbrauchsbalken.
- * Unten in der Seitenleiste steht ein Fuss mit Aufgaben, Claude-Verbrauch, Wachhalten und Zahnrad; die Titelleiste
- * behält den Knopf zum Zuklappen, den Umschalter und die Freigabe, der Rest ist freie Fläche zum Verschieben. Die
- * Tab-Leiste bleibt im Code.
+ * Unten in der Seitenleiste steht ein Fuss mit dem Claude-Verbrauch. Die Titelleiste behält ihre Knöpfe (Freigabe,
+ * Wachhalten, Aufgaben, Zahnrad), links den Knopf zum Zuklappen und den Umschalter; der Rest ist freie Fläche zum
+ * Verschieben. Die Tab-Leiste bleibt im Code.
  *
  * Fernsteuerung (Ticket 65): Ganz links in der Titelleiste wählt der Umschalter, welchen Rechner das Fenster zeigt; THub
  * startet immer mit dem eigenen. Die Terminal-Fläche des eigenen Rechners bleibt beim Umschalten bestehen und wird nur
  * verdeckt; ein entfernter hat eine eigene Fläche. Rechts in der Titelleiste, Einstellungen, Aufgaben, Hinweise, Design
- * und Schriftgrösse gehören immer zum eigenen Rechner (im Versuch auch Aufgaben, Wachhalten und Zahnrad im Fuss der
- * Seitenleiste; nur ihr Verbrauch ist der des angezeigten Rechners, wie beim Verbrauchsbalken); Aufgaben-Knopf,
- * `Ctrl+Shift+A`, „Öffnen“ an einer Erinnerung und ein Klick auf einen eigenen Hinweis schalten zu ihm zurück.
+ * und Schriftgrösse gehören immer zum eigenen Rechner (der Verbrauch im Fuss der Seitenleiste ist dagegen der des
+ * angezeigten Rechners, wie beim Verbrauchsbalken); Aufgaben-Knopf, `Ctrl+Shift+A`, „Öffnen“ an einer Erinnerung und
+ * ein Klick auf einen eigenen Hinweis schalten zu ihm zurück.
  *
  * Steuern (Ticket 67): Umschalten auf einen entfernten Rechner übernimmt die Steuerung; zurück zum eigenen behält sie.
  * Wer nicht steuert, schaut zu: Ein Balken über dem Terminal nennt, wer steuert, mit „Steuerung zurückholen“ bzw.
@@ -557,6 +558,13 @@ export function App() {
         collapsed={sidebar.prefs.collapsed}
         onToggleSidebar={sidebar.toggleCollapsed}
         switcher={switcher}
+        onOpenSettings={openSettings}
+        tasksActive={tasksActive && !shownRemote}
+        tasksDue={tasksDue(tasksTimeline)}
+        onOpenTasks={openOwnTasks}
+        keepAwake={ownView.settings.keepAwake}
+        keepAwakeMode={ownView.settings.keepAwakeMode}
+        keepAwakeState={ownView.keepAwake}
         sharing={sharingIndicator(remote?.machines)}
         onTurnOffSharing={turnOffSharing}
         onOpenRemoteSettings={openRemoteSettings}
@@ -589,24 +597,15 @@ export function App() {
             )
           }
           footer={
-            // Der Fuss (Ergänzung nach dem ersten Ausprobieren): Aufgaben, Wachhalten und Einstellungen immer des eigenen
-            // Rechners, der Verbrauch wie der Verbrauchsbalken des angezeigten.
+            // Der Fuss (Ergänzung nach dem ersten Ausprobieren): der Claude-Verbrauch wie der Verbrauchsbalken des
+            // angezeigten Rechners.
             <SideFooter
               collapsed={sidebar.prefs.collapsed}
-              timeline={tasksTimeline}
-              reminderTime={reminderTime}
               now={tasksNow}
-              tasksActive={tasksActive && !shownRemote}
-              onOpenTasks={openOwnTasks}
               usage={shown.usage}
               tabs={shown.tabs}
               activeTabId={shown.activeTabId}
               accounts={shown.settings.claudeAccounts}
-              keepAwake={ownView.settings.keepAwake}
-              keepAwakeMode={ownView.settings.keepAwakeMode}
-              keepAwakeState={ownView.keepAwake}
-              onOpenSettings={openSettings}
-              onMenuClosed={focusShown}
             />
           }
         />

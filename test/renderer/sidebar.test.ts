@@ -205,19 +205,24 @@ describe('Titelleiste neben der Seitenleiste', () => {
         activeTabId: null,
         collapsed: false,
         onToggleSidebar: vi.fn(),
+        onOpenSettings: vi.fn(),
+        keepAwake: false,
+        keepAwakeMode: 'system',
+        tasksActive: false,
+        tasksDue: { overdue: 0, today: 0 },
+        onOpenTasks: vi.fn(),
         ...overrides,
       }),
     );
   }
 
-  it('links der Knopf für die Seitenleiste, dann freie Fläche; Wachhalten, Aufgaben und Zahnrad stehen im Fuss', () => {
+  it('links der Knopf für die Seitenleiste, dann freie Fläche, rechts dieselben Knöpfe wie bei der Tab-Leiste', () => {
     const html = titleBar();
     expect(html).toContain('<header class="titlebar with-sidebar">');
-    expect(html.indexOf('aria-label="Seitenleiste zuklappen"')).toBeLessThan(html.indexOf('titlebar-space'));
-    // Seit der Ergänzung nach dem ersten Ausprobieren nicht mehr in der Titelleiste.
-    expect(html).not.toContain('class="keepawake"');
-    expect(html).not.toContain('aria-label="Aufgaben"');
-    expect(html).not.toContain('aria-label="Einstellungen"');
+    const order = ['aria-label="Seitenleiste zuklappen"', 'titlebar-space', 'class="keepawake"', 'aria-label="Aufgaben"', 'aria-label="Einstellungen"'];
+    const at = order.map((part) => html.indexOf(part));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
     // Keine Tabs in der Titelleiste.
     expect(html).not.toContain('tabstrip');
     expect(html).not.toContain('role="tab"');
@@ -225,13 +230,6 @@ describe('Titelleiste neben der Seitenleiste', () => {
     expect(titleBar({ computer: fakeComputer('zuhause', { remote: true }) })).toContain(
       '<header class="titlebar with-sidebar remote">',
     );
-  });
-
-  it('die Freigabe bleibt rechts in der Titelleiste, nach der freien Fläche', () => {
-    expect(titleBar()).not.toContain('share-btn');
-    const html = titleBar({ sharing: { connected: ['Notebook'] } });
-    expect(html).toContain('aria-label="Freigabe"');
-    expect(html.indexOf('titlebar-space')).toBeLessThan(html.indexOf('share-btn'));
   });
 });
 

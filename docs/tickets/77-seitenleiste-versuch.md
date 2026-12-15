@@ -237,3 +237,13 @@ Offen.
   - klären, ob die Limits weiterer Konten einen Neustart überstehen sollen: Ist das Standard-Konto ein weiteres Konto, zeigt der Fuss in normalen Terminals nach einem Neustart „Noch keine Angaben von Claude“, bis Claude in einem Tab dieses Kontos antwortet (Regel aus Ticket 54);
   - über einen Ausblick entscheiden, wenn nichts fällig ist (etwa die nächste Aufgabe von morgen);
   - Handbuch („Aufgaben-Tab“ und „Übersicht und Zahl am Knopf“: Zeile im Fuss statt Knopf; „Rechner wach halten“: Lage des Schalters; ein Abschnitt zum Fuss beim „Verbrauchsbalken“; „Einstellungen“: Zahnrad im Fuss), die Spezifikationen (THub „Oberfläche (Renderer)“, Aufgaben „Knopf mit Zahl“), `docs/entwicklung.md` (Selektoren für Prüfungen: `.side-foot`, `.foot-tasks`, `.foot-count`, `.foot-next`, `.foot-usage`, `.foot-limit`, `.foot-vbars`, `.keepawake.compact`) und die Abnahme nachführen.
+
+## Nach dem zweiten Ausprobieren (2026-12-15)
+
+- **Wunsch des Nutzers:** „Die Aufgaben, das Wachhalten und die Einstellungen würde ich oben in der Leiste lassen.“
+- **Geändert:**
+  - Der Knopf „Aufgaben“ mit Zahl, der Schalter „Rechner wach halten“ mit Pfeil-Menü und das Zahnrad stehen wieder rechts in der Titelleiste, wie bei der Tab-Leiste: `SideTitleBar` und `TitleButtons` wie vor der Ergänzung.
+  - Der Fuss zeigt nur noch den Claude-Verbrauch (Session und Woche, auf Symbolbreite zwei senkrechte Balken), mit denselben Regeln für die Werte wie oben.
+  - Entfernt: die Zeile der Aufgaben und die nächste Aufgabe im Fuss (`tasksLine`, `nextTask`), die Knöpfe im Fuss, `KeepAwakeSwitch` und das CSS dazu.
+- **Tests:** `test/renderer/sideFooter.test.ts` prüft nur noch den Verbrauch (Werte und Markup aufgeklappt und auf Symbolbreite), `test/renderer/sidebar.test.ts` wieder die Knöpfe in der Titelleiste.
+- **Bei einer Übernahme** gelten die Punkte oben, soweit sie den Verbrauch betreffen. Was dort zu Aufgaben, Wachhalten und Zahnrad im Fuss steht, entfällt.
