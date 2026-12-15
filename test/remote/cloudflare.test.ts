@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { CLOUDFLARE_API, createCloudflarePort, multipart } from '../../src/main/cloudflare';
+import { CLOUDFLARE_API, createCloudflarePort, DNS_OVER_HTTPS, multipart } from '../../src/main/cloudflare';
 import { CloudflareError, type CloudflareFailure } from '../../src/main/remote/cloudflarePort';
 import { relayMetadata, relayMigration } from '../../src/main/remote/relayDeployment';
 import { cfError, cfOk, json, parseMultipart, RecordingFetch, type Responder } from './cloudflareSupport';
 
 // Port Cloudflare (Ticket 63) mit nachgemachten Antworten nach der Doku von Cloudflare: Pfade, Methoden, Kopfzeilen und
 // Teile des Uploads jeder Anfrage, die Antworten je Fall und jeder Fehler mit seiner Art. Der Schlüssel steht nur in
-// `Authorization`, nie in der Adresse und nie in einem Fehler.
+// `Authorization`, nie in der Adresse und nie in einem Fehler. Seit Ticket 72 die Frage an den Vermittler mit ihrem Grund
+// und DNS über HTTPS.
 
 const KEY = 'cfat_Schluessel0123456789abcdefABCDEF';
 const ACCOUNT = '0123456789abcdef0123456789abcdef';
@@ -298,25 +299,113 @@ describe('Port Cloudflare: Fehler', () => {
 });
 
 describe('Port Cloudflare: Frage an den Vermittler', () => {
-  it('liest die Antwort des Vermittlers mit seiner Kennzeichnung; alles andere ist keine', async () => {
+  it('liest die Antwort des Vermittlers mit seiner Kennzeichnung; sonst den Status der Antwort (Ticket 72)', async () => {
     const replies = [
       json(200, { thubRelay: 1, reason: 'ready', version: 1, time: 5 }),
       new Response('There is nothing here yet', { status: 404 }),
+      new Response('<html>Bad Gateway</html>', { status: 502 }),
     ];
     const t = port(() => replies.shift()!);
     const signal = new AbortController().signal;
     expect(await t.cloudflare.askRelay('https://thub-abc123.beispiel.workers.dev/connect', { a: 'b' }, signal)).toEqual({
-      thubRelay: 1,
-      reason: 'ready',
-      version: 1,
-      time: 5,
+      kind: 'reply',
+      reply: { thubRelay: 1, reason: 'ready', version: 1, time: 5 },
     });
-    expect(await t.cloudflare.askRelay('https://thub-abc123.beispiel.workers.dev/connect', {}, signal)).toBeNull();
+    expect(await t.cloudflare.askRelay('https://thub-abc123.beispiel.workers.dev/connect', {}, signal)).toEqual({ kind: 'http', status: 404 });
+    expect(await t.cloudflare.askRelay('https://thub-abc123.beispiel.workers.dev/connect', {}, signal)).toEqual({ kind: 'http', status: 502 });
     expect(t.recorder.requests[0]).toMatchObject({ method: 'GET', headers: { a: 'b' } });
-    const offline = port(() => {
-      throw new TypeError('fetch failed');
+  });
+
+  it.each([
+    // Chromium (session.fetch von Electron)
+    ['net::ERR_NAME_NOT_RESOLVED', 'dns'],
+    ['net::ERR_NAME_RESOLUTION_FAILED', 'dns'],
+    ['net::ERR_CERT_COMMON_NAME_INVALID', 'tls'],
+    ['net::ERR_SSL_PROTOCOL_ERROR', 'tls'],
+    ['net::ERR_CONNECTION_REFUSED', 'connection'],
+    ['net::ERR_INTERNET_DISCONNECTED', 'connection'],
+    ['net::ERR_PROXY_CONNECTION_FAILED', 'connection'],
+    ['net::ERR_PROXY_CERTIFICATE_INVALID', 'connection'],
+  ] as const)('ein Fehler des Netzes %s heisst „%s“, mit dem Fehler als Einzelheit', async (message, kind) => {
+    const t = port(() => {
+      throw new Error(message);
     });
-    expect(await offline.cloudflare.askRelay('https://x.workers.dev/connect', {}, signal)).toBeNull();
+    expect(await t.cloudflare.askRelay('https://thub-abc123.beispiel.workers.dev/connect', {}, new AbortController().signal)).toEqual({
+      kind,
+      detail: message,
+    });
+  });
+
+  it('Node: Name nicht gefunden, Zertifikat, abgewiesen; die Zeitgrenze ist „keine Verbindung“', async () => {
+    const signal = new AbortController().signal;
+    const failing = (code: string) =>
+      port(() => {
+        throw new TypeError('fetch failed', { cause: { code } });
+      }).cloudflare.askRelay('https://x.workers.dev/connect', {}, signal);
+    expect(await failing('ENOTFOUND')).toEqual({ kind: 'dns', detail: 'fetch failed (ENOTFOUND)' });
+    expect(await failing('UNABLE_TO_VERIFY_LEAF_SIGNATURE')).toEqual({ kind: 'tls', detail: 'fetch failed (UNABLE_TO_VERIFY_LEAF_SIGNATURE)' });
+    expect(await failing('ECONNREFUSED')).toEqual({ kind: 'connection', detail: 'fetch failed (ECONNREFUSED)' });
+    const slow = createCloudflarePort({
+      fetch: (_url, init) => new Promise<Response>((_resolve, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason))),
+      askRelayTimeoutMs: 20,
+    });
+    expect(await slow.askRelay('https://x.workers.dev/connect', {}, signal)).toEqual({ kind: 'connection', detail: 'keine Antwort nach 0 s' });
+  });
+
+  it('der Fehler kommt ohne die Werte der Kopfzeilen (Zugangsschlüssel) zurück', async () => {
+    const access = 'zugang-geheim-0123456789';
+    const t = port(() => {
+      throw new Error(`net::ERR_CONNECTION_RESET bei Bearer ${access}`);
+    });
+    const ask = await t.cloudflare.askRelay('https://x.workers.dev/connect', { Authorization: `Bearer ${access}`, kurz: 'ab' }, new AbortController().signal);
+    expect(ask).toEqual({ kind: 'connection', detail: 'net::ERR_CONNECTION_RESET bei …' });
+  });
+});
+
+describe('Port Cloudflare: DNS über HTTPS (Ticket 72)', () => {
+  const NAME = 'thub-abc123.beispiel.workers.dev';
+  const found = (extra: unknown[] = []) =>
+    json(200, { Status: 0, Answer: [...extra, { name: `${NAME}.`, type: 1, TTL: 300, data: '192.0.2.1' }] });
+
+  it('fragt cloudflare-dns.com im JSON-Format nach A-Einträgen, ohne Schlüssel', async () => {
+    const t = port(() => found());
+    expect(await t.cloudflare.lookupName(NAME, new AbortController().signal)).toEqual({ kind: 'found' });
+    const [request] = t.recorder.requests;
+    expect(request.url).toBe(`${DNS_OVER_HTTPS}?name=${NAME}&type=A`);
+    expect(DNS_OVER_HTTPS).toBe('https://cloudflare-dns.com/dns-query');
+    expect(request.method).toBe('GET');
+    expect(request.headers).toEqual({ accept: 'application/dns-json' });
+  });
+
+  it('gefunden nur mit Status 0 und einem A-Eintrag; NXDOMAIN, SERVFAIL und nur CNAME heissen „noch nicht“', async () => {
+    const signal = new AbortController().signal;
+    const lookup = (response: Response) => port(() => response).cloudflare.lookupName(NAME, signal);
+    expect(await lookup(found([{ name: `${NAME}.`, type: 5, TTL: 300, data: 'anders.example.' }]))).toEqual({ kind: 'found' });
+    expect(await lookup(json(200, { Status: 3, Authority: [{ name: 'workers.dev.', type: 6, TTL: 1800 }] }))).toEqual({ kind: 'missing', status: 3 });
+    expect(await lookup(json(200, { Status: 2 }))).toEqual({ kind: 'missing', status: 2 });
+    expect(await lookup(json(200, { Status: 0, Answer: [{ name: `${NAME}.`, type: 5, data: 'anders.example.' }] }))).toEqual({
+      kind: 'missing',
+      status: 0,
+    });
+    expect(await lookup(json(200, { Status: 0 }))).toEqual({ kind: 'missing', status: 0 });
+  });
+
+  it('keine oder eine unbrauchbare Antwort: „nicht erreichbar“, mit dem Grund', async () => {
+    const signal = new AbortController().signal;
+    const lookup = (responder: Responder) => port(responder).cloudflare.lookupName(NAME, signal);
+    expect(await lookup(() => new Response('kaputt', { status: 500 }))).toEqual({ kind: 'unreachable', detail: 'HTTP 500' });
+    expect(await lookup(() => new Response('<html>', { status: 200 }))).toEqual({ kind: 'unreachable', detail: 'Antwort ist kein JSON' });
+    expect(await lookup(() => json(200, { Answer: [] }))).toEqual({ kind: 'unreachable', detail: 'Antwort ohne Status' });
+    expect(
+      await lookup(() => {
+        throw new Error('net::ERR_PROXY_CONNECTION_FAILED');
+      }),
+    ).toEqual({ kind: 'unreachable', detail: 'net::ERR_PROXY_CONNECTION_FAILED' });
+    const slow = createCloudflarePort({
+      fetch: (_url, init) => new Promise<Response>((_resolve, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason))),
+      dnsTimeoutMs: 20,
+    });
+    expect(await slow.lookupName(NAME, signal)).toEqual({ kind: 'unreachable', detail: 'keine Antwort nach 0 s' });
   });
 });
 

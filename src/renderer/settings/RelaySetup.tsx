@@ -6,6 +6,7 @@ import {
   type RelaySetupFailure,
   type RelaySetupStep,
   type RelaySetupView,
+  type RelayWaitView,
 } from '../../shared/relaySetup';
 import type { RemoteView } from '../../shared/remote';
 import { ownApi } from '../ownComputer';
@@ -26,6 +27,9 @@ import {
   SUBDOMAIN_INVALID,
   SUBDOMAIN_TEXT,
   subdomainByHandText,
+  WAIT_PAUSED_TEXT,
+  waitReasonText,
+  waitText,
 } from './relaySetupText';
 
 /** Das Einrichten im Bereich „Fernsteuerung“, verbunden mit dem Hauptprozess. */
@@ -59,11 +63,15 @@ export interface RelaySetupProps {
  * erstellen“ und „Schlüssel einfügen“; mit Vermittler „Erneut hochladen …“ bzw. „Vermittler aktualisieren …“, wenn diese
  * THub einen neueren braucht. Während des Einrichtens die gelungenen Schritte, der laufende und, wo nötig, eine Wahl:
  * Konto, Kontokennung, `workers.dev`-Adresse, fremder Vermittler bzw. eigener mit unlesbarem Zugangsschlüssel mit
- * Rückfrage. Abbrechen geht in jedem Schritt bis zum Speichern.
+ * Rückfrage. Abbrechen geht in jedem Schritt bis zum Speichern. Ticket 72: Beim Warten auf die erste Antwort erklärt der
+ * Bereich, dass es dauern kann und keinen Schlüssel mehr braucht, mit dem zuletzt festgestellten Grund; danach (nach
+ * „Abbrechen“, einem gescheiterten Warten oder einem Neustart) „Weiter warten“ statt eines neuen Schlüssels.
  */
 export function RelaySetup({ view, configured, tooOld, send, initialOpen = false, initialQuestion = false }: RelaySetupProps) {
-  const { phase } = view;
+  const { phase, waiting } = view;
   const [open, setOpen] = useState(initialOpen);
+  /** Ticket 72: ein hochgeladener Vermittler, auf den THub gerade nicht wartet: „Weiter warten“. */
+  const paused = waiting && !waiting.active ? waiting : null;
   const panel = useRef<HTMLDivElement>(null);
   const shownPhase = useRef(phase.kind);
 
@@ -78,7 +86,7 @@ export function RelaySetup({ view, configured, tooOld, send, initialOpen = false
   const cancel = () => send({ type: 'cancel' });
   const formKind = !configured ? 'setup' : tooOld ? 'tooOld' : 'again';
 
-  if (phase.kind === 'idle' && configured && !open) {
+  if (phase.kind === 'idle' && configured && !open && !paused) {
     return (
       <button type="button" className={tooOld ? 'btn sm primary relay-again' : 'btn sm relay-again'} onClick={() => setOpen(true)}>
         {tooOld ? 'Vermittler aktualisieren …' : 'Erneut hochladen …'}
@@ -89,9 +97,17 @@ export function RelaySetup({ view, configured, tooOld, send, initialOpen = false
   return (
     <div className="relay-setup" data-phase={phase.kind} ref={panel}>
       <Progress view={view} />
-      {phase.kind === 'idle' && (
-        <KeyForm kind={formKind} send={send} focus={open} onClose={configured ? () => setOpen(false) : undefined} closeLabel="Abbrechen" />
+      {phase.kind === 'idle' && paused && !open && <WaitPaused waiting={paused} send={send} onUpload={() => setOpen(true)} />}
+      {phase.kind === 'idle' && (!paused || open) && (
+        <KeyForm
+          kind={formKind}
+          send={send}
+          focus={open}
+          onClose={configured || paused ? () => setOpen(false) : undefined}
+          closeLabel="Abbrechen"
+        />
       )}
+      {phase.kind === 'running' && phase.step === 'wait' && waiting && <WaitInfo waiting={waiting} />}
       {phase.kind === 'running' && phase.step !== 'save' && (
         <div className="relay-actions">
           <button type="button" className="btn sm" data-setup-focus onClick={cancel}>
@@ -146,6 +162,13 @@ export function RelaySetup({ view, configured, tooOld, send, initialOpen = false
       {phase.kind === 'failed' && (
         <>
           <FailureBox failure={phase.failure} />
+          {paused && (
+            <div className="relay-actions">
+              <button type="button" className="btn sm primary" data-setup-focus onClick={() => send({ type: 'keepWaiting' })}>
+                Weiter warten
+              </button>
+            </div>
+          )}
           <KeyForm kind={formKind} send={send} onClose={() => send({ type: 'dismiss' })} closeLabel="Schliessen" />
         </>
       )}
@@ -181,6 +204,41 @@ function Progress({ view }: { view: RelaySetupView }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Ticket 72: THub wartet auf die erste Antwort: dass es dauern kann, ohne Schlüssel weitergeht, und der letzte Grund. */
+function WaitInfo({ waiting }: { waiting: RelayWaitView }) {
+  return (
+    <div className="relay-wait">
+      <p className="set-desc">{waitText(waiting.stored)}</p>
+      {waiting.reason && (
+        <p className="set-desc relay-wait-reason" role="status">
+          Stand: {waitReasonText(waiting.reason)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Ticket 72: Der Vermittler ist hochgeladen, THub wartet gerade nicht (nach „Abbrechen“): „Weiter warten“ ohne Schlüssel,
+ * oder mit einem Schlüssel erneut hochladen.
+ */
+function WaitPaused({ waiting, send, onUpload }: { waiting: RelayWaitView; send(command: RelaySetupCommand): void; onUpload(): void }) {
+  return (
+    <div className="relay-form relay-wait">
+      <p className="set-desc">{WAIT_PAUSED_TEXT}</p>
+      {waiting.reason && <p className="set-desc relay-wait-reason">Zuletzt: {waitReasonText(waiting.reason)}</p>}
+      <div className="relay-actions">
+        <button type="button" className="btn sm primary" data-setup-focus onClick={() => send({ type: 'keepWaiting' })}>
+          Weiter warten
+        </button>
+        <button type="button" className="btn sm" onClick={onUpload}>
+          Erneut hochladen …
+        </button>
+      </div>
+    </div>
   );
 }
 

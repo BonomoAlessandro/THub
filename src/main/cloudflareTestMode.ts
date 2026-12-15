@@ -5,7 +5,8 @@
 // erreichbar. Die Tests benutzen es mit einem Ablauf im Arbeitsspeicher.
 //
 // Der hochgeladene Vermittler ist im Testmodus `relay:dev`: Die Datei nennt dessen Adresse und Zugangsschlüssel. Nur
-// an diese Adresse (und nur auf 127.0.0.1) geht eine Anfrage wirklich hinaus, alle anderen scheitern.
+// an diese Adresse (und nur auf 127.0.0.1) geht eine Anfrage wirklich hinaus, alle anderen scheitern, auch DNS über
+// HTTPS (Ticket 72). Eine Adresse auf 127.0.0.1 fragt das Warten ohnehin nicht über DNS.
 //
 // Aufbau der Datei (alle Felder dürfen fehlen):
 //   {
@@ -15,7 +16,7 @@
 //     "relays": [{ "name": "thub-abc123", "migrationTag": "v1" }],    Vermittler, die es im Konto schon gibt
 //     "fail": { "step": "upload", "kind": "permission", "message": "…" },
 //     "relay": { "address": "http://127.0.0.1:<Port>", "accessKey": "<Schlüssel von relay:dev>" },
-//     "waitSeconds": 5                                                Frist für die erste Antwort (sonst 120)
+//     "waitSeconds": 5                                                Frist für die erste Antwort (sonst 45 Minuten)
 //   }
 // `fail.step` ist einer von `accounts`, `verify`, `subdomain`, `createSubdomain`, `scripts`, `upload`, `enable`;
 // `fail.kind` einer von `invalidKey`, `permission`, `unreachable`, `unexpected`.

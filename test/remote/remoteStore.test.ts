@@ -174,6 +174,16 @@ describe('fernsteuerung.json', () => {
     ).toEqual({ version: 1, relay: { address: 'https://a.example', accessKey: 'k', name: null, version: null } });
   });
 
+  it('Ticket 72: liest den wartenden Vermittler tolerant; ohne Adresse, Name, Konto, Schlüssel oder Zeit fällt er weg', () => {
+    const pending = { address: 'https://a.example', name: 'thub-abc123', accountId: 'k1', accessKey: 'v', replacing: true, since: 5 };
+    expect(readRemoteFile({ pendingRelay: { ...pending, extra: 1 } })).toEqual({ version: 1, pendingRelay: pending });
+    expect(readRemoteFile({ pendingRelay: { ...pending, replacing: 'ja' } }).pendingRelay?.replacing).toBe(false);
+    for (const field of ['address', 'name', 'accountId', 'accessKey', 'since'] as const) {
+      expect(readRemoteFile({ pendingRelay: { ...pending, [field]: undefined } }), field).toEqual({ version: 1 });
+    }
+    expect(readRemoteFile({ pendingRelay: { ...pending, since: Number.NaN } })).toEqual({ version: 1 });
+  });
+
   it('übernimmt eine Datei mit BOM', () => {
     const dir = makeTempDir();
     const file = path.join(dir, REMOTE_FILE_NAME);

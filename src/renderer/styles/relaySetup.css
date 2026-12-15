@@ -1,7 +1,8 @@
 /*
  * Einrichten des Vermittlers bei Cloudflare im Bereich „Fernsteuerung“ (Ticket 63): die zwei Schritte des Formulars, die
  * Schritte des Ablaufs mit ✓ (gelungen), ◌ (läuft) und ✗ (gescheitert), Wahl des Kontos, Felder für Kontokennung und
- * workers.dev-Adresse, fremder Vermittler, Fehler und „eingerichtet“. Eigene Datei neben app.css.
+ * workers.dev-Adresse, fremder Vermittler, Fehler und „eingerichtet“, seit Ticket 72 das Warten auf die erste Antwort.
+ * Eigene Datei neben app.css.
  */
 .relay-setup {
   display: flex;
@@ -167,4 +168,17 @@
 }
 .relay-done .relay-actions {
   margin-top: 4px;
+}
+
+/* Ticket 72: Warten auf die erste Antwort, mit dem zuletzt festgestellten Grund, und „Weiter warten“. */
+.relay-wait {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.relay-wait p {
+  margin: 0;
+}
+.relay-wait-reason {
+  color: var(--text-muted);
 }

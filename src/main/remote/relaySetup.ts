@@ -10,24 +10,32 @@
 //    legt der Nutzer sie bei Cloudflare an und macht mit „Weiter“ weiter.
 // 4. Einen Vermittler von THub im Konto suchen, hochladen (Programm, Bindung, Migration ab dem vorhandenen Stand,
 //    Zugangsschlüssel) und auf `workers.dev` freischalten.
-// 5. Bis zu zwei Minuten auf die erste Antwort warten.
+// 5. Auf die erste Antwort warten (relayWait.ts): erst DNS über HTTPS, dann der Vermittler, bis zu 45 Minuten.
 // 6. Adresse, Name und Zugangsschlüssel über die Fernsteuerung speichern und verbinden.
 //
-// - Der Cloudflare-Schlüssel lebt nur in der Sitzung eines Versuchs (Port) und geht mit ihm: nach dem Einrichten, einem
+// - Der Cloudflare-Schlüssel lebt nur in der Sitzung eines Versuchs (Port) und geht mit ihm: nach dem Freischalten, einem
 //   Fehler oder „Abbrechen“. Er steht nie in einer Ansicht, Ausgabe, Datei oder Fehlermeldung.
-// - Der eigene Vermittler ist der eingerichtete (gleicher Name) oder einer, den dieser Rechner in dieser Sitzung von
-//   THub schon hochzuladen begonnen hat („halb eingerichtet“): Er wird mit demselben Namen und Zugangsschlüssel weiter
-//   benutzt, statt einen zweiten anzulegen. Aktualisieren läuft genauso; alle Kopplungen bleiben gültig.
+// - Ticket 72 (Probelauf): Ab dem Freischalten braucht THub den Cloudflare-Schlüssel nicht mehr. Der Versuch endet dort,
+//   und das Warten übernimmt mit Adresse und Zugangsschlüssel. Ändert der neue Vermittler den eingerichteten (erstes
+//   Einrichten, Ersetzen, Neu einrichten), speichert THub ihn über die Fernsteuerung als „wartet auf die erste Antwort“,
+//   verschlüsselt wie die übrigen Geheimnisse. So übersteht das Warten „Abbrechen“ („Weiter warten“), das Schliessen der
+//   Einstellungen und einen Neustart von THub (`resume`), ohne den Schlüssel noch einmal zu verlangen. Beim
+//   Aktualisieren steht schon alles gespeichert; dort wartet THub nur im Arbeitsspeicher. „Vermittler vergessen“ und ein
+//   anderswo eingerichteter Vermittler (etwa beim Koppeln übernommen) beenden das Warten (`onRelayChanged`).
+// - Der eigene Vermittler ist der eingerichtete (gleicher Name) oder einer, den dieser Rechner schon hochzuladen begonnen
+//   hat („halb eingerichtet“; seit Ticket 72 nach dem Freischalten auch über einen Neustart): Er wird mit demselben Namen
+//   und Zugangsschlüssel weiter benutzt, statt einen zweiten anzulegen. Aktualisieren läuft genauso; alle Kopplungen
+//   bleiben gültig.
 // - Ein anderer Vermittler von THub im Konto ist fremd: Ersetzt wird er nur nach Bestätigung. Seinen bisherigen vergisst
 //   dieser Rechner dabei wie mit „Vermittler vergessen“, aber erst, wenn der neue geantwortet hat; scheitert der Versuch
 //   vorher, bleibt der bisherige eingerichtet und verbunden. Steht der eigene im Konto, aber sein Zugangsschlüssel lässt
 //   sich nicht lesen, erklärt THub das und bietet an, ihn mit neuem Zugangsschlüssel neu einzurichten.
 // - Als Antwort zählt nur „bereit“ von der Version des mitgelieferten Programms; eine ältere antwortet womöglich noch
-//   kurz nach dem Hochladen. Das Tageslimit beendet das Warten sofort, ein abgelehnter Zugang nach einer Minute.
+//   kurz nach dem Hochladen. Das Tageslimit beendet das Warten sofort, ein abgelehnter Zugang nach einer Minute; danach
+//   bleibt „Weiter warten“.
 // - Ab dem Speichern lässt sich nicht mehr abbrechen.
 // - Im Testmodus ist der hochgeladene Vermittler `relay:dev`: Adresse und Zugangsschlüssel kommen von dort.
 
-import { RELAY_VERSION } from '../../relay/protocol';
 import {
   RELAY_SETUP_IDLE,
   type RelaySetupCommand,
@@ -35,11 +43,10 @@ import {
   type RelaySetupPhase,
   type RelaySetupStep,
   type RelaySetupView,
+  type RelayWaitReason,
 } from '../../shared/relaySetup';
 import type { Clock } from '../workspace/ports';
 import { CloudflareError, scrubKey, type CloudflareAccount, type CloudflarePort, type CloudflareSession, type RelayScript } from './cloudflarePort';
-import { loginHeaders, newIdentity } from './identity';
-import { parseRelayAddress } from './relayAddress';
 import {
   newAccessKey,
   newRelayName,
@@ -53,21 +60,12 @@ import {
   validSubdomain,
   workersPageUrl,
 } from './relayDeployment';
+import { RelayWait, waitReasonLine, type RelayWaitTiming } from './relayWait';
 import type { RemoteControl } from './remoteControl';
-
-/** So lange wartet THub nach dem Hochladen auf die erste Antwort: Cloudflare liefert anfangs rund eine Minute Fehler. */
-export const WAIT_LIMIT_MS = 2 * 60 * 1000;
-/** Abstand der Fragen an den Vermittler während des Wartens. */
-export const WAIT_POLL_MS = 3 * 1000;
-/**
- * So lange darf der Vermittler beim Warten den Zugang ablehnen: Direkt nach dem Hochladen antwortet womöglich noch der
- * bisherige mit seinem Zugangsschlüssel (etwa beim Ersetzen).
- */
-export const ACCESS_GRACE_MS = 60 * 1000;
 
 export interface RelaySetupDeps {
   cloudflare: CloudflarePort;
-  remote: Pick<RemoteControl, 'configuredRelay' | 'configure' | 'forget'>;
+  remote: Pick<RemoteControl, 'configuredRelay' | 'configure' | 'forget' | 'savePendingRelay' | 'pendingRelay' | 'onRelayChanged'>;
   /** Das Programm des Vermittlers: der Inhalt von `dist/relay/worker.js`, wie THub ihn mitliefert. */
   workerSource(): Promise<string>;
   clock: Clock;
@@ -77,8 +75,8 @@ export interface RelaySetupDeps {
   log?(line: string): void;
   /** Testmodus: Der hochgeladene Vermittler ist `relay:dev`, mit dessen Adresse und Zugangsschlüssel. */
   testRelay?(): { address: string; accessKey: string } | null;
-  /** Wie lange THub auf die erste Antwort wartet (im Testmodus einstellbar). */
-  waitLimitMs?(): number;
+  /** Zeiten des Wartens auf die erste Antwort (im Testmodus die Frist einstellbar, in den Tests alle). */
+  waitTiming?(): Partial<RelayWaitTiming>;
   /** Zufall für Name, Zugangsschlüssel und Vorschlag; in den Tests fest. */
   newRelayName?(): string;
   newAccessKey?(): string;
@@ -90,7 +88,12 @@ export interface RelaySetupController {
   /** Meldet jede Änderung von {@link view}. */
   subscribe(listener: (view: RelaySetupView) => void): () => void;
   command(command: RelaySetupCommand): void;
-  /** Beim Beenden: ein laufender Versuch endet sofort. */
+  /**
+   * Ticket 72, beim Start von THub: Wartet ein gespeicherter Vermittler noch auf seine erste Antwort, wartet THub weiter,
+   * ohne den Cloudflare-Schlüssel.
+   */
+  resume(): Promise<void>;
+  /** Beim Beenden: ein laufender Versuch und ein laufendes Warten enden sofort. */
   shutdown(): void;
 }
 
@@ -113,10 +116,6 @@ interface Attempt {
   foreign: RelayScript | null;
   /** Nach „Ersetzen“: Den bisherigen Vermittler vergisst THub erst beim Speichern des neuen. */
   replacing: boolean;
-  /** Ab dem Speichern lässt sich nicht mehr abbrechen. */
-  saving: boolean;
-  /** Wartet gerade auf die nächste Frage an den Vermittler; der Aufruf beendet das Warten sofort. */
-  sleeping: (() => void) | null;
 }
 
 /** Was hochgeladen wird. */
@@ -127,13 +126,39 @@ interface Target {
   migrationTag: string | null;
 }
 
-/** Ein Vermittler, den dieser Rechner in dieser Sitzung hochzuladen begonnen hat und noch nicht gespeichert ist. */
+/**
+ * Ein Vermittler, den dieser Rechner hochzuladen begonnen hat und der noch nicht eingerichtet ist; seit Ticket 72 nach
+ * dem Freischalten auch über einen Neustart (aus dem gespeicherten wartenden).
+ */
 interface Pending {
   accountId: string;
   name: string;
   accessKey: string;
   /** Aus „Ersetzen“: Auch ein späterer Versuch vergisst beim Speichern den bisherigen Vermittler dieses Rechners. */
   replacing: boolean;
+}
+
+/** Ticket 72: Ein hochgeladener und freigeschalteter Vermittler, auf dessen erste Antwort THub ohne Schlüssel wartet. */
+interface WaitTarget {
+  address: string;
+  name: string;
+  accountId: string;
+  accessKey: string;
+  replacing: boolean;
+  mode: RelaySetupView['mode'];
+  /** Gespeichert als „wartet auf die erste Antwort“: übersteht einen Neustart. */
+  stored: boolean;
+  /** Bis das Speichern fertig ist; erst danach richtet THub ihn ein. */
+  storing: Promise<void>;
+  /** Erst DNS über HTTPS fragen (nicht bei der eingerichteten Adresse). */
+  checkDns: boolean;
+}
+
+/** Ein laufendes Warten. */
+interface WaitRun {
+  wait: RelayWait;
+  /** Ab dem Speichern lässt sich nicht mehr abbrechen. */
+  saving: boolean;
 }
 
 /** Ein abgebrochener oder ersetzter Versuch: Was danach noch ankommt, zählt nicht. */
@@ -145,6 +170,13 @@ class RelaySetupImpl implements RelaySetupController {
   private done: RelaySetupStep[] = [];
   private attempt: Attempt | null = null;
   private pending: Pending | null = null;
+  /** Ticket 72: der Vermittler, auf den THub ohne Schlüssel wartet bzw. warten kann. */
+  private target: WaitTarget | null = null;
+  /** Ticket 72: das laufende Warten. */
+  private run: WaitRun | null = null;
+  /** Ticket 72: warum der Vermittler zuletzt nicht antwortete. */
+  private reason: RelayWaitReason | null = null;
+  private stopped = false;
   /** Konto des letzten Versuchs, für die Links zu Cloudflare danach. */
   private lastAccountId: string | null = null;
   private readonly listeners = new Set<(view: RelaySetupView) => void>();
@@ -153,10 +185,14 @@ class RelaySetupImpl implements RelaySetupController {
 
   constructor(private readonly deps: RelaySetupDeps) {
     this.log = deps.log ?? ((line) => console.log(line));
+    deps.remote.onRelayChanged(() => this.relayChanged());
   }
 
   view(): RelaySetupView {
-    return { mode: this.mode, phase: this.phase, done: [...this.done] };
+    const view: RelaySetupView = { mode: this.mode, phase: this.phase, done: [...this.done] };
+    const target = this.target;
+    if (target) view.waiting = { address: target.address, active: this.run !== null, reason: this.reason, stored: target.stored };
+    return view;
   }
 
   subscribe(listener: (view: RelaySetupView) => void): () => void {
@@ -196,6 +232,9 @@ class RelaySetupImpl implements RelaySetupController {
       case 'cancel':
         this.cancel();
         return;
+      case 'keepWaiting':
+        this.keepWaiting();
+        return;
       case 'dismiss':
         if (this.phase.kind === 'done' || this.phase.kind === 'failed') this.reset();
         return;
@@ -204,15 +243,43 @@ class RelaySetupImpl implements RelaySetupController {
     }
   }
 
+  async resume(): Promise<void> {
+    // Erst der eingerichtete, dann der wartende: Dazwischen wartet nichts mehr, ein Vergessen kommt nicht dazwischen.
+    const configured = await this.deps.remote.configuredRelay();
+    const stored = await this.deps.remote.pendingRelay();
+    if (!stored || this.stopped || this.target || this.attempt || this.run) return;
+    const { address, name, accountId, accessKey, replacing } = stored;
+    this.pending = { accountId, name, accessKey, replacing };
+    this.lastAccountId = accountId;
+    const target: WaitTarget = {
+      address,
+      name,
+      accountId,
+      accessKey,
+      replacing,
+      mode: 'setup',
+      stored: true,
+      storing: Promise.resolve(),
+      checkDns: configured?.address !== address,
+    };
+    this.target = target;
+    this.log(`Fernsteuerung: Der Vermittler ${address} hat noch nie geantwortet; THub wartet weiter, ohne Schlüssel von Cloudflare.`);
+    this.startRun(target, false);
+  }
+
   shutdown(): void {
+    this.stopped = true;
     if (this.attempt) this.endAttempt();
+    const run = this.run;
+    this.run = null;
+    run?.wait.stop();
   }
 
   // ---------- Befehle ----------
 
   private start(input: string): void {
-    // Ein Versuch läuft schon oder wartet auf den Nutzer.
-    if (this.attempt) return;
+    // Ein Versuch läuft schon oder wartet auf den Nutzer, oder THub wartet auf den Vermittler.
+    if (this.attempt || this.run) return;
     const key = input.trim();
     this.done = [];
     // Etwas, das kein Schlüssel sein kann, geht gar nicht erst an Cloudflare (und nie in eine Kopfzeile).
@@ -233,8 +300,6 @@ class RelaySetupImpl implements RelaySetupController {
       subdomain: null,
       foreign: null,
       replacing: false,
-      saving: false,
-      sleeping: null,
     };
     this.attempt = attempt;
     void this.proceed(attempt, async () => {
@@ -333,11 +398,46 @@ class RelaySetupImpl implements RelaySetupController {
   }
 
   private cancel(): void {
+    if (this.attempt) {
+      this.log('Fernsteuerung: Einrichten abgebrochen.');
+      this.endAttempt();
+      this.reset();
+      return;
+    }
     // Ab dem Speichern nicht mehr: Der Vermittler ist dann womöglich schon eingerichtet und verbunden.
-    if (!this.attempt || this.attempt.saving) return;
-    this.log('Fernsteuerung: Einrichten abgebrochen.');
-    this.endAttempt();
+    const run = this.run;
+    if (!run || run.saving) return;
+    this.log('Fernsteuerung: Warten auf den Vermittler abgebrochen; „Weiter warten“ braucht keinen Schlüssel von Cloudflare.');
+    this.run = null;
+    run.wait.stop();
     this.reset();
+  }
+
+  /** Ticket 72: „Weiter warten“, ohne Cloudflare-Schlüssel. */
+  private keepWaiting(): void {
+    const target = this.target;
+    if (!target || this.attempt || this.run || this.stopped) return;
+    this.log(`Fernsteuerung: THub wartet weiter auf ${target.address}.`);
+    this.startRun(target, false);
+  }
+
+  /**
+   * Ticket 72: Ein Vermittler wurde eingerichtet oder vergessen, nicht vom Einrichten selbst: „Vermittler vergessen“
+   * entfernt auch den wartenden, und ein anderswo eingerichteter (etwa beim Koppeln übernommen) gilt statt seiner.
+   */
+  private relayChanged(): void {
+    const target = this.target;
+    if (!target || this.run?.saving) return;
+    this.log(`Fernsteuerung: THub wartet nicht mehr auf ${target.address}; der Vermittler wurde vergessen oder ein anderer eingerichtet.`);
+    this.target = null;
+    this.pending = null;
+    this.reason = null;
+    const run = this.run;
+    this.run = null;
+    run?.wait.stop();
+    const phase = this.phase;
+    if (run || (phase.kind === 'failed' && (phase.step === 'wait' || phase.step === 'save'))) this.reset();
+    else this.emit();
   }
 
   // ---------- Ablauf ----------
@@ -388,7 +488,7 @@ class RelaySetupImpl implements RelaySetupController {
       target = { name: configuredScript.name, accessKey: configured.accessKey, migrationTag: configuredScript.migrationTag };
     } else if (pendingScript && pending) {
       target = { name: pendingScript.name, accessKey: pending.accessKey, migrationTag: pendingScript.migrationTag };
-      this.resume(attempt, pending);
+      this.resumePending(attempt, pending);
     } else if (configuredScript) {
       // Der eigene, aber sein Zugangsschlüssel lässt sich hier nicht lesen: erklären, nicht als fremd behandeln.
       attempt.foreign = configuredScript;
@@ -409,7 +509,7 @@ class RelaySetupImpl implements RelaySetupController {
       target = { name: configured.name, accessKey: configured.accessKey, migrationTag: null };
     } else if (pending) {
       target = { name: pending.name, accessKey: pending.accessKey, migrationTag: null };
-      this.resume(attempt, pending);
+      this.resumePending(attempt, pending);
     } else {
       target = { name: this.newRelayName(), accessKey: this.newAccessKey(), migrationTag: null };
     }
@@ -418,13 +518,13 @@ class RelaySetupImpl implements RelaySetupController {
   }
 
   /** Ein halb eingerichteter aus „Ersetzen“ ersetzt beim Speichern weiterhin den bisherigen. */
-  private resume(attempt: Attempt, pending: Pending): void {
+  private resumePending(attempt: Attempt, pending: Pending): void {
     if (!pending.replacing) return;
     attempt.replacing = true;
     this.mode = 'setup';
   }
 
-  /** Hochladen, freischalten, auf die erste Antwort warten, speichern. */
+  /** Hochladen und freischalten; danach übernimmt das Warten ohne Schlüssel (Ticket 72). */
   private async upload(attempt: Attempt, target: Target): Promise<void> {
     const accountId = this.accountOf(attempt);
     const subdomain = attempt.subdomain;
@@ -448,6 +548,9 @@ class RelaySetupImpl implements RelaySetupController {
     this.pending = { accountId, name: target.name, accessKey, replacing: attempt.replacing };
 
     this.running(attempt, 'upload');
+    // Der eingerichtete, um zu sehen, ob der neue ihn ändert (dann wird der neue gespeichert, solange er wartet).
+    const configured = await this.deps.remote.configuredRelay();
+    this.check(attempt);
     const source = await this.deps.workerSource();
     this.check(attempt);
     await attempt.session.uploadRelay(accountId, { scriptName: target.name, source, metadata: relayMetadata(accessKey, migration) });
@@ -460,78 +563,112 @@ class RelaySetupImpl implements RelaySetupController {
     this.check(attempt);
     this.finished(attempt, 'enable');
 
+    // Ticket 72: Ab hier braucht THub den Cloudflare-Schlüssel nicht mehr. Der Versuch endet, die Sitzung mit dem
+    // Schlüssel geht; das Warten übernimmt mit Adresse und Zugangsschlüssel.
     const address = testRelay?.address ?? this.deps.cloudflare.workersDevAddress(target.name, subdomain);
-    this.running(attempt, 'wait');
-    await this.waitForRelay(attempt, address, accessKey);
-    this.finished(attempt, 'wait');
-
-    // Ab hier kein Abbrechen mehr: Gibt `configure` true zurück, ist der Vermittler eingerichtet und verbunden.
-    this.running(attempt, 'save');
-    attempt.saving = true;
-    if (attempt.replacing) {
-      // Erst jetzt, wo der neue antwortet, vergisst THub den bisherigen wie mit „Vermittler vergessen“.
-      const previous = await this.deps.remote.configuredRelay();
-      if (this.attempt !== attempt) return;
-      if (previous) this.deps.remote.forget();
-    }
-    const saved = await this.deps.remote.configure({ address, accessKey, name: target.name });
-    if (saved) this.pending = null;
-    // Nur beim Beenden von THub ist der Versuch jetzt schon vorbei.
-    if (this.attempt !== attempt) return;
-    if (!saved) throw new SetupFailure({ kind: 'unexpected', message: 'THub konnte den Vermittler nicht speichern.' });
-    this.finished(attempt, 'save');
-    this.log(`Fernsteuerung: Vermittler ${address} ${this.mode === 'update' ? 'aktualisiert' : 'eingerichtet'}; den Schlüssel bei Cloudflare braucht THub nicht mehr.`);
+    const wait: WaitTarget = {
+      address,
+      name: target.name,
+      accountId,
+      accessKey,
+      replacing: attempt.replacing,
+      mode: this.mode,
+      stored: false,
+      storing: Promise.resolve(),
+      checkDns: configured?.address !== address,
+    };
+    this.target = wait;
     this.endAttempt();
-    this.setPhase({ kind: 'done', address });
+    this.log(`Fernsteuerung: Den Schlüssel von Cloudflare braucht THub nicht mehr; es wartet auf die erste Antwort von ${address}.`);
+    // Ändert der neue den eingerichteten, wird er gespeichert; beim Aktualisieren steht schon alles da.
+    if (configured?.address !== address || configured.accessKey !== accessKey) wait.storing = this.store(wait, this.deps.clock.now());
+    this.startRun(wait, true);
   }
 
-  /**
-   * Fragt den Vermittler bis zur Frist, ob er bereit ist; wirft, wenn nicht. Als Antwort zählt nur „bereit“ von der
-   * Version des mitgelieferten Programms ({@link RELAY_VERSION}), denn kurz nach dem Hochladen antwortet womöglich noch
-   * der bisherige. Das Tageslimit endet sofort, ein abgelehnter Zugang, der eine Minute anhält, ebenso. Angemeldet wird
-   * mit einem eigenen Schlüsselpaar nur für diese Fragen; der Vermittler kennt keine Rechner im Voraus, nur den
-   * Zugangsschlüssel.
-   */
-  private async waitForRelay(attempt: Attempt, address: string, accessKey: string): Promise<void> {
-    const target = parseRelayAddress(address, true);
-    if (!target) throw new SetupFailure({ kind: 'unexpected', message: `Die Adresse ${address} taugt nicht.` });
-    const identity = newIdentity();
-    const deadline = this.deps.clock.now() + (this.deps.waitLimitMs?.() ?? WAIT_LIMIT_MS);
-    let clockOffset = 0;
-    /** Seit wann der Vermittler ohne Unterbruch den Zugang ablehnt. */
-    let deniedSince: number | null = null;
-    for (;;) {
-      const headers = loginHeaders(identity, accessKey, target.wsUrl, this.deps.clock.now() + clockOffset);
-      const reply = await this.deps.cloudflare.askRelay(target.httpUrl, headers, attempt.abort.signal);
-      this.check(attempt);
-      const now = this.deps.clock.now();
-      if (reply?.reason === 'ready' && reply.version === RELAY_VERSION) return;
-      if (reply?.reason === 'dailyLimit') throw new SetupFailure({ kind: 'dailyLimit' });
-      if (reply?.reason === 'access') {
-        deniedSince ??= now;
-        if (now - deniedSince >= ACCESS_GRACE_MS) throw new SetupFailure({ kind: 'relayAccessDenied' });
-      } else {
-        deniedSince = null;
-      }
-      // Geht die Uhr dieses Rechners falsch, nennt der Vermittler seine Zeit (Ticket 62).
-      if (reply?.reason === 'clock' && reply.time !== undefined) clockOffset = reply.time - now;
-      if (now + WAIT_POLL_MS > deadline) throw new SetupFailure({ kind: 'relayNotResponding' });
-      await this.sleep(attempt, WAIT_POLL_MS);
+  /** Ticket 72: speichert den wartenden Vermittler über die Fernsteuerung, verschlüsselt. */
+  private async store(target: WaitTarget, since: number): Promise<void> {
+    const { address, name, accountId, accessKey, replacing } = target;
+    const saved = await this.deps.remote.savePendingRelay({ address, name, accountId, accessKey, replacing, since });
+    if (this.target !== target) return;
+    if (!saved) {
+      this.log('Fernsteuerung: Der wartende Vermittler liess sich nicht speichern; THub wartet nur, bis es beendet wird.');
+      return;
     }
+    target.stored = true;
+    this.emit();
   }
 
-  /** Wartet; endet der Versuch vorher, kehrt es sofort zurück und wirft {@link STALE}. */
-  private sleep(attempt: Attempt, ms: number): Promise<void> {
-    return new Promise<void>((resolve) => {
-      const cancel = this.deps.clock.schedule(ms, () => {
-        attempt.sleeping = null;
-        resolve();
-      });
-      attempt.sleeping = () => {
-        cancel();
-        resolve();
-      };
-    }).then(() => this.check(attempt));
+  /** Ticket 72: Wartet auf die erste Antwort und richtet den Vermittler danach ein. */
+  private startRun(target: WaitTarget, keepDone: boolean): void {
+    if (!keepDone) this.done = [];
+    this.mode = target.mode;
+    this.reason = null;
+    const run: WaitRun = {
+      wait: new RelayWait(
+        { address: target.address, accessKey: target.accessKey, checkDns: target.checkDns },
+        {
+          cloudflare: this.deps.cloudflare,
+          clock: this.deps.clock,
+          log: (line) => this.log(line),
+          timing: this.deps.waitTiming?.(),
+          reason: (reason) => {
+            if (this.run !== run) return;
+            this.reason = reason;
+            this.emit();
+          },
+        },
+      ),
+      saving: false,
+    };
+    this.run = run;
+    this.setPhase({ kind: 'running', step: 'wait' });
+    void this.awaitRun(run, target);
+  }
+
+  private async awaitRun(run: WaitRun, target: WaitTarget): Promise<void> {
+    const result = await run.wait.run();
+    if (this.run !== run || result.kind === 'stopped') return;
+    if (result.kind === 'failed') {
+      this.run = null;
+      this.log(`Fernsteuerung: Einrichten gescheitert (Schritt wait): ${failureLine(result.failure)}.`);
+      this.setPhase({ kind: 'failed', step: 'wait', failure: result.failure });
+      return;
+    }
+    if (!this.done.includes('wait')) this.done.push('wait');
+    // Ab hier kein Abbrechen mehr: Gibt `configure` true zurück, ist der Vermittler eingerichtet und verbunden.
+    run.saving = true;
+    this.setPhase({ kind: 'running', step: 'save' });
+    let saved = false;
+    try {
+      await target.storing;
+      if (this.run !== run) return;
+      if (target.replacing) {
+        // Erst jetzt, wo der neue antwortet, vergisst THub den bisherigen wie mit „Vermittler vergessen“.
+        const previous = await this.deps.remote.configuredRelay();
+        if (this.run !== run) return;
+        if (previous) this.deps.remote.forget();
+      }
+      saved = await this.deps.remote.configure({ address: target.address, accessKey: target.accessKey, name: target.name });
+    } catch (err) {
+      this.log(`Fernsteuerung: Vermittler nicht gespeichert: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    if (saved) {
+      this.pending = null;
+      if (this.target === target) this.target = null;
+    }
+    // Nur beim Beenden von THub ist das Warten jetzt schon vorbei.
+    if (this.run !== run) return;
+    this.run = null;
+    if (!saved) {
+      const failure: RelaySetupFailure = { kind: 'unexpected', message: 'THub konnte den Vermittler nicht speichern.' };
+      this.log(`Fernsteuerung: Einrichten gescheitert (Schritt save): ${failureLine(failure)}.`);
+      this.setPhase({ kind: 'failed', step: 'save', failure });
+      return;
+    }
+    this.reason = null;
+    if (!this.done.includes('save')) this.done.push('save');
+    this.log(`Fernsteuerung: Vermittler ${target.address} ${this.mode === 'update' ? 'aktualisiert' : 'eingerichtet'}; den Schlüssel bei Cloudflare braucht THub nicht mehr.`);
+    this.setPhase({ kind: 'done', address: target.address });
   }
 
   // ---------- Hilfen ----------
@@ -598,8 +735,6 @@ class RelaySetupImpl implements RelaySetupController {
     const attempt = this.attempt;
     if (!attempt) return;
     this.attempt = null;
-    attempt.sleeping?.();
-    attempt.sleeping = null;
     attempt.abort.abort();
   }
 
@@ -653,7 +788,7 @@ function failureLine(failure: RelaySetupFailure): string {
     case 'unknownAccount':
       return `Konto unbekannt${failure.message ? ` (${failure.message})` : ''}`;
     case 'relayNotResponding':
-      return 'Vermittler antwortet nicht';
+      return `Vermittler antwortet nicht${failure.reason ? ` (zuletzt: ${waitReasonLine(failure.reason)})` : ''}`;
     case 'relayAccessDenied':
       return 'Vermittler lehnt den Zugang ab';
     case 'dailyLimit':

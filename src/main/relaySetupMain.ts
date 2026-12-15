@@ -1,8 +1,8 @@
 // Einrichten bei Cloudflare im Hauptprozess (Ticket 63): verdrahtet das Einrichten (remote/relaySetup.ts) mit dem echten
 // Port Cloudflare über `fetch` der Standard-Session, dem gebündelten Programm des Vermittlers und dem Browser. Im
 // Testmodus antwortet ein nachgemachtes Cloudflare nach `THUB_TEST_CLOUDFLARE` (cloudflareTestMode.ts), und der Browser
-// öffnet nicht; ohne die Variable ist Cloudflare dort nicht erreichbar. Lädt Electron nicht selbst; main.ts reicht
-// `fetch` der Session, die Uhr und das Öffnen im Browser herein.
+// öffnet nicht; ohne die Variable ist Cloudflare dort nicht erreichbar, ebenso DNS über HTTPS (Ticket 72). Lädt Electron
+// nicht selbst; main.ts reicht `fetch` der Session, die Uhr und das Öffnen im Browser herein.
 
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
@@ -57,10 +57,16 @@ export function startRelaySetup(options: RelaySetupMainOptions): RelaySetupContr
     ...(options.testMode
       ? {
           testRelay: () => scenario()?.relay ?? null,
-          waitLimitMs: () => (scenario()?.waitSeconds ?? 120) * 1000,
+          // Ohne `waitSeconds` die Frist des Betriebs (45 Minuten).
+          waitTiming: () => {
+            const seconds = scenario()?.waitSeconds;
+            return seconds ? { limitMs: seconds * 1000 } : {};
+          },
         }
       : {}),
   });
   setup.subscribe(options.send);
+  // Ticket 72: Wartet ein gespeicherter Vermittler noch auf seine erste Antwort, wartet THub nach dem Start weiter.
+  setup.resume().catch((err: unknown) => console.error('Warten auf den Vermittler liess sich nicht fortsetzen:', err));
   return setup;
 }

@@ -31,6 +31,10 @@ function fakeRemote(): RemoteControl {
     configuredRelay: async () => null,
     configure: vi.fn(async () => true),
     forget: vi.fn(),
+    // Ticket 72: der wartende Vermittler.
+    savePendingRelay: vi.fn(async () => true),
+    pendingRelay: async () => null,
+    onRelayChanged: () => () => {},
   } as unknown as RemoteControl;
 }
 

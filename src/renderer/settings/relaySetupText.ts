@@ -1,7 +1,8 @@
 // Wortlaut des Einrichtens bei Cloudflare im Bereich „Fernsteuerung“ (Ticket 63): Schritte, Fehler, Auswahl, fremder
-// Vermittler und „eingerichtet“. Reine Funktionen ohne DOM, damit sie sich prüfen lassen.
+// Vermittler und „eingerichtet“; seit dem Probelauf (Ticket 72) das Warten auf die erste Antwort mit seinem Grund. Reine
+// Funktionen ohne DOM, damit sie sich prüfen lassen.
 
-import type { RelaySetupFailure, RelaySetupStep } from '../../shared/relaySetup';
+import type { RelaySetupFailure, RelaySetupStep, RelayWaitReason } from '../../shared/relaySetup';
 
 /** Ein Schritt in Worten: während er läuft, wenn er gelungen ist, und als Name, wenn er scheiterte. */
 const STEPS: Record<RelaySetupStep, { running: string; done: string; name: string }> = {
@@ -24,7 +25,7 @@ const STEPS: Record<RelaySetupStep, { running: string; done: string; name: strin
     name: 'Freischalten',
   },
   wait: {
-    running: 'Warten auf die erste Antwort des Vermittlers (bis zu zwei Minuten) …',
+    running: 'Warten auf die erste Antwort des Vermittlers …',
     done: 'Vermittler antwortet',
     name: 'Warten auf den Vermittler',
   },
@@ -42,7 +43,7 @@ export function failureText(failure: RelaySetupFailure): { title: string; text: 
     case 'invalidKey':
       return {
         title: 'Schlüssel ungültig',
-        text: 'Cloudflare nimmt den Schlüssel nicht an. Prüfe, ob er vollständig eingefügt ist und zum gewählten Konto gehört, oder erstelle einen neuen.',
+        text: 'Cloudflare nimmt den Schlüssel nicht an. Prüfe, ob er vollständig eingefügt ist und zum gewählten Konto gehört. Cloudflare zeigt einen Schlüssel nur einmal an; ein neuer ist über „Schlüssel bei Cloudflare erstellen“ schnell gemacht.',
         message: null,
       };
     case 'permission':
@@ -66,19 +67,19 @@ export function failureText(failure: RelaySetupFailure): { title: string; text: 
     case 'relayNotResponding':
       return {
         title: 'Vermittler antwortet nicht',
-        text: 'Der Vermittler ist hochgeladen, antwortet aber nach zwei Minuten noch nicht. Versuche es in ein paar Minuten erneut; THub benutzt dann denselben Vermittler weiter.',
-        message: null,
+        text: 'Der Vermittler ist hochgeladen, antwortet aber nach 45 Minuten noch nicht. „Weiter warten“ fragt ihn weiter, ohne Schlüssel von Cloudflare; hilft das nicht, lade ihn mit einem neuen Schlüssel erneut hoch.',
+        message: failure.reason ? `Zuletzt: ${waitReasonText(failure.reason)}` : null,
       };
     case 'relayAccessDenied':
       return {
         title: 'Zugang abgelehnt',
-        text: 'Der Vermittler ist hochgeladen, nimmt den Zugangsschlüssel aber auch nach einer Minute nicht an. Versuche es erneut; THub lädt ihn dann noch einmal hoch.',
+        text: 'Der Vermittler ist hochgeladen, nimmt den Zugangsschlüssel aber auch nach einer Minute nicht an. Versuche es mit „Weiter warten“; hilft das nicht, lade ihn mit einem Schlüssel erneut hoch.',
         message: null,
       };
     case 'dailyLimit':
       return {
         title: 'Tageslimit erreicht',
-        text: 'Der Vermittler ist hochgeladen, aber das Tageslimit von Cloudflare ist für heute aufgebraucht. Versuche es nach Mitternacht (UTC) erneut; THub benutzt dann denselben Vermittler weiter.',
+        text: 'Der Vermittler ist hochgeladen, aber das Tageslimit von Cloudflare ist für heute aufgebraucht. Versuche es nach Mitternacht (UTC) mit „Weiter warten“; einen Schlüssel braucht es dafür nicht.',
         message: null,
       };
     case 'unexpected':
@@ -87,6 +88,48 @@ export function failureText(failure: RelaySetupFailure): { title: string; text: 
         text: 'Das Einrichten scheiterte an einer unerwarteten Antwort. Versuche es erneut; hilft das nicht, nennt diese Meldung den Grund:',
         message: failure.message,
       };
+  }
+}
+
+/**
+ * Ticket 72: Während THub auf die erste Antwort wartet. `stored`: Adresse und Zugangsschlüssel sind gespeichert, das
+ * Warten übersteht einen Neustart.
+ */
+export function waitText(stored: boolean): string {
+  return stored
+    ? 'Cloudflare stellt die neue Adresse bereit. Bei einem neuen Konto kann das bis zu einer halben Stunde dauern. Den Schlüssel von Cloudflare braucht THub dafür nicht mehr: Du kannst die Einstellungen schliessen, THub wartet weiter, auch nach einem Neustart.'
+    : 'Cloudflare stellt den Vermittler bereit. Den Schlüssel von Cloudflare braucht THub dafür nicht mehr: Du kannst die Einstellungen schliessen, THub wartet weiter.';
+}
+
+/** Ticket 72: Das Warten ist abgebrochen; der Vermittler ist hochgeladen und wartet. */
+export const WAIT_PAUSED_TEXT =
+  'Der Vermittler ist hochgeladen und freigeschaltet, hat aber noch nicht geantwortet. „Weiter warten“ fragt ihn weiter; den Schlüssel von Cloudflare braucht THub dafür nicht.';
+
+/** Ticket 72: warum der Vermittler noch nicht antwortet, in einem Satz für den Nutzer. */
+export function waitReasonText(reason: RelayWaitReason): string {
+  switch (reason.kind) {
+    case 'dnsUnknown':
+      return 'Die Adresse ist im DNS noch nicht bekannt.';
+    case 'dnsSettling':
+      return 'Die Adresse taucht im DNS auf; THub wartet, bis sie mehrmals hintereinander bekannt ist.';
+    case 'dnsUnchecked':
+      return 'THub erreicht DNS über HTTPS bei Cloudflare nicht und fragt den Vermittler deshalb in grossen Abständen direkt.';
+    case 'localDns':
+      return 'Das DNS dieses Netzes kennt die Adresse noch nicht und merkt sich das eine Weile; THub fragt deshalb nur jede Minute.';
+    case 'connection':
+      return 'THub bekommt noch keine Verbindung zum Vermittler.';
+    case 'tls':
+      return 'Die sichere Verbindung (TLS) zum Vermittler gelingt noch nicht.';
+    case 'http':
+      return `Cloudflare antwortet mit HTTP ${reason.status}, der Vermittler noch nicht.`;
+    case 'otherVersion':
+      return `Es antwortet noch eine andere Version des Vermittlers (${reason.version}).`;
+    case 'access':
+      return 'Der Vermittler lehnt den Zugang noch ab.';
+    case 'clock':
+      return 'Die Uhr dieses Rechners weicht ab; THub rechnet das ein.';
+    case 'relayError':
+      return 'Der Vermittler meldet einen Fehler.';
   }
 }
 
