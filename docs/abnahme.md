@@ -684,11 +684,13 @@ Mit dem Installer oder `npm start`, mit einigen Tabs und einer Gruppe. Wie es si
 
 Mit dem Installer oder `npm start`, mit einigen Tabs in zwei, drei Projekten, einer Gruppe und einem Claude-Tab, für Balken und Fuss mit zwei Claude-Konten; für den dritten Punkt eine Installation von 0.11.0, in der die Seitenleiste schmaler oder breiter gezogen und eine Gruppe zugeklappt ist. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#tab-leiste-oben-oder-seitenleiste-links) unter „Tab-Leiste oben oder Seitenleiste links“ und „Tab-Leiste oben“.
 
-- [ ] In den Einstellungen unter „Darstellung“ zwischen „Seitenleiste links“ und „Tab-Leiste oben“ wechseln: Der Wechsel wirkt sofort, nichts geht verloren. Nach einem Neustart ist die Wahl noch da. (T80)
-- [ ] „Tab-Leiste oben“ fühlt sich an wie in Version 0.10.0, mit Farben der Projekte und Gruppen per Ziehen; unten steht der Verbrauchsbalken mit Konto und Wechsel. (T80)
-- [ ] Nach dem Update von 0.11.0 stehen die Tabs oben; wer die Seitenleiste wählt, findet sie mit ihrer bisherigen Breite und den zugeklappten Gruppen wieder. (T80)
-- [ ] Hell und dunkel sehen beide Darstellungen richtig aus. (T80)
-- [ ] „Tab-Leiste oben“, dunkel: den angezeigten Tab nach unten über das Terminal ziehen. Das Abbild ist deckend, mit Schatten, wie bei einem anderen Tab, einem Gruppen-Tab und einem Eintrag aus der Liste einer Gruppe; das Terminal scheint nicht durch. (T80)
+**Stand 2026-12-16: abgenommen.** Vom Nutzer nach dem Ausprobieren mit Version 0.12.0 bestätigt.
+
+- [x] In den Einstellungen unter „Darstellung“ zwischen „Seitenleiste links“ und „Tab-Leiste oben“ wechseln: Der Wechsel wirkt sofort, nichts geht verloren. Nach einem Neustart ist die Wahl noch da. (T80)
+- [x] „Tab-Leiste oben“ fühlt sich an wie in Version 0.10.0, mit Farben der Projekte und Gruppen per Ziehen; unten steht der Verbrauchsbalken mit Konto und Wechsel. (T80)
+- [x] Nach dem Update von 0.11.0 stehen die Tabs oben; wer die Seitenleiste wählt, findet sie mit ihrer bisherigen Breite und den zugeklappten Gruppen wieder. (T80)
+- [x] Hell und dunkel sehen beide Darstellungen richtig aus. (T80)
+- [x] „Tab-Leiste oben“, dunkel: den angezeigten Tab nach unten über das Terminal ziehen. Das Abbild ist deckend, mit Schatten, wie bei einem anderen Tab, einem Gruppen-Tab und einem Eintrag aus der Liste einer Gruppe; das Terminal scheint nicht durch. (T80)
 
 ## Gefundene Abweichungen
 
