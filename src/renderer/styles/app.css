@@ -130,24 +130,7 @@ svg.i {
   color: var(--text-muted);
 }
 
-/* ---------- Abbild beim Ziehen (seit Ticket 77 einer Zeile der Seitenleiste, dazu sidebar.css) ---------- */
-/* Das Abbild schwebt auch über der Terminal-Fläche, darum deckend auf der Fensterfarbe. */
-.tab-ghost {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 80;
-  opacity: 0.85;
-  pointer-events: none;
-  animation: none;
-  background:
-    linear-gradient(var(--tab-active-bg), var(--tab-active-bg)),
-    var(--win-solid);
-  color: var(--tab-active-fg);
-  box-shadow:
-    var(--tab-active-shadow),
-    var(--shadow-lg);
-}
+/* Das Abbild beim Ziehen steht seit Ticket 79 ganz in sidebar.css (`.tab-ghost.side-ghost`). */
 
 /* ---------- `+` mit Pfeil (seit Ticket 77 oben in der Seitenleiste) ---------- */
 .newtab {

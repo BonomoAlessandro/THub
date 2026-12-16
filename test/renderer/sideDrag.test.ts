@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   AUTO_SCROLL_EDGE_PX,
@@ -25,7 +26,8 @@ import {
 
 // Ziehen in der Seitenleiste (Ticket 77): wohin ein Eintrag senkrecht fällt, welcher Befehl aus Ticket 76 daraus
 // an den Kern geht, Verweilen, Einfügemarke und die Lage beim Loslassen; dazu die Grundrechnungen, die bis Ticket 78 in
-// `tabDrag.ts` für die Tab-Leiste standen (Schwelle, Einfügestelle, Zielposition, Verweilen, Scrollen am Rand).
+// `tabDrag.ts` für die Tab-Leiste standen (Schwelle, Einfügestelle, Zielposition, Verweilen, Scrollen am Rand), und am
+// CSS, dass das Abbild fest an der Maus steht (Ticket 79).
 
 /**
  * Die Seitenleiste von oben nach unten: `a` und `b` einzeln, die aufgeklappte Gruppe `g` mit `x` und `y`, der
@@ -350,5 +352,56 @@ describe('Seitenleiste: Grundrechnungen fürs Ziehen', () => {
       expect(autoScrollStep(300, list)).toBe(0);
       expect(autoScrollStep(680 - AUTO_SCROLL_EDGE_PX, list)).toBe(0);
     });
+  });
+});
+
+describe('Abbild beim Ziehen (Ticket 79)', () => {
+  const css = readFileSync(new URL('../../src/renderer/styles/sidebar.css', import.meta.url), 'utf8');
+  /** Die Regeln von sidebar.css in ihrer Reihenfolge, ohne Kommentare: Selektoren und Deklarationen. */
+  const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+    selectors: m[1].split(',').map((s) => s.trim()),
+    decls: new Map(
+      m[2]
+        .split(';')
+        .map((d) => d.split(':'))
+        .filter((d) => d.length > 1)
+        .map(([prop, ...value]) => [prop.trim(), value.join(':').replace(/\s+/g, ' ').trim()]),
+    ),
+  }));
+  const at = (selector: string) => rules.findIndex((r) => r.selectors.includes(selector));
+  const GHOST = at('.tab-ghost.side-ghost');
+
+  it('ist fest oben links, über allem, ohne Mausereignisse und ohne Einzug oder Übergänge', () => {
+    expect(GHOST).toBeGreaterThanOrEqual(0);
+    const ghost = rules[GHOST].decls;
+    expect(ghost.get('position')).toBe('fixed');
+    expect([ghost.get('left'), ghost.get('top'), ghost.get('margin')]).toEqual(['0', '0', '0']);
+    expect(ghost.get('z-index')).toBe('80');
+    expect(ghost.get('pointer-events')).toBe('none');
+    expect([ghost.get('animation'), ghost.get('transition')]).toEqual(['none', 'none']);
+    // Deckend auf der Fensterfarbe, wie ein angezeigter Tab; über einem Ziel halb durchsichtig (Ticket 76).
+    expect(ghost.get('background')).toBe('linear-gradient(var(--tab-active-bg), var(--tab-active-bg)), var(--win-solid)');
+    expect(ghost.get('opacity')).toBe('0.85');
+    expect(at('.tab-ghost.over-target')).toBeGreaterThan(GHOST);
+    expect(rules[at('.tab-ghost.over-target')].decls.get('opacity')).toBe('0.5');
+  });
+
+  it('die Klassen der Zeile, die die Kopie mitbringt, ändern nichts daran', () => {
+    // Bis Ticket 79 gewann `.side-row` mit `position: relative` gegen `.tab-ghost`, und das Abbild lag unter dem Fenster.
+    // Eine Regel nur aus Klassen der Zeile, die etwas vom Abbild setzt, braucht weniger Klassen als das Abbild, oder
+    // gleich viele und steht davor. `:hover` gilt nie (keine Mausereignisse), Regeln in `.sidebar` nicht (es hängt an
+    // `body`), die für `.side-ghost` (Symbolbreite) sind gewollt.
+    const ghost = rules[GHOST].decls;
+    const rowRules = rules.flatMap((rule, index) =>
+      rule.selectors
+        .filter((s) => /^(\.[\w-]+)+$/.test(s) && /\.side-(row|tab|head)\b/.test(s) && !/ghost/.test(s))
+        .map((selector) => ({ selector, index, classes: selector.split('.').length - 1, props: [...rule.decls.keys()] })),
+    );
+    expect(rowRules.map((r) => r.selector)).toEqual(expect.arrayContaining(['.side-row', '.side-row.active', '.side-tab.member']));
+    for (const { selector, index, classes, props } of rowRules) {
+      const shared = props.filter((p) => ghost.has(p));
+      if (shared.length === 0) continue;
+      expect({ selector, shared, wins: classes > 2 || (classes === 2 && index > GHOST) }).toEqual({ selector, shared, wins: false });
+    }
   });
 });

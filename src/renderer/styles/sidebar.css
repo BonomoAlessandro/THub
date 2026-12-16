@@ -283,11 +283,34 @@
 .side-drop-mark.in-group {
   left: 18px;
 }
-/* Das Abbild einer Zeile beim Ziehen (`.tab-ghost` aus app.css) ohne die Animation beim Erscheinen. */
+/*
+ * Das Abbild einer Zeile beim Ziehen (`createGhost` in useSideDrag.ts): eine Kopie der Zeile am Ende von `body`, fest
+ * oben links und mit `transform` an die Maus geschoben, über allem und ohne Mausereignisse. Es schwebt auch über der
+ * Terminal-Fläche, darum deckend auf der Fensterfarbe, in den Farben des angezeigten Tabs und ohne Animation beim
+ * Erscheinen. Die Kopie bringt die Klassen der Zeile mit: Mit zwei Klassen gewinnt diese Regel gegen `.side-row`
+ * (`position: relative`, Farbe, Übergänge), und weil sie nach den Zeilen steht, auch gegen `.side-row.active` (Fläche,
+ * Schatten) und `.side-tab.member` (Einzug). Bis Ticket 79 stand `.tab-ghost` in app.css und verlor gegen `.side-row`;
+ * das Abbild lag unter dem Fenster.
+ */
 .tab-ghost.side-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 80;
   display: flex;
+  margin: 0;
   border-radius: var(--r-sm);
+  opacity: 0.85;
+  pointer-events: none;
   animation: none;
+  transition: none;
+  background:
+    linear-gradient(var(--tab-active-bg), var(--tab-active-bg)),
+    var(--win-solid);
+  color: var(--tab-active-fg);
+  box-shadow:
+    var(--tab-active-shadow),
+    var(--shadow-lg);
 }
 /*
  * Über einem Ziel (Kopfzeile, nach dem Verweilen ein einzelner Tab) scheint das Abbild durch (Ticket 76): Es folgt der

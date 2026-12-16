@@ -242,7 +242,8 @@ function readRows(list: HTMLElement): SideRow[] {
 
 /**
  * Ein Abbild der Zeile, das beim Ziehen der Maus folgt, wie das Ziehbild im Prototyp: eine Kopie ohne Kennungen und
- * Rollen, für Bildschirmleser stumm, über allem (`.tab-ghost` in sidebar.css).
+ * Rollen, für Bildschirmleser stumm, fest positioniert über allem (`.tab-ghost.side-ghost` in sidebar.css; die Regel
+ * gewinnt gegen die Klassen der Zeile, die die Kopie mitbringt).
  */
 function createGhost(el: HTMLElement, rect: DOMRect): HTMLElement {
   const ghost = el.cloneNode(true) as HTMLElement;
