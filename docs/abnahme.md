@@ -680,6 +680,15 @@ Mit dem Installer oder `npm start`, mit einigen Tabs und einer Gruppe. Wie es si
 
 - [x] Ziehen in der Seitenleiste, hell und dunkel: Ein Abbild der Zeile folgt der Maus, über einem Ziel halb durchsichtig; auf Symbolbreite ebenso; nach dem Loslassen bleibt nichts liegen. (T79)
 
+## Tab-Leiste oben oder Seitenleiste links wählbar (Ticket 80)
+
+Mit dem Installer oder `npm start`, mit einigen Tabs in zwei, drei Projekten, einer Gruppe und einem Claude-Tab, für Balken und Fuss mit zwei Claude-Konten; für den dritten Punkt eine Installation von 0.11.0, in der die Seitenleiste schmaler oder breiter gezogen und eine Gruppe zugeklappt ist. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#tab-leiste-oben-oder-seitenleiste-links) unter „Tab-Leiste oben oder Seitenleiste links“ und „Tab-Leiste oben“.
+
+- [ ] In den Einstellungen unter „Darstellung“ zwischen „Seitenleiste links“ und „Tab-Leiste oben“ wechseln: Der Wechsel wirkt sofort, nichts geht verloren. Nach einem Neustart ist die Wahl noch da. (T80)
+- [ ] „Tab-Leiste oben“ fühlt sich an wie in Version 0.10.0, mit Farben der Projekte und Gruppen per Ziehen; unten steht der Verbrauchsbalken mit Konto und Wechsel. (T80)
+- [ ] Nach dem Update von 0.11.0 stehen die Tabs oben; wer die Seitenleiste wählt, findet sie mit ihrer bisherigen Breite und den zugeklappten Gruppen wieder. (T80)
+- [ ] Hell und dunkel sehen beide Darstellungen richtig aus. (T80)
+
 ## Gefundene Abweichungen
 
 Pro Abweichung einen Eintrag; daraus wird später ein Ticket in [docs/tickets](tickets/README.md).

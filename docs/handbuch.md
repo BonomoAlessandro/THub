@@ -4,9 +4,18 @@ Ausführliche Bedienung von THub. Eine Kurzfassung steht im [README](../README.m
 
 ## Bedienung
 
+### Tab-Leiste oben oder Seitenleiste links
+
+THub zeigt die Tabs auf eine von zwei Arten; du wählst in den [Einstellungen](#einstellungen) unter „Darstellung“ → „Tabs“ oder in der Befehlspalette mit „Tabs: Seitenleiste links“ bzw. „Tabs: Tab-Leiste oben“:
+
+- **Tab-Leiste oben** (Standard, wie bis Version 0.10.0): die Tabs nebeneinander in der Titelleiste, in Claude-Tabs ganz unten der Verbrauchsbalken (siehe [Tab-Leiste oben](#tab-leiste-oben)).
+- **Seitenleiste links** (seit Version 0.11.0): die Tabs untereinander links, in Claude-Tabs mit dem [Fuss](#fuss-der-seitenleiste) unten in der Seitenleiste. Die übrigen Abschnitte dieses Handbuchs beschreiben die Seitenleiste; was bei der Tab-Leiste anders ist, steht unter [Tab-Leiste oben](#tab-leiste-oben).
+
+Der Wechsel wirkt sofort, ohne Neustart: Tabs, Gruppen, Reihenfolge, Farben, der Inhalt der Terminals und der angezeigte Tab bleiben, wie sie sind. Die Wahl gilt für diesen Rechner und übersteht einen Neustart. Breite der Seitenleiste und zugeklappte Gruppen bleiben gespeichert, auch während die Tab-Leiste gezeigt wird. Nach dem Update von 0.11.0 stehen die Tabs wieder oben; die Seitenleiste findest du mit ihrer bisherigen Breite und den zugeklappten Gruppen wieder, sobald du sie wählst. Steuerst du einen anderen Rechner, zeigt dein Fenster seine Tabs in deiner Wahl.
+
 ### Tabs
 
-Die Tabs stehen links in einer **Seitenleiste** unter der Titelleiste, untereinander bis zum unteren Rand des Fensters; rechts davon ist das Terminal des angezeigten Tabs. Bis Version 0.10.0 standen die Tabs oben in der Titelleiste, und unter Claude-Tabs lag der Verbrauchsbalken; seit Ticket 77 ersetzt die Seitenleiste beides. Eine Wahl zwischen oben und links gibt es nicht.
+Mit der Wahl „Seitenleiste links“ stehen die Tabs links in einer **Seitenleiste** unter der Titelleiste, untereinander bis zum unteren Rand des Fensters; rechts davon ist das Terminal des angezeigten Tabs.
 
 ```
  +  ▾
@@ -143,7 +152,25 @@ Mehrere Tabs lassen sich zu einer Gruppe zusammenfassen, etwa alle Konsolen eine
 - **Neue Tabs** über `+`, `Ctrl+Shift+T` und das Pfeil-Menü kommen wie bisher einzeln ans Ende der Seitenleiste, nie in eine Gruppe. Duplizieren in einer Gruppe legt das Duplikat direkt nach das Original in die Gruppe.
 - **Nach einem Neustart** sind Gruppen, ihre Namen, Reihenfolge, Zugehörigkeit und gewählten Tabs wieder da, und zugeklappte Gruppen sind wieder zugeklappt. Eine ältere THub liest den Zustand weiter, zeigt aber alle Tabs einzeln und speichert die Gruppen nicht mit.
 - **Beim anderen Rechner:** Steuerst du einen anderen Rechner (siehe [Steuern](#steuern)), geht alles Ziehen in seiner Seitenleiste genauso. Beim Zuschauen lässt sich dort nichts ziehen; auf- und zuklappen geht, das ist nur Ansicht. Welche seiner Gruppen zugeklappt sind, merkt sich dein Rechner für sich; der andere zeigt sie, wie er sie selbst zugeklappt hat. Zwischen zwei Rechnern lässt sich nichts ziehen.
-- **Nicht dabei:** Gruppen in Gruppen, eine eigene Farbe pro Gruppe (zugeklappt trägt sie die Farbe des Projekts ihres gewählten Tabs), automatische Gruppen nach Ordner, ein Tastenkürzel zum Auf- und Zuklappen und `Ctrl+Tab` durch die Tabs einer aufgeklappten Gruppe. Die Liste einer Gruppe als Menü am Gruppen-Tab (bis Version 0.10.0) gibt es nicht mehr: Ihre Tabs stehen unter der Kopfzeile, und „Neues Terminal in der Gruppe“ steht im Menü der Kopfzeile.
+- **Nicht dabei:** Gruppen in Gruppen, eine eigene Farbe pro Gruppe (zugeklappt trägt sie die Farbe des Projekts ihres gewählten Tabs), automatische Gruppen nach Ordner, ein Tastenkürzel zum Auf- und Zuklappen und `Ctrl+Tab` durch die Tabs einer aufgeklappten Gruppe. Die Liste einer Gruppe als Menü am Gruppen-Tab gibt es nur mit der [Tab-Leiste oben](#tab-leiste-oben); in der Seitenleiste stehen ihre Tabs unter der Kopfzeile, und „Neues Terminal in der Gruppe“ steht im Menü der Kopfzeile.
+
+### Tab-Leiste oben
+
+Mit der Wahl „Tab-Leiste oben“ stehen die Tabs wie bis Version 0.10.0 in der Titelleiste:
+
+```
+[>_ termhub] [▤ Kunde X · api  3 ▾•] [✱ notes]  + ▾              ☕ ✓ ⚙
+…
+Privat ▾ │ ✱ Opus 5.5 · high │ Session ▰▰▰▰▰▱▱▱▱▱▱▱ 38 %  Reset 15:40 │ API $4.12 │ Woche ▰▰▰▱▱▱▱▱▱▱▱▱ 21 %  Reset Mo 09:00
+```
+
+- **Tabs:** Jeder Tab ist eine eigene Fläche mit Symbol, Name und `×` (beim aktiven Tab und beim Überfahren); der aktive ist hervorgehoben und trägt einen neutralen Balken unter dem Namen. Unten am Tab liegt eine feine Linie in der [Farbe seines Projekts](#farbe-pro-projekt). Rechts neben den Tabs stehen `+` und der Pfeil „Shell oder Ordner wählen“. Bei vielen Tabs werden sie schmaler (bis 112 px), dann scrollt die Leiste waagrecht, auch mit dem Mausrad; der aktive Tab bleibt sichtbar. Zwischen `+` und den Knöpfen rechts bleibt immer eine freie Fläche von mindestens 56 px zum Verschieben des Fensters. Die Klickfläche eines Tabs reicht über die ganze Höhe der Titelleiste. Der Tooltip steht unter dem Tab.
+- **Gruppen:** Eine Gruppe braucht nur den Platz eines Tabs: der Gruppen-Tab mit dem Status des gewählten Tabs, „Gruppenname · gewählter Tab“, gedämpft der Zahl der Tabs und einem Pfeil, der einen kleinen Punkt trägt, wenn ein anderer Tab der Gruppe wartet, einen API-Fehler hat oder fertig ist. Ein Klick zeigt den gewählten Tab; ist die Gruppe schon aktiv, öffnet er die **Liste** der Gruppe, der Pfeil immer. In der Liste stehen ihre Tabs mit Symbol, einer kleinen Marke in der Farbe ihres Projekts und einem Haken beim gewählten, darunter „Neues Terminal“; ein Klick zeigt den Tab, ein Rechtsklick öffnet sein Menü. Das Menü des Gruppen-Tabs ist dasselbe wie das der Kopfzeile in der Seitenleiste.
+- **Ziehen** waagrecht, mit denselben Regeln wie in der Seitenleiste: Eine senkrechte Marke zeigt, wo der Tab landet; auf der Mitte eines Gruppen-Tabs kommt er sofort ans Ende der Gruppe, auf der Mitte eines einzelnen Tabs nach kurzem Verweilen in eine neue Gruppe. Aus der Liste einer Gruppe lässt sich ein Tab ebenso ziehen: in der Liste an eine andere Stelle der Gruppe (eine waagrechte Marke zeigt sie) oder in die Leiste hinaus, einzeln, in eine andere Gruppe oder mit einem Tab in eine neue; über dem eigenen Gruppen-Tab ändert Loslassen nichts. Ein Abbild des Tabs bzw. Eintrags folgt der Maus.
+- **Verbrauchsbalken:** In einem Claude-Tab steht ganz unten im Fenster eine Zeile mit denselben Angaben wie im [Fuss der Seitenleiste](#fuss-der-seitenleiste): ab zwei Konten links das Konto als Knopf mit Auswahl und Rückfrage, dann Modell und Effort-Level, Session mit Reset, die Kosten („API“) und die Woche mit Reset; der Tooltip über dem Balken nennt dasselbe wie dort. Wird das Fenster schmal, entfallen zuerst die Resets, dann die Mini-Balken, zuletzt die Kosten; die Zeile bricht nie um. Die Hinweise unten rechts stehen über dem Balken. In normalen Terminals gibt es keinen Balken.
+- **Tastenkürzel** zählen die Einträge der Leiste von links nach rechts, eine Gruppe als ihren gewählten Tab, wie in der Seitenleiste.
+- **Titelleiste:** ganz links, mit der [Fernsteuerung](#umschalten), der Umschalter; rechts dieselben Knöpfe wie über der Seitenleiste. Einen Knopf zum Zuklappen, eine Breite zum Ziehen und einen Fuss gibt es bei der Tab-Leiste nicht.
+- **Beim anderen Rechner:** Zeigt das Fenster einen anderen Rechner, ist die Titelleiste petrolfarben; beim Zuschauen fehlen `×` und `+`, nichts lässt sich ziehen, das Konto im Balken lässt sich nicht wechseln, und ist die Verbindung unterbrochen, stehen Tabs und Balken blass da.
 
 ### Farbe pro Projekt
 
@@ -280,7 +307,7 @@ Braucht Claude für den nächsten Schritt eine Entscheidung, Antwort oder Handlu
 
 ### Fuss der Seitenleiste
 
-Zeigt das Fenster einen Claude-Tab, steht unten in der [Seitenleiste](#tabs) ein Fuss mit dem Konto, dem Modell und seinem Effort-Level, dem Verbrauch deines Abos und den Kosten der Session. Er ersetzt den Verbrauchsbalken, der bis Version 0.10.0 unter dem Terminal stand; das Terminal reicht jetzt immer bis unten.
+Zeigt das Fenster einen Claude-Tab, steht unten in der [Seitenleiste](#tabs) ein Fuss mit dem Konto, dem Modell und seinem Effort-Level, dem Verbrauch deines Abos und den Kosten der Session; das Terminal reicht dann immer bis unten. Mit der [Tab-Leiste oben](#tab-leiste-oben) stehen dieselben Angaben stattdessen im Verbrauchsbalken unter dem Terminal.
 
 ```
 ✱ Privat ▾  Opus 5.5 · high
@@ -340,6 +367,7 @@ Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Links stehen di
 | Allgemein | **Standard-Shell** für `+` und `Ctrl+Shift+T`, unter den erkannten Shells; offene Tabs behalten ihre Shell | PowerShell 7, sonst Windows PowerShell |
 | Allgemein | **Mit Windows starten:** THub startet nach der Anmeldung bei Windows (siehe [Mit Windows starten](#mit-windows-starten)) | aus |
 | Darstellung | **Design:** System, Hell oder Dunkel | System |
+| Darstellung | **Tabs:** „Tab-Leiste oben“ oder „Seitenleiste links“ (siehe [Tab-Leiste oben oder Seitenleiste links](#tab-leiste-oben-oder-seitenleiste-links)); wirkt sofort | Tab-Leiste oben |
 | Darstellung | **Schriftgrösse im Terminal:** 8 bis 32, auch mit `Ctrl` + Mausrad | 14 |
 | Hinweise | **Hinweise im Fenster** | an |
 | Hinweise | **Offene Punkte aus Claudes Antworten anzeigen** | an |
@@ -352,14 +380,14 @@ Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Links stehen di
 | Fernsteuerung | **Dürfen diesen Rechner steuern** mit „Rechner koppeln“ und **Diese Rechner kann ich steuern** mit „Mit Code koppeln“, je mit „Entfernen“ (siehe [Koppeln](#koppeln)) | leer |
 | Tastenkürzel | die [Übersicht der Tastenkürzel](#tastenkürzel), nur zum Lesen | – |
 
-„Konten verwalten …“ in der Auswahl des Kontos im [Fuss der Seitenleiste](#fuss-der-seitenleiste) öffnet die Einstellungen beim Bereich „Claude-Konten“, „Tastenkürzel anzeigen“ in der Befehlspalette beim Bereich „Tastenkürzel“.
+„Konten verwalten …“ in der Auswahl des Kontos im [Fuss der Seitenleiste](#fuss-der-seitenleiste) bzw. im Verbrauchsbalken öffnet die Einstellungen beim Bereich „Claude-Konten“, „Tastenkürzel anzeigen“ in der Befehlspalette beim Bereich „Tastenkürzel“.
 
 **Version:** Unten in der Seitenleiste der Einstellungen steht gedämpft die Version, etwa „THub 0.2.0“; „Entwicklung“ dahinter heisst, dass THub unpaketiert läuft (`npm start`). Ein Klick kopiert die Zeile in die Zwischenablage, ebenso der Befehl „Version kopieren“ in der Palette. Füge sie bei einer Fehlermeldung ein. Was sich je Version geändert hat, steht im [CHANGELOG](../CHANGELOG.md).
 
 ### Hell und dunkel
 
 - **Design „System“** folgt Windows und zieht bei einem Wechsel in Windows sofort mit; „Hell“ und „Dunkel“ legen es fest. Die Wahl gilt für die Oberfläche, die Terminalfläche (je ein abgestimmtes Farbschema), die Fensterknöpfe und die Dialoge von Windows.
-- **Eigene Titelleiste** ohne Windows-Rahmen, rechts die nativen Fensterknöpfe mit den Andock-Layouts von Windows 11; die Tabs stehen darunter links in der [Seitenleiste](#tabs). Mit der [Fernsteuerung](#fernsteuerung) kommen links, neben dem Knopf zum Zuklappen der Seitenleiste, der Umschalter zwischen den Rechnern und rechts, links neben „Rechner wach halten“, das Symbol der Freigabe dazu; zeigt das Fenster einen anderen Rechner, sind Titelleiste samt Fensterknöpfen und Seitenleiste petrolfarben. Deckender Hintergrund ohne Transparenz, neutrale Hervorhebung ohne Akzentfarbe, das Terminal als abgerundete Karte.
+- **Eigene Titelleiste** ohne Windows-Rahmen, rechts die nativen Fensterknöpfe mit den Andock-Layouts von Windows 11; die Tabs stehen in ihr (Tab-Leiste) oder darunter links in der [Seitenleiste](#tabs). Mit der [Fernsteuerung](#fernsteuerung) kommen links, neben dem Knopf zum Zuklappen der Seitenleiste, der Umschalter zwischen den Rechnern und rechts, links neben „Rechner wach halten“, das Symbol der Freigabe dazu; zeigt das Fenster einen anderen Rechner, sind Titelleiste samt Fensterknöpfen und Seitenleiste petrolfarben. Deckender Hintergrund ohne Transparenz, neutrale Hervorhebung ohne Akzentfarbe, das Terminal als abgerundete Karte.
 - **Schriftgrösse** aller Terminals zugleich: in den Einstellungen, mit `Ctrl` + Mausrad, `Ctrl` `+` / `Ctrl` `-` und `Ctrl` `0` (zurück auf 14). Die Terminals passen Spalten und Zeilen an, die Shells erfahren die neue Grösse. Der Zoom der ganzen Oberfläche ist abgeschaltet, und `Ctrl` + Mausrad scrollt das Terminal nicht.
 - **Scrollbalken:** Claude-Tabs haben keinen Scrollbalken, auch der Claude im Aufgaben-Tab und ein Claude-Tab eines anderen Rechners nicht; durch den Verlauf scrollst du mit dem Mausrad oder mit `Shift+Bild hoch` / `Shift+Bild runter`. Normale Terminals zeigen rechts den Scrollbalken, sobald es Verlauf gibt, beim Überfahren und beim Scrollen.
 
@@ -393,8 +421,8 @@ Die Tabelle entspricht `SHORTCUTS` in [src/renderer/shortcuts.ts](../src/rendere
 - `Ctrl+Shift+R` wechselt bei genau einem erreichbaren Rechner, den du steuern kannst, zwischen ihm und dem eigenen hin und her, sonst öffnet es das Menü des Umschalters. Kannst du keinen Rechner steuern, geht die Taste ans Terminal.
 - Alle anderen Tasten gehen ans Terminal, auch `Ctrl+K`.
 - Solange ein Menü, ein Dialog oder die Befehlspalette offen ist oder ein Tab umbenannt wird, ruhen die Kürzel.
-- `Ctrl+Tab`, `Ctrl+PageDown` / `Ctrl+PageUp` und `Ctrl+1` … `Ctrl+9` zählen die Einträge der Seitenleiste von oben nach unten; eine Gruppe zählt als ihr gewählter Tab, auch aufgeklappt (siehe [Gruppen](#gruppen)).
-- Mit der Maus: Doppelklick auf die Zeile eines Tabs bzw. die Kopfzeile einer Gruppe benennt um, die mittlere Maustaste schliesst einen Tab, Rechtsklick öffnet sein Menü bzw. das der Gruppe; Rechtsklick ins Terminal kopiert bzw. fügt ein, `Ctrl` + Klick auf einen Link öffnet ihn im Browser. Hat das Programm im Terminal die Maus eingeschaltet (Claude im Vollbild), gehören ihm Rechtsklick und `Ctrl` + Klick; mit zusätzlich `Shift` handelt THub.
+- `Ctrl+Tab`, `Ctrl+PageDown` / `Ctrl+PageUp` und `Ctrl+1` … `Ctrl+9` zählen die Einträge der Seitenleiste von oben nach unten bzw. die der [Tab-Leiste](#tab-leiste-oben) von links nach rechts; eine Gruppe zählt als ihr gewählter Tab, in der Seitenleiste auch aufgeklappt (siehe [Gruppen](#gruppen)).
+- Mit der Maus: Doppelklick auf die Zeile eines Tabs bzw. die Kopfzeile einer Gruppe (in der Tab-Leiste auf den Tab bzw. den Gruppen-Tab) benennt um, die mittlere Maustaste schliesst einen Tab, Rechtsklick öffnet sein Menü bzw. das der Gruppe; Rechtsklick ins Terminal kopiert bzw. fügt ein, `Ctrl` + Klick auf einen Link öffnet ihn im Browser. Hat das Programm im Terminal die Maus eingeschaltet (Claude im Vollbild), gehören ihm Rechtsklick und `Ctrl` + Klick; mit zusätzlich `Shift` handelt THub.
 
 ## Aufgaben
 

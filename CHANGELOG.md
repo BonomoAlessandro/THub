@@ -2,6 +2,16 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## Unveröffentlicht
+
+**Neu**
+
+- Tabs oben oder links: In den Einstellungen unter „Darstellung“ wählst du bei „Tabs“ zwischen „Tab-Leiste oben“ und „Seitenleiste links“, auch in der Befehlspalette („Tabs: Seitenleiste links“ bzw. „Tabs: Tab-Leiste oben“). Der Wechsel wirkt sofort, ohne Neustart; Tabs, Gruppen, Reihenfolge, Farben, der Inhalt der Terminals und der angezeigte Tab bleiben. Die Tab-Leiste ist die von Version 0.10.0 mit Gruppen-Tab und Liste, dazu mit den Neuerungen von 0.11.0: einer feinen Linie am Tab und einer Marke in der Liste in der Farbe des Projekts und Gruppen per Ziehen, auch in der Liste einer Gruppe, wobei ein Abbild des Tabs bzw. Eintrags der Maus folgt. Dazu gehört unten wieder der Verbrauchsbalken mit Konto, Auswahl und Rückfrage, und die Hinweise unten rechts stehen über ihm. Mit der Fernsteuerung zeigt jeder Rechner die Tabs eines anderen in seiner eigenen Wahl. (80)
+
+**Geändert**
+
+- Nach dem Update stehen die Tabs wieder oben in der Tab-Leiste, wie bis Version 0.10.0: Sie ist der Standard. Wer die Seitenleiste behalten will, wählt sie unter „Darstellung“ → „Tabs“ → „Seitenleiste links“; sie kommt mit ihrer bisherigen Breite und den zugeklappten Gruppen zurück. (80)
+
 ## 0.11.0 – 2026-12-16
 
 **Neu**
