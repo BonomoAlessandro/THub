@@ -13,6 +13,16 @@
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
+/*
+ * Das Abbild eines Eintrags der Liste ist eine Kopie von `.mi`. Diese Regel steht in app.css nach `.tab-ghost` und
+ * setzte mit `position: relative` und ihrer Schriftfarbe das Abbild in den Fluss am Ende von `body`, unter das Fenster
+ * (schon in 4e8924f, gefunden mit Ticket 80). Mit zwei Klassen gewinnt diese Regel; den Rest gibt `.tab-ghost`.
+ */
+.mi.tab-ghost {
+  position: fixed;
+  color: var(--tab-active-fg);
+}
+
 /* Der gezogene Eintrag der Liste bleibt blass an seinem Platz. */
 .menu .mi.dragging {
   opacity: 0.4;

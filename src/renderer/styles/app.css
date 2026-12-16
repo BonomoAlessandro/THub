@@ -1805,6 +1805,14 @@ kbd {
   flex: 0 1 auto;
   max-width: none;
 }
+/* „Tabs“ (Ticket 80): Die beiden Knöpfe sind breit; der Satz links bricht um, statt unter ihnen zu liegen. */
+.set-row.tab-layout > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.set-row.tab-layout > .set-ctl {
+  flex: none;
+}
 
 /*
  * Der Dialog der Einstellungen (Ticket 56): links die Bereiche, rechts der gewählte. Er behält beim Wechsel Breite und

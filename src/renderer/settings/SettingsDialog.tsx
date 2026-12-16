@@ -312,7 +312,7 @@ function AppearanceSection({ settings, update }: SectionProps) {
         </div>
       </div>
       {/* Ticket 80: Der Wechsel wirkt sofort; Terminals, Tabs und Gruppen bleiben, wie sie sind. */}
-      <div className="set-row">
+      <div className="set-row tab-layout">
         <div>
           <div className="set-label">Tabs</div>
           <div className="set-desc">Mit der Tab-Leiste stehen die Angaben zu Claude unten im Balken.</div>

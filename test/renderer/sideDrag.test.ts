@@ -438,6 +438,19 @@ describe('Abbild beim Ziehen in beiden Darstellungen (Ticket 80)', () => {
     expect(rule('sidebar.css', '.tab-ghost.over-target')?.get('opacity')).toBe('0.5');
   });
 
+  it('das Abbild eines Eintrags aus der Liste einer Gruppe steht ebenso fest: `.mi` überschreibt die Lage nicht', () => {
+    // `.mi` (app.css) steht nach `.tab-ghost` und setzte `position: relative`; bis Ticket 80 lag das Abbild unter dem
+    // Fenster. `.mi.tab-ghost` in groupDrag.css gewinnt mit zwei Klassen.
+    expect(rule('app.css', '.mi')?.get('position')).toBe('relative');
+    const list = rule('groupDrag.css', '.mi.tab-ghost');
+    expect(list?.get('position')).toBe('fixed');
+    expect(list?.get('color')).toBe(rule('app.css', '.tab-ghost')?.get('color'));
+    // Was `.mi` sonst setzt und das Abbild bräuchte, setzt `.mi.tab-ghost` neu.
+    const mi = [...rule('app.css', '.mi')!.keys()];
+    const ghost = rule('app.css', '.tab-ghost')!;
+    expect(mi.filter((prop) => ghost.has(prop) && !list!.has(prop))).toEqual([]);
+  });
+
   it('`createGhost` gibt dem Abbild der Leiste nur `.tab-ghost`, dem der Seitenleiste dazu `.side-ghost`', () => {
     /** Eine nachgemachte Kopie eines Elements: Klassen, Merkmale und Stil. */
     function fakeElement(classes: string[], attrs: Record<string, string>) {
