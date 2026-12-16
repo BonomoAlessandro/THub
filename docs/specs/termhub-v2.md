@@ -1013,7 +1013,7 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
   - `TitleButtons` und `TasksButton` bleiben, wo sie sind.
 - **Wortlaut:** Der Hinweis im Tooltip des Fusses („… zeigt der Balken erst nach der nächsten Antwort.“) bleibt, weil sich nichts Sichtbares ändert.
 - **Bekannt, nicht geändert:** Das Abbild beim Ziehen in der Seitenleiste steht seit Ticket 77 unterhalb des sichtbaren Bereichs: `.side-row` (`position: relative`, sidebar.css) gewinnt gegen `.tab-ghost` (`position: fixed`, app.css). Marke und hervorgehobenes Ziel stehen, das Abbild sieht man nicht. Es zu beheben ändert etwas Sichtbares und gehört deshalb in ein eigenes Ticket.
-- **Geprüft** in einer Test-App über CDP mit demselben Skript vor und nach dem Aufräumen (Seitenleiste mit Gruppen, Ziehen, Umbenennen, Rechtsklick-Menüs, Fuss mit zwei Konten, Titelleiste, Palette, Tooltips, Hinweis, Breite): gleiches Ergebnis, Bildschirmfotos hell und dunkel pixelgleich. Einzelheiten in Ticket 78.
+- **Geprüft** in einer Test-App über CDP mit demselben Skript vor und nach dem Aufräumen (Seitenleiste mit Gruppen, Ziehen, Umbenennen, Rechtsklick-Menüs, Fuss mit zwei Konten, Titelleiste, Palette, Tooltips, Hinweis, Breite): gleiches Ergebnis, Bildschirmfotos hell und dunkel pixelgleich (bis auf die laufende Countdown-Linie einer Kurzmeldung). Einzelheiten in Ticket 78.
 
 ### Rechner wach halten
 
