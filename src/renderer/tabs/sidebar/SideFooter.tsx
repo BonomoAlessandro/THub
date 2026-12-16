@@ -2,9 +2,11 @@ import type { ReactNode } from 'react';
 import type { ClaudeAccountSettings } from '../../../shared/accounts';
 import type { AccountLogin, Computer, TabSnapshot, UsageSnapshot } from '../../../shared/types';
 import { SparkIcon } from '../../icons';
-import { otherAccountRows } from '../../usage/accountBar';
-import { AccountSwitcher, UsageTooltipContent, useLoginRefreshOnce } from '../../usage/UsageBar';
-import { NO_DATA_TEXT, SEGMENTS, usageTooltip } from '../../usage/usageItems';
+import { AccountSwitcher } from '../../usage/AccountSwitcher';
+import { otherAccountRows } from '../../usage/usageAccount';
+import { NO_DATA_TEXT, SEGMENTS, usageTooltip, type UsageLimitItem } from '../../usage/usageItems';
+import { UsageTooltipContent } from '../../usage/UsageTooltipContent';
+import { useLoginRefreshOnce } from '../../usage/useLoginRefreshOnce';
 import { Tooltip } from '../Tooltip';
 import { useTooltip } from '../useTooltip';
 import {
@@ -15,12 +17,11 @@ import {
   footTipShown,
   footUsage,
   type FootClaude,
-  type FootLimit,
   type FootTip,
 } from './sideFooterView';
 
 interface SideFooterProps {
-  /** Der angezeigte Rechner: Anmeldestand holen und Konto wechseln gehen an ihn, wie beim Verbrauchsbalken. */
+  /** Der angezeigte Rechner: Anmeldestand holen und Konto wechseln gehen an ihn. */
   computer: Computer;
   /** „Konten verwalten …“ in der Auswahl: öffnet die Einstellungen beim Abschnitt „Claude-Konten“. */
   onManageAccounts(): void;
@@ -30,7 +31,7 @@ interface SideFooterProps {
   collapsed: boolean;
   /** Jetzt (ms seit 1970), neu zu Beginn jeder Minute; für abgelaufene Limits. */
   now: number;
-  // Der Verbrauch des angezeigten Rechners, wie beim Verbrauchsbalken.
+  // Der Verbrauch des angezeigten Rechners.
   usage: UsageSnapshot;
   tabs: readonly TabSnapshot[];
   activeTabId: string | null;
@@ -42,7 +43,7 @@ interface SideFooterProps {
 /**
  * Der Fuss der Seitenleiste (Ticket 77): unten angedockt, durch eine feine Linie von der Liste getrennt, die darüber
  * scrollt. Er ersetzt den Verbrauchsbalken und steht wie dieser nur, wenn der angezeigte Tab ein Claude-Tab ist:
- * - oben ab zwei Konten das Konto als Knopf mit derselben Auswahl und Rückfrage wie früher im Balken (Ticket 54), dahinter
+ * - oben ab zwei Konten das Konto als Knopf mit Auswahl und Rückfrage (`AccountSwitcher`, Ticket 54), dahinter
  *   Modell und Effort-Level, gedämpft; mit einem Konto nur Modell und Effort-Level;
  * - darunter Session und Woche mit Mini-Balken, Prozent und, gedämpft, dem Zeitpunkt des Resets, dann die Kosten der
  *   Session; im Tooltip die Resets mit Restzeit.
@@ -68,7 +69,7 @@ export function SideFooter({
   const form = footForm(view, collapsed);
   const claude = footClaude(view, usage, accounts, logins);
   const accountText = footAccountText(claude);
-  // Den Anmeldestand einmal holen, wie der Verbrauchsbalken, sobald der Name zu sehen ist.
+  // Den Anmeldestand einmal holen, sobald der Name zu sehen ist.
   useLoginRefreshOnce(computer, view.accountId, logins, view.tab !== undefined && accountText !== undefined);
   const usageHandlers = {
     onMouseEnter: (e: { currentTarget: HTMLElement }) => tooltip.schedule(e.currentTarget, { form, el: e.currentTarget }),
@@ -142,7 +143,7 @@ export function SideFooter({
               >
                 <span className="foot-ic">{!header && i === 0 && <SparkIcon />}</span>
                 <span className="foot-label">{item.label}</span>
-                <MiniBar filled={item.segments ?? 0} />
+                <MiniBar filled={item.segments} />
                 <span className="foot-pct">{item.percent}</span>
                 <span className="foot-reset" title={item.resetTime && `Reset ${item.resetTime}`}>
                   {item.resetTime}
@@ -192,7 +193,7 @@ function ClaudeLine({ claude, switcher }: { claude: FootClaude; switcher: ReactN
   );
 }
 
-/** Mini-Balken mit 12 Segmenten wie im Verbrauchsbalken; in einer schmalen Seitenleiste werden die Segmente schmaler. */
+/** Mini-Balken mit 12 Segmenten; in einer schmalen Seitenleiste werden die Segmente schmaler. */
 function MiniBar({ filled }: { filled: number }) {
   return (
     <span className="foot-mini" aria-hidden="true">
@@ -204,7 +205,7 @@ function MiniBar({ filled }: { filled: number }) {
 }
 
 /** Ein schmaler senkrechter Balken auf Symbolbreite, von unten gefüllt; ohne Angaben leer und gedämpft. */
-function VerticalBar({ item }: { item: FootLimit | undefined }) {
+function VerticalBar({ item }: { item: UsageLimitItem | undefined }) {
   const filled = item?.segments ?? 0;
   return (
     <span
@@ -221,7 +222,7 @@ function VerticalBar({ item }: { item: FootLimit | undefined }) {
 }
 
 /** Für Screenreader auf Symbolbreite: „Claude-Verbrauch: Session 38 %, Woche 21 %“. */
-function usageLabel(items: readonly FootLimit[]): string {
+function usageLabel(items: readonly UsageLimitItem[]): string {
   if (items.length === 0) return `Claude-Verbrauch: ${NO_DATA_TEXT}`;
   return `Claude-Verbrauch: ${items.map((item) => `${item.label} ${item.percent}`).join(', ')}`;
 }

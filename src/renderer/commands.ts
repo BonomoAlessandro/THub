@@ -207,8 +207,8 @@ export function closeOtherTabs(computer: Computer, tabId: string): void {
 }
 
 /**
- * Einen Tab anzeigen (Klick auf den Tab, Eintrag in der Liste einer Gruppe, Befehlspalette); ist er schon aktiv, bekommt
- * nur sein Terminal den Fokus. Ein Tab in einer Gruppe wird dabei ihr gewählter Tab; das regelt der Kern.
+ * Einen Tab anzeigen (Eintrag der Befehlspalette); ist er schon aktiv, bekommt nur sein Terminal den Fokus. Ein Tab in
+ * einer Gruppe wird dabei ihr gewählter Tab; das regelt der Kern.
  */
 export function showTab(computer: Computer, tabId: string, activeTabId: string | null): void {
   if (tabId === activeTabId) focusTerminal(computer, tabId);
@@ -217,7 +217,7 @@ export function showTab(computer: Computer, tabId: string, activeTabId: string |
 
 /**
  * „Neue Gruppe“ (Ticket 36): eine Gruppe mit diesem einzelnen Tab an seiner Stelle. Der Kern meldet sie danach
- * (`groupCreated`), und der Gruppen-Tab geht ins Umbenennen.
+ * (`groupCreated`), und die Kopfzeile der Gruppe geht ins Umbenennen.
  */
 export function createGroup(computer: Computer, tabId: string): void {
   computer.send({ type: 'createGroup', tabId });

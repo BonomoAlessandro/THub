@@ -5,7 +5,7 @@ export const TOOLTIP_DELAY_MS = 550;
 
 /**
  * Ein Tooltip zur Zeit, mit Verzögerung; die Lage des Elements wird beim Erscheinen gemessen. Was er zeigt (`content`),
- * bestimmt der Aufrufer, etwa Tab-Leiste, Seitenleiste (Ticket 77) oder die Knöpfe der Titelleiste.
+ * bestimmt der Aufrufer, etwa die Seitenleiste (Ticket 77), ihr Fuss oder die Knöpfe der Titelleiste.
  */
 export function useTooltip<C extends object>() {
   const [state, setState] = useState<(C & { anchor: DOMRect }) | null>(null);

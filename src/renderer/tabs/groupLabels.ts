@@ -1,5 +1,6 @@
-// Texte am Gruppen-Tab (Tickets 36 und 40): Tooltip und Beschriftung des Pfeils. Reine Funktionen, damit sie sich ohne
-// Fenster prüfen lassen; den Status und den Punkt rechnet der Kern aus (`GroupSnapshot.status`, `GroupSnapshot.dot`).
+// Tooltip einer Gruppe (Tickets 36 und 40), seit Ticket 77 an ihrer Kopfzeile in der Seitenleiste. Reine Funktionen, damit
+// sie sich ohne Fenster prüfen lassen; den Status und den Punkt rechnet der Kern aus (`GroupSnapshot.status`,
+// `GroupSnapshot.dot`).
 
 import type { ClaudeAccountSettings } from '../../shared/accounts';
 import type { GroupSnapshot, TabSnapshot } from '../../shared/types';
@@ -15,7 +16,7 @@ export interface TipRow {
   mono?: boolean;
 }
 
-/** Ein anderer Tab, der den Punkt am Pfeil ergibt, mit seinem Grund. */
+/** Ein anderer Tab, der den Punkt an der zugeklappten Kopfzeile ergibt, mit seinem Grund. */
 interface DotTab {
   tab: TabSnapshot;
   status: 'waiting' | 'error' | 'finished';
@@ -44,11 +45,10 @@ const DOT_TEXT: Record<DotTab['status'], string> = {
 };
 
 /**
- * Tooltip am Gruppen-Tab: Zahl der Tabs, Name, Ordner, Projekt (Ticket 75) und Shell des gewählten Tabs, als letzte
- * Zeile sein Status
- * (Ticket 40). Trägt der Pfeil einen Punkt, nennen die Zeilen darunter die anderen Tabs, die warten, einen API-Fehler
- * haben oder fertig sind, etwa „web wartet auf dich“. Ist der gewählte Tab ein Claude-Tab, nennt eine Zeile ab zwei
- * Konten sein Konto (Ticket 53).
+ * Tooltip der Kopfzeile einer Gruppe: Zahl der Tabs, Name, Ordner, Projekt (Ticket 75) und Shell des gewählten Tabs, als
+ * letzte Zeile sein Status (Ticket 40). Hat die Gruppe einen Punkt, nennen die Zeilen darunter die anderen Tabs, die
+ * warten, einen API-Fehler haben oder fertig sind, etwa „web wartet auf dich“. Ist der gewählte Tab ein Claude-Tab,
+ * nennt eine Zeile ab zwei Konten sein Konto (Ticket 53).
  */
 export function groupTipRows(
   group: GroupSnapshot,
@@ -62,7 +62,7 @@ export function groupTipRows(
     { label: 'Tabs', value: String(group.tabIds.length) },
     { label: 'Gewählt', value: selected.name },
     { label: 'Ordner', value: selected.cwd, mono: true },
-    // Ticket 75: das Projekt des gewählten Tabs, dessen Farbe der Gruppen-Tab trägt.
+    // Ticket 75: das Projekt des gewählten Tabs, dessen Farbe die zugeklappte Kopfzeile trägt.
     ...(project ? [project] : []),
     { label: 'Shell', value: selected.shellName },
     ...(account ? [account] : []),
@@ -73,21 +73,4 @@ export function groupTipRows(
     rows.push({ label: i === 0 ? 'Andere' : '', value: `${tab.name} ${DOT_TEXT[status]}` });
   });
   return rows;
-}
-
-/**
- * Beschriftung des Pfeils für Bildschirmleser: was er tut, und trägt er einen Punkt, dessen Grund, etwa „Tabs der
- * Gruppe, ein anderer Tab wartet auf dich“.
- */
-export function groupListLabel(group: GroupSnapshot, tabs: readonly TabSnapshot[]): string {
-  const base = 'Tabs der Gruppe';
-  if (group.dot === 'none') return base;
-  const count = dotTabs(group, tabs).filter(({ status }) => status === group.dot).length;
-  if (group.dot === 'waiting') {
-    return count > 1 ? `${base}, ${count} andere Tabs warten auf dich` : `${base}, ein anderer Tab wartet auf dich`;
-  }
-  if (group.dot === 'error') {
-    return count > 1 ? `${base}, ${count} andere Tabs haben einen API-Fehler` : `${base}, ein anderer Tab hat einen API-Fehler`;
-  }
-  return count > 1 ? `${base}, ${count} andere Tabs sind fertig` : `${base}, ein anderer Tab ist fertig`;
 }

@@ -42,7 +42,7 @@ interface SettingsDialogProps {
   /** Die Hinweise des Kerns; einer zu den Konten steht zusätzlich im Bereich „Claude-Konten“. */
   toasts: ToastSnapshot[];
   /**
-   * Der Bereich beim Öffnen (Ticket 56): „Claude-Konten“ für „Konten verwalten …“ in der Leiste, „Tastenkürzel“ für den
+   * Der Bereich beim Öffnen (Ticket 56): „Claude-Konten“ für „Konten verwalten …“ im Fuss der Seitenleiste, „Tastenkürzel“ für den
    * Befehl „Tastenkürzel anzeigen“; ohne Angabe „Allgemein“. Gilt nur beim Öffnen.
    */
   initialSection?: SettingsSectionId;

@@ -45,8 +45,9 @@ export function TabIcon({ kind, status, special }: TabIconProps) {
 }
 
 /**
- * Symbol-Platz am Gruppen-Tab (Ticket 36): der Status des gewählten Tabs (Ticket 40; der Kern schickt ihn mit der
- * Gruppe), mit denselben Symbolen und Animationen wie am Tab; ruht er, gedämpft das Ordner-Symbol.
+ * Symbol-Platz an der Kopfzeile einer zugeklappten Gruppe (Ticket 36, seit Ticket 77 in der Seitenleiste): der Status
+ * des gewählten Tabs (Ticket 40; der Kern schickt ihn mit der Gruppe), mit denselben Symbolen und Animationen wie am
+ * Tab; ruht er, gedämpft das Ordner-Symbol.
  */
 export function GroupIcon({ status }: { status: TabStatus }) {
   return (

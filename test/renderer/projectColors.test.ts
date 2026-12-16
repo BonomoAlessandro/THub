@@ -9,8 +9,8 @@ import type { GroupSnapshot, ResolvedTheme, TabSnapshot, THubApi, WorkspaceComma
 import { fakeComputer } from '../support/fakeComputer';
 
 // Farbe pro Projekt in der Oberfläche (Ticket 75): die Palette in tokens.css (keine Statusfarbe, gut zu unterscheiden,
-// lesbar auf jeder Tab-Fläche), die Linie am Tab und am Gruppen-Tab, die Marke in der Liste der Gruppe, die Zeile im
-// Tooltip und die Wahl im Rechtsklick-Menü und in der Befehlspalette. Ohne Fenster: Der Rechner, dessen Tabs die
+// lesbar auf jeder Fläche eines Tabs), seit Ticket 77 der Streifen an den Zeilen der Seitenleiste und an einer
+// zugeklappten Gruppe, die Zeile im Tooltip und die Wahl im Rechtsklick-Menü und in der Befehlspalette. Ohne Fenster: Der Rechner, dessen Tabs die
 // Oberfläche zeigt, und `window.thub` sind nachgemacht.
 
 const sent: WorkspaceCommand[] = [];
@@ -23,10 +23,8 @@ vi.stubGlobal('window', { thub: fakeApi });
 const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
 
 // Erst jetzt laden; `window.thub` ist ab hier nachgemacht.
-const { Tab } = await import('../../src/renderer/tabs/Tab');
-const { GroupTab } = await import('../../src/renderer/tabs/GroupTab');
+const { SideGroupHead, SideTabRow } = await import('../../src/renderer/tabs/sidebar/SideRows');
 const { tabMenuEntries } = await import('../../src/renderer/tabs/tabMenu');
-const { groupListEntries } = await import('../../src/renderer/tabs/groupMenu');
 const { tabTipRows } = await import('../../src/renderer/tabs/TabTip');
 const { groupTipRows } = await import('../../src/renderer/tabs/groupLabels');
 const { projectColorEntries } = await import('../../src/renderer/tabs/projectColor');
@@ -143,7 +141,7 @@ function deltaE2000(c1: Rgba, c2: Rgba): number {
 /** Die Farben, mit denen eine Projekt-Farbe nicht verwechselbar sein darf: der Status und der neutrale Balken. */
 const STATUS_TOKENS = ['--st-working', '--st-waiting', '--st-processes', '--st-finished', '--st-paused', '--st-error', '--accent'];
 
-/** Die Flächen, auf denen die Linie liegt: Tab ruhend, überfahren und aktiv, auch auf der Titelleiste eines entfernten Rechners. */
+/** Die Flächen, auf denen der Streifen liegt: Tab ruhend, überfahren und angezeigt, auch beim entfernten Rechner. */
 function tabSurfaces(t: Record<string, string>): Record<string, Rgba> {
   const surfaces: Record<string, Rgba> = {};
   for (const [bar, base] of [['eigen', '--win-solid'], ['entfernt', '--titlebar-remote']] as const) {
@@ -174,7 +172,7 @@ describe('Palette in tokens.css', () => {
     }
   });
 
-  it.each(['dark', 'light'] as const)('%s: als Linie mindestens 3 : 1 auf jeder Tab-Fläche und im Menü', (theme) => {
+  it.each(['dark', 'light'] as const)('%s: als Streifen mindestens 3 : 1 auf jeder Fläche eines Tabs und im Menü', (theme) => {
     const t = tokens(theme);
     for (let i = 0; i < PROJECT_COLOR_COUNT; i++) {
       for (const [surface, rgb] of Object.entries(tabSurfaces(t))) {
@@ -184,15 +182,18 @@ describe('Palette in tokens.css', () => {
   });
 });
 
-// ---------- Linie am Tab und am Gruppen-Tab ----------
+// ---------- Streifen an den Zeilen der Seitenleiste (seit Ticket 77, vorher die Linie am Tab) ----------
 
-function renderTab(t: TabSnapshot, active = false): string {
+function renderRow(t: TabSnapshot, active = false): string {
   return renderToStaticMarkup(
-    createElement(Tab, {
+    createElement(SideTabRow, {
       tab: t,
+      entry: 0,
       active,
       renaming: false,
       dragging: false,
+      dropTarget: false,
+      closable: true,
       onActivate: vi.fn(),
       onClose: vi.fn(),
       onStartRename: vi.fn(),
@@ -204,19 +205,19 @@ function renderTab(t: TabSnapshot, active = false): string {
   );
 }
 
-function renderGroup(group: GroupSnapshot, members: TabSnapshot[]): string {
+/** Die zugeklappte Kopfzeile einer Gruppe; aufgeklappt trägt jeder Tab darunter seinen eigenen Streifen. */
+function renderHead(group: GroupSnapshot, members: TabSnapshot[]): string {
   return renderToStaticMarkup(
-    createElement(GroupTab, {
+    createElement(SideGroupHead, {
       group,
       selected: members.find((t) => t.id === group.selectedTabId)!,
-      members,
+      entry: 0,
+      open: false,
       active: true,
       renaming: null,
-      dragging: false,
       dropTarget: false,
-      listOpen: false,
-      onClick: vi.fn(),
-      onToggleList: vi.fn(),
+      onClick: () => 'toggle' as const,
+      onToggle: vi.fn(),
       onStartRename: vi.fn(),
       onFinishRename: vi.fn(),
       onHover: vi.fn(),
@@ -226,37 +227,37 @@ function renderGroup(group: GroupSnapshot, members: TabSnapshot[]): string {
   );
 }
 
-/** Die Linie im HTML eines Tabs: ihre Farbe, oder `null` ohne Linie. */
-function line(html: string): string | null {
-  const found = /<span class="tab-project" data-color="(\d)" style="--project:var\(--project-(\d)\)"/.exec(html);
+/** Der Streifen im HTML einer Zeile: seine Farbe, oder `null` ohne Streifen. */
+function stripe(html: string): string | null {
+  const found = /<span class="side-stripe" data-color="(\d)" style="--project:var\(--project-(\d)\)"/.exec(html);
   if (!found) {
-    expect(html).not.toContain('tab-project');
+    expect(html).not.toContain('side-stripe');
     return null;
   }
   expect(Number(found[2])).toBe(Number(found[1]) + 1);
   return found[1];
 }
 
-describe('Linie am Tab', () => {
-  it('ein Tab mit Projekt trägt die Linie in dessen Farbe, aktiv wie ruhend', () => {
-    expect(line(renderTab(WEB))).toBe('3');
-    expect(line(renderTab(API, true))).toBe('6');
-    expect(renderTab(API, true)).toMatch(/^<div class="tab active has-project"/);
+describe('Streifen in der Seitenleiste', () => {
+  it('ein Tab mit Projekt trägt den Streifen in dessen Farbe, angezeigt wie ruhend', () => {
+    expect(stripe(renderRow(WEB))).toBe('3');
+    expect(stripe(renderRow(API, true))).toBe('6');
+    expect(renderRow(API, true)).toMatch(/^<div class="side-row side-tab active has-project"/);
   });
 
-  it('ein Tab ohne Projekt und der Aufgaben-Tab haben keine Linie', () => {
-    expect(line(renderTab(HOME))).toBeNull();
-    expect(line(renderTab(TASKS, true))).toBeNull();
-    expect(renderTab(HOME)).toMatch(/^<div class="tab"/);
+  it('ein Tab ohne Projekt und der Aufgaben-Tab haben keinen Streifen', () => {
+    expect(stripe(renderRow(HOME))).toBeNull();
+    expect(stripe(renderRow(TASKS, true))).toBeNull();
+    expect(renderRow(HOME)).toMatch(/^<div class="side-row side-tab"/);
   });
 
-  it('der Gruppen-Tab trägt die Farbe seines gewählten Tabs, nach einem Wechsel die neue', () => {
+  it('eine zugeklappte Gruppe trägt die Farbe ihres gewählten Tabs, nach einem Wechsel die neue', () => {
     const group: GroupSnapshot = { id: 'g', name: 'Kunde', tabIds: ['w', 'a', 'h'], selectedTabId: 'w', status: 'idle', dot: 'none' };
     const members = [WEB, API, HOME];
-    expect(line(renderGroup(group, members))).toBe('3');
-    expect(line(renderGroup({ ...group, selectedTabId: 'a' }, members))).toBe('6');
-    expect(line(renderGroup({ ...group, selectedTabId: 'h' }, members))).toBeNull();
-    expect(renderGroup(group, members)).toMatch(/^<div class="tab group active has-project"/);
+    expect(stripe(renderHead(group, members))).toBe('3');
+    expect(stripe(renderHead({ ...group, selectedTabId: 'a' }, members))).toBe('6');
+    expect(stripe(renderHead({ ...group, selectedTabId: 'h' }, members))).toBeNull();
+    expect(renderHead(group, members)).toMatch(/^<div class="side-row side-head closed active"/);
   });
 });
 
@@ -309,14 +310,7 @@ describe('Rechtsklick-Menü am Tab', () => {
   });
 });
 
-describe('Liste einer Gruppe und Tooltips', () => {
-  it('vor jedem Tab der Liste eine Marke in der Farbe seines Projekts, ohne Projekt keine', () => {
-    const group: GroupSnapshot = { id: 'g', name: 'Kunde', tabIds: ['w', 'h'], selectedTabId: 'w', status: 'idle', dot: 'none' };
-    const entries = groupListEntries(computer, group, [WEB, HOME], 'w', vi.fn());
-    expect(item(entries, 'web')?.mark).toBe('var(--project-4)');
-    expect(item(entries, 'anna')?.mark).toBeUndefined();
-  });
-
+describe('Tooltips', () => {
   it('die Tooltips nennen das Projekt in einer Zeile, ohne Projekt keine', () => {
     expect(tabTipRows(WEB)).toContainEqual({ label: 'Projekt', value: 'web' });
     expect(tabTipRows(HOME).map((r) => r.label)).not.toContain('Projekt');

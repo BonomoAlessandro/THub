@@ -2,7 +2,7 @@ import { useRef, type CSSProperties, type MouseEvent, type PointerEvent } from '
 import { projectColorVar } from '../../../shared/projectColors';
 import type { GroupSnapshot, TabProject, TabSnapshot } from '../../../shared/types';
 import { ChevronIcon, CloseIcon, GroupTypeIcon } from '../../icons';
-import { RenameInput } from '../Tab';
+import { RenameInput } from '../RenameInput';
 import { GroupIcon, TabIcon } from '../TabIcon';
 import type { HeadClick } from './sidebarRows';
 
@@ -56,7 +56,7 @@ interface SideTabRowProps {
  * Eine Zeile der Seitenleiste für einen Tab (Ticket 77): Symbol (Status bzw. Typ wie am Tab) und Name in einer
  * Zeile; Status als Text und Ordner stehen im Tooltip, eine zweite Zeile gibt es nicht. Links der
  * Streifen in der Farbe des Projekts, `×` beim Überfahren. Doppelklick benennt um, die mittlere Maustaste schliesst,
- * Rechtsklick öffnet das Menü des Tabs, wie am Tab der Leiste.
+ * Rechtsklick öffnet das Menü des Tabs.
  */
 export function SideTabRow({
   tab,
@@ -90,7 +90,7 @@ export function SideTabRow({
 
   const onMouseDown = (e: MouseEvent) => {
     onHover(null);
-    // Mittlere Maustaste schliesst den Tab, wie in der Leiste.
+    // Mittlere Maustaste schliesst den Tab.
     if (e.button === 1) {
       e.preventDefault();
       if (closable) onClose();
@@ -180,7 +180,7 @@ interface SideGroupHeadProps {
 
 /**
  * Die Kopfzeile einer Gruppe in der Seitenleiste (Ticket 77): Pfeil zum Auf- und Zuklappen, Ordner-Symbol,
- * Name und gedämpft die Zahl der Tabs. Zugeklappt zeigt sie wie der Gruppen-Tab der Leiste (Ticket 40) den Status ihres
+ * Name und gedämpft die Zahl der Tabs. Zugeklappt zeigt sie wie früher der Gruppen-Tab (Ticket 40) den Status ihres
  * gewählten Tabs, dessen Namen, den Punkt für die anderen und den Streifen in der Farbe seines Projekts.
  */
 export function SideGroupHead({

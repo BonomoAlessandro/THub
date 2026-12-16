@@ -29,7 +29,7 @@ const { TerminalArea } = await import('../../src/renderer/terminal/TerminalArea'
 const { tabMenuEntries } = await import('../../src/renderer/tabs/tabMenu');
 const { newTabMenuEntries } = await import('../../src/renderer/tabs/newTabMenu');
 const { rootGroups } = await import('../../src/renderer/palette/paletteEntries');
-const { accountMenuItems, MANAGE_ACCOUNTS_LABEL } = await import('../../src/renderer/usage/accountBar');
+const { accountMenuItems, MANAGE_ACCOUNTS_LABEL } = await import('../../src/renderer/usage/usageAccount');
 const { runShortcut } = await import('../../src/renderer/commands');
 
 const HOME = 'a'.repeat(64);

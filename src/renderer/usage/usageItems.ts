@@ -1,5 +1,6 @@
-// Verbrauchsbalken (Ticket 38): was die Zeile unten im Fenster und ihr Tooltip zeigen, als reine Funktionen ohne DOM.
-// Die Zeit kommt von aussen (`now`, ms seit 1970); Uhrzeiten stehen in der Zeit dieses Rechners.
+// Verbrauch in Claude-Tabs (Ticket 38, bis Ticket 77 im Verbrauchsbalken, seither im Fuss der Seitenleiste): Limits,
+// Uhrzeiten, Kosten und der Tooltip, als reine Funktionen ohne DOM. Die Zeit kommt von aussen (`now`, ms seit 1970);
+// Uhrzeiten stehen in der Zeit dieses Rechners.
 
 import { shownLimit } from '../../shared/usage';
 import type { AccountLimits, TabUsage, UsageExtraLimit, UsageLimit } from '../../shared/types';
@@ -10,79 +11,52 @@ export const SEGMENTS = 12;
 export const WARN_PERCENT = 90;
 /** Text ohne Angaben, gedämpft. */
 export const NO_DATA_TEXT = 'Noch keine Angaben von Claude';
-/** Hinweis im Tooltip, woher die Limits kommen. */
+/**
+ * Hinweis im Tooltip, woher die Limits kommen. „der Balken“ stammt aus der Zeit des Verbrauchsbalkens (Ticket 38); der
+ * Wortlaut bleibt, weil Ticket 78 nichts Sichtbares ändert, und passt auch auf die Mini-Balken im Fuss.
+ */
 export const LIMITS_NOTE =
   'Die Limits stammen aus der letzten Antwort an Claude. Verbrauch an einem anderen Ort zeigt der Balken erst nach der nächsten Antwort.';
 
-/**
- * Stufen für ein schmales Fenster, von voll bis knapp: Zuerst entfallen die Resets, dann die Mini-Balken, zuletzt die
- * Kosten („API“). Modell, Effort-Level und Prozente bleiben immer. Reicht auch die letzte Stufe nicht, schneidet die Zeile ab, statt
- * umzubrechen.
- */
-export const LEVELS = ['alles', 'ohne Resets', 'ohne Mini-Balken', 'ohne Kosten'] as const;
-export type UsageBarLevel = 0 | 1 | 2 | 3;
-
-/** Ein Eintrag der Zeile, von links nach rechts. */
-export type UsageBarItem =
+/** Ein Limit, wie der Fuss es zeigt: Session oder Woche, jeweils des Kontos des angezeigten Claude-Tabs. */
+export interface UsageLimitItem {
+  label: 'Session' | 'Woche';
+  /** Gezeigter Verbrauch, gerundet, z.B. „38 %“; nach dem Reset „0 %“. */
+  percent: string;
+  /** Gefüllte Segmente des Mini-Balkens (`filledSegments`). */
+  segments: number;
   /**
-   * Symbol des Claude-Tabs und, sobald bekannt, der Anzeigename des Modells; dahinter das Effort-Level, wie Claude es
-   * nennt (Ticket 57), nie ohne Modell.
+   * Der Zeitpunkt des Resets als Uhrzeit (`formatTime`), etwa „15:40“ oder „Mo 09:00“; fehlt nach dem Reset und ohne
+   * bekannten Reset.
    */
-  | { kind: 'model'; name?: string; effort?: string }
-  | {
-      kind: 'limit';
-      label: 'Session' | 'Woche';
-      /** Gezeigter Verbrauch, gerundet, z.B. „38 %“; nach dem Reset „0 %“. */
-      percent: string;
-      /** Gefüllte Segmente des Mini-Balkens; fehlt, wenn die Stufe keine Mini-Balken zeigt. */
-      segments?: number;
-      /** „Reset 15:40“ bzw. „Reset Mo 09:00“; fehlt nach dem Reset, ohne bekannten Reset und auf knappen Stufen. */
-      reset?: string;
-      /** Hervorgehoben: ab 90 %. */
-      warn: boolean;
-      /** Gedämpft: Der Reset ist vorbei, bis Claude einen neuen Stand meldet. */
-      expired: boolean;
-    }
-  /** Kosten der Session zum Listenpreis der API, z.B. „$4.12“. */
-  | { kind: 'cost'; value: string }
-  /** Gedämpfter Text ohne Angaben. */
-  | { kind: 'note'; text: string };
+  resetTime?: string;
+  /** Hervorgehoben: ab 90 %. */
+  warn: boolean;
+  /** Gedämpft: Der Reset ist vorbei, bis Claude einen neuen Stand meldet. */
+  expired: boolean;
+}
 
 /**
- * Die Zeile für den angezeigten Claude-Tab. Modell, Effort-Level und Kosten kommen von ihm; hat er noch keine (frisch
- * gestartet oder pausiert), entfallen sie. Die Limits stehen da, sobald es irgendeinen Stand gibt; ohne Abo gibt es
- * keinen, dann nur Modell, Effort-Level und Kosten. Ganz ohne Angaben der Stern und „Noch keine Angaben von Claude“.
+ * Session- und Wochenlimit des Kontos, soweit gemeldet, in dieser Reihenfolge; ohne Stand (etwa ohne Abo) keine. Ein
+ * Reset, der vorbei ist, zählt mit 0 %, gedämpft.
  */
-export function usageBarItems(
-  tab: TabUsage | undefined,
-  limits: AccountLimits | null,
-  now: number,
-  level: UsageBarLevel = 0,
-): UsageBarItem[] {
-  const items: UsageBarItem[] = [{ kind: 'model', name: tab?.modelName, effort: tab?.modelName && tab.effort }];
-  const session = limits?.session && limitItem('Session', limits.session, now, level);
-  const week = limits?.week && limitItem('Woche', limits.week, now, level);
-  const cost = tab?.costUsd !== undefined && level < 3 ? ({ kind: 'cost', value: formatCost(tab.costUsd) } as const) : undefined;
-  if (!tab?.modelName && tab?.costUsd === undefined && !session && !week) {
-    return [...items, { kind: 'note', text: NO_DATA_TEXT }];
-  }
-  if (session) items.push(session);
-  if (cost) items.push(cost);
-  if (week) items.push(week);
+export function usageLimits(limits: AccountLimits | null, now: number): UsageLimitItem[] {
+  const items: UsageLimitItem[] = [];
+  if (limits?.session) items.push(limitItem('Session', limits.session, now));
+  if (limits?.week) items.push(limitItem('Woche', limits.week, now));
   return items;
 }
 
-function limitItem(label: 'Session' | 'Woche', limit: UsageLimit, now: number, level: UsageBarLevel): UsageBarItem {
+function limitItem(label: UsageLimitItem['label'], limit: UsageLimit, now: number): UsageLimitItem {
   const shown = shownLimit(limit, now);
-  const item: UsageBarItem = {
-    kind: 'limit',
+  const item: UsageLimitItem = {
     label,
     percent: formatPercent(shown.percent),
+    segments: filledSegments(shown.percent),
     warn: !shown.expired && shown.percent >= WARN_PERCENT,
     expired: shown.expired,
   };
-  if (level < 2) item.segments = filledSegments(shown.percent);
-  if (level < 1 && !shown.expired && limit.resetsAt !== undefined) item.reset = `Reset ${formatTime(limit.resetsAt, now)}`;
+  if (!shown.expired && limit.resetsAt !== undefined) item.resetTime = formatTime(limit.resetsAt, now);
   return item;
 }
 
@@ -166,8 +140,8 @@ const EXTRA_LABELS: Record<string, string> = {
 };
 
 /**
- * Der Tooltip des Balkens: Modell-Kennung, Effort-Level und womit man es ändert, Kosten, die Limits mit Restzeit bis zum Reset, weitere Limits, der Stand
- * („Stand 10:45 aus Tab „web““) und der Hinweis, woher die Limits kommen.
+ * Der Tooltip des Fusses: Modell-Kennung, Effort-Level und womit man es ändert, Kosten, die Limits mit Restzeit bis zum
+ * Reset, weitere Limits, der Stand („Stand 10:45 aus Tab „web““) und der Hinweis, woher die Limits kommen.
  * @param tabName Name des Tabs, aus dem der Stand kommt, wie er jetzt heisst; ohne ihn der gespeicherte
  */
 export function usageTooltip(
@@ -202,10 +176,4 @@ function extraText(extra: UsageExtraLimit, now: number): string {
   const text = limitText(extra, now);
   if (extra.usedUsd === undefined || extra.limitUsd === undefined) return text;
   return `${text} (${formatCost(extra.usedUsd)} von ${formatCost(extra.limitUsd)})`;
-}
-
-/** Die erste Stufe, deren Zeile in die verfügbare Breite passt; passt keine, die knappste. */
-export function fitLevel(widths: readonly number[], available: number): UsageBarLevel {
-  const index = widths.findIndex((w) => w <= available);
-  return Math.max(0, index < 0 ? widths.length - 1 : index) as UsageBarLevel;
 }

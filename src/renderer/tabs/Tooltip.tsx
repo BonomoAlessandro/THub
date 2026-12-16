@@ -8,8 +8,8 @@ interface TooltipProps {
   /** Lage des Elements, unter (bzw. über) dem der Tooltip erscheint. */
   anchor: DOMRect;
   /**
-   * Unter dem Element (Standard) oder darüber, etwa beim Verbrauchsbalken am unteren Fensterrand (Ticket 38); rechts
-   * daneben, etwa bei einer Zeile der Seitenleiste (Ticket 77).
+   * Unter dem Element (Standard) oder darüber, etwa am Fuss der Seitenleiste; rechts daneben, etwa bei einer Zeile der
+   * Seitenleiste (Ticket 77).
    */
   placement?: 'below' | 'above' | 'right';
   children: ReactNode;

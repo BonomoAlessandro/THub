@@ -51,10 +51,9 @@ export function useStackPlacement(computer: Computer, activeTabId: string | null
 
 /**
  * Der DOM-Teil zur reinen Rechnung in `stackPlacement.ts`: misst Fenster, Titelleiste, die Eingabe des aktiven Tabs
- * (`TerminalView.inputGeometry`), den Abstand zum Fensterrand (`--toast-edge`), den Verbrauchsbalken (Ticket 38), die
- * Höhe des Stapels und die der Spalte oben (Ticket 73), wählt das Band (`placeStack`, mit dem Band, in dem der Stapel
- * gerade steht), hält es ruhig (`SteadyPlacement`), teilt die Höhe mit der Spalte (`shareHeight`) und setzt das
- * Ergebnis: an `.toasts` `top`, `bottom`, `padding-top`, `padding-bottom` und `data-band`, an `.top-column` die
+ * (`TerminalView.inputGeometry`), den Abstand zum Fensterrand (`--toast-edge`), die Höhe des Stapels und die der Spalte
+ * oben (Ticket 73), wählt das Band (`placeStack`, mit dem Band, in dem der Stapel gerade steht), hält es ruhig
+ * (`SteadyPlacement`), teilt die Höhe mit der Spalte (`shareHeight`) und setzt das Ergebnis: an `.toasts` `top`, `bottom`, `padding-top`, `padding-bottom` und `data-band`, an `.top-column` die
  * `max-height` und `data-scroll`. Den Übergang des Stapels macht app.css.
  *
  * Ausgewertet wird höchstens einmal pro Bild: Ausgabe, Cursor, Scrollen, Grösse und Schrift des aktiven Terminals
@@ -241,7 +240,6 @@ export class StackPlacer {
         rowHeight: geometry?.rowHeight ?? 0,
         input: geometry?.input ?? null,
         stackHeight,
-        bottomBar: usageBarHeight(),
       },
       standing,
     );
@@ -255,7 +253,7 @@ export class StackPlacer {
     return {
       top: titlebar + edge,
       height: this.columnHeight,
-      bottom: freePlacement(window.innerHeight, titlebar, edge, usageBarHeight()).areaBottom,
+      bottom: freePlacement(window.innerHeight, titlebar, edge).areaBottom,
     };
   }
 
@@ -351,11 +349,6 @@ function columnCardsHeight(column: HTMLElement): number {
     bottom = Math.max(bottom, group.offsetTop + group.offsetHeight);
   }
   return bottom > top ? bottom - top : 0;
-}
-
-/** Höhe des Verbrauchsbalkens am unteren Fensterrand (Ticket 38); 0, wenn er nicht da ist. */
-function usageBarHeight(): number {
-  return document.querySelector<HTMLElement>('.usage-bar')?.offsetHeight ?? 0;
 }
 
 /** Höhe der Titelleiste (`--titlebar-h`), unter der die Spalte beginnt. */

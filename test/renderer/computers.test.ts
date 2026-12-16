@@ -6,7 +6,7 @@ import { closedGroups, folderGroups, rootGroups, type PaletteGroup } from '../..
 import { runShortcut, takesSharedKey } from '../../src/renderer/commands';
 import type { MenuEntry } from '../../src/renderer/popup/Menu';
 import { resolveShortcut } from '../../src/renderer/shortcuts';
-import { groupListEntries, groupMenuEntries } from '../../src/renderer/tabs/groupMenu';
+import { groupMenuEntries } from '../../src/renderer/tabs/groupMenu';
 import { newTabMenuEntries } from '../../src/renderer/tabs/newTabMenu';
 import { tabMenuEntries } from '../../src/renderer/tabs/tabMenu';
 import { ReminderBatchToastCard } from '../../src/renderer/toasts/ReminderCards';
@@ -41,7 +41,7 @@ const RENDERER = path.resolve(__dirname, '..', '..', 'src', 'renderer');
  * ganz, Dateien einzeln.
  */
 const TAB_MODULES = [
-  // Tab-Leiste samt Menüs für Tab, Gruppe und neuen Tab, Rückfrage vor dem Schliessen
+  // Seitenleiste (Ticket 77) und Titelleiste samt Menüs für Tab, Gruppe und neuen Tab, Rückfrage vor dem Schliessen
   'tabs',
   // Befehle und Tastenkürzel zu Tabs
   'commands.ts',
@@ -50,7 +50,7 @@ const TAB_MODULES = [
   'palette',
   // Terminal-Fläche und Terminal-Ansicht
   'terminal',
-  // Verbrauchsbalken
+  // Konto und Verbrauch im Fuss der Seitenleiste (bis Ticket 77 der Verbrauchsbalken)
   'usage',
   // Hinweise zu Tabs und die übrigen Karten im selben Stapel; die Erinnerungen oben rechts (Ticket 73)
   'toasts/Toasts.tsx',
@@ -159,10 +159,10 @@ describe('kein window.thub, wo Tabs gezeigt oder bedient werden', () => {
     const files = TAB_MODULES.flatMap(sources);
     const names = files.map((f) => path.basename(f));
     // Die Liste greift: Die wichtigsten Module sind darin.
-    for (const name of ['TabBar.tsx', 'tabMenu.tsx', 'groupMenu.tsx', 'newTabMenu.tsx', 'CloseDialog.tsx']) {
+    for (const name of ['Sidebar.tsx', 'SideFooter.tsx', 'tabMenu.tsx', 'groupMenu.tsx', 'newTabMenu.tsx', 'CloseDialog.tsx']) {
       expect(names).toContain(name);
     }
-    for (const name of ['Palette.tsx', 'paletteEntries.ts', 'TerminalArea.tsx', 'TerminalView.ts', 'UsageBar.tsx']) {
+    for (const name of ['Palette.tsx', 'paletteEntries.ts', 'TerminalArea.tsx', 'TerminalView.ts', 'AccountSwitcher.tsx']) {
       expect(names).toContain(name);
     }
     const withGlobal = files.filter((f) => /window\s*(\.|\[\s*['"`])\s*thub\b/.test(fs.readFileSync(f, 'utf8')));
@@ -202,22 +202,19 @@ describe('zwei Rechner nebeneinander: Befehle gehen an den, dessen Tabs gezeigt 
         ]);
       });
 
-      it('Menü und Liste der Gruppe, Pfeil-Menü für einen neuen Tab', async () => {
+      it('Menü der Gruppe, Pfeil-Menü für einen neuen Tab', async () => {
         const groupMenu = groupMenuEntries(shown, GROUP, vi.fn());
-        const groupList = groupListEntries(shown, GROUP, TABS[shown.id], 't1', vi.fn());
         const newTab = newTabMenuEntries(shown, [{ id: 'cmd', name: 'Eingabeaufforderung' }], 'cmd', [
           { path: 'C:\\dev', name: 'dev' },
         ]);
         expect(
           await sentBy(() => {
             item(groupMenu, 'Gruppe schliessen').run();
-            item(groupList, TABS[shown.id][2].name).run();
             item(newTab, 'Eingabeaufforderung').run();
             item(newTab, 'dev').run();
           }),
         ).toEqual([
           { type: 'closeGroup', groupId: 'g1' },
-          { type: 'activateTab', tabId: 't3' },
           { type: 'createTab', shellId: 'cmd' },
           { type: 'createTab', cwd: 'C:\\dev' },
         ]);

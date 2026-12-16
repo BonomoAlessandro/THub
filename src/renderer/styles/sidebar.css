@@ -1,7 +1,7 @@
 /*
  * Tabs in einer Seitenleiste (Ticket 77): die Tabs links in einer Seitenleiste unter der Titelleiste, bis zum unteren
  * Rand, in Claude-Tabs mit dem Fuss; rechts davon die Terminal-Fläche. Farben, Masse und Symbole aus tokens.css und
- * app.css; eigene Werte nur für die Seitenleiste. Das CSS der Tab-Leiste in app.css fällt mit Ticket 78 weg.
+ * app.css; eigene Werte nur für die Seitenleiste. Das CSS der früheren Tab-Leiste ist seit Ticket 78 weg.
  */
 
 /* ---------- Aufbau des Fensters ---------- */
@@ -45,7 +45,7 @@
   background: var(--titlebar-remote);
 }
 
-/* Oben `+` und der Pfeil „Shell oder Ordner wählen“ als geteilter Knopf, wie neben der Tab-Leiste. */
+/* Oben `+` und der Pfeil „Shell oder Ordner wählen“ als geteilter Knopf (`.newtab` in app.css). */
 .side-top {
   display: flex;
   align-items: center;
@@ -53,15 +53,12 @@
   height: 36px;
   padding: 0 0 4px 1px;
 }
-.side-top .newtab {
-  margin-left: 0;
-}
 .sidebar.collapsed .side-top {
   justify-content: center;
   padding-left: 0;
 }
 
-/* Die Liste scrollt senkrecht; bei Überlauf weiche Kanten wie bei der Tab-Leiste. */
+/* Die Liste scrollt senkrecht; bei Überlauf weiche Kanten. */
 .side-list {
   position: relative;
   flex: 1;
@@ -97,7 +94,7 @@
 /* ---------- Zeilen ---------- */
 /*
  * Eine Zeile pro Tab mit Symbol und Name; Status als Text und Ordner stehen im Tooltip. Ruhend ohne Fläche; überfahren
- * wie ein überfahrener Tab, der angezeigte wie der aktive Tab der Leiste (Fläche, Rand, fetter Name).
+ * mit Fläche, der angezeigte mit Fläche, Rand und fettem Namen (wie früher der aktive Tab der Tab-Leiste).
  */
 .side-row {
   position: relative;
@@ -207,8 +204,8 @@
   gap: 2px;
 }
 /*
- * Kopfzeile: Pfeil zum Auf- und Zuklappen, Ordner-Symbol, Name, gedämpft die Zahl der Tabs. Zugeklappt wie der
- * Gruppen-Tab der Leiste: Status und Name des gewählten Tabs, der Punkt für die anderen und der Streifen seines Projekts.
+ * Kopfzeile: Pfeil zum Auf- und Zuklappen, Ordner-Symbol, Name, gedämpft die Zahl der Tabs. Zugeklappt wie früher der
+ * Gruppen-Tab: Status und Name des gewählten Tabs, der Punkt für die anderen und der Streifen seines Projekts.
  */
 .side-head {
   min-height: 36px;
@@ -268,7 +265,7 @@
 .side-group.dragging {
   opacity: 0.4;
 }
-/* Ein gezogener Tab käme hinein bzw. bildete mit diesem Tab eine Gruppe: neutral hervorgehoben, wie in der Leiste. */
+/* Ein gezogener Tab käme hinein bzw. bildete mit diesem Tab eine Gruppe: hervorgehoben mit Fläche und Rand. */
 .side-row.drop-into {
   background: var(--tab-hover);
   box-shadow: inset 0 0 0 1.5px var(--accent);
@@ -291,6 +288,13 @@
   display: flex;
   border-radius: var(--r-sm);
   animation: none;
+}
+/*
+ * Über einem Ziel (Kopfzeile, nach dem Verweilen ein einzelner Tab) scheint das Abbild durch (Ticket 76): Es folgt der
+ * Maus und läge sonst fast deckend über der Hervorhebung des Ziels.
+ */
+.tab-ghost.over-target {
+  opacity: 0.5;
 }
 
 /* ---------- Breite ---------- */
@@ -458,10 +462,6 @@
 }
 .foot-claude .usage-account[data-logged-out] {
   color: var(--st-waiting);
-}
-/* Der Trennstrich nach dem Kontonamen gehört zum Balken, nicht in den Fuss. */
-.foot-claude .usage-sep {
-  display: none;
 }
 .foot-limit {
   display: contents;

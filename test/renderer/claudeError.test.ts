@@ -5,8 +5,9 @@ import type { ClaudeError, GroupSnapshot, TabSnapshot, TabStatus, THubApi, Toast
 import { fakeComputer } from '../support/fakeComputer';
 
 // API-Fehler von Claude in der Oberfläche (Ticket 49), als Markup ohne Fenster: der Fehler-Hinweis für jede Art, der
-// rote Punkt am Tab mit Tooltip und der Gruppen-Tab mit dem Fehler am gewählten Tab und als Punkt am Pfeil. `window.thub`
-// ist nachgemacht und zeichnet die Befehle an den Kern auf.
+// rote Punkt am Tab mit Tooltip und die Kopfzeile einer zugeklappten Gruppe in der Seitenleiste (Ticket 77) mit dem
+// Fehler am gewählten Tab und als Punkt für die anderen. `window.thub` ist nachgemacht und zeichnet die Befehle an den
+// Kern auf.
 
 const sent: WorkspaceCommand[] = [];
 vi.stubGlobal('window', { thub: { send: (command) => void sent.push(command) } satisfies Partial<THubApi> });
@@ -17,8 +18,8 @@ const computer = fakeComputer('own', { onSend: (command) => void sent.push(comma
 const { ClaudeErrorToastCard } = await import('../../src/renderer/toasts/Toasts');
 const { claudeErrorText, claudeErrorTooltip } = await import('../../src/renderer/toasts/claudeErrorText');
 const { TabIcon, tabStatusText } = await import('../../src/renderer/tabs/TabIcon');
-const { GroupTab } = await import('../../src/renderer/tabs/GroupTab');
-const { groupListLabel, groupTipRows } = await import('../../src/renderer/tabs/groupLabels');
+const { SideGroupHead } = await import('../../src/renderer/tabs/sidebar/SideRows');
+const { groupTipRows } = await import('../../src/renderer/tabs/groupLabels');
 
 /** Claudes Texte aus der Messung mit Claude Code 2.1.335. */
 const CONNECTION_LOST = 'API Error: Connection lost mid-response. The response above may be incomplete.';
@@ -170,17 +171,18 @@ describe('roter Punkt am Tab', () => {
     expect(tabStatusText(tab('a', 'api', { status: 'finished' }))).toBe('Claude ist fertig (noch nicht angeschaut)');
   });
 
-  it('die Farbe ist die Fehlerfarbe, für Tab und Punkt am Pfeil, hell und dunkel', async () => {
+  it('die Farbe ist die Fehlerfarbe, für Tab und Punkt einer zugeklappten Gruppe, hell und dunkel', async () => {
     const fs = await import('node:fs');
     const css = fs.readFileSync(new URL('../../src/renderer/styles/app.css', import.meta.url), 'utf8');
+    const sidebarCss = fs.readFileSync(new URL('../../src/renderer/styles/sidebar.css', import.meta.url), 'utf8');
     const tokens = fs.readFileSync(new URL('../../src/renderer/styles/tokens.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.st\[data-s='error'\] \{\s*color: var\(--st-error\);/);
-    expect(css).toMatch(/\.grp-dot\[data-s='error'\] \{\s*background: var\(--st-error\);/);
+    expect(sidebarCss).toMatch(/\.side-dot\[data-s='error'\] \{\s*background: var\(--st-error\);/);
     expect(tokens.match(/--st-error: var\(--danger\);/g)).toHaveLength(2);
   });
 });
 
-describe('Gruppen-Tab (Ticket 40)', () => {
+describe('Kopfzeile einer zugeklappten Gruppe (Ticket 40, seit Ticket 77 in der Seitenleiste)', () => {
   const lost: ClaudeError = { kind: 'connection', message: CONNECTION_LOST };
 
   /** Die Gruppe „Kunde X“ mit api (gewählt), web und db. */
@@ -195,19 +197,18 @@ describe('Gruppen-Tab (Ticket 40)', () => {
     return { group, tabs };
   }
 
-  function groupTabHtml(group: GroupSnapshot, tabs: TabSnapshot[]): string {
+  function headHtml(group: GroupSnapshot, tabs: TabSnapshot[]): string {
     return renderToStaticMarkup(
-      createElement(GroupTab, {
+      createElement(SideGroupHead, {
         group,
         selected: tabs.find((t) => t.id === group.selectedTabId)!,
-        members: tabs,
+        entry: 0,
+        open: false,
         active: false,
         renaming: null,
-        dragging: false,
         dropTarget: false,
-        listOpen: false,
-        onClick: vi.fn(),
-        onToggleList: vi.fn(),
+        onClick: () => 'show' as const,
+        onToggle: vi.fn(),
         onStartRename: vi.fn(),
         onFinishRename: vi.fn(),
         onHover: vi.fn(),
@@ -217,25 +218,23 @@ describe('Gruppen-Tab (Ticket 40)', () => {
     );
   }
 
-  it('Fehler am gewählten Tab: das rote Symbol am Gruppen-Tab, im Tooltip mit der Art; kein Punkt', () => {
+  it('Fehler am gewählten Tab: das rote Symbol an der Kopfzeile, im Tooltip mit der Art; kein Punkt', () => {
     const { group, tabs } = kunde({ a: 'error', w: 'idle', d: 'working' }, { status: 'error', dot: 'none' });
 
-    const html = groupTabHtml(group, tabs);
-    expect(html).toMatch(/^<div class="tab group"[^>]*><span class="st" data-s="error" aria-hidden="true"><span class="st-dot"><\/span><\/span>/);
-    expect(html).not.toContain('grp-dot');
+    const html = headHtml(group, tabs);
+    expect(html).toMatch(/<\/button><span class="st" data-s="error" aria-hidden="true"><span class="st-dot"><\/span><\/span>/);
+    expect(html).not.toContain('side-dot');
     expect(groupTipRows(group, tabs[0], tabs).at(-1)).toEqual({
       label: 'Status',
       value: 'API-Fehler: Verbindung während der Antwort verloren',
     });
   });
 
-  it('Fehler an einem anderen Tab: roter Punkt am Pfeil, der Pfeil und der Tooltip nennen ihn; vor fertig, nach wartet', () => {
+  it('Fehler an einem anderen Tab: roter Punkt an der Kopfzeile, der Tooltip nennt ihn; vor fertig, nach wartet', () => {
     const { group, tabs } = kunde({ a: 'idle', w: 'finished', d: 'error' }, { status: 'idle', dot: 'error' });
 
-    const html = groupTabHtml(group, tabs);
-    expect(html).toContain('<span class="grp-dot" data-s="error" aria-hidden="true"></span>');
-    expect(html).toContain('aria-label="Tabs der Gruppe, ein anderer Tab hat einen API-Fehler"');
-    expect(groupListLabel(group, tabs)).toBe('Tabs der Gruppe, ein anderer Tab hat einen API-Fehler');
+    const html = headHtml(group, tabs);
+    expect(html).toContain('<span class="side-dot" data-s="error" aria-hidden="true"></span>');
     expect(groupTipRows(group, tabs[0], tabs).slice(-3)).toEqual([
       { label: 'Status', value: 'Ruht' },
       { label: 'Andere', value: 'db hat einen API-Fehler' },
@@ -247,8 +246,5 @@ describe('Gruppen-Tab (Ticket 40)', () => {
       { label: 'Andere', value: 'db wartet auf dich' },
       { label: '', value: 'web hat einen API-Fehler' },
     ]);
-
-    const two = kunde({ a: 'idle', w: 'error', d: 'error' }, { status: 'idle', dot: 'error' });
-    expect(groupListLabel(two.group, two.tabs)).toBe('Tabs der Gruppe, 2 andere Tabs haben einen API-Fehler');
   });
 });

@@ -46,8 +46,8 @@ type ButtonTip = { kind: 'tasks' } | { kind: 'text'; text: string };
 /**
  * Die Knöpfe rechts in der Titelleiste, links der nativen Fensterknöpfe: bei eingeschalteter Freigabe ihr Symbol
  * (Ticket 64), Schalter „Rechner wach halten“ mit Pfeil-Menü (Ticket 28), „Aufgaben“ (Ticket 44) und das Zahnrad. Sie
- * gehören immer zum eigenen Rechner. Seit Ticket 77 ein eigener Teil, damit Tab-Leiste und Titelleiste mit Seitenleiste
- * dieselben Knöpfe zeigen.
+ * gehören immer zum eigenen Rechner. Seit Ticket 77 ein eigener Teil; die Titelleiste über der Seitenleiste
+ * (`SideTitleBar`) zeigt sie.
  */
 export function TitleButtons({
   computer,

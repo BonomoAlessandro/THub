@@ -73,7 +73,7 @@ describe('Fuss: welche Werte des Verbrauchs', () => {
     expect(view.accountId).toBe('standard');
     expect(view.tab?.id).toBe('c1');
     expect(view.items.map((i) => `${i.label} ${i.percent}`)).toEqual([`Session ${pct(38)}`, `Woche ${pct(21)}`]);
-    expect(view.items[0]).toMatchObject({ segments: 5, reset: 'Reset 14:40', warn: false, expired: false });
+    expect(view.items[0]).toMatchObject({ segments: 5, resetTime: '14:40', warn: false, expired: false });
   });
 
   it('während eines Wechsels die des neuen Kontos', () => {
@@ -87,6 +87,20 @@ describe('Fuss: welche Werte des Verbrauchs', () => {
     expect(view.items.map((i) => `${i.label} ${i.percent}`)).toEqual([`Session ${pct(70)}`]);
     expect(footUsage(USAGE, TABS, null, TWO_ACCOUNTS, NOW).accountId).toBe('k1');
     expect(footUsage(USAGE, TABS, 't1', defaultAccountSettings(), NOW).accountId).toBe('standard');
+  });
+
+  it('ein Claude-Tab ohne eigene Meldung (frisch gestartet, pausiert): die Limits, aber weder Modell noch Kosten', () => {
+    const view = footUsage(USAGE, TABS, 'c1', TWO_ACCOUNTS, NOW);
+    expect(view.items).toHaveLength(2);
+    expect(view.tabUsage).toBeUndefined();
+    expect(view.cost).toBeUndefined();
+  });
+
+  it('ohne Abo (keine Limits): nur die Kosten', () => {
+    const usage: UsageSnapshot = { tabs: { c1: { modelName: 'Opus 5.5', costUsd: 4.1234 } }, limits: {} };
+    const view = footUsage(usage, TABS, 'c1', defaultAccountSettings(), NOW);
+    expect(view.items).toEqual([]);
+    expect(view.cost).toBe('$4.12');
   });
 
   it('ohne Angaben keine Limits (dann „Noch keine Angaben von Claude“)', () => {
@@ -134,6 +148,14 @@ describe('Fuss: Konto und Modell', () => {
     expect(footClaudeText(fresh)).toBe('Standard');
     const nothing = footClaude(footUsage(USAGE, TABS, 'c1', defaultAccountSettings(), NOW), USAGE, defaultAccountSettings(), {});
     expect(footClaudeText(nothing)).toBe('Claude');
+  });
+
+  it('das Effort-Level nie ohne Modell; allein zählt es nicht als Angabe (Ticket 57)', () => {
+    const usage: UsageSnapshot = { tabs: { c1: { effort: 'high' } }, limits: {} };
+    const view = footUsage(usage, TABS, 'c1', defaultAccountSettings(), NOW);
+    expect(footClaude(view, usage, defaultAccountSettings(), {})).toEqual({ loggedOut: false });
+    expect(view.items).toEqual([]);
+    expect(view.cost).toBeUndefined();
   });
 
   it('ein nicht angemeldetes Konto heisst so', () => {

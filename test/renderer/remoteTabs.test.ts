@@ -36,13 +36,14 @@ const { switcherEntries, switcherDot, switchKeyAction, switchKeyEnabled, switchT
   await import('../../src/renderer/remote/switcher');
 const { ComputerSwitcher, switcherMenuEntries } = await import('../../src/renderer/remote/ComputerSwitcher');
 const { RemoteArea } = await import('../../src/renderer/remote/RemoteArea');
-const { TabBar } = await import('../../src/renderer/tabs/TabBar');
+const { Sidebar } = await import('../../src/renderer/tabs/sidebar/Sidebar');
+const { SideTitleBar } = await import('../../src/renderer/tabs/sidebar/SideTitleBar');
+const { SideFooter } = await import('../../src/renderer/tabs/sidebar/SideFooter');
 const { tabMenuEntries } = await import('../../src/renderer/tabs/tabMenu');
 const { rootGroups } = await import('../../src/renderer/palette/paletteEntries');
 const { runShortcut, worksViewOnly } = await import('../../src/renderer/commands');
 const { resolveShortcut, shortcutOverview, comboText, REMOTE_SHORTCUTS } = await import('../../src/renderer/shortcuts');
 const { ShortcutList } = await import('../../src/renderer/settings/ShortcutList');
-const { UsageBar } = await import('../../src/renderer/usage/UsageBar');
 
 const OWN = 'own';
 const HOME = 'a'.repeat(64);
@@ -165,18 +166,38 @@ describe('Umschalter', () => {
     expect(closed).toContain('<span class="switcher-name">Zuhause</span>');
     expect(closed).toContain('class="switcher-dot"');
 
-    const bar = tabBar({ switcher: props, computer: fakeComputer(HOME, { remote: true }), viewOnly: true });
-    expect(bar.indexOf('class="switcher"')).toBeLessThan(bar.indexOf('role="tablist"'));
-    expect(bar).toContain('<header class="titlebar remote">');
-    expect(tabBar({})).not.toContain('switcher');
-    expect(tabBar({})).toContain('<header class="titlebar">');
+    const bar = titleBar({ switcher: props, computer: fakeComputer(HOME, { remote: true }) });
+    expect(bar.indexOf('class="switcher"')).toBeGreaterThan(bar.indexOf('side-toggle'));
+    expect(bar.indexOf('class="switcher"')).toBeLessThan(bar.indexOf('titlebar-space'));
+    expect(bar).toContain('<header class="titlebar with-sidebar remote">');
+    expect(titleBar({})).not.toContain('switcher');
+    expect(titleBar({})).toContain('<header class="titlebar with-sidebar">');
   });
 });
 
-/** Die Titelleiste mit zwei Tabs und einer Gruppe. */
-function tabBar(overrides: Record<string, unknown>): string {
+/** Die Titelleiste über der Seitenleiste (Ticket 77). */
+function titleBar(overrides: Record<string, unknown>): string {
   return renderToStaticMarkup(
-    createElement(TabBar, {
+    createElement(SideTitleBar, {
+      computer: fakeComputer(OWN),
+      activeTabId: 'web',
+      collapsed: false,
+      onToggleSidebar: vi.fn(),
+      onOpenSettings: vi.fn(),
+      keepAwake: false,
+      keepAwakeMode: 'system',
+      tasksActive: false,
+      tasksDue: { overdue: 0, today: 0 },
+      onOpenTasks: vi.fn(),
+      ...overrides,
+    }),
+  );
+}
+
+/** Die Seitenleiste mit zwei Tabs und einer Gruppe. */
+function sidebar(overrides: Record<string, unknown>): string {
+  return renderToStaticMarkup(
+    createElement(Sidebar, {
       computer: fakeComputer(OWN),
       tabs: TABS,
       groups: [GROUP],
@@ -186,13 +207,12 @@ function tabBar(overrides: Record<string, unknown>): string {
       renaming: null,
       onStartRename: vi.fn(),
       onFinishRename: vi.fn(),
-      onOpenSettings: vi.fn(),
-      keepAwake: false,
-      keepAwakeMode: 'system',
-      tasksActive: false,
-      tasksDue: { overdue: 0, today: 0 },
-      onOpenTasks: vi.fn(),
       accounts: defaultAccountSettings(),
+      width: 240,
+      collapsed: false,
+      onResize: vi.fn(),
+      closedGroups: new Set<string>(),
+      onToggleGroup: vi.fn(),
       ...overrides,
     }),
   );
@@ -337,17 +357,18 @@ describe('Rechtsklick-Menü eines entfernten Tabs', () => {
   });
 });
 
-describe('Nur ansehen in der Titelleiste und im Verbrauchsbalken', () => {
+describe('Nur ansehen in der Seitenleiste und ihrem Fuss', () => {
   it('kein Schliessen-Knopf, kein neuer Tab; blass, solange der Stand nicht aktuell ist', () => {
     const remote = fakeComputer(HOME, { remote: true });
-    const html = tabBar({ computer: remote, viewOnly: true });
-    expect(html).not.toContain('tab-close');
+    const html = sidebar({ computer: remote, viewOnly: true });
+    expect(html).not.toContain('side-close');
     expect(html).toMatch(/aria-label="Neues Terminal" disabled=""/);
     expect(html).toMatch(/aria-label="Shell oder Ordner wählen" aria-haspopup="menu" aria-expanded="false" disabled=""/);
-    expect(tabBar({ computer: remote, viewOnly: true, faded: true })).toContain('class="tabstrip faded"');
+    expect(sidebar({ computer: remote, viewOnly: true, faded: true })).toContain('class="side-list faded"');
     // Der eigene Rechner wie bisher.
-    expect(tabBar({})).toContain('tab-close');
-    expect(tabBar({})).not.toContain('disabled');
+    expect(sidebar({})).toContain('side-close');
+    expect(sidebar({})).not.toContain('disabled');
+    expect(sidebar({})).toContain('class="side-list"');
   });
 
   it('der Kontoname ohne Auswahl', () => {
@@ -355,15 +376,17 @@ describe('Nur ansehen in der Titelleiste und im Verbrauchsbalken', () => {
     const claude = tab('web', 'web', { kind: 'claude', accountId: 'k1' });
     const render = (viewOnly: boolean) =>
       renderToStaticMarkup(
-        createElement(UsageBar, {
+        createElement(SideFooter, {
           computer: fakeComputer(HOME, { remote: viewOnly }),
-          usage: { tabs: {}, limits: {} },
-          tab: claude,
-          tabs: [claude],
-          accounts,
-          logins: {},
           onManageAccounts: vi.fn(),
           viewOnly,
+          collapsed: false,
+          now: 0,
+          usage: { tabs: {}, limits: {} },
+          tabs: [claude],
+          activeTabId: claude.id,
+          accounts,
+          logins: {},
         }),
       );
     const remote = render(true);

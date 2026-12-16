@@ -1,6 +1,7 @@
-// Konto in der Leiste (Ticket 54): wann der Verbrauchsbalken steht, welches Konto er nennt, Beschriftung und Tooltip des
-// Kontonamens, die Einträge der Auswahl, die Rückfrage beim Wechsel und die Stände der anderen Konten im Tooltip, als
-// reine Funktionen ohne DOM. Die Zeit kommt von aussen (`now`, ms seit 1970).
+// Konto zum Verbrauch (Ticket 54, bis Ticket 77 im Verbrauchsbalken, seither im Fuss der Seitenleiste): zu welchem
+// Claude-Tab der Fuss steht, welches Konto er nennt, Tooltip des Kontonamens, die Einträge der Auswahl, die Rückfrage beim
+// Wechsel und die Stände der anderen Konten im Tooltip, als reine Funktionen ohne DOM. Die Zeit kommt von aussen (`now`,
+// ms seit 1970).
 
 import {
   accountEntries,
@@ -15,38 +16,26 @@ import { loginText } from '../settings/accountsText';
 import { formatPercent, formatTime, type TooltipRow } from './usageItems';
 
 /**
- * Der Tab, unter dem der Verbrauchsbalken steht: der angezeigte Tab, wenn er eine Claude-Session hat (Claude-Tab, auch
- * pausiert und der Aufgaben-Tab) oder gerade sein Konto wechselt, sonst keiner. Eine Einstellung zählt nicht mehr: Den
- * Schalter „Verbrauchsbalken anzeigen“ gibt es seit Ticket 54 nicht.
+ * Der Claude-Tab, zu dem der Fuss der Seitenleiste steht: der angezeigte Tab, wenn er eine Claude-Session hat (Claude-Tab,
+ * auch pausiert und der Aufgaben-Tab) oder gerade sein Konto wechselt, sonst keiner. Eine Einstellung zählt nicht: Den
+ * Schalter „Verbrauchsbalken anzeigen“ gibt es seit Ticket 54 nicht mehr.
  */
-export function usageBarTab(tabs: readonly TabSnapshot[], activeTabId: string | null): TabSnapshot | undefined {
+export function usageTab(tabs: readonly TabSnapshot[], activeTabId: string | null): TabSnapshot | undefined {
   const tab = tabs.find((t) => t.id === activeTabId);
   return tab && (tab.kind === 'claude' || tab.switchingTo !== undefined) ? tab : undefined;
 }
 
-/** Das Konto, das der Balken für den Tab nennt: während eines Wechsels das neue, sonst das der Session. */
+/** Das Konto, das der Fuss für den Tab nennt: während eines Wechsels das neue, sonst das der Session. */
 export function shownAccount(tab: TabSnapshot): string {
   return tab.switchingTo ?? tab.accountId ?? STANDARD_ACCOUNT_ID;
 }
 
-/** Was links im Balken steht: der Name des Kontos und ob es nicht angemeldet ist. */
+/** Wie der Knopf mit dem Konto beschriftet ist: der Name des Kontos und ob es nicht angemeldet ist. */
 export interface AccountLabel {
   /** „Privat“, bei einem nicht angemeldeten Konto „Privat · nicht angemeldet“. */
   text: string;
   /** Das Konto ist nicht angemeldet (gedämpft hervorgehoben). */
   loggedOut: boolean;
-}
-
-/** Der Kontoname links im Balken; mit nur einem Konto keiner, der Balken sieht dann aus wie vor Ticket 54. */
-export function accountLabel(
-  accounts: ClaudeAccountSettings,
-  accountId: string,
-  login: AccountLogin | undefined,
-): AccountLabel | null {
-  if (!hasSeveralAccounts(accounts)) return null;
-  const name = accountName(accounts, accountId);
-  const loggedOut = login?.state === 'loggedOut';
-  return { text: loggedOut ? `${name} · nicht angemeldet` : name, loggedOut };
 }
 
 /**
@@ -58,7 +47,7 @@ export function accountTooltip(login: AccountLogin | undefined): string {
   return identity || state;
 }
 
-/** Ein Eintrag der Auswahl in der Leiste, ohne Bezug auf das Menü selbst. */
+/** Ein Eintrag der Auswahl des Kontos, ohne Bezug auf das Menü selbst. */
 export type AccountMenuItem =
   | { kind: 'account'; accountId: string; label: string; sub?: string; checked: boolean }
   | { kind: 'separator' }
@@ -130,9 +119,9 @@ export function switchQuestion(accounts: ClaudeAccountSettings, from: string, to
 export const NO_ACCOUNT_DATA_TEXT = 'noch keine Angaben';
 
 /**
- * Die Stände der anderen Konten im Tooltip des Balkens (ab zwei Konten): je Konto, ausser dem gezeigten, in der
+ * Die Stände der anderen Konten im Tooltip des Fusses (ab zwei Konten): je Konto, ausser dem gezeigten, in der
  * Reihenfolge der Liste „Session 40 %, Woche 12 % · Stand 10:45“, bzw. „noch keine Angaben“. Ein abgelaufenes Limit
- * zählt mit 0 % wie im Balken.
+ * zählt mit 0 % wie im Fuss.
  */
 export function otherAccountRows(
   accounts: ClaudeAccountSettings,
