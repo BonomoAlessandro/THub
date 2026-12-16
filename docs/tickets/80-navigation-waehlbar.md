@@ -1,6 +1,6 @@
 # 80 – Navigation wählbar: Seitenleiste links oder Tab-Leiste oben
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: 79
 Herkunft: Wunsch des Nutzers vom 2026-12-16: „Das Aussehen von THub soll in den Einstellungen ausgewählt werden können, und zwar zwischen der Seitennavigation oder der Navigation, wie es zuvor war.“ Damit fällt die Festlegung aus Ticket 77 („nur links, ohne Wahl“) weg.
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), User Stories 75 bis 79 („Einstellungen und Aussehen“) und 122 bis 129 („Seitenleiste“), Implementierungsentscheidungen „Oberfläche (Renderer)“, besonders die Präzisierungen zu den Tickets 36, 38, 54, 75, 76, 77 und 78
@@ -27,7 +27,7 @@ Tabs, Gruppen, Reihenfolge und Farben bleiben bei einem Wechsel gleich; es ände
 
 Beim Erfassen festgelegt; so umsetzen und eine Abweichung in den Hinweisen aus der Umsetzung begründen. Vom Nutzer am 2026-12-16 bestätigt: Der Verbrauchsbalken unten gehört zur „Tab-Leiste oben“ dazu.
 
-- **Wahl:** Im Bereich „Darstellung“ eine neue Zeile **„Tabs“** mit zwei Knöpfen wie beim Design: **„Seitenleiste links“** (Standard, auch nach einem Update) und **„Tab-Leiste oben“**. Ein Satz darunter erklärt, dass bei der Tab-Leiste die Angaben zu Claude unten im Balken stehen.
+- **Wahl:** Im Bereich „Darstellung“ eine neue Zeile **„Tabs“** mit zwei Knöpfen wie beim Design: **„Tab-Leiste oben“** (Standard) und **„Seitenleiste links“**. Standard ist die Tab-Leiste (Wunsch des Nutzers vom 2026-12-16), auch nach einem Update von 0.11.0, wo noch keine Wahl gespeichert ist: Wer von 0.11.0 kommt, sieht die Tabs wieder oben und kann die Seitenleiste wählen. Ein Satz darunter erklärt, dass bei der Tab-Leiste die Angaben zu Claude unten im Balken stehen.
 - **„Tab-Leiste oben“ ist der Stand vor Ticket 77, mit den Tickets 75 und 76:**
   - Tabs in der Titelleiste mit Gruppen-Tab und seiner Liste;
   - Linie und Marke der Projektfarbe;
@@ -58,7 +58,7 @@ Beim Erfassen festgelegt; so umsetzen und eine Abweichung in den Hinweisen aus d
 
 ## Was gebaut wird
 
-1. **Einstellung im Kern:** neues Feld in `Settings` (etwa `tabLayout: 'sidebar' | 'tabbar'`, Standard `'sidebar'`), Prüfung beim Laden (unbekannter Wert → Standard), Tests im Kern.
+1. **Einstellung im Kern:** neues Feld in `Settings` (etwa `tabLayout: 'sidebar' | 'tabbar'`, Standard `'tabbar'`), Prüfung beim Laden (unbekannter Wert → Standard), Tests im Kern.
 2. **Einstellungen:** die Zeile „Tabs“ im Bereich „Darstellung“; der Eintrag in der Befehlspalette.
 3. **Oberfläche:** `App.tsx` zeigt je nach Wahl Seitenleiste mit Fuss oder Tab-Leiste mit Verbrauchsbalken. Tab-Leiste, Gruppen-Tab, Liste einer Gruppe, Ziehen in der Leiste, Verbrauchsbalken und Hinweise über dem Balken kommen aus der Git-Geschichte zurück und laufen mit dem heutigen Kern.
 4. **CSS:** zurückholen, was Ticket 78 entfernt hat (`app.css`, `groupDrag.css` bzw. was davon heute in `sidebar.css` steht, `remoteTabs.css`, `tokens.css`). Die Regeln der beiden Darstellungen stören sich nicht.
@@ -67,12 +67,12 @@ Beim Erfassen festgelegt; so umsetzen und eine Abweichung in den Hinweisen aus d
    - Handbuch: die Wahl unter „Einstellungen“ und die Tab-Leiste als zweite Darstellung, kurz.
    - `docs/entwicklung.md`: Renderer mit beiden Darstellungen und die Rezepte.
    - Spezifikation: neue User Story, Präzisierungen.
-   - Changelog: unter „Unveröffentlicht“.
+   - Changelog: unter „Unveröffentlicht“, mit dem Hinweis, dass die Tabs nach dem Update wieder oben stehen und die Seitenleiste unter „Darstellung“ wählbar ist.
    - `docs/abnahme.md`: ein Abschnitt für dieses Ticket.
 
 ## Akzeptanzkriterien
 
-- [ ] In „Darstellung“ gibt es die Zeile „Tabs“ mit „Seitenleiste links“ und „Tab-Leiste oben“; Standard ist die Seitenleiste, auch nach einem Update von 0.11.0.
+- [ ] In „Darstellung“ gibt es die Zeile „Tabs“ mit „Tab-Leiste oben“ und „Seitenleiste links“; Standard ist die Tab-Leiste, auch nach einem Update von 0.11.0 (dort ist noch keine Wahl gespeichert).
 - [ ] Ein Wechsel wirkt sofort, ohne Neustart. Tabs, Gruppen, Reihenfolge, Farben, Inhalt der Terminals und der angezeigte Tab bleiben. Die Wahl übersteht einen Neustart.
 - [ ] „Tab-Leiste oben“ sieht aus und verhält sich wie vor Ticket 77, mit den Tickets 75 und 76 (Vergleich mit einem Build von `4e8924f` in der Test-App): Tabs, Gruppen-Tab mit Liste, Linie und Marke der Projektfarbe, Ziehen in Leiste und Liste mit Verweilen, Rechtsklick-Menüs, Umbenennen, Verbrauchsbalken mit Konto, Auswahl und Rückfrage, Hinweise über dem Balken, Tastenkürzel.
 - [ ] „Seitenleiste links“ verhält sich wie nach Ticket 79; dasselbe Skript wie in Ticket 78 und 79 ergibt dasselbe.
@@ -88,6 +88,7 @@ Beim Erfassen festgelegt; so umsetzen und eine Abweichung in den Hinweisen aus d
 
 - [ ] In den Einstellungen unter „Darstellung“ zwischen „Seitenleiste links“ und „Tab-Leiste oben“ wechseln: Der Wechsel wirkt sofort, nichts geht verloren. Nach einem Neustart ist die Wahl noch da. (T80)
 - [ ] „Tab-Leiste oben“ fühlt sich an wie in Version 0.10.0, mit Farben der Projekte und Gruppen per Ziehen; unten steht der Verbrauchsbalken mit Konto und Wechsel. (T80)
+- [ ] Nach dem Update von 0.11.0 stehen die Tabs oben; wer die Seitenleiste wählt, findet sie mit ihrer bisherigen Breite und den zugeklappten Gruppen wieder. (T80)
 - [ ] Hell und dunkel sehen beide Darstellungen richtig aus. (T80)
 
 ## Hinweise
