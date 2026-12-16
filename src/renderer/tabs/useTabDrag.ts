@@ -245,7 +245,8 @@ export function useTabDrag(
         }
         const rect = el.getBoundingClientRect();
         grab = { x: start.x - rect.left, y: start.y - rect.top };
-        // Das Abbild des Eintrags (`.tab-ghost` in app.css; das der Seitenleiste hat seine eigene Regel, Ticket 80).
+        // Das Abbild des Tabs bzw. Eintrags (`.tab.tab-ghost`, `.mi.tab-ghost` in app.css; die Regel gewinnt gegen die
+        // Klassen, die die Kopie mitbringt, Ticket 80).
         ghost = createGhost(el, rect);
         setState(list ? { ...IDLE, list: { tabId: list.tabId, markTop: null } } : { ...IDLE, draggingId: dragged.id });
         callbacks.current.onStart();

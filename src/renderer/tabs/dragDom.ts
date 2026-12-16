@@ -5,10 +5,12 @@
 /**
  * Ein Abbild des gezogenen Elements, das der Maus folgt, wie das Ziehbild im Prototyp: eine Kopie ohne Kennungen,
  * Rollen und Auswahl, für Bildschirmleser stumm, am Ende von `body`, mit `transform` an die Lage des Elements
- * geschoben. Es trägt `.tab-ghost`, ein Abbild der Seitenleiste dazu `variant` (`.side-ghost`); ihre Regeln stehen
- * getrennt, die der Leiste in app.css, die der Seitenleiste in sidebar.css (Ticket 79), und stören sich nicht. Gezogen
- * werden ein Tab oder Gruppen-Tab der Leiste, ein Eintrag der Liste einer Gruppe (Ticket 76) oder eine Zeile der
- * Seitenleiste (Ticket 77).
+ * geschoben. Was nur am Original gilt, fehlt der Kopie: die Tastaturmarke (`focus`), das Blasse des gezogenen Elements
+ * (`dragging`) und die Hervorhebung als Ziel (`drop-into`). Die übrigen Klassen bleiben, etwa `active`. Gezogen werden
+ * ein Tab oder Gruppen-Tab der Leiste, ein Eintrag der Liste einer Gruppe (Ticket 76) oder eine Zeile der Seitenleiste
+ * (Ticket 77). Das Abbild trägt `.tab-ghost`, eines der Seitenleiste dazu `variant` (`.side-ghost`). Die Regeln stehen
+ * getrennt und haben je zwei Klassen, damit die mitgebrachten sie nicht überstimmen: `.tab.tab-ghost` und
+ * `.mi.tab-ghost` in app.css (Ticket 80), `.tab-ghost.side-ghost` in sidebar.css (Ticket 79).
  */
 export function createGhost(el: HTMLElement, rect: DOMRect, variant?: string): HTMLElement {
   const ghost = el.cloneNode(true) as HTMLElement;
@@ -24,7 +26,7 @@ export function createGhost(el: HTMLElement, rect: DOMRect, variant?: string): H
   ]) {
     ghost.removeAttribute(attr);
   }
-  ghost.classList.remove('focus', 'dragging');
+  ghost.classList.remove('focus', 'dragging', 'drop-into');
   ghost.setAttribute('aria-hidden', 'true');
   ghost.inert = true;
   ghost.classList.add('tab-ghost', ...(variant ? [variant] : []));

@@ -367,19 +367,29 @@ svg.i {
   opacity: 0.4;
 }
 /*
- * Das Abbild eines Tabs, Gruppen-Tabs oder Eintrags der Liste einer Gruppe (`createGhost` in dragDom.ts) schwebt auch
- * über der Terminal-Fläche, darum deckend auf der Fensterfarbe. Das Abbild einer Zeile der Seitenleiste hat seine
- * eigene Regel (`.tab-ghost.side-ghost` in sidebar.css, Ticket 79): Sie setzt alles, was diese setzt, und gewinnt mit
- * zwei Klassen; diese trifft dort also nichts, und jene trifft das Abbild der Leiste nicht (Ticket 80).
+ * Das Abbild eines Tabs, Gruppen-Tabs oder Eintrags der Liste einer Gruppe (`createGhost` in dragDom.ts): eine Kopie am
+ * Ende von `body`, fest oben links und mit `transform` an die Maus geschoben, über allem und ohne Mausereignisse. Es
+ * schwebt auch über der Terminal-Fläche, darum deckend auf der Fensterfarbe, in den Farben des angezeigten Tabs und
+ * ohne Animation oder Übergang. Die Kopie bringt die Klassen des Tabs bzw. Eintrags mit: Mit zwei Klassen gewinnt diese
+ * Regel gegen `.tab` und `.mi` (`position: relative`, Fläche, Farbe, Übergänge), und weil sie nach den Tabs steht, auch
+ * gegen `.tab.active` und `.tab.renaming` (Fläche, Farbe, Schatten). Bis Ticket 80 stand hier `.tab-ghost` allein: Das
+ * Abbild eines Eintrags lag unter dem Fenster, das des angezeigten Tabs bekam die durchsichtige Fläche von `.tab.active`
+ * ohne den grossen Schatten. Was nur am Original gilt (`.focus`, `.dragging`, `.drop-into`), nimmt `createGhost` der
+ * Kopie weg. Eine Zeile der Seitenleiste trägt weder `.tab` noch `.mi`; ihr Abbild hat seine eigene Regel
+ * (`.tab-ghost.side-ghost` in sidebar.css, Ticket 79), und über einem Ziel scheinen beide durch (`.tab-ghost.over-target`
+ * dort, nach beiden Regeln).
  */
-.tab-ghost {
+.tab.tab-ghost,
+.mi.tab-ghost {
   position: fixed;
   left: 0;
   top: 0;
   z-index: 80;
+  margin: 0;
   opacity: 0.85;
   pointer-events: none;
   animation: none;
+  transition: none;
   background:
     linear-gradient(var(--tab-active-bg), var(--tab-active-bg)),
     var(--win-solid);

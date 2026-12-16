@@ -688,6 +688,7 @@ Mit dem Installer oder `npm start`, mit einigen Tabs in zwei, drei Projekten, ei
 - [ ] „Tab-Leiste oben“ fühlt sich an wie in Version 0.10.0, mit Farben der Projekte und Gruppen per Ziehen; unten steht der Verbrauchsbalken mit Konto und Wechsel. (T80)
 - [ ] Nach dem Update von 0.11.0 stehen die Tabs oben; wer die Seitenleiste wählt, findet sie mit ihrer bisherigen Breite und den zugeklappten Gruppen wieder. (T80)
 - [ ] Hell und dunkel sehen beide Darstellungen richtig aus. (T80)
+- [ ] „Tab-Leiste oben“, dunkel: den angezeigten Tab nach unten über das Terminal ziehen. Das Abbild ist deckend, mit Schatten, wie bei einem anderen Tab, einem Gruppen-Tab und einem Eintrag aus der Liste einer Gruppe; das Terminal scheint nicht durch. (T80)
 
 ## Gefundene Abweichungen
 
