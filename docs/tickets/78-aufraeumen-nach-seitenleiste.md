@@ -1,6 +1,6 @@
 # 78 – Aufräumen nach der Seitenleiste: Tab-Leiste und Verbrauchsbalken entfernen
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: 77
 Herkunft: [Ticket 77](77-seitenleiste-versuch.md), „Entscheidung nach dem Versuch“ und „Übernahme (2026-12-15)“. Der Nutzer am 2026-12-15: „So passt das Aussehen. Du kannst die Änderungen nach `main` übernehmen und eine neue Installer-Version erstellen.“ Festgelegt: Die Seitenleiste ersetzt die Tab-Leiste oben, nur links, ohne Wahl; der Fuss ersetzt den Verbrauchsbalken.
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), Implementierungsentscheidungen „Oberfläche (Renderer)“, besonders „Präzisierungen aus der Umsetzung (Ticket 77)“ und die mit „Geändert mit Ticket 77“ gekennzeichneten Stellen
