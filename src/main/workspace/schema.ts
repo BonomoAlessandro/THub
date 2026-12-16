@@ -19,6 +19,7 @@ import {
   type KeepAwakeMode,
   type Settings,
   type SpecialTab,
+  type TabLayout,
   type TasksView,
   type Theme,
 } from '../../shared/types';
@@ -189,6 +190,7 @@ export const MAX_CLOSED_TABS = 10;
 export const TASKS_TAB_NAME = 'Aufgaben';
 const THEMES: readonly Theme[] = ['system', 'light', 'dark'];
 const KEEP_AWAKE_MODES: readonly KeepAwakeMode[] = ['system', 'display'];
+const TAB_LAYOUTS: readonly TabLayout[] = ['tabbar', 'sidebar'];
 const TASKS_GROUP_BY: readonly TasksView['groupBy'][] = ['time', 'list'];
 
 /** Was das Lesen des Zustands von der Umgebung braucht. */
@@ -233,6 +235,9 @@ export function normalizeSettings(raw: unknown): Settings {
   const settings: Settings = {
     defaultCwd: typeof s.defaultCwd === 'string' ? s.defaultCwd.trim() : '',
     theme: THEMES.includes(s.theme as Theme) ? (s.theme as Theme) : 'system',
+    // Fehlt die Angabe (Zustand bis 0.11.0) oder ist sie unbekannt, stehen die Tabs oben (Ticket 80), ohne neue
+    // Schema-Version.
+    tabLayout: TAB_LAYOUTS.includes(s.tabLayout as TabLayout) ? (s.tabLayout as TabLayout) : 'tabbar',
     fontSize: isFiniteNumber(s.fontSize)
       ? Math.min(FONT_SIZE.max, Math.max(FONT_SIZE.min, Math.round(s.fontSize)))
       : FONT_SIZE.default,
@@ -257,15 +262,17 @@ export function normalizeSettings(raw: unknown): Settings {
 }
 
 /**
- * Eine Änderung der Einstellungen aus der Oberfläche (Ticket 48): Eine ungültige Uhrzeit für „Erinnern ohne Uhrzeit um“
- * und ein „Mit Windows starten“, das weder an noch aus ist, fallen weg, statt die Einstellung auf den Standard zu setzen.
- * Die Claude-Konten (Ticket 53) ändern sich nie so, nur über ihre eigenen Befehle.
+ * Eine Änderung der Einstellungen aus der Oberfläche (Ticket 48): Eine ungültige Uhrzeit für „Erinnern ohne Uhrzeit
+ * um“, ein „Mit Windows starten“, das weder an noch aus ist, und eine unbekannte Darstellung der Tabs (Ticket 80)
+ * fallen weg, statt die Einstellung auf den Standard zu setzen. Die Claude-Konten (Ticket 53) ändern sich nie so, nur
+ * über ihre eigenen Befehle.
  */
 export function usableSettingsPatch(patch: unknown): Partial<Settings> {
   if (!isRecord(patch)) return {};
   const usable: Record<string, unknown> = { ...patch };
   if ('reminderTime' in usable && !isTimeOfDay(usable.reminderTime)) delete usable.reminderTime;
   if ('openAtLogin' in usable && typeof usable.openAtLogin !== 'boolean') delete usable.openAtLogin;
+  if ('tabLayout' in usable && !TAB_LAYOUTS.includes(usable.tabLayout as TabLayout)) delete usable.tabLayout;
   delete usable.claudeAccounts;
   return usable as Partial<Settings>;
 }

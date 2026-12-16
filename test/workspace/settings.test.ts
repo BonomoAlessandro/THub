@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { startWorkspace } from '../support/harness';
 
-// Design und Schriftgrösse (Ticket 18): Der Kern speichert die Wahl, meldet sie der Oberfläche und
-// liest sie nach einem Neustart wieder. Was sie bewirken, zeigen Hauptprozess und Oberfläche.
+// Design und Schriftgrösse (Ticket 18), seit Ticket 80 auch die Darstellung der Tabs: Der Kern speichert die Wahl,
+// meldet sie der Oberfläche und liest sie nach einem Neustart wieder. Was sie bewirken, zeigen Hauptprozess und
+// Oberfläche.
 
 /** Ein gespeicherter Zustand der Version 2 mit diesen Einstellungen. */
 function stateWith(settings: Record<string, unknown>) {
@@ -45,6 +46,57 @@ describe('Design', () => {
     const h = startWorkspace({ state: stateWith({ theme: 'blau' }) });
 
     expect(h.snapshot().settings.theme).toBe('system');
+  });
+});
+
+describe('Tabs: Tab-Leiste oben oder Seitenleiste links (Ticket 80)', () => {
+  it('ohne Einstellung die Tab-Leiste oben', () => {
+    expect(startWorkspace().snapshot().settings.tabLayout).toBe('tabbar');
+  });
+
+  it('nach einem Update von 0.11.0, wo noch keine Wahl gespeichert ist, die Tab-Leiste oben', () => {
+    const h = startWorkspace({ state: stateWith({ theme: 'dark', fontSize: 16, keepAwake: false, keepAwakeMode: 'system' }) });
+
+    expect(h.snapshot().settings).toMatchObject({ tabLayout: 'tabbar', theme: 'dark', fontSize: 16 });
+  });
+
+  it('„Seitenleiste links“ wird gespeichert, gemeldet und übersteht einen Neustart; zurück ebenso', async () => {
+    const h = startWorkspace();
+
+    h.workspace.updateSettings({ tabLayout: 'sidebar' });
+    expect(h.snapshot().settings.tabLayout).toBe('sidebar');
+    expect(h.storedState().settings.tabLayout).toBe('sidebar');
+    expect(h.events.at(-1)).toMatchObject({ type: 'settings', settings: { tabLayout: 'sidebar' } });
+    await h.restart();
+    expect(h.snapshot().settings.tabLayout).toBe('sidebar');
+
+    h.workspace.updateSettings({ tabLayout: 'tabbar' });
+    expect(h.storedState().settings.tabLayout).toBe('tabbar');
+    await h.restart();
+    expect(h.snapshot().settings.tabLayout).toBe('tabbar');
+  });
+
+  it('ein unbekannter Wert in der Datei gilt als Tab-Leiste; als Änderung ändert er nichts', () => {
+    expect(startWorkspace({ state: stateWith({ tabLayout: 'links' }) }).snapshot().settings.tabLayout).toBe('tabbar');
+    expect(startWorkspace({ state: stateWith({ tabLayout: 7 }) }).snapshot().settings.tabLayout).toBe('tabbar');
+
+    const h = startWorkspace({ state: stateWith({ tabLayout: 'sidebar' }) });
+    const events = h.events.length;
+    h.workspace.updateSettings({ tabLayout: 'oben' as never });
+    expect(h.snapshot().settings.tabLayout).toBe('sidebar');
+    expect(h.events.length).toBe(events);
+  });
+
+  it('ein Wechsel lässt Tabs, Gruppen, Reihenfolge, aktiven Tab und die übrigen Einstellungen, wie sie sind', () => {
+    const h = startWorkspace();
+    h.workspace.updateSettings({ theme: 'light', fontSize: 18 });
+    const before = h.storedState();
+
+    h.workspace.updateSettings({ tabLayout: 'sidebar' });
+
+    const after = h.storedState();
+    expect({ ...after, settings: { ...after.settings, tabLayout: 'tabbar' } }).toEqual(before);
+    expect(h.snapshot().settings).toMatchObject({ theme: 'light', fontSize: 18, tabLayout: 'sidebar' });
   });
 });
 

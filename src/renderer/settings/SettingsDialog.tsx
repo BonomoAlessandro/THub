@@ -4,6 +4,7 @@ import {
   type AccountLogin,
   type Settings,
   type ShellOption,
+  type TabLayout,
   type TabSnapshot,
   type Theme,
   type ToastSnapshot,
@@ -25,6 +26,12 @@ const THEMES: { value: Theme; label: string }[] = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Hell' },
   { value: 'dark', label: 'Dunkel' },
+];
+
+/** Wie das Fenster die Tabs zeigt (Ticket 80); Standard und zuerst die Tab-Leiste. */
+const TAB_LAYOUTS: { value: TabLayout; label: string }[] = [
+  { value: 'tabbar', label: 'Tab-Leiste oben' },
+  { value: 'sidebar', label: 'Seitenleiste links' },
 ];
 
 interface SettingsDialogProps {
@@ -278,9 +285,9 @@ function GeneralSection({
   );
 }
 
-/** Bereich „Darstellung“: Design und Schriftgrösse im Terminal. */
+/** Bereich „Darstellung“: Design, Tabs oben oder links (Ticket 80) und Schriftgrösse im Terminal. */
 function AppearanceSection({ settings, update }: SectionProps) {
-  const { theme, fontSize } = settings;
+  const { theme, tabLayout, fontSize } = settings;
   return (
     <>
       <div className="set-row">
@@ -297,6 +304,28 @@ function AppearanceSection({ settings, update }: SectionProps) {
                 className={theme === value ? 'on' : undefined}
                 aria-pressed={theme === value}
                 onClick={() => update({ theme: value })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      {/* Ticket 80: Der Wechsel wirkt sofort; Terminals, Tabs und Gruppen bleiben, wie sie sind. */}
+      <div className="set-row tab-layout">
+        <div>
+          <div className="set-label">Tabs</div>
+          <div className="set-desc">Mit der Tab-Leiste stehen die Angaben zu Claude unten im Balken.</div>
+        </div>
+        <div className="set-ctl">
+          <div className="seg" role="group" aria-label="Tabs">
+            {TAB_LAYOUTS.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                className={tabLayout === value ? 'on' : undefined}
+                aria-pressed={tabLayout === value}
+                onClick={() => update({ tabLayout: value })}
               >
                 {label}
               </button>

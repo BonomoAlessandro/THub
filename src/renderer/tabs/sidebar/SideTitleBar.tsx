@@ -1,10 +1,10 @@
 import { SidebarCloseIcon, SidebarOpenIcon } from '../../icons';
 import { ComputerSwitcher, type SwitcherProps } from '../../remote/ComputerSwitcher';
 import { shortcutHint } from '../../shortcuts';
+import { keepTerminalFocus } from '../keepTerminalFocus';
 import { TitleButtons, type TitleButtonsProps } from '../TitleButtons';
 import { Tooltip } from '../Tooltip';
 import { useTooltip } from '../useTooltip';
-import { keepTerminalFocus } from './Sidebar';
 
 interface SideTitleBarProps extends TitleButtonsProps {
   /** Die Seitenleiste ist auf Symbolbreite zugeklappt. */

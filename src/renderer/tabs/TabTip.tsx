@@ -35,14 +35,21 @@ export function TabTipContent({ tab, accounts }: { tab: TabSnapshot; accounts?: 
   return (
     <>
       <b>{tab.name}</b>
-      <dl>
-        {tabTipRows(tab, accounts).map((row, i) => (
-          <Fragment key={i}>
-            <dt>{row.label}</dt>
-            <dd className={row.mono ? 'mono' : undefined}>{row.value}</dd>
-          </Fragment>
-        ))}
-      </dl>
+      <TipRows rows={tabTipRows(tab, accounts)} />
     </>
+  );
+}
+
+/** Die Zeilen eines Tooltips zu einem Tab oder einer Gruppe (`GroupTipContent`): Bezeichnung links, Wert rechts. */
+export function TipRows({ rows }: { rows: readonly TipRow[] }) {
+  return (
+    <dl>
+      {rows.map((row, i) => (
+        <Fragment key={i}>
+          <dt>{row.label}</dt>
+          <dd className={row.mono ? 'mono' : undefined}>{row.value}</dd>
+        </Fragment>
+      ))}
+    </dl>
   );
 }

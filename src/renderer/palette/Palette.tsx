@@ -17,7 +17,9 @@ import {
   PencilIcon,
   PlusIcon,
   SearchIcon,
+  SidebarLayoutIcon,
   SlidersIcon,
+  TabBarLayoutIcon,
   TasksIcon,
   UngroupIcon,
 } from '../icons';
@@ -55,6 +57,8 @@ const ICONS: Record<PaletteIcon, ReactNode> = {
   ungroup: <UngroupIcon />,
   tasks: <TasksIcon />,
   computer: <LaptopIcon />,
+  tabBarLayout: <TabBarLayoutIcon />,
+  sidebarLayout: <SidebarLayoutIcon />,
 };
 
 /** Überschrift über dem Suchfeld in einer Unterliste. */

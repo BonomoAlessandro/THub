@@ -16,8 +16,10 @@ import { clearTerminalViews, fakeComputer } from '../support/fakeComputer';
 import { startWorkspace, type TestWorkspace } from '../support/harness';
 
 // Tab-Gruppen in der Oberfläche (Ticket 36): Einträge der Befehlspalette mit Gruppennamen und den Befehlen zu Gruppen,
-// das Rechtsklick-Menü am Tab und an der Kopfzeile einer Gruppe und wie Hinweise einen Tab nennen; dazu Tooltip, Status
-// und Punkt an der Kopfzeile einer zugeklappten Gruppe (Ticket 40, seit Ticket 77 in der Seitenleiste). Alles ohne Fenster: Der Rechner, dessen Tabs die Oberfläche zeigt, und
+// das Rechtsklick-Menü am Tab, am Gruppen-Tab bzw. an der Kopfzeile einer Gruppe, die Liste einer Gruppe in der
+// Tab-Leiste und wie Hinweise einen Tab nennen; dazu Tooltip, Status und Punkt am Gruppen-Tab der Tab-Leiste und an der
+// Kopfzeile einer zugeklappten Gruppe in der Seitenleiste (Ticket 40; Ticket 77, seit Ticket 80 beide wählbar). Alles
+// ohne Fenster: Der Rechner, dessen Tabs die Oberfläche zeigt, und
 // `window.thub` sind nachgemacht und zeichnen die Befehle an den Kern auf.
 
 const sent: WorkspaceCommand[] = [];
@@ -34,8 +36,9 @@ const computer = fakeComputer('own', { onSend: (command) => void sent.push(comma
 const { closedGroups, rootGroups } = await import('../../src/renderer/palette/paletteEntries');
 const { searchGroups } = await import('../../src/renderer/palette/search');
 const { tabMenuEntries } = await import('../../src/renderer/tabs/tabMenu');
-const { groupMenuEntries } = await import('../../src/renderer/tabs/groupMenu');
-const { groupTipRows } = await import('../../src/renderer/tabs/groupLabels');
+const { groupListEntries, groupMenuEntries } = await import('../../src/renderer/tabs/groupMenu');
+const { groupListLabel, groupTipRows } = await import('../../src/renderer/tabs/groupLabels');
+const { GroupTab } = await import('../../src/renderer/tabs/GroupTab');
 const { SideGroupHead } = await import('../../src/renderer/tabs/sidebar/SideRows');
 const { tabLabel } = await import('../../src/renderer/tabs/tabLabel');
 const { addTerminalView } = await import('../../src/renderer/terminal/terminalViews');
@@ -76,7 +79,7 @@ const PRIVAT: GroupSnapshot = { id: 'p', name: 'privat', tabIds: ['x'], selected
 
 function palette(activeTabId: string | null, tabs = TABS, groups: GroupSnapshot[] = [KUNDE]) {
   const ui = { startRename: vi.fn(), startRenameGroup: vi.fn(), openSettings: vi.fn(), openShortcuts: vi.fn() };
-  const ctx: PaletteContext = { computer, tabs, groups, activeTabId, ...ui, keepAwake: { on: false, mode: 'system' } };
+  const ctx: PaletteContext = { computer, tabs, groups, activeTabId, ...ui, keepAwake: { on: false, mode: 'system' }, tabLayout: 'tabbar' };
   return { ui, groups: rootGroups(ctx) };
 }
 
@@ -285,8 +288,8 @@ describe('Rechtsklick-Menü am Tab mit Gruppen', () => {
   });
 });
 
-describe('Kopfzeile einer Gruppe: Menü', () => {
-  it('Menü an der Kopfzeile: umbenennen, neues Terminal, auflösen, schliessen', () => {
+describe('Menü einer Gruppe, am Gruppen-Tab wie an der Kopfzeile', () => {
+  it('umbenennen, neues Terminal, auflösen, schliessen', () => {
     const entries = groupMenuEntries(computer, KUNDE, vi.fn());
     expect(menuLabels(entries)).toEqual([
       'Gruppe umbenennen',
@@ -409,6 +412,135 @@ describe('Kopfzeile einer zugeklappten Gruppe: Tooltip, Status und Punkt (Ticket
       { label: 'Andere', value: 'web ist fertig' },
       { label: '', value: 'db ist fertig' },
     ]);
+  });
+});
+
+describe('Liste einer Gruppe in der Tab-Leiste (Tickets 36 und 76)', () => {
+  it('die Tabs in der Reihenfolge der Gruppe, Haken beim gewählten, darunter „Neues Terminal“', () => {
+    const entries = groupListEntries(computer, KUNDE, TABS, 't', vi.fn());
+    expect(entries.map((e) => (e.kind === 'item' ? [e.label, e.checked] : e.kind))).toEqual([
+      ['api', true],
+      ['web', false],
+      ['db', false],
+      'separator',
+      ['Neues Terminal', undefined],
+    ]);
+    // Symbol wie am Tab: Status, sonst Typ.
+    const web = menuItem(entries, 'web');
+    expect(web.icon).toMatchObject({ props: { kind: 'claude', status: 'waiting' } });
+    expect(commandsOf(() => menuItem(entries, 'Neues Terminal').run())).toEqual([{ type: 'newTabInGroup', groupId: 'g' }]);
+  });
+
+  it('ein Klick zeigt den Tab an; ist er schon angezeigt, bekommt nur sein Terminal den Fokus', () => {
+    expect(commandsOf(() => menuItem(groupListEntries(computer, KUNDE, TABS, 't', vi.fn()), 'db').run())).toEqual([
+      { type: 'activateTab', tabId: 'd' },
+    ]);
+    const focus = vi.fn();
+    addTerminalView(computer, 'a', { focus } as unknown as TerminalView);
+    expect(commandsOf(() => menuItem(groupListEntries(computer, KUNDE, TABS, 'a', vi.fn()), 'api').run())).toEqual([]);
+    expect(focus).toHaveBeenCalled();
+  });
+
+  it('ein Rechtsklick auf einen Eintrag öffnet das Menü dieses Tabs an der Stelle des Klicks', () => {
+    const onTabMenu = vi.fn();
+    const entries = groupListEntries(computer, KUNDE, TABS, 't', onTabMenu);
+    menuItem(entries, 'web').context!({ x: 40, y: 80 });
+    expect(onTabMenu).toHaveBeenCalledWith('w', { x: 40, y: 80 });
+    expect(menuItem(entries, 'Neues Terminal').context).toBeUndefined();
+  });
+
+  it('die Tabs der Liste lassen sich ziehen, „Neues Terminal“ nicht (Ticket 76)', () => {
+    const entries = groupListEntries(computer, KUNDE, TABS, 't', vi.fn());
+    expect(entries.map((e) => (e.kind === 'item' ? e.dragId : e.kind))).toEqual(['a', 'w', 'd', 'separator', undefined]);
+  });
+});
+
+describe('Gruppen-Tab der Tab-Leiste: Symbol, Pfeil und Punkt (Ticket 40)', () => {
+  /** Die Gruppe „Kunde X“ aus drei Claude-Tabs, api (gewählt), web und db, mit Status und Punkt, wie der Kern sie schickt. */
+  function kunde(
+    statuses: { a: TabStatus; w: TabStatus; d: TabStatus },
+    shown: Pick<GroupSnapshot, 'status' | 'dot'>,
+  ): { group: GroupSnapshot; tabs: TabSnapshot[] } {
+    const tabs = [
+      tab('a', 'api', { groupId: 'g', kind: 'claude', status: statuses.a }),
+      tab('w', 'web', { groupId: 'g', kind: 'claude', status: statuses.w }),
+      tab('d', 'db', { groupId: 'g', kind: 'claude', status: statuses.d }),
+    ];
+    return { group: { ...KUNDE, ...shown }, tabs };
+  }
+
+  /** Der Gruppen-Tab als HTML, wie ihn die Leiste zeichnet. */
+  function groupTabHtml(group: GroupSnapshot, tabs: TabSnapshot[]): string {
+    return renderToStaticMarkup(
+      createElement(GroupTab, {
+        group,
+        selected: tabs.find((t) => t.id === group.selectedTabId)!,
+        members: tabs,
+        active: false,
+        renaming: null,
+        dragging: false,
+        dropTarget: false,
+        listOpen: false,
+        onClick: vi.fn(),
+        onToggleList: vi.fn(),
+        onStartRename: vi.fn(),
+        onFinishRename: vi.fn(),
+        onHover: vi.fn(),
+        onPointerDown: vi.fn(),
+        onContextMenu: vi.fn(),
+      }),
+    );
+  }
+
+  /** Der Pfeil im HTML des Gruppen-Tabs, samt Inhalt. */
+  function arrow(html: string): string {
+    const match = /<button class="grp-list"[^>]*>.*?<\/button>/.exec(html);
+    if (!match) throw new Error('Kein Pfeil im Gruppen-Tab');
+    return match[0];
+  }
+
+  // Den Tooltip (`groupTipRows`) teilt der Gruppen-Tab mit der Kopfzeile der Seitenleiste; geprüft oben.
+
+  it('ohne Punkt: Der Pfeil heisst „Tabs der Gruppe“, das Symbol zeigt den Status des gewählten Tabs', () => {
+    // Die anderen arbeiten bzw. haben Prozesse: kein Punkt.
+    const { group, tabs } = kunde({ a: 'waiting', w: 'working', d: 'processes' }, { status: 'waiting', dot: 'none' });
+
+    expect(groupListLabel(group, tabs)).toBe('Tabs der Gruppe');
+    const html = groupTabHtml(group, tabs);
+    expect(arrow(html)).toContain('aria-label="Tabs der Gruppe"');
+    expect(html).not.toContain('grp-dot');
+    // Das Symbol links zeigt den Status des gewählten Tabs.
+    expect(html).toMatch(/^<div class="tab group"[^>]*><span class="st" data-s="waiting"/);
+  });
+
+  it('oranger Punkt: Der Pfeil nennt den Grund', () => {
+    const { group, tabs } = kunde({ a: 'idle', w: 'finished', d: 'waiting' }, { status: 'idle', dot: 'waiting' });
+
+    expect(groupListLabel(group, tabs)).toBe('Tabs der Gruppe, ein anderer Tab wartet auf dich');
+    const html = groupTabHtml(group, tabs);
+    const button = arrow(html);
+    expect(button).toContain('aria-label="Tabs der Gruppe, ein anderer Tab wartet auf dich"');
+    // Der Punkt liegt im Pfeil, nach dem Pfeil-Symbol, und ist für Bildschirmleser stumm. Sonst kommt nichts dazu.
+    expect(button).toMatch(/<\/svg><span class="grp-dot" data-s="waiting" aria-hidden="true"><\/span><\/button>$/);
+    expect(html.match(/grp-dot/g)).toHaveLength(1);
+    // Das Symbol links zeigt den gewählten Tab: Er ruht, also gedämpft der Ordner.
+    expect(html).toMatch(/^<div class="tab group"[^>]*><span class="st" data-s="idle"/);
+  });
+
+  it('grüner Punkt: Der Pfeil nennt den fertigen Tab; der gewählte Tab zählt nie mit', () => {
+    // api ist gewählt und wartet: Das zeigt das Symbol, nicht der Punkt.
+    const { group, tabs } = kunde({ a: 'waiting', w: 'idle', d: 'finished' }, { status: 'waiting', dot: 'finished' });
+
+    expect(groupListLabel(group, tabs)).toBe('Tabs der Gruppe, ein anderer Tab ist fertig');
+    expect(arrow(groupTabHtml(group, tabs))).toContain('<span class="grp-dot" data-s="finished" aria-hidden="true">');
+  });
+
+  it('mehrere andere Tabs: Der Pfeil nennt ihre Zahl', () => {
+    const waiting = kunde({ a: 'working', w: 'waiting', d: 'waiting' }, { status: 'working', dot: 'waiting' });
+    expect(groupListLabel(waiting.group, waiting.tabs)).toBe('Tabs der Gruppe, 2 andere Tabs warten auf dich');
+
+    const finished = kunde({ a: 'idle', w: 'finished', d: 'finished' }, { status: 'idle', dot: 'finished' });
+    expect(groupListLabel(finished.group, finished.tabs)).toBe('Tabs der Gruppe, 2 andere Tabs sind fertig');
   });
 });
 

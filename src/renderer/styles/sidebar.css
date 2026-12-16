@@ -1,22 +1,11 @@
 /*
  * Tabs in einer Seitenleiste (Ticket 77): die Tabs links in einer Seitenleiste unter der Titelleiste, bis zum unteren
  * Rand, in Claude-Tabs mit dem Fuss; rechts davon die Terminal-Fläche. Farben, Masse und Symbole aus tokens.css und
- * app.css; eigene Werte nur für die Seitenleiste. Das CSS der früheren Tab-Leiste ist seit Ticket 78 weg.
+ * app.css; eigene Werte nur für die Seitenleiste. Seit Ticket 80 ist sie wählbar; die Tab-Leiste oben steht in app.css,
+ * und die Regeln der beiden stören sich nicht.
  */
 
-/* ---------- Aufbau des Fensters ---------- */
-.workbench {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-.workpane {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
+/* ---------- Hinweise ---------- */
 /* Die Hinweise unten und die Spalte oben rechts bleiben rechts der Seitenleiste (`--side-w` setzt Sidebar.tsx). */
 .toasts,
 .top-column {
@@ -313,8 +302,10 @@
     var(--shadow-lg);
 }
 /*
- * Über einem Ziel (Kopfzeile, nach dem Verweilen ein einzelner Tab) scheint das Abbild durch (Ticket 76): Es folgt der
- * Maus und läge sonst fast deckend über der Hervorhebung des Ziels.
+ * Über einem Ziel (Kopfzeile, nach dem Verweilen ein einzelner Tab; in der Tab-Leiste ein Gruppen-Tab oder ein
+ * einzelner Tab) scheint das Abbild durch (Ticket 76): Es folgt der Maus und läge sonst fast deckend über der
+ * Hervorhebung des Ziels. Für beide Darstellungen (Ticket 80); nach `.tab-ghost.side-ghost`, damit es dort gegen deren
+ * Deckkraft gewinnt.
  */
 .tab-ghost.over-target {
   opacity: 0.5;

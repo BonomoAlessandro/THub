@@ -11,9 +11,9 @@ interface RenameInputProps {
 }
 
 /**
- * Der Name wird zum Eingabefeld: Enter übernimmt, Escape bricht ab, Verlassen übernimmt. In der Seitenleiste (Ticket 77)
- * in der Zeile eines Tabs, in der Kopfzeile einer Gruppe (ihr Name oder der ihres gewählten Tabs) und auf Symbolbreite
- * im Feld rechts neben der Zeile.
+ * Der Name wird zum Eingabefeld: Enter übernimmt, Escape bricht ab, Verlassen übernimmt. In der Tab-Leiste wird der Tab
+ * selbst zum Feld, am Gruppen-Tab der Name der Gruppe oder ihres gewählten Tabs (Ticket 36); in der Seitenleiste
+ * (Ticket 77) die Zeile eines Tabs, die Kopfzeile einer Gruppe und auf Symbolbreite ein Feld rechts neben der Zeile.
  */
 export function RenameInput({ initial, onFinish, label = 'Name des Tabs' }: RenameInputProps) {
   const ref = useRef<HTMLInputElement>(null);

@@ -6,7 +6,14 @@
 // (`UiActions.viewOnly`); ein Versuch lässt den Balken aufleuchten.
 
 import type { ListColor } from '../shared/tasks';
-import { FONT_SIZE, type Computer, type KeepAwakeMode, type TaskEdit, type WorkspaceSnapshot } from '../shared/types';
+import {
+  FONT_SIZE,
+  type Computer,
+  type KeepAwakeMode,
+  type TabLayout,
+  type TaskEdit,
+  type WorkspaceSnapshot,
+} from '../shared/types';
 import { ownApi, ownComputer } from './ownComputer';
 import type { ShortcutAction } from './shortcuts';
 import { versionLabel } from './version';
@@ -255,6 +262,14 @@ export function keepAwake(mode: KeepAwakeMode): void {
 /** Schaltet das Wachhalten ein (mit der gewählten Stufe) oder aus (Klick auf den Schalter, „Wachhalten beenden“). */
 export function setKeepAwake(on: boolean): void {
   ownComputer.send({ type: 'updateSettings', patch: { keepAwake: on } });
+}
+
+/**
+ * Zeigt die Tabs oben in der Tab-Leiste oder links in der Seitenleiste (Ticket 80; Befehlspalette, wie „Tabs“ unter
+ * „Darstellung“ in den Einstellungen). Die Wahl gehört dem eigenen Rechner, auch wenn das Fenster einen anderen zeigt.
+ */
+export function setTabLayout(layout: TabLayout): void {
+  ownComputer.send({ type: 'updateSettings', patch: { tabLayout: layout } });
 }
 
 /**

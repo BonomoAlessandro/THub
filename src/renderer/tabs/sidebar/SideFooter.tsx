@@ -3,6 +3,7 @@ import type { ClaudeAccountSettings } from '../../../shared/accounts';
 import type { AccountLogin, Computer, TabSnapshot, UsageSnapshot } from '../../../shared/types';
 import { SparkIcon } from '../../icons';
 import { AccountSwitcher } from '../../usage/AccountSwitcher';
+import { MiniBar } from '../../usage/MiniBar';
 import { otherAccountRows } from '../../usage/usageAccount';
 import { NO_DATA_TEXT, SEGMENTS, usageTooltip, type UsageLimitItem } from '../../usage/usageItems';
 import { UsageTooltipContent } from '../../usage/UsageTooltipContent';
@@ -42,7 +43,8 @@ interface SideFooterProps {
 
 /**
  * Der Fuss der Seitenleiste (Ticket 77): unten angedockt, durch eine feine Linie von der Liste getrennt, die darüber
- * scrollt. Er ersetzt den Verbrauchsbalken und steht wie dieser nur, wenn der angezeigte Tab ein Claude-Tab ist:
+ * scrollt. Er steht statt des Verbrauchsbalkens, den seit Ticket 80 nur die Tab-Leiste oben zeigt, und wie dieser nur,
+ * wenn der angezeigte Tab ein Claude-Tab ist:
  * - oben ab zwei Konten das Konto als Knopf mit Auswahl und Rückfrage (`AccountSwitcher`, Ticket 54), dahinter
  *   Modell und Effort-Level, gedämpft; mit einem Konto nur Modell und Effort-Level;
  * - darunter Session und Woche mit Mini-Balken, Prozent und, gedämpft, dem Zeitpunkt des Resets, dann die Kosten der
@@ -143,7 +145,7 @@ export function SideFooter({
               >
                 <span className="foot-ic">{!header && i === 0 && <SparkIcon />}</span>
                 <span className="foot-label">{item.label}</span>
-                <MiniBar filled={item.segments} />
+                <MiniBar filled={item.segments} className="foot-mini" />
                 <span className="foot-pct">{item.percent}</span>
                 <span className="foot-reset" title={item.resetTime && `Reset ${item.resetTime}`}>
                   {item.resetTime}
@@ -190,17 +192,6 @@ function ClaudeLine({ claude, switcher }: { claude: FootClaude; switcher: ReactN
       {switcher}
       {claude.model && <span className="foot-model">{claude.model}</span>}
     </div>
-  );
-}
-
-/** Mini-Balken mit 12 Segmenten; in einer schmalen Seitenleiste werden die Segmente schmaler. */
-function MiniBar({ filled }: { filled: number }) {
-  return (
-    <span className="foot-mini" aria-hidden="true">
-      {Array.from({ length: SEGMENTS }, (_, i) => (
-        <span key={i} className={i < filled ? 'on' : undefined} />
-      ))}
-    </span>
   );
 }
 

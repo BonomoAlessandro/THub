@@ -7,7 +7,9 @@ import './styles/relaySetup.css';
 import './styles/remote.css';
 // Umschalter und Tabs eines entfernten Rechners (Ticket 65).
 import './styles/remoteTabs.css';
-// Tabs in einer Seitenleiste (Ticket 77).
+// Gruppen per Ziehen bilden, ordnen und auflösen in der Tab-Leiste (Ticket 76).
+import './styles/groupDrag.css';
+// Tabs in einer Seitenleiste (Ticket 77), seit Ticket 80 wählbar statt der Tab-Leiste.
 import './styles/sidebar.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

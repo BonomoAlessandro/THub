@@ -335,6 +335,26 @@ export function SidebarOpenIcon() {
   );
 }
 
+/** Fenster mit Leiste oben: die Tabs in der Tab-Leiste oben zeigen (Ticket 80, Befehlspalette). */
+export function TabBarLayoutIcon() {
+  return (
+    <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M3 9h18" />
+    </svg>
+  );
+}
+
+/** Fenster mit Leiste links: die Tabs in der Seitenleiste zeigen (Ticket 80, Befehlspalette). */
+export function SidebarLayoutIcon() {
+  return (
+    <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M9 3v18" />
+    </svg>
+  );
+}
+
 /** Papierkorb: eine Aufgabe löschen (Ticket 46), auch im Hinweis „gelöscht“. */
 export function TrashIcon() {
   return (

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createGhost } from '../../src/renderer/tabs/dragDom';
 import {
   AUTO_SCROLL_EDGE_PX,
   AUTO_SCROLL_MAX_STEP_PX,
@@ -25,9 +26,9 @@ import {
 } from '../../src/renderer/tabs/sidebar/sideDrag';
 
 // Ziehen in der Seitenleiste (Ticket 77): wohin ein Eintrag senkrecht fällt, welcher Befehl aus Ticket 76 daraus
-// an den Kern geht, Verweilen, Einfügemarke und die Lage beim Loslassen; dazu die Grundrechnungen, die bis Ticket 78 in
-// `tabDrag.ts` für die Tab-Leiste standen (Schwelle, Einfügestelle, Zielposition, Verweilen, Scrollen am Rand), und am
-// CSS, dass das Abbild fest an der Maus steht (Ticket 79).
+// an den Kern geht, Verweilen, Einfügemarke und die Lage beim Loslassen; dazu die Grundrechnungen, die seit Ticket 80
+// auch die Tab-Leiste von hier nimmt (Schwelle, Einfügestelle, Zielposition, Verweilen, Scrollen am Rand), und am CSS,
+// dass das Abbild fest an der Maus steht (Ticket 79), und ebenso das der Tab-Leiste, deckend auch beim angezeigten Tab (Ticket 80).
 
 /**
  * Die Seitenleiste von oben nach unten: `a` und `b` einzeln, die aufgeklappte Gruppe `g` mit `x` und `y`, der
@@ -260,7 +261,7 @@ describe('Seitenleiste: Einfügemarke und Lage beim Loslassen', () => {
   });
 });
 
-describe('Seitenleiste: Grundrechnungen fürs Ziehen', () => {
+describe('Grundrechnungen fürs Ziehen, für Seitenleiste und Tab-Leiste (Ticket 80)', () => {
   /** Drei Zeilen à 40 px mit 2 px Abstand, die Liste beginnt bei y = 10. */
   const BLOCKS = [
     { left: 10, right: 50 },
@@ -402,6 +403,130 @@ describe('Abbild beim Ziehen (Ticket 79)', () => {
       const shared = props.filter((p) => ghost.has(p));
       if (shared.length === 0) continue;
       expect({ selector, shared, wins: classes > 2 || (classes === 2 && index > GHOST) }).toEqual({ selector, shared, wins: false });
+    }
+  });
+});
+
+describe('Abbild beim Ziehen in beiden Darstellungen (Ticket 80)', () => {
+  /** Die Regeln einer CSS-Datei, ohne Kommentare: Selektoren und Deklarationen. */
+  function rulesOf(file: string) {
+    const css = readFileSync(new URL(`../../src/renderer/styles/${file}`, import.meta.url), 'utf8');
+    return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+      selectors: m[1].split(',').map((sel) => sel.trim()),
+      decls: new Map(
+        m[2]
+          .split(';')
+          .map((d) => d.split(':'))
+          .filter((d) => d.length > 1)
+          .map(([prop, ...value]) => [prop.trim(), value.join(':').replace(/\s+/g, ' ').trim()]),
+      ),
+    }));
+  }
+  const rule = (file: string, selector: string) => rulesOf(file).find((r) => r.selectors.includes(selector))?.decls;
+
+  /** Die Stylesheets in der Reihenfolge, in der `main.tsx` sie lädt, und alle ihre Regeln in dieser Reihenfolge. */
+  const FILES = [
+    ...readFileSync(new URL('../../src/renderer/main.tsx', import.meta.url), 'utf8').matchAll(/import '\.\/styles\/([\w-]+\.css)'/g),
+  ].map((m) => m[1]);
+  const ALL = FILES.flatMap((file) => rulesOf(file).map((r) => ({ file, ...r })));
+  const BAR = ALL.findIndex((r) => r.selectors.includes('.tab.tab-ghost'));
+
+  it('die Leiste hat ihre eigene Regel, für Tab, Gruppen-Tab und Eintrag der Liste, und sieht aus wie die Seitenleiste', () => {
+    expect(FILES).toEqual(expect.arrayContaining(['app.css', 'groupDrag.css', 'sidebar.css']));
+    expect(BAR).toBeGreaterThanOrEqual(0);
+    const bar = ALL[BAR];
+    expect([bar.file, bar.selectors]).toEqual(['app.css', ['.tab.tab-ghost', '.mi.tab-ghost']]);
+    expect(bar.decls.get('position')).toBe('fixed');
+    expect([bar.decls.get('left'), bar.decls.get('top'), bar.decls.get('margin')]).toEqual(['0', '0', '0']);
+    expect([bar.decls.get('z-index'), bar.decls.get('pointer-events')]).toEqual(['80', 'none']);
+    expect([bar.decls.get('animation'), bar.decls.get('transition')]).toEqual(['none', 'none']);
+    // Deckend auf der Fensterfarbe, in den Farben des angezeigten Tabs, mit grossem Schatten, wie in der Seitenleiste.
+    expect(bar.decls.get('background')).toBe('linear-gradient(var(--tab-active-bg), var(--tab-active-bg)), var(--win-solid)');
+    expect(bar.decls.get('box-shadow')).toBe('var(--tab-active-shadow), var(--shadow-lg)');
+    expect(bar.decls.get('opacity')).toBe('0.85');
+    const side = rule('sidebar.css', '.tab-ghost.side-ghost')!;
+    expect([...bar.decls].filter(([prop, value]) => side.get(prop) !== value)).toEqual([]);
+    // Bis zum Review von Ticket 80 stand hier `.tab-ghost` allein und verlor gegen `.tab.active`: Das Abbild des
+    // angezeigten Tabs war durchsichtig und ohne grossen Schatten.
+    expect(ALL.filter((r) => r.selectors.includes('.tab-ghost'))).toEqual([]);
+    // Über einem Ziel scheint das Abbild in beiden durch; die Regel steht einmal, nach beiden Abbildern.
+    const over = ALL.filter((r) => r.selectors.includes('.tab-ghost.over-target'));
+    expect(over.map((r) => [r.file, r.decls.get('opacity')])).toEqual([['sidebar.css', '0.5']]);
+    expect(ALL.indexOf(over[0])).toBeGreaterThan(BAR);
+  });
+
+  it('die Klassen, die die Kopie eines Tabs, Gruppen-Tabs oder Eintrags mitbringt, ändern nichts daran', () => {
+    // Die Klassen, die Tab, Gruppen-Tab und Eintrag der Liste tragen können, ohne die, die `createGhost` der Kopie
+    // nimmt. Ein Eintrag `muted` lässt sich nicht ziehen (ein `div` ohne Ziehen in Menu.tsx).
+    const LEFT_BEHIND = ['focus', 'dragging', 'drop-into'];
+    const carried = new Set(
+      ['tabs/Tab.tsx', 'tabs/GroupTab.tsx', 'popup/Menu.tsx'].flatMap((file) => {
+        const source = readFileSync(new URL(`../../src/renderer/${file}`, import.meta.url), 'utf8');
+        const list = /const className = \[([\s\S]*?)\]/.exec(source)![1];
+        return [...list.matchAll(/'([\w-]+)'/g)].map((m) => m[1]).filter((c) => !LEFT_BEHIND.includes(c));
+      }),
+    );
+    expect([...carried]).toEqual(expect.arrayContaining(['tab', 'group', 'active', 'renaming', 'has-project', 'mi']));
+    // Eine Regel nur aus diesen Klassen, die etwas vom Abbild setzt, braucht weniger Klassen als das Abbild, oder gleich
+    // viele und steht davor. `:hover` gilt nie (keine Mausereignisse), Regeln in der Leiste oder im Menü nicht (die
+    // Kopie hängt an `body`). Bis zum Review von Ticket 80 gewannen `.tab.active` (Fläche, Schatten) und `.mi` (Lage).
+    const bar = ALL[BAR].decls;
+    const touches = (a: string, b: string) => a === b || a.startsWith(`${b}-`) || b.startsWith(`${a}-`);
+    const copyRules = ALL.flatMap((r, index) =>
+      r.selectors
+        .filter((s) => /^(\.[\w-]+)+$/.test(s) && !/ghost/.test(s))
+        .filter((s) => s.slice(1).split('.').every((c) => carried.has(c)))
+        .map((selector) => ({ selector, index, classes: selector.split('.').length - 1, props: [...r.decls.keys()] })),
+    );
+    expect(copyRules.map((r) => r.selector)).toEqual(
+      expect.arrayContaining(['.tab', '.tab.active', '.tab.renaming', '.tab.group', '.mi']),
+    );
+    expect(rule('app.css', '.mi')?.get('position')).toBe('relative');
+    for (const { selector, index, classes, props } of copyRules) {
+      const shared = props.filter((p) => [...bar.keys()].some((q) => touches(p, q)));
+      if (shared.length === 0) continue;
+      expect({ selector, shared, wins: classes > 2 || (classes === 2 && index > BAR) }).toEqual({ selector, shared, wins: false });
+    }
+  });
+
+  it('`createGhost` nimmt der Kopie, was nur am Original gilt, und gibt ihr `.tab-ghost`, der Seitenleiste dazu `.side-ghost`', () => {
+    /** Eine nachgemachte Kopie eines Elements: Klassen, Merkmale und Stil. */
+    function fakeElement(classes: string[], attrs: Record<string, string>) {
+      const copy = {
+        classes: new Set(classes),
+        attrs: { ...attrs },
+        style: {} as Record<string, string>,
+        inert: false,
+        classList: {
+          add: (...names: string[]) => names.forEach((n) => copy.classes.add(n)),
+          remove: (...names: string[]) => names.forEach((n) => copy.classes.delete(n)),
+        },
+        removeAttribute: (name: string) => delete copy.attrs[name],
+        setAttribute: (name: string, value: string) => (copy.attrs[name] = value),
+      };
+      return { cloneNode: () => copy, copy };
+    }
+    const appended: unknown[] = [];
+    vi.stubGlobal('document', { body: { appendChild: (el: unknown) => appended.push(el) } });
+    const rect = { left: 40, top: 8, width: 180 } as DOMRect;
+    try {
+      const tab = fakeElement(['tab', 'active', 'dragging', 'drop-into', 'focus'], {
+        'data-tab-id': 'a',
+        'data-entry-id': 'a',
+        role: 'tab',
+      });
+      createGhost(tab as unknown as HTMLElement, rect);
+      expect([...tab.copy.classes]).toEqual(['tab', 'active', 'tab-ghost']);
+      expect(tab.copy.attrs).toEqual({ 'aria-hidden': 'true' });
+      expect([tab.copy.inert, tab.copy.style.width, tab.copy.style.transform]).toEqual([true, '180px', 'translate(40px, 8px)']);
+
+      const row = fakeElement(['side-row', 'side-tab', 'dragging'], { 'data-tab-id': 'a', 'data-row': 'tab', role: 'tab' });
+      createGhost(row as unknown as HTMLElement, rect, 'side-ghost');
+      expect([...row.copy.classes]).toEqual(['side-row', 'side-tab', 'tab-ghost', 'side-ghost']);
+      expect(row.copy.attrs).toEqual({ 'data-row': 'tab', 'aria-hidden': 'true' });
+      expect(appended).toEqual([tab.copy, row.copy]);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

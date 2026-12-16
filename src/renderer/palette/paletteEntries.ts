@@ -1,7 +1,8 @@
 // Einträge der Befehlspalette: Tabs und Befehle, dazu die Unterlisten „Neues Terminal in …“ und „Zuletzt geschlossen“.
 // Ohne DOM, damit sich prüfen lässt, dass jeder Befehl dasselbe bewirkt wie über Maus oder Tastenkürzel. Seit Ticket 65
 // auch „Zu Zuhause wechseln“; die Tabs eines entfernten Rechners lassen sich nur ansehen (`viewOnly`). Seit Ticket 75 die
-// Unterliste „Farbe des Projekts“ für den aktiven Tab.
+// Unterliste „Farbe des Projekts“ für den aktiven Tab, seit Ticket 80 „Tabs: Seitenleiste links“ bzw. „Tabs: Tab-Leiste
+// oben“.
 
 import type {
   ClosedTabInfo,
@@ -11,6 +12,7 @@ import type {
   RecentDir,
   SpecialTab,
   TabKind,
+  TabLayout,
   TabSnapshot,
   TabStatus,
 } from '../../shared/types';
@@ -27,6 +29,7 @@ import {
   pickFolderForNewTab,
   removeFromGroup,
   setKeepAwake,
+  setTabLayout,
   showTab,
 } from '../commands';
 import { PROJECT_COLOR_NAMES } from '../../shared/projectColors';
@@ -57,7 +60,9 @@ export type PaletteIcon =
   | 'folderOutput'
   | 'ungroup'
   | 'tasks'
-  | 'computer';
+  | 'computer'
+  | 'tabBarLayout'
+  | 'sidebarLayout';
 
 export interface PaletteItem {
   /** Eindeutig in der Palette. */
@@ -103,6 +108,8 @@ export interface PaletteContext {
   openShortcuts(): void;
   /** Rechner wach halten an/aus und die gewählte Stufe (Ticket 28). */
   keepAwake: { on: boolean; mode: KeepAwakeMode };
+  /** Wie das Fenster die Tabs zeigt (Ticket 80); der Befehl wechselt zur anderen Darstellung. */
+  tabLayout: TabLayout;
   /**
    * Die Tabs lassen sich nur ansehen (Ticket 65: die eines entfernten Rechners): Die Palette zeigt weder sie noch einen
    * Befehl, der Tabs ändert; was den eigenen Rechner betrifft, bleibt.
@@ -256,6 +263,16 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
       label: 'Wachhalten beenden',
       run: () => setKeepAwake(false),
     },
+    // Wie „Tabs“ unter „Darstellung“ in den Einstellungen (Ticket 80): zur anderen Darstellung. Gehört dem eigenen
+    // Rechner, also auch beim Zuschauen.
+    ctx.tabLayout === 'tabbar'
+      ? {
+          id: 'tabLayout',
+          icon: 'sidebarLayout',
+          label: 'Tabs: Seitenleiste links',
+          run: () => setTabLayout('sidebar'),
+        }
+      : { id: 'tabLayout', icon: 'tabBarLayout', label: 'Tabs: Tab-Leiste oben', run: () => setTabLayout('tabbar') },
   ];
   const shown = commands.filter((c): c is PaletteItem => c !== false && !(ctx.viewOnly && CHANGES_TABS.has(c.id)));
   return [

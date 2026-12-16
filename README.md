@@ -8,11 +8,11 @@ THub ist ein Terminal-Fenster für Windows mit Tabs. Es merkt sich alle Terminal
 - **Alles kommt zurück.** Beim nächsten Start sind alle Tabs wieder da, mit Namen, Shell und dem zuletzt benutzten Ordner. Der frühere Inhalt steht ausgegraut darüber.
 - **Claude Code ohne Einrichtung.** Du tippst wie gewohnt `claude`. THub erkennt die Session, zeigt ihren Status am Tab und setzt sie nach einem Neustart fort. Deine `~/.claude/settings.json` bleibt unberührt.
 - **Hinweise unten rechts.** Wenn Claude in einem anderen Tab auf dich wartet oder fertig ist, und wenn eine Antwort offene Fragen an dich enthält. Ein Klick springt in den Tab.
-- **Verbrauch im Blick.** In jedem Claude-Tab zeigt der Fuss der Seitenleiste das Modell mit seinem Effort-Level, den Verbrauch deiner Session und deiner Woche mit Reset und was die Session über die API gekostet hätte, mit mehreren Claude-Konten auch das Konto. Er ersetzt in THub Claudes eigene Statuszeile.
+- **Verbrauch im Blick.** In jedem Claude-Tab zeigt ein Balken unten im Fenster (bzw. der Fuss der Seitenleiste) das Modell mit seinem Effort-Level, den Verbrauch deiner Session und deiner Woche mit Reset und was die Session über die API gekostet hätte, mit mehreren Claude-Konten auch das Konto. Er ersetzt in THub Claudes eigene Statuszeile.
 - **Aufgaben über Claude.** Sag in einer Claude-Session in THub „Bis Freitag muss ich noch …“, und THub merkt sich die Aufgabe mit Frist und einem oder mehreren Terminen („Erinnere mich am Montag und am Mittwoch an …“). Zu jedem Termin und zur Frist erinnert THub mit einem Hinweis im Fenster und einer Windows-Benachrichtigung („Erledigt“, „Später“, „Öffnen“); auf Wunsch startet THub dafür mit Windows. Der Knopf „Aufgaben“ zeigt, wie viele Aufgaben überfällig oder heute fällig sind, und öffnet einen eigenen Tab: links die Übersicht nach Zeit oder nach Liste zum Überblicken, Abhaken und Bearbeiten (Löschen mit „Rückgängig“), rechts Claude zum Erfassen.
 - **Rechner wach halten.** Ein Schalter neben dem Zahnrad verhindert den Energiesparmodus, solange THub läuft, wahlweise auch das Ausschalten des Bildschirms. Er bleibt über einen Neustart von THub eingeschaltet.
 - **Fernsteuerung zwischen Rechnern.** Vom Notebook aus siehst und steuerst du die Tabs und Claude-Sessions von THub auf deinem Rechner zuhause, über einen kleinen Vermittler in deinem eigenen, kostenlosen Cloudflare-Konto, den THub selbst einrichtet; wie das geht, steht im [Handbuch](docs/handbuch.md#fernsteuerung).
-- **Schnell bedienbar.** Die Tabs stehen links in einer Seitenleiste, die du breiter oder schmaler ziehst oder auf Symbolbreite zuklappst. Tabs umbenennen, per Ziehen umsortieren und zu Gruppen zusammenfassen, duplizieren, schliessen und wieder öffnen. Eine Befehlspalette mit Suche über alle Tabs. Ein Standardordner für neue Terminals, helles und dunkles Design.
+- **Schnell bedienbar.** Die Tabs stehen oben in einer Tab-Leiste oder, wenn du es in den Einstellungen wählst, links in einer Seitenleiste, die du breiter oder schmaler ziehst oder auf Symbolbreite zuklappst. Tabs umbenennen, per Ziehen umsortieren und zu Gruppen zusammenfassen, duplizieren, schliessen und wieder öffnen. Eine Befehlspalette mit Suche über alle Tabs. Ein Standardordner für neue Terminals, helles und dunkles Design.
 
 ## Installieren
 
@@ -33,9 +33,9 @@ Welche Version installiert ist, steht unten in den Einstellungen; ein Klick dara
 
 ## Verwenden
 
-1. **Terminal öffnen:** `+` oben in der Seitenleiste öffnet ein Terminal im Standardordner. Der Pfeil daneben bietet die anderen Shells und die zuletzt benutzten Ordner an.
+1. **Terminal öffnen:** `+` rechts neben den Tabs (bzw. oben in der Seitenleiste) öffnet ein Terminal im Standardordner. Der Pfeil daneben bietet die anderen Shells und die zuletzt benutzten Ordner an.
 2. **Tabs ordnen:** Ein Doppelklick oder `F2` benennt einen Tab um, ein Rechtsklick öffnet sein Menü (Duplizieren, Ordner im Explorer öffnen, Pfad kopieren, Schliessen), und mit der Maus lässt er sich an eine andere Stelle ziehen; kurz auf einem anderen Tab verweilt, bilden beide eine Gruppe.
-3. **Einstellen:** Das Zahnrad oben rechts öffnet die Einstellungen: Standardordner, Standard-Shell, Design, Schriftgrösse und Hinweise.
+3. **Einstellen:** Das Zahnrad oben rechts öffnet die Einstellungen: Standardordner, Standard-Shell, Design, Tabs oben oder links, Schriftgrösse und Hinweise.
 4. **Claude starten:** In einem Tab `claude` tippen. Am Tab zeigt dann ein Symbol, was los ist:
 
    | Symbol | Bedeutung |
