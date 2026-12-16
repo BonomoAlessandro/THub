@@ -1,4 +1,4 @@
-/* Oberfläche nach dem Prototyp (prototype/styles.css): Tab-Leiste, Terminal-Karte, Menüs, Dialoge, Hinweise, Tooltip. */
+/* Oberfläche nach dem Prototyp (prototype/styles.css): Titelleiste, Terminal-Karte, Menüs, Dialoge, Hinweise, Tooltip. */
 
 /* ---------- Grundlagen ---------- */
 * {
@@ -50,7 +50,7 @@ svg.i {
   outline-offset: 1px;
 }
 
-/* ---------- Titelleiste mit Tab-Leiste ---------- */
+/* ---------- Titelleiste ---------- */
 /*
  * Das Fenster hat keinen Windows-Rahmen; die Titelleiste ist seine Zieh-Fläche. Rechts liegen die
  * nativen Fensterknöpfe als Overlay über der Seite: env(titlebar-area-width) ist die Breite links
@@ -68,12 +68,10 @@ svg.i {
 }
 
 /*
- * Tabs und Knöpfe sind von der Zieh-Fläche ausgenommen: Klick, Rechtsklick (ohne Fenstermenü von
- * Windows) und später das Ziehen von Tabs gehen an die Oberfläche. Die Eigenschaft wird vererbt:
- * Was in der Titelleiste steht, aber darüber hinaus ragt (Tooltip, Menüs), braucht no-drag.
+ * Knöpfe sind von der Zieh-Fläche ausgenommen: Klick und Rechtsklick (ohne Fenstermenü von Windows) gehen an die
+ * Oberfläche. Die Eigenschaft wird vererbt: Was in der Titelleiste steht, aber darüber hinaus ragt (Tooltip, Menüs),
+ * braucht no-drag.
  */
-.tabstrip,
-.newtab,
 .keepawake,
 .titlebar .icon-btn {
   -webkit-app-region: no-drag;
@@ -89,140 +87,7 @@ svg.i {
   -webkit-app-region: no-drag;
 }
 
-.tabstrip {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  flex: 0 1 auto;
-  height: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  padding: 0 1px;
-}
-.tabstrip::-webkit-scrollbar {
-  display: none;
-}
-.tabstrip.fade-l {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px);
-  mask-image: linear-gradient(to right, transparent, #000 28px);
-}
-.tabstrip.fade-r {
-  -webkit-mask-image: linear-gradient(to left, transparent, #000 28px);
-  mask-image: linear-gradient(to left, transparent, #000 28px);
-}
-.tabstrip.fade-l.fade-r {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-}
-
-/* Jeder Tab ist eine eigene Fläche mit feinem Rand. */
-.tab {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  /* Feste Breite statt flex-basis, damit die Tab-Leiste ihre volle Wunschbreite meldet
-     und die Tabs erst schrumpfen, wenn der Platz wirklich fehlt. */
-  flex: 0 1 auto;
-  width: var(--tab-w);
-  min-width: var(--tab-min-w);
-  height: var(--tab-h);
-  padding: 0 5px 0 10px;
-  border-radius: var(--r-sm);
-  background: var(--tab-bg);
-  box-shadow: inset 0 0 0 1px var(--tab-border);
-  color: var(--tab-fg);
-  font-size: 12.5px;
-  transition:
-    background var(--dur-fast),
-    color var(--dur-fast),
-    box-shadow var(--dur-fast);
-  animation: tab-in var(--dur) var(--ease);
-  /* Eigene Stapelebene, damit die Klickfläche (::before) hinter dem Inhalt des Tabs liegt, aber vor der Leiste. */
-  isolation: isolate;
-}
-/*
- * Unsichtbare Klickfläche (Ticket 26): Sie reicht vom Tab bis an den oberen und unteren Rand der Titelleiste, damit ein
- * Klick knapp über (oder unter) der Karte nicht ins Leere geht. Sie gehört zum Tab: Klick, Rechtsklick, mittlere Taste,
- * Ziehen, Überfahren und Tooltip wirken auch dort. Gemessen wird weiterhin die Karte (getBoundingClientRect zählt das
- * Pseudo-Element nicht mit), also bleiben Tooltip, Abbild und Einfügemarke beim Ziehen wo sie waren.
- * Im maximierten Fenster reicht sie so bis zur obersten Pixelreihe des Bildschirms. Im nicht maximierten Fenster
- * meldet Electron die oberen Pixel vor der Seite als Rand zum Grössenziehen (HTTOP); dort bleibt das Fenster ziehbar
- * wie bei Chrome. z-index -1 in der eigenen Stapelebene: über dem Hintergrund des Tabs, unter Name, Symbol und ×.
- */
-.tab::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc((var(--tab-h) - var(--titlebar-h)) / 2);
-  bottom: calc((var(--tab-h) - var(--titlebar-h)) / 2);
-  z-index: -1;
-}
-.tab:hover {
-  background: var(--tab-hover);
-  color: var(--text);
-}
-.tab.active {
-  background: var(--tab-active-bg);
-  color: var(--tab-active-fg);
-  box-shadow: var(--tab-active-shadow);
-}
-.tab.active .tab-name {
-  font-weight: 600;
-}
-/* Neutraler Balken unter dem aktiven Tab. */
-.tab.active::after {
-  content: '';
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 2px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent);
-}
-
-.tab-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/*
- * Farbe pro Projekt (Ticket 75): eine feine Linie am unteren Rand des Tabs in der Farbe seines Projekts (`--project` aus
- * `ProjectLine`), über die volle Breite seiner Fläche. Sie ist der untere Rand eines Elements mit dem Radius des Tabs
- * und läuft so an den runden Ecken mit ihm hoch. Ein Kennzeichen, keine Hervorhebung: aktiv, überfahren und gezogen gleich.
- * Beim Gruppen-Tab die Farbe seines gewählten Tabs. Der neutrale Balken des aktiven Tabs rückt darüber, mit Abstand.
- */
-.tab-project {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: var(--r-sm);
-  border-bottom: 2.5px solid var(--project);
-  border-radius: 0 0 var(--r-sm) var(--r-sm);
-  pointer-events: none;
-}
-.tab.has-project.active::after {
-  bottom: 5px;
-}
-
-/* Umbenennen: Der Tab bleibt in Form und Grösse gleich, nur der Name wird editierbar. */
-.tab.renaming {
-  padding-right: 10px;
-  background: var(--tab-active-bg);
-  color: var(--tab-active-fg);
-  box-shadow:
-    inset 0 0 0 1px var(--border-strong),
-    var(--tab-active-shadow);
-}
+/* Umbenennen: Der Name wird zum Eingabefeld (`RenameInput`), in der Seitenleiste in der Zeile bzw. Kopfzeile. */
 .tab-rename {
   flex: 1;
   min-width: 0;
@@ -242,43 +107,8 @@ svg.i {
   background: color-mix(in srgb, currentColor 24%, transparent);
 }
 
-.tab-close {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--r-xs);
-  opacity: 0;
-  flex: none;
-  transition:
-    opacity var(--dur-fast),
-    background var(--dur-fast);
-}
-.tab-close svg.i {
-  width: 13px;
-  height: 13px;
-}
-.tab:not(.active):not(:hover) .tab-close {
-  display: none;
-}
-.tab:hover .tab-close,
-.tab.active .tab-close {
-  opacity: 0.65;
-}
-.tab-close:hover {
-  opacity: 1 !important;
-  background: var(--hover-strong);
-}
-
-/* ---------- Gruppen-Tab (Ticket 36) ---------- */
-/*
- * Ein Tab in den Massen eines Tabs: Status bzw. Ordner-Symbol, „Gruppenname · gewählter Tab“ (gekürzt mit „…“),
- * gedämpft die Zahl der Tabs und der Pfeil, der die Liste öffnet. Statt × steht dort immer der Pfeil.
- */
-.tab.group {
-  gap: 6px;
-  padding-right: 4px;
-}
+/* ---------- Gruppen: Teile der Kopfzeile (Ticket 36, seit Ticket 77 in der Seitenleiste) ---------- */
+/* „Gruppe · gewählter Tab“ in der zugeklappten Kopfzeile, gedämpft die Zahl der Tabs. */
 .grp-sep {
   color: var(--text-faint);
 }
@@ -290,56 +120,6 @@ svg.i {
   text-align: center;
   color: var(--text-faint);
 }
-.tab.group.active .grp-count,
-.tab.group:hover .grp-count {
-  color: var(--text-muted);
-}
-.grp-list {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  flex: none;
-  border-radius: var(--r-xs);
-  color: var(--text-muted);
-  transition:
-    background var(--dur-fast),
-    color var(--dur-fast);
-}
-.grp-list svg.i {
-  width: 13px;
-  height: 13px;
-}
-.grp-list:hover,
-.tab.group.open .grp-list {
-  background: var(--hover-strong);
-  color: var(--text);
-}
-/*
- * Punkt am Pfeil (Ticket 40): Ein anderer Tab der Gruppe wartet auf dich (orange) oder ist fertig (grün), in den Farben
- * der Status-Symbole. Klein, ruhig und ohne Animation, oben rechts im 20-px-Feld des Pfeils, mit gut einem Pixel Abstand
- * zu dessen rechter Spitze. Er liegt absolut: Pfeil und Gruppen-Tab behalten Grösse und Lage.
- */
-.grp-dot {
-  position: absolute;
-  top: 1px;
-  right: 1px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  pointer-events: none;
-}
-.grp-dot[data-s='waiting'] {
-  background: var(--st-waiting);
-}
-.grp-dot[data-s='finished'] {
-  background: var(--st-finished);
-}
-/* Ein anderer Tab der Gruppe hat einen API-Fehler (Ticket 49): rot, geht vor grün. */
-.grp-dot[data-s='error'] {
-  background: var(--st-error);
-}
 /* Umbenennen eines Tabs der Gruppe: Der Gruppenname bleibt gedämpft davor stehen. */
 .grp-prefix {
   flex: none;
@@ -349,17 +129,8 @@ svg.i {
   white-space: nowrap;
   color: var(--text-muted);
 }
-/* Ein gezogener Tab käme beim Loslassen in diese Gruppe: neutral hervorgehoben, ohne Akzentfarbe. */
-.tab.group.drop-into {
-  background: var(--tab-hover);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
 
-/* ---------- Umsortieren per Ziehen ---------- */
-/* Der gezogene Tab bleibt blass an seinem Platz, ein Abbild folgt der Maus, die Marke zeigt, wo er landet. */
-.tab.dragging {
-  opacity: 0.4;
-}
+/* ---------- Abbild beim Ziehen (seit Ticket 77 einer Zeile der Seitenleiste, dazu sidebar.css) ---------- */
 /* Das Abbild schwebt auch über der Terminal-Fläche, darum deckend auf der Fensterfarbe. */
 .tab-ghost {
   position: fixed;
@@ -377,21 +148,11 @@ svg.i {
     var(--tab-active-shadow),
     var(--shadow-lg);
 }
-.drop-mark {
-  position: absolute;
-  /* 3 px kürzer als die Karte, oben und unten. */
-  top: calc((var(--titlebar-h) - var(--tab-h)) / 2 + 3px);
-  bottom: calc((var(--titlebar-h) - var(--tab-h)) / 2 + 3px);
-  width: 2px;
-  border-radius: 2px;
-  background: var(--accent);
-  pointer-events: none;
-}
 
+/* ---------- `+` mit Pfeil (seit Ticket 77 oben in der Seitenleiste) ---------- */
 .newtab {
   display: flex;
   align-items: center;
-  margin-left: 4px;
   flex: none;
   border-radius: var(--r-sm);
 }
@@ -493,9 +254,8 @@ svg.i {
 }
 
 /*
- * Freie Fläche rechts der Tabs; sie gehört zur Zieh-Fläche der Titelleiste, Doppelklick maximiert.
- * Sie bleibt mindestens 56 px breit, auch bei überlaufender Leiste: Die Tab-Leiste schrumpft
- * (min-width 0) und scrollt, diese Fläche nicht.
+ * Freie Fläche zwischen den Knöpfen links und rechts; sie gehört zur Zieh-Fläche der Titelleiste, Doppelklick maximiert.
+ * Sie bleibt mindestens 56 px breit.
  */
 .titlebar-space {
   flex: 1 1 auto;
@@ -503,7 +263,7 @@ svg.i {
   align-self: stretch;
 }
 
-/* ---------- Symbol-Platz am Tab ---------- */
+/* ---------- Symbol-Platz am Tab (Status bzw. Typ) ---------- */
 .st {
   display: grid;
   place-items: center;
@@ -515,10 +275,6 @@ svg.i {
 /* Ruht: Typ-Symbol (>_ für normale Tabs, Stern für Claude-Tabs), gedämpft. */
 .st[data-s='idle'] {
   color: var(--text-faint);
-}
-.tab.active .st[data-s='idle'],
-.tab:hover .st[data-s='idle'] {
-  color: var(--text-muted);
 }
 .st svg.ty {
   width: 13px;
@@ -1314,44 +1070,8 @@ button.task-title {
   color: var(--task-overdue);
 }
 
-/* ---------- Verbrauchsbalken (Ticket 38) ----------
- * Eine Zeile ganz unten im Fenster, nur unter Claude-Tabs: Schrift der Oberfläche, Farben aus den Design-Variablen,
- * keine eigene Akzentfarbe. Die Terminal-Karte rückt dafür bis an den Balken; der Balken nimmt den Rand unter ihr auf.
- * Die Zeile bricht nie um: Was nicht passt, lässt UsageBar.tsx stufenweise weg, der Rest wird abgeschnitten. Die
- * unsichtbaren Zeilen in `.usage-measure` misst UsageBar.tsx, um die passende Stufe zu wählen. */
-.terminal-area:has(+ .usage-bar) {
-  padding-bottom: 0;
-}
-.usage-bar {
-  position: relative;
-  flex: none;
-  display: flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 16px 1px;
-  overflow: hidden;
-  white-space: nowrap;
-  font-size: 13px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  user-select: none;
-}
-.usage-row {
-  display: flex;
-  align-items: center;
-  width: max-content;
-}
-/* Die Fläche rechts des Kontonamens (Ticket 54): In sie muss die gewählte Stufe passen; was nicht passt, schneidet sie ab. */
-.usage-fit {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  height: 100%;
-  overflow: hidden;
-}
-/* Ab zwei Konten links der Name des Kontos des Tabs (Ticket 54): ein flacher Knopf mit Pfeil, der die Auswahl öffnet. */
+/* ---------- Konto im Fuss der Seitenleiste (Ticket 54, bis Ticket 77 im Verbrauchsbalken) ---------- */
+/* Ab zwei Konten der Name des Kontos des Tabs: ein flacher Knopf mit Pfeil, der die Auswahl öffnet (`AccountSwitcher`). */
 .usage-account {
   flex: none;
   display: inline-flex;
@@ -1381,85 +1101,6 @@ button.task-title {
 /* Ein nicht angemeldetes Konto: „Privat · nicht angemeldet“ in der Farbe für Warnungen. */
 .usage-account[data-logged-out] {
   color: var(--st-waiting);
-}
-.usage-account + .usage-sep {
-  margin-left: 10px;
-}
-.usage-measure {
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: 0;
-  overflow: hidden;
-  visibility: hidden;
-  pointer-events: none;
-}
-.usage-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.usage-sep {
-  flex: none;
-  width: 1px;
-  height: 13px;
-  margin: 0 12px;
-  background: var(--border-strong);
-}
-.usage-star {
-  display: grid;
-  place-items: center;
-  width: 13px;
-  height: 13px;
-  color: var(--text-faint);
-}
-.usage-star svg.spark {
-  width: 12px;
-  height: 12px;
-  stroke: currentColor;
-  stroke-width: 2.6;
-  fill: none;
-  stroke-linecap: round;
-}
-.usage-value {
-  color: var(--text);
-}
-.usage-effort,
-.usage-reset,
-.usage-note {
-  color: var(--text-faint);
-}
-/* „· high“ hinter dem Modell (Ticket 57): vor dem Punkt so viel Abstand wie das Leerzeichen dahinter. */
-.usage-effort {
-  margin-left: -2px;
-}
-.usage-mini {
-  display: inline-flex;
-  gap: 2px;
-}
-.usage-mini > span {
-  width: 5px;
-  height: 9px;
-  border-radius: 1.5px;
-  background: var(--border-strong);
-}
-.usage-mini > span.on {
-  background: var(--text-muted);
-}
-/* Ab 90 %: Mini-Balken und Prozent in der Farbe für „wartet“, der bestehenden Warnfarbe. */
-.usage-item[data-warn] .usage-mini > span.on {
-  background: var(--st-waiting);
-}
-.usage-item[data-warn] .usage-pct {
-  color: var(--st-waiting);
-}
-/* Nach dem Reset: 0 %, gedämpft, bis Claude einen neuen Stand meldet. */
-.usage-item[data-expired] {
-  opacity: 0.5;
-}
-/* Der Tooltip steht im Balken, bricht aber um wie jeder andere. */
-.usage-bar .tip {
-  white-space: normal;
 }
 
 .empty-state {
@@ -1610,19 +1251,6 @@ kbd {
   font-size: 13px;
   line-height: 1;
   color: var(--text-faint);
-}
-/*
- * Marke in der Farbe des Projekts am linken Rand eines Eintrags (Ticket 75, Liste einer Gruppe): schmal und abgerundet,
- * im Polster des Eintrags, damit Einträge mit und ohne Marke gleich stehen.
- */
-.mi-mark {
-  position: absolute;
-  left: 2px;
-  top: 7px;
-  bottom: 7px;
-  width: 3px;
-  border-radius: 2px;
-  pointer-events: none;
 }
 /*
  * Farbfeld einer Farbe der Palette (Ticket 75): im Menü „Farbe des Projekts“ und in der Befehlspalette, mit Rand so breit
@@ -2766,8 +2394,8 @@ kbd {
  * Ticket 73: oben rechts unter der Titelleiste, die Karten mit dem Abstand der Hinweise unten rechts zum Rand
  * (`--toast-edge`) zur Titelleiste und zum rechten Fensterrand, wie seit Ticket 50 die Kurzmeldung. Oben die
  * Erinnerungen (320 px breit wie die Hinweise unten), in der Reihenfolge ihres Erscheinens; darunter rechtsbündig die
- * Kurzmeldungen. Über den Hinweisen (40), unter Menüs (50), Dialogen (60) und dem Tooltip (70): Was aus der Tab-Leiste
- * aufgeht, liegt darüber. Die Titelleiste selbst bleibt frei. Nur die Karten nehmen die Maus an, daneben geht alles ans
+ * Kurzmeldungen. Über den Hinweisen (40), unter Menüs (50), Dialogen (60) und dem Tooltip (70): Was aus Titel- oder
+ * Seitenleiste aufgeht, liegt darüber. Die Titelleiste selbst bleibt frei. Nur die Karten nehmen die Maus an, daneben geht alles ans
  * Terminal.
  *
  * Die Spalte weicht nichts aus. Mit dem Stapel unten teilt sie sich die Höhe: Reicht der Platz nicht, setzt
@@ -3025,12 +2653,12 @@ kbd {
 .tip dd.mono {
   font: 11.5px var(--font-mono);
 }
-/* Hinweis unter den Zeilen, etwa woher die Limits des Verbrauchsbalkens kommen (Ticket 38). */
+/* Hinweis unter den Zeilen, etwa woher die Limits im Fuss der Seitenleiste kommen (Ticket 38). */
 .tip .tip-note {
   margin: 6px 0 0;
   color: var(--text-faint);
 }
-/* Zwischentitel, etwa „Andere Konten“ im Tooltip des Verbrauchsbalkens (Ticket 54). */
+/* Zwischentitel, etwa „Andere Konten“ im Tooltip des Fusses der Seitenleiste (Ticket 54). */
 .tip .tip-sub {
   margin: 7px 0 3px;
   font-weight: 600;

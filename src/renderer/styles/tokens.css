@@ -15,10 +15,8 @@
   --r-term: 10px;
 
   --titlebar-h: 44px;
-  /* Ticket 26: 34 statt 30 px. Die Klickfläche reicht unsichtbar über die ganze Höhe der Titelleiste (app.css). */
+  /* Höhe der Tabs der früheren Tab-Leiste (Ticket 26); seit Ticket 78 nur noch die des Umschalters (remoteTabs.css). */
   --tab-h: 34px;
-  --tab-w: 200px;
-  --tab-min-w: 112px;
   --drag-min-w: 56px;
   /* Abstand der Hinweise zum rechten und unteren Fensterrand und zur Eingabe im Terminal (Ticket 35): ein Wert für alle
      drei, app.css (.toasts) und useStackPlacement.ts lesen ihn. */
@@ -81,7 +79,7 @@
   --danger: #f2555a;
 
   /* Status am Tab (ab Ticket 13). Der Claude-Stern ist heller als das Violett im hellen Design, damit er
-     sich auf der dunklen Tab-Leiste abhebt (Ticket 26: 6,7–8,2 : 1 statt 4,6–5,5 : 1). */
+     sich auf den dunklen Flächen der Tabs abhebt (Ticket 26: 6,7–8,2 : 1 statt 4,6–5,5 : 1). */
   --st-working: #c4b5fd;
   --st-waiting: #fb923c;
   --st-processes: #60a5fa;

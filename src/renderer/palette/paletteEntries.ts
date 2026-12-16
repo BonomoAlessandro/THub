@@ -65,7 +65,7 @@ export interface PaletteItem {
   label: string;
   /** Kleiner daneben, z.B. der Ordner eines Tabs; die Suche findet ihn auch. */
   detail?: string;
-  /** Ein Tab: Art und Status für das Symbol wie in der Tab-Leiste, beim Aufgaben-Tab dazu `special` (Ticket 44). */
+  /** Ein Tab: Art und Status für das Symbol wie in der Seitenleiste, beim Aufgaben-Tab dazu `special` (Ticket 44). */
   tab?: { kind: TabKind; status: TabStatus; special?: SpecialTab };
   /** Symbol eines Befehls. */
   icon?: PaletteIcon;
@@ -97,7 +97,7 @@ export interface PaletteContext {
   activeTabId: string | null;
   /** Den Namen dieses Tabs bearbeiten (wie `F2`). */
   startRename(tabId: string): void;
-  /** Den Namen dieser Gruppe bearbeiten (wie ein Doppelklick auf den Gruppen-Tab). */
+  /** Den Namen dieser Gruppe bearbeiten (wie ein Doppelklick auf ihre Kopfzeile). */
   startRenameGroup(groupId: string): void;
   openSettings(): void;
   openShortcuts(): void;
@@ -169,7 +169,7 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
         label: 'Andere Tabs schliessen',
         run: () => closeOtherTabs(computer, active),
       },
-    // Wie im Rechtsklick-Menü am Tab bzw. am Gruppen-Tab.
+    // Wie im Rechtsklick-Menü am Tab bzw. an der Kopfzeile der Gruppe.
     activeTab !== undefined &&
       activeGroup === undefined &&
       !fixed && {

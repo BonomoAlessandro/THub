@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckIcon } from '../icons';
 import { menuKey } from './menuKeys';
@@ -34,19 +34,7 @@ export type MenuEntry =
        * Pfeil. Untermenüs, die neben dem Menü aufgehen, kennt das Menü nicht.
        */
       submenu?: boolean;
-      /** Eine kleine farbige Marke am linken Rand des Eintrags, als CSS-Farbe (Ticket 75: Projekt eines Tabs). */
-      mark?: string;
       run(): void;
-      /**
-       * Rechtsklick auf den Eintrag, etwa auf einen Tab in der Liste einer Gruppe (Ticket 36): Das Menü schliesst sich,
-       * dann läuft dies mit der Stelle des Klicks. Ohne Angabe tut ein Rechtsklick nichts.
-       */
-      context?(at: MenuPoint): void;
-      /**
-       * Ticket 76, nur in der Liste einer Gruppe: Der Eintrag lässt sich ziehen, wenn das Menü `drag` hat; dies ist seine
-       * Kennung (die des Tabs). Ein Klick ohne Bewegung und der Rechtsklick bleiben, wie sie sind.
-       */
-      dragId?: string;
     };
 
 type MenuItem = Extract<MenuEntry, { kind: 'item' }>;
@@ -55,23 +43,6 @@ type MenuItem = Extract<MenuEntry, { kind: 'item' }>;
 export interface MenuPoint {
   x: number;
   y: number;
-}
-
-/**
- * Ziehen in einem Menü (Ticket 76): nur die Liste einer Gruppe hat es, alle anderen Menüs nicht. Das Ziehen selbst
- * (Schwelle, Abbild, Ziel, Ablegen) regelt der Aufrufer; das Menü reicht den Druck auf einen Eintrag mit `dragId` weiter
- * und zeigt, was gerade gezogen wird.
- */
-export interface MenuDrag {
-  /** Druck auf einen Eintrag mit `dragId`; daraus kann ein Ziehen werden. `menu` ist das Element des Menüs. */
-  onPointerDown(e: PointerEvent<HTMLElement>, dragId: string, menu: HTMLElement): void;
-  /**
-   * Der Eintrag, der gerade gezogen wird; er steht blass da. `null`, solange nicht gezogen wird. Während des Ziehens
-   * ruhen die Tasten des Menüs, damit Escape nur das Ziehen abbricht.
-   */
-  draggingId: string | null;
-  /** Wo die waagrechte Einfügemarke beginnt, in px ab dem Anfang des Inhalts; `null` ohne Marke. */
-  markTop: number | null;
 }
 
 /** Abstand des Menüs zum Fensterrand und zum Element darüber. */
@@ -94,8 +65,6 @@ interface MenuProps {
    * Fokus, Grössenänderung, Eintrag gewählt).
    */
   onClose(): void;
-  /** Ticket 76: Einträge mit `dragId` lassen sich ziehen (nur die Liste einer Gruppe). */
-  drag?: MenuDrag;
 }
 
 /**
@@ -106,7 +75,7 @@ interface MenuProps {
  * Solange es offen ist, ist die Titelleiste keine Zieh-Fläche (Ticket 39, `menuOpenMark.ts`): Auch ein Klick auf ihre
  * freie Fläche erreicht die Seite und schliesst das Menü.
  */
-export function Menu({ label, entries, anchor, highlightFirst = false, onClose, drag }: MenuProps) {
+export function Menu({ label, entries, anchor, highlightFirst = false, onClose }: MenuProps) {
   usePopupOpen();
   useMenuOpenMark();
   const ref = useRef<HTMLDivElement>(null);
@@ -115,9 +84,8 @@ export function Menu({ label, entries, anchor, highlightFirst = false, onClose, 
   const [highlighted, setHighlighted] = useState(highlightFirst && items.length > 0 ? 0 : -1);
 
   // Für die Handler am Fenster: immer der zuletzt angezeigte Stand.
-  const dragging = drag !== undefined && drag.draggingId !== null;
-  const current = useRef({ highlighted, items, onClose, dragging });
-  current.current = { highlighted, items, onClose, dragging };
+  const current = useRef({ highlighted, items, onClose });
+  current.current = { highlighted, items, onClose };
 
   const choose = (item: MenuItem) => {
     current.current.onClose();
@@ -147,8 +115,6 @@ export function Menu({ label, entries, anchor, highlightFirst = false, onClose, 
   // die freie Fläche der Titelleiste kommt als mousedown an, weil sie bei offenem Menü keine Zieh-Fläche ist.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      // Während ein Eintrag gezogen wird (Ticket 76), gehört Escape dem Ziehen.
-      if (current.current.dragging) return;
       const { highlighted: h, items: list } = current.current;
       const action = menuKey(e.key, h, list.length);
       if (!action) return;
@@ -190,7 +156,7 @@ export function Menu({ label, entries, anchor, highlightFirst = false, onClose, 
       aria-activedescendant={highlighted >= 0 ? itemId(highlighted) : undefined}
       // Klicks ins Menü lassen den Fokus beim Menü.
       onMouseDown={(e) => e.preventDefault()}
-      // Nie das Kontextmenü von Chromium; Einträge mit eigenem Rechtsklick regeln ihn selbst.
+      // Nie das Kontextmenü von Chromium.
       onContextMenu={(e) => e.preventDefault()}
     >
       {entries.map((entry, i) => {
@@ -211,9 +177,6 @@ export function Menu({ label, entries, anchor, highlightFirst = false, onClose, 
           );
         }
         const own = ++index;
-        const dragId = drag ? entry.dragId : undefined;
-        const dragged = dragId !== undefined && dragId === drag?.draggingId;
-        const className = ['mi', own === highlighted && 'focus', dragged && 'dragging'].filter(Boolean).join(' ');
         return (
           <button
             key={i}
@@ -223,25 +186,10 @@ export function Menu({ label, entries, anchor, highlightFirst = false, onClose, 
             aria-checked={entry.checked}
             aria-haspopup={entry.submenu ? 'menu' : undefined}
             tabIndex={-1}
-            className={className}
-            data-drag-id={dragId}
-            onPointerDown={
-              drag && dragId !== undefined
-                ? (e) => {
-                    if (ref.current) drag.onPointerDown(e, dragId, ref.current);
-                  }
-                : undefined
-            }
+            className={own === highlighted ? 'mi focus' : 'mi'}
             onMouseMove={() => setHighlighted(own)}
             onClick={() => choose(entry)}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              if (!entry.context) return;
-              current.current.onClose();
-              entry.context({ x: e.clientX, y: e.clientY });
-            }}
           >
-            {entry.mark && <span className="mi-mark" style={{ background: entry.mark }} aria-hidden="true" />}
             <span className="mi-ic">{entry.icon}</span>
             <span className="mi-label">
               {entry.label}
@@ -258,8 +206,6 @@ export function Menu({ label, entries, anchor, highlightFirst = false, onClose, 
           </button>
         );
       })}
-      {/* Ticket 76: Hier landet der gezogene Tab in der Liste. */}
-      {drag?.markTop != null && <div className="menu-drop-mark" style={{ top: drag.markTop }} />}
     </div>,
     document.body,
   );

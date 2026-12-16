@@ -80,10 +80,6 @@
 .newtab .icon-btn:disabled {
   opacity: 0.4;
 }
-/* Verbindung unterbrochen: der letzte Stand blass. */
-.tabstrip.faded {
-  opacity: 0.5;
-}
 .usage-account[data-view-only] {
   cursor: default;
 }
@@ -136,9 +132,6 @@
 }
 .remote-area.stale .remote-placeholder {
   opacity: 0.4;
-}
-.remote-area.stale + .usage-bar {
-  opacity: 0.5;
 }
 .remote-notice {
   display: flex;

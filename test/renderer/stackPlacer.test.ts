@@ -50,7 +50,6 @@ vi.stubGlobal('document', {
   documentElement: {},
   addEventListener: () => undefined,
   removeEventListener: () => undefined,
-  querySelector: () => null,
 });
 const CSS: Record<string, string> = { '--titlebar-h': '44px', '--toast-edge': '18px', '--dur': '180ms' };
 vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (name: string) => CSS[name] ?? '' }));

@@ -37,7 +37,7 @@ import { FIRST_SETTINGS_SECTION, type SettingsSectionId } from './settings/setti
 import { resolveShortcut, resolveWheel, type ShortcutAction } from './shortcuts';
 import { CloseDialog } from './tabs/CloseDialog';
 import type { CloseQuestion } from './useWorkspace';
-import type { RenameTarget } from './tabs/TabBar';
+import type { RenameTarget } from './tabs/RenameInput';
 import { SideFooter } from './tabs/sidebar/SideFooter';
 import { SideTitleBar } from './tabs/sidebar/SideTitleBar';
 import { Sidebar } from './tabs/sidebar/Sidebar';
@@ -77,8 +77,8 @@ const NO_TABS: ShownView = {
  * Übersicht links); unten rechts die Hinweise, oben rechts die Kurzmeldungen „Aufgabe erfasst“; darüber bei Bedarf die
  * Befehlspalette, die Einstellungen, die Übersicht der Tastenkürzel oder die Rückfrage vor dem Schliessen. Die
  * Titelleiste hat links den Knopf zum Zuklappen der Seitenleiste und den Umschalter, rechts Freigabe, Wachhalten,
- * Aufgaben und Zahnrad; der Rest ist freie Fläche zum Verschieben. Tab-Leiste und Verbrauchsbalken zeigt das Fenster
- * nicht mehr; ihr Code fällt mit Ticket 78 weg.
+ * Aufgaben und Zahnrad; der Rest ist freie Fläche zum Verschieben. Die Seitenleiste ersetzt die Tab-Leiste, ihr Fuss
+ * den Verbrauchsbalken (Ticket 77); deren Code ist seit Ticket 78 weg.
  * Was Tabs zeigt oder bedient, bekommt den Rechner hineingereicht, dessen Tabs das Fenster zeigt (Ticket 60).
  *
  * Fernsteuerung (Ticket 65): Ganz links in der Titelleiste wählt der Umschalter, welchen Rechner das Fenster zeigt; THub
@@ -232,7 +232,7 @@ export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   /**
    * Die offenen Einstellungen und der Bereich, bei dem sie öffnen (Ticket 56); `null` heisst geschlossen. Zahnrad und
-   * Befehl „Einstellungen“ öffnen bei „Allgemein“, „Konten verwalten …“ in der Leiste (Ticket 54) bei „Claude-Konten“,
+   * Befehl „Einstellungen“ öffnen bei „Allgemein“, „Konten verwalten …“ im Fuss (Ticket 54) bei „Claude-Konten“,
    * „Tastenkürzel anzeigen“ bei „Tastenkürzel“.
    */
   const [settingsAt, setSettingsAt] = useState<SettingsSectionId | null>(null);
@@ -541,7 +541,7 @@ export function App() {
     : null;
 
   // Die Tab-Oberfläche gehört zu ihrem Rechner (Schlüssel mit `computer.id`, je Teil ein eigener, denn Geschwister brauchen
-  // verschiedene): Wechselt er, verschwinden Leiste, Balken und Menüs des alten, bevor die des neuen entstehen. Die
+  // verschiedene): Wechselt er, verschwinden Seitenleiste, Fuss und Menüs des alten, bevor die des neuen entstehen. Die
   // Terminal-Fläche des eigenen Rechners bleibt bestehen und ist nur verdeckt, solange ein anderer angezeigt wird.
   return (
     <>

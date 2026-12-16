@@ -36,7 +36,7 @@ export interface WorkspaceView {
   homeDir: string;
   /** Die Hinweise unten rechts, ältester zuerst. */
   toasts: ToastSnapshot[];
-  /** Modell, Kosten und Limits für den Verbrauchsbalken (Ticket 38). */
+  /** Modell, Kosten und Limits für den Fuss der Seitenleiste (Tickets 38 und 77). */
   usage: UsageSnapshot;
   /** Listen, Aufgaben und die Ansicht des Aufgaben-Tabs (Ticket 44). */
   tasks: TasksSnapshot;

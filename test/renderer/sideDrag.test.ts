@@ -1,19 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { DWELL_MS } from '../../src/renderer/tabs/tabDrag';
 import {
+  AUTO_SCROLL_EDGE_PX,
+  AUTO_SCROLL_MAX_STEP_PX,
+  autoScrollStep,
   currentDragged,
+  dropSlot,
+  dropTarget,
+  DWELL_MS,
+  dwellLeft,
   dwellTarget,
   entryBlocks,
+  inBox,
+  INTO_GROUP_EDGE,
+  leaveIndex,
+  nextDwell,
   sideCommand,
   sideDrop,
   sideMark,
   SideAimTracker,
+  startsDrag,
   type SideDragged,
   type SideRow,
 } from '../../src/renderer/tabs/sidebar/sideDrag';
 
 // Ziehen in der Seitenleiste (Ticket 77): wohin ein Eintrag senkrecht fällt, welcher Befehl aus Ticket 76 daraus
-// an den Kern geht, Verweilen, Einfügemarke und die Lage beim Loslassen.
+// an den Kern geht, Verweilen, Einfügemarke und die Lage beim Loslassen; dazu die Grundrechnungen, die bis Ticket 78 in
+// `tabDrag.ts` für die Tab-Leiste standen (Schwelle, Einfügestelle, Zielposition, Verweilen, Scrollen am Rand).
 
 /**
  * Die Seitenleiste von oben nach unten: `a` und `b` einzeln, die aufgeklappte Gruppe `g` mit `x` und `y`, der
@@ -243,5 +255,100 @@ describe('Seitenleiste: Einfügemarke und Lage beim Loslassen', () => {
     // Ist ein Tab der Gruppe geschlossen worden, zählt sie nur noch die übrigen.
     const without = ROWS.filter((row) => !(row.kind === 'member' && row.tabId === 'y'));
     expect(currentDragged(X, without)).toEqual({ ...X, size: 1 });
+  });
+});
+
+describe('Seitenleiste: Grundrechnungen fürs Ziehen', () => {
+  /** Drei Zeilen à 40 px mit 2 px Abstand, die Liste beginnt bei y = 10. */
+  const BLOCKS = [
+    { left: 10, right: 50 },
+    { left: 52, right: 92 },
+    { left: 94, right: 134 },
+  ];
+
+  it('wird erst ab einigen Pixeln Bewegung zum Ziehen, damit Klick und Doppelklick bleiben', () => {
+    expect(startsDrag({ x: 100, y: 20 }, { x: 102, y: 21 })).toBe(false);
+    expect(startsDrag({ x: 100, y: 20 }, { x: 104, y: 20 })).toBe(true);
+    expect(startsDrag({ x: 100, y: 20 }, { x: 100, y: 25 })).toBe(true);
+  });
+
+  it('abgelegt wird nur über der Liste', () => {
+    const list = { left: 0, right: 240, top: 80, bottom: 700 };
+    expect(inBox({ x: 120, y: 300 }, list)).toBe(true);
+    expect(inBox({ x: 0, y: 80 }, list)).toBe(true);
+    expect(inBox({ x: 120, y: 60 }, list)).toBe(false);
+    expect(inBox({ x: 300, y: 300 }, list)).toBe(false);
+  });
+
+  it('Einfügestelle: vor dem ersten Block, dessen Mitte die Maus noch nicht erreicht hat; ab der Mitte des letzten dahinter', () => {
+    expect(dropSlot(0, BLOCKS)).toBe(0);
+    expect(dropSlot(29, BLOCKS)).toBe(0);
+    expect(dropSlot(30, BLOCKS)).toBe(1);
+    expect(dropSlot(113, BLOCKS)).toBe(2);
+    expect(dropSlot(114, BLOCKS)).toBe(3);
+    expect(dropSlot(900, BLOCKS)).toBe(3);
+  });
+
+  describe('Zielposition für den Kern', () => {
+    it('nach unten: eine Stelle weniger, weil der Eintrag vorher herausgenommen wird', () => {
+      expect(dropTarget(3, 0)).toBe(2);
+      expect(dropTarget(2, 0)).toBe(1);
+    });
+
+    it('nach oben: die Einfügestelle selbst', () => {
+      expect(dropTarget(0, 2)).toBe(0);
+      expect(dropTarget(1, 2)).toBe(1);
+    });
+
+    it('direkt vor oder hinter sich abgelegt bleibt der Eintrag, wo er ist', () => {
+      expect(dropTarget(1, 1)).toBeNull();
+      expect(dropTarget(2, 1)).toBeNull();
+    });
+  });
+
+  it('die Position nach dem Herausziehen aus einer Gruppe; mit dem letzten Tab verschwindet die Gruppe', () => {
+    // Einträge: a, g (die eigene Gruppe an 1), h. Die Gruppe bleibt: die Einfügestelle selbst.
+    expect(leaveIndex(0, 1, false)).toBe(0);
+    expect(leaveIndex(1, 1, false)).toBe(1);
+    expect(leaveIndex(2, 1, false)).toBe(2);
+    expect(leaveIndex(3, 1, false)).toBe(3);
+    // Der letzte Tab: Hinter der Gruppe rückt alles eine Stelle vor; direkt davor oder dahinter steht er an ihrer Stelle.
+    expect(leaveIndex(0, 1, true)).toBe(0);
+    expect(leaveIndex(1, 1, true)).toBe(1);
+    expect(leaveIndex(2, 1, true)).toBe(1);
+    expect(leaveIndex(3, 1, true)).toBe(2);
+  });
+
+  it('die Mitte einer Zeile ist die Hälfte ihrer Höhe', () => {
+    expect(INTO_GROUP_EDGE).toBe(0.25);
+  });
+
+  it('Verweilen: rund 400 ms; über demselben Tab läuft es weiter, über einem anderen beginnt es neu', () => {
+    expect(DWELL_MS).toBe(400);
+    expect(dwellLeft(null, 0)).toBeNull();
+    expect(dwellLeft({ id: 'b', since: 100 }, 100)).toBe(400);
+    expect(dwellLeft({ id: 'b', since: 100 }, 499)).toBe(1);
+    expect(dwellLeft({ id: 'b', since: 100 }, 500)).toBe(0);
+    expect(dwellLeft({ id: 'b', since: 100 }, 9000)).toBe(0);
+    expect(nextDwell({ id: 'b', since: 0 }, 'b', 99)).toEqual({ id: 'b', since: 0 });
+    expect(nextDwell({ id: 'b', since: 0 }, 'c', 99)).toEqual({ id: 'c', since: 99 });
+    expect(nextDwell({ id: 'b', since: 0 }, null, 99)).toBeNull();
+  });
+
+  describe('Scrollen am Rand einer überlaufenden Liste', () => {
+    const list = { left: 80, right: 680 };
+
+    it('nach oben am oberen, nach unten am unteren Rand, schneller je näher am Rand', () => {
+      expect(autoScrollStep(80, list)).toBe(-AUTO_SCROLL_MAX_STEP_PX);
+      expect(autoScrollStep(80 + AUTO_SCROLL_EDGE_PX / 2, list)).toBe(-AUTO_SCROLL_MAX_STEP_PX / 2);
+      expect(autoScrollStep(680, list)).toBe(AUTO_SCROLL_MAX_STEP_PX);
+      expect(autoScrollStep(680 - AUTO_SCROLL_EDGE_PX / 2, list)).toBe(AUTO_SCROLL_MAX_STEP_PX / 2);
+    });
+
+    it('in der Mitte nicht', () => {
+      expect(autoScrollStep(80 + AUTO_SCROLL_EDGE_PX, list)).toBe(0);
+      expect(autoScrollStep(300, list)).toBe(0);
+      expect(autoScrollStep(680 - AUTO_SCROLL_EDGE_PX, list)).toBe(0);
+    });
   });
 });

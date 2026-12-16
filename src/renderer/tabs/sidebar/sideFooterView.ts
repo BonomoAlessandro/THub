@@ -1,42 +1,35 @@
 // Was der Fuss der Seitenleiste zeigt (Ticket 77): welche Werte des Verbrauchs er zeigt und Konto und Modell darüber,
-// als reine Funktionen ohne DOM. Die Zeit kommt von aussen (`now`, ms seit 1970), wie beim Verbrauchsbalken.
+// als reine Funktionen ohne DOM. Die Zeit kommt von aussen (`now`, ms seit 1970).
 
 import { accountName, hasSeveralAccounts, type ClaudeAccountSettings } from '../../../shared/accounts';
 import type { AccountLimits, AccountLogin, TabSnapshot, TabUsage, UsageSnapshot } from '../../../shared/types';
-import { shownAccount, usageBarTab } from '../../usage/accountBar';
-import { formatTime, usageBarItems, type UsageBarItem } from '../../usage/usageItems';
-
-/**
- * Ein Limit, wie der Verbrauchsbalken es zeigt (Prozent, Mini-Balken, Reset, Warnung, abgelaufen), dazu der Reset als
- * Uhrzeit ohne „Reset“ davor, etwa „14:40“ oder „Mo 09:00“; fehlt wie im Balken nach dem Reset
- * und ohne bekannten Zeitpunkt.
- */
-export type FootLimit = Extract<UsageBarItem, { kind: 'limit' }> & { resetTime?: string };
+import { shownAccount, usageTab } from '../../usage/usageAccount';
+import { formatCost, usageLimits, type UsageLimitItem } from '../../usage/usageItems';
 
 /** Was der Fuss zum Verbrauch zeigt. */
 export interface FootUsage {
   /** Das Konto, dessen Limits er zeigt. */
   accountId: string;
   /**
-   * Der Claude-Tab, dessen Konto es ist (der angezeigte, wie beim Verbrauchsbalken); fehlt in einem normalen Terminal,
-   * dann ist es das Standard-Konto.
+   * Der Claude-Tab, dessen Konto es ist (der angezeigte); fehlt in einem normalen Terminal, dann ist es das
+   * Standard-Konto.
    */
   tab?: TabSnapshot;
   /** Der letzte bekannte Stand dieses Kontos; `null` ohne Angaben. */
   limits: AccountLimits | null;
   /** Session- und Wochenlimit, soweit gemeldet, in dieser Reihenfolge. */
-  items: FootLimit[];
+  items: UsageLimitItem[];
   /** Modell, Effort-Level und Kosten des angezeigten Claude-Tabs, soweit er sie gemeldet hat. */
   tabUsage?: TabUsage;
-  /** Kosten der Session zum Listenpreis der API, etwa „$4.12“, wie im Verbrauchsbalken. */
+  /** Kosten der Session zum Listenpreis der API, etwa „$4.12“. */
   cost?: string;
 }
 
 /**
  * Welche Werte der Fuss zeigt: in einem Claude-Tab die des angezeigten Tabs, also seines Kontos (während eines Wechsels
- * des neuen), wie früher der Verbrauchsbalken (`usageBarTab`, `shownAccount`). Ohne Claude-Tab fehlt `tab`, und der
- * Fuss zeigt nichts; die Werte sind dann die des Standard-Kontos (`defaultId`). Die Limits kommen aus dem Stand, den der
- * Kern je Konto meldet (`UsageSnapshot.limits`); ein Reset, der vorbei ist, zählt wie im Balken mit 0 %, gedämpft.
+ * des neuen), wie früher der Verbrauchsbalken (`usageTab`, `shownAccount`). Ohne Claude-Tab fehlt `tab`, und der Fuss
+ * zeigt nichts; die Werte sind dann die des Standard-Kontos (`defaultId`). Die Limits kommen aus dem Stand, den der Kern
+ * je Konto meldet (`UsageSnapshot.limits`); ein Reset, der vorbei ist, zählt mit 0 %, gedämpft (`usageLimits`).
  */
 export function footUsage(
   usage: UsageSnapshot,
@@ -45,27 +38,20 @@ export function footUsage(
   accounts: ClaudeAccountSettings,
   now: number,
 ): FootUsage {
-  const tab = usageBarTab(tabs, activeTabId);
+  const tab = usageTab(tabs, activeTabId);
   const accountId = tab ? shownAccount(tab) : accounts.defaultId;
   const limits = usage.limits[accountId] ?? null;
   const tabUsage = tab ? usage.tabs[tab.id] : undefined;
-  const all = usageBarItems(tabUsage, limits, now);
-  const items = all
-    .filter((item): item is Extract<UsageBarItem, { kind: 'limit' }> => item.kind === 'limit')
-    .map((item): FootLimit => {
-      const limit = item.label === 'Session' ? limits?.session : limits?.week;
-      return item.reset && limit?.resetsAt !== undefined ? { ...item, resetTime: formatTime(limit.resetsAt, now) } : item;
-    });
-  const cost = all.find((item) => item.kind === 'cost');
+  const items = usageLimits(limits, now);
   const view: FootUsage = tab ? { accountId, tab, limits, items } : { accountId, limits, items };
   if (tabUsage) view.tabUsage = tabUsage;
-  if (cost?.kind === 'cost') view.cost = cost.value;
+  if (tabUsage?.costUsd !== undefined) view.cost = formatCost(tabUsage.costUsd);
   return view;
 }
 
 /** Die Zeile über Session und Woche: welches Konto und welches Modell. */
 export interface FootClaude {
-  /** Name des Kontos, dessen Limits der Fuss zeigt; nur ab zwei Konten, wie früher im Verbrauchsbalken. */
+  /** Name des Kontos, dessen Limits der Fuss zeigt; nur ab zwei Konten (Ticket 54). */
   account?: string;
   /** Das Konto ist nicht angemeldet. */
   loggedOut: boolean;
@@ -75,7 +61,7 @@ export interface FootClaude {
 
 /**
  * Konto und Modell zu den Werten des Fusses: das Konto aus `footUsage` (ab zwei Konten), das Modell mit Effort-Level vom
- * angezeigten Claude-Tab, wie der Verbrauchsbalken sie nennt (Effort-Level nie ohne Modell).
+ * angezeigten Claude-Tab (Ticket 57; das Effort-Level nie ohne Modell).
  */
 export function footClaude(
   view: Pick<FootUsage, 'accountId' | 'tab'>,

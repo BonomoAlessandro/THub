@@ -1,6 +1,6 @@
 import { AlertIcon } from '../icons';
 import { Dialog } from '../popup/Dialog';
-import type { SwitchQuestion } from './accountBar';
+import type { SwitchQuestion } from './usageAccount';
 
 interface AccountSwitchDialogProps {
   question: SwitchQuestion;
@@ -9,7 +9,7 @@ interface AccountSwitchDialogProps {
 }
 
 /**
- * Rückfrage vor dem Wechsel des Kontos in der Leiste (Ticket 54): Claude im Tab mit dem anderen Konto neu starten, das
+ * Rückfrage vor dem Wechsel des Kontos (Ticket 54, seit Ticket 77 im Fuss der Seitenleiste): Claude im Tab mit dem anderen Konto neu starten, das
  * Gespräch beginnt neu. Arbeitet Claude gerade, steht eine Warnung dabei. Den Fokus hat „Abbrechen“ wie bei der
  * Rückfrage vor dem Schliessen.
  */

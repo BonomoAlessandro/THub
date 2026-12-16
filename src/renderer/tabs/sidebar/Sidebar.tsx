@@ -22,8 +22,7 @@ import { groupTipRows } from '../groupLabels';
 import { groupMenuEntries } from '../groupMenu';
 import { newTabMenuEntries } from '../newTabMenu';
 import { choosesProjectColor, projectColorEntries } from '../projectColor';
-import { RenameInput } from '../Tab';
-import type { RenameTarget } from '../TabBar';
+import { RenameInput, type RenameTarget } from '../RenameInput';
 import { tabMenuEntries } from '../tabMenu';
 import { TabTipContent } from '../TabTip';
 import { Tooltip } from '../Tooltip';
@@ -41,7 +40,7 @@ const FADE_PX = 20;
 const KEY_STEP_PX = 16;
 
 interface SidebarProps {
-  /** Der Rechner, dessen Tabs die Seitenleiste zeigt (wie die Tab-Leiste, Ticket 60): Befehle gehen an ihn. */
+  /** Der Rechner, dessen Tabs die Seitenleiste zeigt (Ticket 60): Befehle gehen an ihn. */
   computer: Computer;
   /** Alle Tabs in der Reihenfolge der Leiste; die Tabs einer Gruppe stehen zusammen. */
   tabs: TabSnapshot[];
@@ -95,7 +94,7 @@ type SideTip = { kind: 'tab'; tabId: string } | { kind: 'group'; groupId: string
 
 /**
  * Klicks in Titel- und Seitenleiste lassen den Fokus im Terminal. Nur ein offenes Umbenennen verliert ihn und übernimmt
- * damit den Namen (wie in der Tab-Leiste).
+ * damit den Namen.
  */
 export function keepTerminalFocus(e: MouseEvent): void {
   if (!(document.activeElement instanceof HTMLInputElement)) e.preventDefault();
@@ -109,8 +108,9 @@ export function keepTerminalFocus(e: MouseEvent): void {
  * Ticket 76). Der rechte Rand lässt sich ziehen; auf Symbolbreite zugeklappt bleiben Symbol und Farbe, der Name steht
  * im Tooltip. Bei vielen Tabs scrollt die Liste, und der angezeigte Tab bleibt sichtbar.
  *
- * Wie die Tab-Leiste zeigt sie nur an und schickt Befehle an ihren Rechner; Menüs, Tooltip, Umbenennen und Symbole sind
- * dieselben. Breite und zugeklappte Gruppen kommen von aussen (`useSidebarPrefs`), ebenso der Fuss unten (`footer`).
+ * Sie zeigt nur an und schickt Befehle an ihren Rechner; Menüs, Tooltip, Umbenennen und Symbole stammen von der
+ * früheren Tab-Leiste. Breite und zugeklappte Gruppen kommen von aussen (`useSidebarPrefs`), ebenso der Fuss unten
+ * (`footer`).
  */
 export function Sidebar({
   computer,
@@ -158,7 +158,7 @@ export function Sidebar({
     };
   }, [shownWidth]);
 
-  // ---------- Menüs, wie in der Tab-Leiste ----------
+  // ---------- Menüs ----------
 
   // Die Ordner werden bei jedem Öffnen frisch abgefragt; ein zweiter Klick auf den Pfeil schliesst das Menü wieder.
   const toggleMenu = (viaKeyboard: boolean) => {

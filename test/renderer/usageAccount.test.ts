@@ -13,11 +13,11 @@ import type {
 } from '../../src/shared/types';
 import { fakeComputer } from '../support/fakeComputer';
 
-// Konto in der Leiste (Ticket 54), als Markup ohne Fenster: der Verbrauchsbalken mit einem Konto (wie bisher) und mit
-// zwei Konten (Kontoname mit Pfeil, „· nicht angemeldet“), der Tooltip des Kontonamens, der Tooltip des Balkens mit den
-// Ständen der anderen Konten, das Menü der Auswahl, die Rückfrage mit und ohne Warnung, die Einstellungen ohne Schalter
-// „Verbrauchsbalken“ und wann der Balken überhaupt steht. Menüs und Dialoge hängen sich sonst an `document.body`; hier
-// zeichnen sie an Ort und Stelle.
+// Konto zum Verbrauch (Ticket 54, seit Ticket 77 im Fuss der Seitenleiste), als Markup ohne Fenster: der Fuss mit einem
+// Konto (ohne Kontoname) und mit zwei Konten (Kontoname mit Pfeil, „· nicht angemeldet“), der Tooltip des Kontonamens,
+// der Tooltip zum Verbrauch mit den Ständen der anderen Konten, das Menü der Auswahl, die Rückfrage mit und ohne Warnung,
+// die Einstellungen ohne Schalter „Verbrauchsbalken“ und wann der Fuss überhaupt steht. Menüs und Dialoge hängen sich
+// sonst an `document.body`; hier zeichnen sie an Ort und Stelle.
 
 vi.mock('react-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-dom')>();
@@ -38,18 +38,19 @@ vi.stubGlobal('window', {
 const computer = fakeComputer('own', { onSend: (command) => void sent.push(command) });
 
 // Erst jetzt laden: Die Einstellungen lesen `window.thub` beim Laden.
-const { AccountSwitcher, UsageBar, UsageTooltipContent } = await import('../../src/renderer/usage/UsageBar');
+const { AccountSwitcher } = await import('../../src/renderer/usage/AccountSwitcher');
+const { UsageTooltipContent } = await import('../../src/renderer/usage/UsageTooltipContent');
 const { AccountSwitchDialog } = await import('../../src/renderer/usage/AccountSwitchDialog');
+const { SideFooter } = await import('../../src/renderer/tabs/sidebar/SideFooter');
 const {
-  accountLabel,
   accountMenuItems,
   accountTooltip,
   otherAccountRows,
   shownAccount,
   switchQuestion,
-  usageBarTab,
+  usageTab,
   MANAGE_ACCOUNTS_LABEL,
-} = await import('../../src/renderer/usage/accountBar');
+} = await import('../../src/renderer/usage/usageAccount');
 const { usageTooltip } = await import('../../src/renderer/usage/usageItems');
 const { accountNoticeText, accountUsers } = await import('../../src/renderer/settings/accountsText');
 const { Menu } = await import('../../src/renderer/popup/Menu');
@@ -64,7 +65,7 @@ function text(html: string): string {
     .trim();
 }
 
-/** Das geschützte Leerzeichen zwischen Zahl und Prozent, wie der Balken es schreibt. */
+/** Das geschützte Leerzeichen zwischen Zahl und Prozent, wie der Fuss es schreibt. */
 const NB = String.fromCharCode(0xa0);
 
 /** Mittwoch, 2. Dezember 2026, 10:00 Ortszeit. */
@@ -127,67 +128,65 @@ const USAGE: UsageSnapshot = {
   limits: { standard: limits(38, 21), k1: limits(40, 12, { tabId: 'b', tabName: 'privat', reportedAt: NOW - 75 * 60_000 }) },
 };
 
-function bar(accounts: ClaudeAccountSettings, shown: TabSnapshot, usage = USAGE, logins = LOGINS): string {
+/** Der Fuss der Seitenleiste mit dem angezeigten Claude-Tab `shown`. */
+function footer(accounts: ClaudeAccountSettings, shown: TabSnapshot, usage = USAGE, logins = LOGINS): string {
   return renderToStaticMarkup(
-    createElement(UsageBar, { computer, usage, tab: shown, tabs: [shown], accounts, logins, onManageAccounts: vi.fn() }),
+    createElement(SideFooter, {
+      computer,
+      onManageAccounts: vi.fn(),
+      viewOnly: false,
+      collapsed: false,
+      now: NOW,
+      usage,
+      tabs: [shown],
+      activeTabId: shown.id,
+      accounts,
+      logins,
+    }),
   );
 }
 
-describe('Verbrauchsbalken mit Effort-Level (Ticket 57)', () => {
-  const model = (html: string) => /<span class="usage-item usage-model">.*?<\/svg><\/span>(.*?)<\/span>(?=<span class="usage-sep">)/.exec(html)![1];
+/** Session, Woche und Kosten im Fuss als Text. */
+function usageText(html: string): string {
+  const start = html.indexOf('<div class="foot-usage');
+  if (start < 0) throw new Error('Kein Verbrauch im Fuss');
+  return text(html.slice(start));
+}
 
-  it('das Level steht gedämpft im Eintrag des Modells', () => {
-    const usage = { ...USAGE, tabs: { a: { ...USAGE.tabs.a, effort: 'high' } } };
-    expect(model(bar(ONE, tab('a'), usage))).toBe(
-      '<span class="usage-value">Opus 5.5</span><span class="usage-effort">· high</span>',
-    );
-  });
-
-  it('ohne Level nur das Modell, ohne „·“', () => {
-    expect(model(bar(ONE, tab('a')))).toBe('<span class="usage-value">Opus 5.5</span>');
-  });
-});
-
-describe('Verbrauchsbalken mit Konto (Ticket 54)', () => {
+describe('Fuss mit Konto (Ticket 54)', () => {
   it('mit einem Konto wie bisher: kein Kontoname, die Limits des heutigen Kontos', () => {
-    const html = bar(ONE, tab('a'));
+    const html = footer(ONE, tab('a'));
     expect(html).not.toContain('usage-account');
-    expect(text(/<div class="usage-row">.*?<\/div>/.exec(html)![0])).toBe(
-      'Opus 5.5 Session 38 % Reset 12:00 API $4.12 Woche 21 % Reset Fr 12:00',
-    );
+    expect(usageText(html)).toBe('Session 38 % 12:00 Woche 21 % Fr 12:00 API $4.12');
   });
 
-  it('mit zwei Konten links der Name des Kontos des Tabs als Knopf mit Pfeil, dann die Limits genau dieses Kontos', () => {
-    const html = bar(TWO, tab('b', { accountId: 'k1' }));
-    expect(html).toMatch(
-      /^<footer class="usage-bar" data-level="0"><button type="button" class="usage-account" aria-haspopup="menu" aria-expanded="false" aria-label="Claude-Konto: Privat"><span class="usage-account-name">Privat<\/span><svg class="i"/,
+  it('mit zwei Konten der Name des Kontos des Tabs als Knopf mit Pfeil, dann die Limits genau dieses Kontos', () => {
+    const html = footer(TWO, tab('b', { accountId: 'k1' }));
+    expect(html).toContain(
+      '<button type="button" class="usage-account" aria-haspopup="menu" aria-expanded="false" aria-label="Claude-Konto: Privat"><span class="usage-account-name">Privat</span><svg class="i"',
     );
-    expect(html).toContain('<path d="m6 9 6 6 6-6"></path></svg></button><span class="usage-sep"></span>');
-    expect(text(/<div class="usage-row">.*?<\/div>/.exec(html)![0])).toBe('Session 40 % Reset 12:00 Woche 12 % Reset Fr 12:00');
+    expect(html).toContain('<path d="m6 9 6 6 6-6"></path></svg></button>');
+    expect(html).not.toContain('usage-sep');
+    expect(usageText(html)).toBe('Session 40 % 12:00 Woche 12 % Fr 12:00');
   });
 
   it('ein nicht angemeldetes Konto: „<Name> · nicht angemeldet“; ein Konto ohne Meldung: „Noch keine Angaben von Claude“', () => {
-    const html = bar(THREE, tab('c', { accountId: 'k2' }));
+    const html = footer(THREE, tab('c', { accountId: 'k2' }));
     expect(html).toContain('<button type="button" class="usage-account" data-logged-out="true"');
     expect(html).toContain('<span class="usage-account-name">Kunde · nicht angemeldet</span>');
-    expect(text(/<div class="usage-row">.*?<\/div>/.exec(html)![0])).toBe('Noch keine Angaben von Claude');
+    expect(usageText(html)).toBe('Noch keine Angaben von Claude');
   });
 
-  it('während eines Wechsels nennt der Balken schon das neue Konto, und der Knopf ruht', () => {
+  it('während eines Wechsels nennt der Fuss schon das neue Konto, und der Knopf ruht', () => {
     const switching = tab('a', { kind: 'terminal', accountId: undefined, switchingTo: 'k1' });
     expect(shownAccount(switching)).toBe('k1');
     // Modell und Kosten sind mit der Claude-Zuordnung weggefallen.
-    const html = bar(TWO, switching, { ...USAGE, tabs: {} });
+    const html = footer(TWO, switching, { ...USAGE, tabs: {} });
     expect(html).toContain('aria-label="Claude-Konto: Privat" disabled=""');
-    expect(text(/<div class="usage-row">.*?<\/div>/.exec(html)![0])).toBe('Session 40 % Reset 12:00 Woche 12 % Reset Fr 12:00');
+    expect(usageText(html)).toBe('Session 40 % 12:00 Woche 12 % Fr 12:00');
   });
 
-  it('Beschriftung und Tooltip des Kontonamens', () => {
-    expect(accountLabel(ONE, STANDARD_ACCOUNT_ID, LOGINS.standard)).toBeNull();
-    expect(accountLabel(TWO, 'k1', LOGINS.k1)).toEqual({ text: 'Privat', loggedOut: false });
-    expect(accountLabel(THREE, 'k2', LOGINS.k2)).toEqual({ text: 'Kunde · nicht angemeldet', loggedOut: true });
-    expect(accountLabel(TWO, 'k1', undefined)).toEqual({ text: 'Privat', loggedOut: false });
-
+  it('Tooltip des Kontonamens: E-Mail-Adresse und Organisation, sonst der Anmeldestand', () => {
     expect(accountTooltip(LOGINS.standard)).toBe('firma@example.com · Beispiel AG');
     expect(accountTooltip(LOGINS.k1)).toBe('privat@example.com');
     expect(accountTooltip(LOGINS.k2)).toBe('nicht angemeldet');
@@ -195,7 +194,7 @@ describe('Verbrauchsbalken mit Konto (Ticket 54)', () => {
     expect(accountTooltip(undefined)).toBe('Stand unbekannt');
   });
 
-  it('der Tooltip des Balkens nennt darunter die anderen Konten mit Stand und Zeit, oder „noch keine Angaben“', () => {
+  it('der Tooltip zum Verbrauch nennt darunter die anderen Konten mit Stand und Zeit, oder „noch keine Angaben“', () => {
     const others = otherAccountRows(THREE, STANDARD_ACCOUNT_ID, USAGE.limits, NOW);
     expect(others).toEqual([
       { label: 'Privat', value: `Session 40${NB}%, Woche 12${NB}% · Stand 08:45` },
@@ -205,20 +204,20 @@ describe('Verbrauchsbalken mit Konto (Ticket 54)', () => {
 
     const html = renderToStaticMarkup(
       createElement(UsageTooltipContent, {
-        title: 'Verbrauch · Firma',
+        title: 'Firma · Opus 5.5',
         tooltip: usageTooltip(USAGE.tabs.a, USAGE.limits.standard, NOW, 'a'),
         others,
       }),
     );
     expect(text(html)).toBe(
-      'Verbrauch · Firma Modell claude-opus-5-5 API $4.12 für diese Session Session 38 % · Reset 12:00, noch 2 h ' +
+      'Firma · Opus 5.5 Modell claude-opus-5-5 API $4.12 für diese Session Session 38 % · Reset 12:00, noch 2 h ' +
         'Woche 21 % · Reset Fr 12:00, noch 2 Tage 2 h Stand 09:45 aus Tab „a“ Andere Konten ' +
         'Privat Session 40 %, Woche 12 % · Stand 08:45 Kunde noch keine Angaben ' +
         'Die Limits stammen aus der letzten Antwort an Claude. Verbrauch an einem anderen Ort zeigt der Balken erst nach der nächsten Antwort.',
     );
   });
 
-  it('ein abgelaufenes Limit eines anderen Kontos zählt mit 0 % wie im Balken', () => {
+  it('ein abgelaufenes Limit eines anderen Kontos zählt mit 0 % wie im Fuss', () => {
     const expired = { k1: limits(80, 30, { session: { usedPercent: 80, resetsAt: NOW - HOUR } }) };
     expect(otherAccountRows(TWO, STANDARD_ACCOUNT_ID, expired, NOW)).toEqual([
       { label: 'Privat', value: `Session 0${NB}%, Woche 30${NB}% · Stand 09:45` },
@@ -263,7 +262,7 @@ describe('Auswahl des Kontos (Ticket 54)', () => {
     expect(html).toContain('<div class="menu-sep" role="separator"></div><button');
   });
 
-  it('der Kontoname im Balken ist zu Beginn zu (die Auswahl öffnet ein Klick)', () => {
+  it('das Konto im Fuss ist zu Beginn zu (die Auswahl öffnet ein Klick)', () => {
     const html = renderToStaticMarkup(
       createElement(AccountSwitcher, {
         computer,
@@ -340,7 +339,7 @@ describe('Hinweis und Entfernen (Ticket 54)', () => {
   });
 });
 
-describe('Wann der Balken steht (Ticket 54)', () => {
+describe('Wann der Fuss steht (Ticket 54, bis Ticket 77 der Verbrauchsbalken)', () => {
   const claudeTab = tab('a');
   const terminalTab = tab('t', { kind: 'terminal', accountId: undefined });
   const tasksTab = tab('x', { special: 'tasks' });
@@ -348,22 +347,22 @@ describe('Wann der Balken steht (Ticket 54)', () => {
 
   it('in jedem Claude-Tab, auch dem Aufgaben-Tab und einem pausierten, nie in einem normalen Terminal-Tab', () => {
     const tabs = [claudeTab, terminalTab, tasksTab, pausedTab];
-    expect(usageBarTab(tabs, 'a')).toBe(claudeTab);
-    expect(usageBarTab(tabs, 'x')).toBe(tasksTab);
-    expect(usageBarTab(tabs, 'p')).toBe(pausedTab);
-    expect(usageBarTab(tabs, 't')).toBeUndefined();
-    expect(usageBarTab(tabs, null)).toBeUndefined();
+    expect(usageTab(tabs, 'a')).toBe(claudeTab);
+    expect(usageTab(tabs, 'x')).toBe(tasksTab);
+    expect(usageTab(tabs, 'p')).toBe(pausedTab);
+    expect(usageTab(tabs, 't')).toBeUndefined();
+    expect(usageTab(tabs, null)).toBeUndefined();
   });
 
   it('auch mit gespeichertem usageBar: false: Die Einstellung gibt es nicht mehr', () => {
     const settings = normalizeSettings({ usageBar: false, theme: 'dark' });
     expect(settings).not.toHaveProperty('usageBar');
-    expect(usageBarTab([claudeTab], 'a')).toBe(claudeTab);
+    expect(usageTab([claudeTab], 'a')).toBe(claudeTab);
   });
 
   it('während eines Wechsels bleibt er stehen, auch wenn Claude gerade nicht läuft', () => {
     const switching = tab('s', { kind: 'terminal', accountId: undefined, switchingTo: 'k1' });
-    expect(usageBarTab([switching], 's')).toBe(switching);
+    expect(usageTab([switching], 's')).toBe(switching);
   });
 });
 

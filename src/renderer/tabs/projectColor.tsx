@@ -1,29 +1,14 @@
-// Farbe pro Projekt in der Oberfläche (Ticket 75): die Linie am Tab und am Gruppen-Tab, die Marke in der Liste einer
-// Gruppe, die Zeile „Projekt“ in den Tooltips und die Wahl der Farbe im Rechtsklick-Menü und in der Befehlspalette.
-// Projekt und Farbe bestimmt der Rechner, dem der Tab gehört (`TabSnapshot.project`); die Oberfläche zeigt sie mit den
-// Design-Variablen ihres Designs (`--project-1` … `--project-8` in tokens.css).
+// Farbe pro Projekt in der Oberfläche (Ticket 75): die Zeile „Projekt“ in den Tooltips, das Farbfeld und die Wahl der
+// Farbe im Rechtsklick-Menü und in der Befehlspalette. Den Streifen an den Zeilen der Seitenleiste zeichnet seit
+// Ticket 77 `SideStripe` (`tabs/sidebar/SideRows.tsx`). Projekt und Farbe bestimmt der Rechner, dem der Tab gehört
+// (`TabSnapshot.project`); die Oberfläche zeigt sie mit den Design-Variablen ihres Designs (`--project-1` …
+// `--project-8` in tokens.css).
 
 import type { CSSProperties } from 'react';
 import { PROJECT_COLOR_NAMES, projectColorVar } from '../../shared/projectColors';
-import type { Computer, TabProject, TabSnapshot } from '../../shared/types';
+import type { Computer, TabSnapshot } from '../../shared/types';
 import type { MenuEntry } from '../popup/Menu';
 import type { TipRow } from './groupLabels';
-
-/**
- * Die feine Linie am unteren Rand eines Tabs in der Farbe seines Projekts, über die volle Breite seiner Fläche und mit
- * ihren runden Ecken; ohne Projekt keine. Beim Gruppen-Tab die des gewählten Tabs.
- */
-export function ProjectLine({ project }: { project: TabProject | undefined }) {
-  if (!project) return null;
-  return (
-    <span
-      className="tab-project"
-      data-color={project.color}
-      style={{ '--project': projectColorVar(project.color) } as CSSProperties}
-      aria-hidden="true"
-    />
-  );
-}
 
 /** Ein kleines Farbfeld, etwa vor einer Farbe im Menü „Farbe des Projekts“; `null` ist das leere Feld für „Automatisch“. */
 export function ProjectSwatch({ color }: { color: number | null }) {
@@ -37,16 +22,9 @@ export function ProjectSwatch({ color }: { color: number | null }) {
   );
 }
 
-/** Die Zeile „Projekt“ im Tooltip eines Tabs oder Gruppen-Tabs: der letzte Teil des Projektordners; ohne Projekt keine. */
+/** Die Zeile „Projekt“ im Tooltip eines Tabs oder einer Gruppe: der letzte Teil des Projektordners; ohne Projekt keine. */
 export function projectTipRow(tab: TabSnapshot): TipRow | null {
   return tab.project ? { label: 'Projekt', value: tab.project.name } : null;
-}
-
-/**
- * Die Marke vor einem Tab in der Liste einer Gruppe: die Farbe seines Projekts als CSS-Wert; ohne Projekt keine.
- */
-export function projectMark(tab: TabSnapshot): string | undefined {
-  return tab.project ? projectColorVar(tab.project.color) : undefined;
 }
 
 /** Ob sich die Farbe des Projekts dieses Tabs wählen lässt: nur mit Projekt, nie beim Aufgaben-Tab. */

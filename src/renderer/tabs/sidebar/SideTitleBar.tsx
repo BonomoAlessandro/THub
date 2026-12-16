@@ -16,10 +16,9 @@ interface SideTitleBarProps extends TitleButtonsProps {
 }
 
 /**
- * Die Titelleiste über der Seitenleiste (Ticket 77): ganz links der Knopf, der die Seitenleiste auf
- * Symbolbreite zu- und wieder aufklappt, daneben der Umschalter der Fernsteuerung; rechts dieselben Knöpfe wie bei der
- * Tab-Leiste (`TitleButtons`) vor den nativen Fensterknöpfen. Dazwischen ist alles freie Fläche zum Verschieben des
- * Fensters; ein Doppelklick maximiert es.
+ * Die Titelleiste über der Seitenleiste (Ticket 77): ganz links der Knopf, der die Seitenleiste auf Symbolbreite zu- und
+ * wieder aufklappt, daneben der Umschalter der Fernsteuerung; rechts die Knöpfe (`TitleButtons`) vor den nativen
+ * Fensterknöpfen. Dazwischen ist alles freie Fläche zum Verschieben des Fensters; ein Doppelklick maximiert es.
  */
 export function SideTitleBar({ collapsed, onToggleSidebar, switcher = null, ...buttons }: SideTitleBarProps) {
   const tooltip = useTooltip<{ text: string }>();

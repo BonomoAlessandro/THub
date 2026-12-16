@@ -1,10 +1,10 @@
-// Ziehen in der Seitenleiste (Ticket 77): reine Rechnungen ohne DOM, nach dem Muster von `tabDrag.ts`, nur
-// senkrecht. Die Reihenfolge ändert der Kern mit denselben Befehlen wie beim Ziehen in der Tab-Leiste (Tickets 16, 36
-// und 76): `moveTab`, `moveGroup`, `moveTabToGroup` (mit Stelle), `removeTabFromGroup` (mit Position) und `groupTabs`.
+// Ziehen in der Seitenleiste (Ticket 77): reine Rechnungen ohne DOM, damit sie sich prüfen lassen. Die Reihenfolge
+// ändert der Kern mit den Befehlen aus den Tickets 16, 36 und 76: `moveTab`, `moveGroup`, `moveTabToGroup` (mit Stelle),
+// `removeTabFromGroup` (mit Position) und `groupTabs`.
 //
-// Die Seitenleiste zeigt die Einträge der Leiste untereinander: einzelne Tabs und Gruppen, eine Gruppe als Kopfzeile mit
-// ihren Tabs darunter (aufgeklappt) oder allein (zugeklappt). Die Regeln der Leiste gelten übertragen auf die
-// Senkrechte:
+// Die Seitenleiste zeigt die Einträge der Leiste (`barEntries`) untereinander: einzelne Tabs und Gruppen, eine Gruppe als
+// Kopfzeile mit ihren Tabs darunter (aufgeklappt) oder allein (zugeklappt). Die Regeln stammen von der früheren
+// Tab-Leiste (Tickets 16, 36 und 76, mit Ticket 78 entfernt), übertragen auf die Senkrechte:
 // - zwischen zwei Einträgen umsortieren;
 // - ein Tab über der Mitte eines einzelnen Tabs bildet nach dem Verweilen (`DWELL_MS`) mit ihm eine neue Gruppe;
 // - ein Tab über der Mitte einer Kopfzeile kommt sofort ans Ende dieser Gruppe, zwischen ihren Tabs an diese Stelle;
@@ -13,16 +13,129 @@
 // keine Gruppe (Ticket 44).
 
 import type { WorkspaceCommand } from '../../../shared/types';
-import {
-  dropSlot,
-  dropTarget,
-  dwellLeft,
-  INTO_GROUP_EDGE,
-  leaveIndex,
-  nextDwell,
-  type Dwell,
-  type Span,
-} from '../tabDrag';
+
+// ---------- Grundrechnungen: Schwelle, Lage, Einfügestelle, Verweilen, Scrollen am Rand ----------
+
+/** Ab so vielen Pixeln Bewegung mit gedrückter Taste wird aus einem Klick ein Ziehen. */
+export const DRAG_THRESHOLD_PX = 4;
+/** Höhe der Ränder oben und unten in der Liste, an denen sie beim Ziehen von selbst weiterscrollt. */
+export const AUTO_SCROLL_EDGE_PX = 28;
+/** Grösster Scroll-Schritt pro Bild, ganz am Rand. */
+export const AUTO_SCROLL_MAX_STEP_PX = 14;
+
+/** Ein Punkt im Fenster. */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/**
+ * Anfang und Ende auf einer Achse, wie aus `getBoundingClientRect`; in der Seitenleiste senkrecht, also `left` die
+ * Oberkante und `right` die Unterkante.
+ */
+export interface Span {
+  left: number;
+  right: number;
+}
+
+/** Ein Rechteck im Fenster, wie aus `getBoundingClientRect`. */
+export interface Box extends Span {
+  top: number;
+  bottom: number;
+}
+
+/** Ob aus der Bewegung von `start` nach `now` mit gedrückter Taste ein Ziehen wird. */
+export function startsDrag(start: Point, now: Point): boolean {
+  return Math.hypot(now.x - start.x, now.y - start.y) >= DRAG_THRESHOLD_PX;
+}
+
+/** Ob ein Punkt in einem Rechteck liegt, etwa die Maus über der Liste; nur dort lässt sich etwas ablegen. */
+export function inBox(p: Point, box: Box): boolean {
+  return p.x >= box.left && p.x <= box.right && p.y >= box.top && p.y <= box.bottom;
+}
+
+/**
+ * Die Einfügestelle für die Maus bei `at`: 0 vor dem ersten Block, `blocks.length` hinter dem letzten. Die Maus gehört vor
+ * den ersten Block, dessen Mitte sie noch nicht erreicht hat.
+ */
+export function dropSlot(at: number, blocks: readonly Span[]): number {
+  const index = blocks.findIndex((b) => at < (b.left + b.right) / 2);
+  return index < 0 ? blocks.length : index;
+}
+
+/**
+ * Über der Mitte einer Zeile: mindestens dieser Anteil ihrer Höhe von beiden Rändern entfernt. Dort nimmt eine Kopfzeile
+ * einen gezogenen Tab sofort auf (Ticket 36), ein einzelner Tab erst nach dem Verweilen (Ticket 76); näher am Rand gilt
+ * die Einfügestelle davor bzw. dahinter.
+ */
+export const INTO_GROUP_EDGE = 0.25;
+
+/**
+ * So lange muss die Maus über der Mitte eines einzelnen Tabs verweilen, bis der gezogene Tab mit ihm eine Gruppe bildet
+ * (Ticket 76). Vorher gilt die Einfügestelle, damit beim schnellen Umsortieren keine Gruppe aus Versehen entsteht.
+ */
+export const DWELL_MS = 400;
+
+/** Über der Mitte welches einzelnen Tabs (seine Kennung) die Maus seit wann steht (Ticket 76). */
+export interface Dwell {
+  id: string;
+  since: number;
+}
+
+/**
+ * Das Verweilen nach einer Bewegung oder einem Zeitgeber: Steht die Maus über der Mitte desselben einzelnen Tabs wie
+ * vorher, läuft es weiter; über einem anderen beginnt es neu; sonst gibt es keines.
+ * @param id der einzelne Tab, über dessen Mitte die Maus jetzt steht (`dwellTarget`), sonst `null`
+ */
+export function nextDwell(prev: Dwell | null, id: string | null, now: number): Dwell | null {
+  if (id === null) return null;
+  return prev?.id === id ? prev : { id, since: now };
+}
+
+/** Wie lange das Verweilen noch dauert, bis es gilt: 0, wenn es gilt; `null` ohne Verweilen. */
+export function dwellLeft(dwell: Dwell | null, now: number): number | null {
+  return dwell === null ? null : Math.max(0, dwell.since + DWELL_MS - now);
+}
+
+/**
+ * Die Position, an die der Eintrag von Position `from` beim Ablegen an der Einfügestelle `slot` kommt, wie sie der Kern
+ * erwartet (`moveTab`, `moveGroup`, `moveTabToGroup` mit Stelle; gezählt werden die Einträge bzw. die Tabs der Gruppe);
+ * `null`, wenn er an seinem Platz bliebe (direkt vor oder hinter sich abgelegt).
+ */
+export function dropTarget(slot: number, from: number): number | null {
+  const to = slot > from ? slot - 1 : slot;
+  return to === from ? null : to;
+}
+
+/**
+ * Die Position unter den Einträgen, an der ein Tab aus seiner Gruppe steht, wenn er an der Einfügestelle `slot` abgelegt
+ * wird (Ticket 76; `removeTabFromGroup` mit Stelle zählt wie `moveTab` danach). Ist er der letzte Tab der Gruppe,
+ * verschwindet ihr Eintrag `groupIndex`; was dahinter liegt, rückt eine Stelle vor.
+ */
+export function leaveIndex(slot: number, groupIndex: number, lastInGroup: boolean): number {
+  return lastInGroup && groupIndex >= 0 && slot > groupIndex ? slot - 1 : slot;
+}
+
+/**
+ * Wie weit die Liste beim Ziehen in diesem Bild von selbst scrollt: negativ nach oben, positiv nach unten, 0 ausserhalb
+ * der Ränder. Je näher die Maus am Rand, desto schneller. Ob es in diese Richtung noch etwas zu scrollen gibt, weiss die
+ * Liste selbst.
+ * @param at Lage der Maus auf der Achse der Liste
+ * @param list Anfang und Ende der Liste auf dieser Achse
+ */
+export function autoScrollStep(at: number, list: Span): number {
+  const intoStart = list.left + AUTO_SCROLL_EDGE_PX - at;
+  if (intoStart > 0) return -scrollSpeed(intoStart);
+  const intoEnd = at - (list.right - AUTO_SCROLL_EDGE_PX);
+  if (intoEnd > 0) return scrollSpeed(intoEnd);
+  return 0;
+}
+
+function scrollSpeed(depth: number): number {
+  return Math.ceil(AUTO_SCROLL_MAX_STEP_PX * Math.min(1, depth / AUTO_SCROLL_EDGE_PX));
+}
+
+// ---------- Zeilen der Seitenleiste ----------
 
 /**
  * Eine Zeile der Seitenleiste, wie das Ziehen sie sieht, mit ihrer senkrechten Lage im Fenster (`getBoundingClientRect`):
@@ -89,7 +202,7 @@ function rowAt(y: number, rows: readonly SideRow[]): { row: SideRow; part: numbe
   return { row, part: Math.max(0, (y - row.top) / height) };
 }
 
-/** Über der Mitte einer Zeile: mindestens ein Viertel ihrer Höhe von beiden Rändern entfernt, wie in der Leiste. */
+/** Über der Mitte einer Zeile: mindestens ein Viertel ihrer Höhe von beiden Rändern entfernt (`INTO_GROUP_EDGE`). */
 function overMiddle(part: number): boolean {
   return part >= INTO_GROUP_EDGE && part <= 1 - INTO_GROUP_EDGE;
 }
@@ -130,15 +243,15 @@ export function dwellTarget(y: number, rows: readonly SideRow[], dragged: SideDr
  * Wohin der gezogene Eintrag beim Loslassen an der Höhe `y` fällt.
  * - **Einzelner Tab:** obere Hälfte davor, untere dahinter; über seiner Mitte nach dem Verweilen (`dwelled` ist er) die
  *   neue Gruppe.
- * - **Kopfzeile einer Gruppe:** oberes Viertel vor die Gruppe, die Mitte ans Ende der Gruppe (sofort, wie ein
- *   Gruppen-Tab in der Leiste), unteres Viertel an die erste Stelle der aufgeklappten Gruppe bzw. hinter die
- *   zugeklappte. Für einen Tab aus dieser Gruppe selbst: obere Hälfte vor die Gruppe, untere an ihre erste Stelle.
+ * - **Kopfzeile einer Gruppe:** oberes Viertel vor die Gruppe, die Mitte ans Ende der Gruppe (sofort, ohne
+ *   Verweilen), unteres Viertel an die erste Stelle der aufgeklappten Gruppe bzw. hinter die zugeklappte. Für einen Tab
+ *   aus dieser Gruppe selbst: obere Hälfte vor die Gruppe, untere an ihre erste Stelle.
  * - **Tab einer Gruppe:** obere Hälfte vor ihn, untere hinter ihn in der Gruppe; im unteren Viertel ihres letzten Tabs
  *   hinter die Gruppe.
- * - Unter der letzten Zeile ans Ende der Leiste.
+ * - Unter der letzten Zeile ans Ende.
  *
  * Eine Gruppe und der Aufgaben-Tab werden nur umsortiert: Es gilt die Einfügestelle vor dem ersten Eintrag, dessen Mitte
- * die Maus noch nicht erreicht hat, wie `dropSlot` in der Leiste; eine Gruppe zählt dabei als ganzer Block.
+ * die Maus noch nicht erreicht hat (`dropSlot`); eine Gruppe zählt dabei als ganzer Block.
  * @param dwelled der einzelne Tab, über dessen Mitte die Maus lange genug verweilt hat; sonst `null`
  */
 export function sideDrop(
@@ -171,7 +284,7 @@ export function sideDrop(
 
 /**
  * Der Befehl an den Kern für einen abgelegten Eintrag; `null`, wenn sich nichts ändern würde (an seinem Platz abgelegt)
- * oder es keinen gibt. Positionen zählen wie in der Leiste (`dropTarget`, `leaveIndex` aus `tabDrag.ts`).
+ * oder es keinen gibt. Positionen zählen die Einträge bzw. die Tabs der Gruppe (`dropTarget`, `leaveIndex`).
  */
 export function sideCommand(dragged: SideDragged, drop: SideDrop): WorkspaceCommand | null {
   switch (drop.kind) {
@@ -255,9 +368,10 @@ export interface SideAim {
 }
 
 /**
- * Das Ziel in der Seitenleiste während eines Ziehens, wie `BarAimTracker` in der Leiste (Ticket 76, Nacharbeit nach dem
- * Review): Beim Loslassen gilt ein einzelner Tab als Ziel nur, wenn er schon als Ziel angezeigt war und die Maus noch
- * über seiner Mitte steht; nie allein die verstrichene Zeit. Sonst gilt die Einfügestelle, wie angezeigt.
+ * Das Ziel in der Seitenleiste während eines Ziehens (Regel aus Ticket 76, Nacharbeit nach dem Review): Beim Loslassen
+ * gilt ein einzelner Tab als Ziel nur, wenn er schon als Ziel angezeigt war und die Maus noch über seiner Mitte steht;
+ * nie allein die verstrichene Zeit. Ist der Zeitgeber fürs Verweilen noch nicht gelaufen (Chromium arbeitet Eingaben vor
+ * Zeitgebern ab, unter Last also auch nach 400 ms), zeigt die Seitenleiste noch die Einfügemarke, und so wird abgelegt.
  */
 export class SideAimTracker {
   private dwell: Dwell | null = null;

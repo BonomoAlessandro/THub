@@ -27,7 +27,7 @@ const { hostStateText, guestStateText, PAIRING_FAILURE, shareQuestion, removeQue
 const { SharingButton, sharingIndicator, sharingMenuEntries, sharingTooltip } = await import(
   '../../src/renderer/remote/SharingButton'
 );
-const { TabBar } = await import('../../src/renderer/tabs/TabBar');
+const { SideTitleBar } = await import('../../src/renderer/tabs/sidebar/SideTitleBar');
 const { forgetQuestion } = await import('../../src/renderer/settings/remoteText');
 
 const ADDRESS = 'https://thub-k3x9qa.beispiel.workers.dev';
@@ -258,41 +258,36 @@ describe('Beide Listen in jedem Zustand', () => {
 });
 
 describe('Symbol der Freigabe', () => {
-  function tabBar(sharing: ReturnType<typeof sharingIndicator>) {
+  /** Die Titelleiste über der Seitenleiste (Ticket 77) mit dem Symbol der Freigabe. */
+  function titleBar(sharing: ReturnType<typeof sharingIndicator>) {
     return renderToStaticMarkup(
-      createElement(TabBar, {
+      createElement(SideTitleBar, {
         computer: fakeComputer('eigener'),
-        tabs: [],
-        groups: [],
         activeTabId: null,
-        shells: [],
-        defaultShellId: 'cmd',
-        renaming: null,
-        onStartRename: vi.fn(),
-        onFinishRename: vi.fn(),
+        collapsed: false,
+        onToggleSidebar: vi.fn(),
         onOpenSettings: vi.fn(),
         keepAwake: false,
         keepAwakeMode: 'system',
         tasksActive: false,
         tasksDue: { overdue: 0, today: 0 },
         onOpenTasks: vi.fn(),
-        accounts: { defaultAccountId: 'standard', accounts: [], rules: [] } as never,
         sharing,
       }),
     );
   }
 
   it('aus: kein Symbol; an: Symbol links neben dem Wachhalten; verbunden: hervorgehoben', () => {
-    expect(tabBar(null)).not.toContain('share-btn');
+    expect(titleBar(null)).not.toContain('share-btn');
     expect(sharingIndicator(machines({ sharing: false }))).toBeNull();
-    const on = tabBar(sharingIndicator(machines()));
+    const on = titleBar(sharingIndicator(machines()));
     expect(on).toContain('<button class="icon-btn share-btn" aria-label="Freigabe" aria-haspopup="menu" aria-expanded="false">');
     expect(on.indexOf('share-btn')).toBeLessThan(on.indexOf('class="keepawake"'));
     const connected = sharingIndicator(
       machines({ guests: [{ id: NOTEBOOK, name: 'Notebook', pairedAt: NOW, lastConnectedAt: NOW, connected: true }] }),
     );
-    expect(tabBar(connected)).toContain('class="icon-btn share-btn on" aria-label="Freigabe"');
-    expect(tabBar(connected)).toContain('data-connected="true"');
+    expect(titleBar(connected)).toContain('class="icon-btn share-btn on" aria-label="Freigabe"');
+    expect(titleBar(connected)).toContain('data-connected="true"');
   });
 
   it('Tooltip und Menü: verbundene Rechner, „Freigabe ausschalten“, „Einstellungen …“', () => {

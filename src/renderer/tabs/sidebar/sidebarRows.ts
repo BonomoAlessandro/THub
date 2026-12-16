@@ -14,7 +14,7 @@ export type SideItem =
 
 /**
  * Die Einträge der Seitenleiste. Gruppen in `closed` sind zugeklappt. Kommt eine Gruppe nicht mit (sollte nicht
- * vorkommen), stehen ihre Tabs einzeln da, wie in der Leiste.
+ * vorkommen), stehen ihre Tabs einzeln da.
  */
 export function sideItems(
   tabs: readonly TabSnapshot[],
@@ -30,7 +30,7 @@ export function sideItems(
 }
 
 /**
- * Was ein Klick auf die Kopfzeile einer Gruppe tut, wie ein Klick auf den Gruppen-Tab der Leiste: Zeigt das Fenster
+ * Was ein Klick auf die Kopfzeile einer Gruppe tut, wie früher ein Klick auf den Gruppen-Tab: Zeigt das Fenster
  * ihren gewählten Tab schon, klappt er die Gruppe auf bzw. zu (`toggle`, auch beim Zuschauen, denn das ist nur
  * Ansicht); sonst zeigt er den gewählten Tab (`show`), beim Zuschauen nur, wenn er sich wählen lässt, sonst `denied`.
  * Ein Doppelklick benennt die Gruppe um und nimmt ein `toggle` seines ersten Klicks zurück (`SideGroupHead`).

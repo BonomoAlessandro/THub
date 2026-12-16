@@ -22,8 +22,7 @@ import { projectColorMenuEntry } from './projectColor';
  * entscheidet der Kern. Kein Claude-Eintrag.
  *
  * Gruppen (Ticket 36): „Neue Gruppe“ bei einem einzelnen Tab, „In Gruppe „…““ für jede andere Gruppe (flach, das Menü
- * kennt keine Untermenüs) und „Aus Gruppe nehmen“ bei einem Tab in einer Gruppe. Dasselbe Menü öffnet ein Rechtsklick
- * auf einen Tab in der Liste einer Gruppe.
+ * kennt keine Untermenüs) und „Aus Gruppe nehmen“ bei einem Tab in einer Gruppe.
  * Der Aufgaben-Tab (Ticket 44) heisst fest „Aufgaben“, kommt in keine Gruppe und gibt es nur einmal: Bei ihm fehlen
  * Umbenennen, Duplizieren und die Einträge zu Gruppen.
  * Befehle zum Tab gehen an seinen Rechner (Ticket 60); „Pfad kopieren“ legt den Pfad in die eigene Zwischenablage.

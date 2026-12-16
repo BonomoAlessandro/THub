@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Die Uhr der Oberfläche: jetzt, neu zu Beginn jeder Minute. Damit folgen Uhrzeiten im Verbrauchsbalken (Ticket 38) sowie
+ * Die Uhr der Oberfläche: jetzt, neu zu Beginn jeder Minute. Damit folgen Uhrzeiten im Fuss der Seitenleiste (Ticket 77) sowie
  * Zeitleiste und Zahl der Aufgaben (Ticket 45) der Uhr, ohne Meldungen des Kerns.
  */
 export function useMinuteClock(): number {
