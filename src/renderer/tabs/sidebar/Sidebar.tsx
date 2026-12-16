@@ -1,5 +1,4 @@
 import {
-  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -8,24 +7,20 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
-  type MouseEvent,
   type PointerEvent,
   type ReactNode,
 } from 'react';
 import type { ClaudeAccountSettings } from '../../../shared/accounts';
-import type { Computer, GroupSnapshot, RecentDir, ShellOption, TabSnapshot } from '../../../shared/types';
-import { ChevronIcon, PlusIcon } from '../../icons';
-import { Menu, type MenuPoint } from '../../popup/Menu';
+import type { Computer, GroupSnapshot, ShellOption, TabSnapshot } from '../../../shared/types';
 import { notifyDenied } from '../../remote/controlText';
 import { focusTerminal } from '../../terminal/terminalViews';
-import { groupTipRows } from '../groupLabels';
-import { groupMenuEntries } from '../groupMenu';
-import { newTabMenuEntries } from '../newTabMenu';
-import { choosesProjectColor, projectColorEntries } from '../projectColor';
+import { GroupTipContent } from '../GroupTip';
+import { keepTerminalFocus } from '../keepTerminalFocus';
+import { NewTabButtons } from '../NewTabButtons';
 import { RenameInput, type RenameTarget } from '../RenameInput';
-import { tabMenuEntries } from '../tabMenu';
 import { TabTipContent } from '../TabTip';
 import { Tooltip } from '../Tooltip';
+import { useTabMenus } from '../useTabMenus';
 import { useTooltip } from '../useTooltip';
 import type { SideDragged } from './sideDrag';
 import { clampWidth, SIDEBAR_ICON_WIDTH, SIDEBAR_WIDTH } from './sidebarPrefs';
@@ -76,29 +71,8 @@ interface SidebarProps {
   footer?: ReactNode;
 }
 
-/** Das offene Pfeil-Menü: die beim Öffnen abgefragten Ordner, und ob es per Tastatur geöffnet wurde. */
-interface NewTabMenuState {
-  recentDirs: RecentDir[];
-  viaKeyboard: boolean;
-}
-
-/** Das offene Rechtsklick-Menü eines Tabs; `colors`: an seiner Stelle das Menü „Farbe des Projekts“ (Ticket 75). */
-interface TabMenuState {
-  tabId: string;
-  at: MenuPoint;
-  colors?: boolean;
-}
-
 /** Was der Tooltip zeigt: ein Tab oder eine Gruppe rechts neben der Zeile, ein Text unter einem Knopf. */
 type SideTip = { kind: 'tab'; tabId: string } | { kind: 'group'; groupId: string } | { kind: 'text'; text: string };
-
-/**
- * Klicks in Titel- und Seitenleiste lassen den Fokus im Terminal. Nur ein offenes Umbenennen verliert ihn und übernimmt
- * damit den Namen.
- */
-export function keepTerminalFocus(e: MouseEvent): void {
-  if (!(document.activeElement instanceof HTMLInputElement)) e.preventDefault();
-}
 
 /**
  * Die Seitenleiste (Ticket 77): die Tabs links unter der Titelleiste, bis zum unteren Rand. Oben `+` und der Pfeil
@@ -108,9 +82,9 @@ export function keepTerminalFocus(e: MouseEvent): void {
  * Ticket 76). Der rechte Rand lässt sich ziehen; auf Symbolbreite zugeklappt bleiben Symbol und Farbe, der Name steht
  * im Tooltip. Bei vielen Tabs scrollt die Liste, und der angezeigte Tab bleibt sichtbar.
  *
- * Sie zeigt nur an und schickt Befehle an ihren Rechner; Menüs, Tooltip, Umbenennen und Symbole stammen von der
- * früheren Tab-Leiste. Breite und zugeklappte Gruppen kommen von aussen (`useSidebarPrefs`), ebenso der Fuss unten
- * (`footer`).
+ * Sie zeigt nur an und schickt Befehle an ihren Rechner; Menüs (`useTabMenus`), `+` mit Pfeil (`NewTabButtons`),
+ * Tooltip, Umbenennen und Symbole teilt sie mit der Tab-Leiste. Breite und zugeklappte Gruppen kommen von aussen
+ * (`useSidebarPrefs`), ebenso der Fuss unten (`footer`).
  */
 export function Sidebar({
   computer,
@@ -135,10 +109,6 @@ export function Sidebar({
 }: SidebarProps) {
   const asideRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const chevronRef = useRef<HTMLButtonElement>(null);
-  const [menu, setMenu] = useState<NewTabMenuState | null>(null);
-  const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null);
-  const [groupMenu, setGroupMenu] = useState<{ groupId: string; at: MenuPoint } | null>(null);
   const [fade, setFade] = useState({ top: false, bottom: false });
   /** Die Breite, solange der rechte Rand gezogen wird; danach gilt die gespeicherte. */
   const [dragWidth, setDragWidth] = useState<number | null>(null);
@@ -158,53 +128,21 @@ export function Sidebar({
     };
   }, [shownWidth]);
 
-  // ---------- Menüs ----------
+  // ---------- Menüs, wie in der Tab-Leiste ----------
 
-  // Die Ordner werden bei jedem Öffnen frisch abgefragt; ein zweiter Klick auf den Pfeil schliesst das Menü wieder.
-  const toggleMenu = (viaKeyboard: boolean) => {
-    hideTooltip();
-    if (menu) {
-      closeMenu();
-      return;
-    }
-    void computer.loadRecentDirs().then((recentDirs) => setMenu({ recentDirs, viaKeyboard }));
-  };
-  const closeMenu = () => {
-    setMenu(null);
-    focusTerminal(computer, activeTabId);
-  };
-  const openTabMenu = (tabId: string, at: MenuPoint) => {
-    if (draggingId) return;
-    hideTooltip();
-    setMenu(null);
-    setGroupMenu(null);
-    setTabMenu({ tabId, at });
-  };
-  const closeTabMenu = () => {
-    setTabMenu(null);
-    focusTerminal(computer, activeTabId);
-  };
-  const openGroupMenu = (groupId: string, at: MenuPoint) => {
-    if (draggingId) return;
-    hideTooltip();
-    setMenu(null);
-    setTabMenu(null);
-    setGroupMenu({ groupId, at });
-  };
-  const closeGroupMenu = () => {
-    setGroupMenu(null);
-    focusTerminal(computer, activeTabId);
-  };
-
-  // Ein inzwischen geschlossener Tab hat kein Menü mehr, eine verschwundene Gruppe keines.
-  const menuTab = tabMenu ? tabs.find((t) => t.id === tabMenu.tabId) : undefined;
-  useEffect(() => {
-    if (tabMenu && (!menuTab || (tabMenu.colors && !choosesProjectColor(menuTab)))) setTabMenu(null);
-  }, [tabMenu, menuTab]);
-  const menuGroup = groupMenu ? groups.find((g) => g.id === groupMenu.groupId) : undefined;
-  useEffect(() => {
-    if (groupMenu && !menuGroup) setGroupMenu(null);
-  }, [groupMenu, menuGroup]);
+  const menus = useTabMenus({
+    computer,
+    tabs,
+    groups,
+    activeTabId,
+    shells,
+    defaultShellId,
+    viewOnly,
+    onRenameTab: (tabId) => onStartRename({ kind: 'tab', id: tabId }),
+    onRenameGroup: (groupId) => onStartRename({ kind: 'group', id: groupId }),
+    dragging: draggingId !== null,
+    hideTooltip,
+  });
 
   // Beim Umbenennen stört der Tooltip.
   useEffect(() => {
@@ -301,7 +239,7 @@ export function Sidebar({
 
   const denied = () => notifyDenied();
   const activates = (tabId: string) => !viewOnly || canActivate?.(tabId) === true;
-  const anyMenu = tabMenu !== null || groupMenu !== null;
+  const anyMenu = menus.tabOrGroupMenuOpen;
   const hover = (el: HTMLElement | null, content: SideTip) =>
     el && !renaming && !anyMenu && !draggingId ? tooltip.schedule(el, content) : hideTooltip();
 
@@ -330,7 +268,7 @@ export function Sidebar({
         onFinishRename={(name) => onFinishRename({ kind: 'tab', id: tab.id }, name)}
         onHover={(el) => hover(el, { kind: 'tab', tabId: tab.id })}
         onPointerDown={(e) => (viewOnly ? undefined : drag.startDrag(e, dragged))}
-        onContextMenu={(x, y) => openTabMenu(tab.id, { x, y })}
+        onContextMenu={(x, y) => menus.openTabMenu(tab.id, { x, y })}
       />
     );
   };
@@ -372,7 +310,7 @@ export function Sidebar({
           onFinishRename={(name) => onFinishRename(target, name)}
           onHover={(el) => hover(el, { kind: 'group', groupId: group.id })}
           onPointerDown={(e) => (viewOnly ? undefined : drag.startDrag(e, { kind: 'group', groupId: group.id, entry }))}
-          onContextMenu={(x, y) => (viewOnly ? denied() : openGroupMenu(group.id, { x, y }))}
+          onContextMenu={(x, y) => (viewOnly ? denied() : menus.openGroupMenu(group.id, { x, y }))}
         />
         {open &&
           members.map((tab, index) =>
@@ -406,36 +344,13 @@ export function Sidebar({
       onMouseDown={keepTerminalFocus}
     >
       <div className="side-top">
-        <div className="newtab">
-          <button
-            className="icon-btn"
-            aria-label="Neues Terminal"
-            disabled={viewOnly}
-            onClick={() => computer.send({ type: 'createTab' })}
-            onMouseEnter={(e) => tooltip.schedule(e.currentTarget, { kind: 'text', text: 'Neues Terminal (Ctrl+Shift+T)' })}
-            onMouseLeave={hideTooltip}
-            onMouseDown={hideTooltip}
-          >
-            <PlusIcon />
-          </button>
-          <button
-            ref={chevronRef}
-            className={menu ? 'icon-btn chevron open' : 'icon-btn chevron'}
-            aria-label="Shell oder Ordner wählen"
-            aria-haspopup="menu"
-            aria-expanded={menu !== null}
-            disabled={viewOnly}
-            // Per Tastatur ausgelöst (Enter, Leertaste) ist `detail` 0: dann gleich den ersten Eintrag hervorheben.
-            onClick={(e) => toggleMenu(e.detail === 0)}
-            onMouseEnter={(e) =>
-              !menu && tooltip.schedule(e.currentTarget, { kind: 'text', text: 'Shell oder Ordner wählen' })
-            }
-            onMouseLeave={hideTooltip}
-            onMouseDown={hideTooltip}
-          >
-            <ChevronIcon />
-          </button>
-        </div>
+        <NewTabButtons
+          computer={computer}
+          disabled={viewOnly}
+          menuOpen={menus.newTabOpen}
+          onToggleMenu={menus.toggleNewTab}
+          onTip={(el, text = '') => (el ? tooltip.schedule(el, { kind: 'text', text }) : hideTooltip())}
+        />
       </div>
       <div
         ref={listRef}
@@ -478,42 +393,7 @@ export function Sidebar({
         </div>
       )}
 
-      {menu && chevronRef.current && (
-        <Menu
-          label="Shell oder Ordner wählen"
-          entries={newTabMenuEntries(computer, shells, defaultShellId, menu.recentDirs)}
-          anchor={chevronRef.current}
-          highlightFirst={menu.viaKeyboard}
-          onClose={closeMenu}
-        />
-      )}
-      {tabMenu && menuTab && !tabMenu.colors && (
-        <Menu
-          label={`Tab „${menuTab.name}“`}
-          entries={tabMenuEntries(computer, menuTab, groups, () => onStartRename({ kind: 'tab', id: menuTab.id }), {
-            viewOnly,
-            onProjectColor: () => setTabMenu({ ...tabMenu, colors: true }),
-          })}
-          anchor={tabMenu.at}
-          onClose={closeTabMenu}
-        />
-      )}
-      {tabMenu && menuTab && tabMenu.colors && (
-        <Menu
-          label="Farbe des Projekts"
-          entries={projectColorEntries(computer, menuTab)}
-          anchor={tabMenu.at}
-          onClose={closeTabMenu}
-        />
-      )}
-      {groupMenu && menuGroup && (
-        <Menu
-          label={`Gruppe „${menuGroup.name}“`}
-          entries={groupMenuEntries(computer, menuGroup, () => onStartRename({ kind: 'group', id: menuGroup.id }))}
-          anchor={groupMenu.at}
-          onClose={closeGroupMenu}
-        />
-      )}
+      {menus.menus}
 
       {tip?.kind === 'text' && <Tooltip anchor={tip.anchor}>{tip.text}</Tooltip>}
       {tip && tipTab && (
@@ -523,15 +403,7 @@ export function Sidebar({
       )}
       {tip && tipGroup && tipSelected && (
         <Tooltip anchor={tip.anchor} placement="right">
-          <b>{tipGroup.name}</b>
-          <dl>
-            {groupTipRows(tipGroup, tipSelected, tabs, accounts).map((row, i) => (
-              <Fragment key={i}>
-                <dt>{row.label}</dt>
-                <dd className={row.mono ? 'mono' : undefined}>{row.value}</dd>
-              </Fragment>
-            ))}
-          </dl>
+          <GroupTipContent group={tipGroup} selected={tipSelected} tabs={tabs} accounts={accounts} />
         </Tooltip>
       )}
     </aside>

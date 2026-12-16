@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createGhost } from '../../src/renderer/tabs/dragDom';
 import {
   AUTO_SCROLL_EDGE_PX,
   AUTO_SCROLL_MAX_STEP_PX,
@@ -25,9 +26,9 @@ import {
 } from '../../src/renderer/tabs/sidebar/sideDrag';
 
 // Ziehen in der Seitenleiste (Ticket 77): wohin ein Eintrag senkrecht fällt, welcher Befehl aus Ticket 76 daraus
-// an den Kern geht, Verweilen, Einfügemarke und die Lage beim Loslassen; dazu die Grundrechnungen, die bis Ticket 78 in
-// `tabDrag.ts` für die Tab-Leiste standen (Schwelle, Einfügestelle, Zielposition, Verweilen, Scrollen am Rand), und am
-// CSS, dass das Abbild fest an der Maus steht (Ticket 79).
+// an den Kern geht, Verweilen, Einfügemarke und die Lage beim Loslassen; dazu die Grundrechnungen, die seit Ticket 80
+// auch die Tab-Leiste von hier nimmt (Schwelle, Einfügestelle, Zielposition, Verweilen, Scrollen am Rand), und am CSS,
+// dass das Abbild fest an der Maus steht (Ticket 79) und sich mit dem der Tab-Leiste nicht stört (Ticket 80).
 
 /**
  * Die Seitenleiste von oben nach unten: `a` und `b` einzeln, die aufgeklappte Gruppe `g` mit `x` und `y`, der
@@ -260,7 +261,7 @@ describe('Seitenleiste: Einfügemarke und Lage beim Loslassen', () => {
   });
 });
 
-describe('Seitenleiste: Grundrechnungen fürs Ziehen', () => {
+describe('Grundrechnungen fürs Ziehen, für Seitenleiste und Tab-Leiste (Ticket 80)', () => {
   /** Drei Zeilen à 40 px mit 2 px Abstand, die Liste beginnt bei y = 10. */
   const BLOCKS = [
     { left: 10, right: 50 },
@@ -402,6 +403,75 @@ describe('Abbild beim Ziehen (Ticket 79)', () => {
       const shared = props.filter((p) => ghost.has(p));
       if (shared.length === 0) continue;
       expect({ selector, shared, wins: classes > 2 || (classes === 2 && index > GHOST) }).toEqual({ selector, shared, wins: false });
+    }
+  });
+});
+
+describe('Abbild beim Ziehen in beiden Darstellungen (Ticket 80)', () => {
+  /** Die Regeln einer CSS-Datei, ohne Kommentare: Selektoren und Deklarationen. */
+  function rulesOf(file: string) {
+    const css = readFileSync(new URL(`../../src/renderer/styles/${file}`, import.meta.url), 'utf8');
+    return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+      selectors: m[1].split(',').map((sel) => sel.trim()),
+      decls: new Map(
+        m[2]
+          .split(';')
+          .map((d) => d.split(':'))
+          .filter((d) => d.length > 1)
+          .map(([prop, ...value]) => [prop.trim(), value.join(':').replace(/\s+/g, ' ').trim()]),
+      ),
+    }));
+  }
+  const rule = (file: string, selector: string) => rulesOf(file).find((r) => r.selectors.includes(selector))?.decls;
+
+  it('die Leiste hat ihre eigene Regel; die der Seitenleiste setzt alles, was diese setzt, und gewinnt so dort', () => {
+    const bar = rule('app.css', '.tab-ghost');
+    const side = rule('sidebar.css', '.tab-ghost.side-ghost');
+    expect(bar?.get('position')).toBe('fixed');
+    expect([bar?.get('left'), bar?.get('top'), bar?.get('z-index'), bar?.get('pointer-events')]).toEqual(['0', '0', '80', 'none']);
+    // Mit zwei Klassen gewinnt die Regel der Seitenleiste überall; setzt sie jede Eigenschaft der Leiste, kommt von dieser
+    // dort nichts an. Die Leiste trägt nie `.side-ghost`, also trifft jene sie nicht.
+    expect([...bar!.keys()].filter((prop) => !side!.has(prop))).toEqual([]);
+    // Über einem Ziel scheint das Abbild in beiden durch; die Regel steht einmal, nach dem Abbild der Seitenleiste.
+    expect(rulesOf('app.css').some((r) => r.selectors.includes('.tab-ghost.over-target'))).toBe(false);
+    expect(rulesOf('groupDrag.css').some((r) => r.selectors.includes('.tab-ghost.over-target'))).toBe(false);
+    expect(rule('sidebar.css', '.tab-ghost.over-target')?.get('opacity')).toBe('0.5');
+  });
+
+  it('`createGhost` gibt dem Abbild der Leiste nur `.tab-ghost`, dem der Seitenleiste dazu `.side-ghost`', () => {
+    /** Eine nachgemachte Kopie eines Elements: Klassen, Merkmale und Stil. */
+    function fakeElement(classes: string[], attrs: Record<string, string>) {
+      const copy = {
+        classes: new Set(classes),
+        attrs: { ...attrs },
+        style: {} as Record<string, string>,
+        inert: false,
+        classList: {
+          add: (...names: string[]) => names.forEach((n) => copy.classes.add(n)),
+          remove: (...names: string[]) => names.forEach((n) => copy.classes.delete(n)),
+        },
+        removeAttribute: (name: string) => delete copy.attrs[name],
+        setAttribute: (name: string, value: string) => (copy.attrs[name] = value),
+      };
+      return { cloneNode: () => copy, copy };
+    }
+    const appended: unknown[] = [];
+    vi.stubGlobal('document', { body: { appendChild: (el: unknown) => appended.push(el) } });
+    const rect = { left: 40, top: 8, width: 180 } as DOMRect;
+    try {
+      const tab = fakeElement(['tab', 'active', 'dragging'], { 'data-tab-id': 'a', 'data-entry-id': 'a', role: 'tab' });
+      createGhost(tab as unknown as HTMLElement, rect);
+      expect([...tab.copy.classes]).toEqual(['tab', 'active', 'tab-ghost']);
+      expect(tab.copy.attrs).toEqual({ 'aria-hidden': 'true' });
+      expect([tab.copy.inert, tab.copy.style.width, tab.copy.style.transform]).toEqual([true, '180px', 'translate(40px, 8px)']);
+
+      const row = fakeElement(['side-row', 'side-tab', 'dragging'], { 'data-tab-id': 'a', 'data-row': 'tab', role: 'tab' });
+      createGhost(row as unknown as HTMLElement, rect, 'side-ghost');
+      expect([...row.copy.classes]).toEqual(['side-row', 'side-tab', 'tab-ghost', 'side-ghost']);
+      expect(row.copy.attrs).toEqual({ 'data-row': 'tab', 'aria-hidden': 'true' });
+      expect(appended).toEqual([tab.copy, row.copy]);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

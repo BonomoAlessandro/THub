@@ -3,22 +3,28 @@
 // `removeTabFromGroup` (mit Position) und `groupTabs`.
 //
 // Die Seitenleiste zeigt die Einträge der Leiste (`barEntries`) untereinander: einzelne Tabs und Gruppen, eine Gruppe als
-// Kopfzeile mit ihren Tabs darunter (aufgeklappt) oder allein (zugeklappt). Die Regeln stammen von der früheren
-// Tab-Leiste (Tickets 16, 36 und 76, mit Ticket 78 entfernt), übertragen auf die Senkrechte:
+// Kopfzeile mit ihren Tabs darunter (aufgeklappt) oder allein (zugeklappt). Die Regeln sind die der Tab-Leiste (Tickets
+// 16, 36 und 76, `tabDrag.ts`), übertragen auf die Senkrechte:
 // - zwischen zwei Einträgen umsortieren;
 // - ein Tab über der Mitte eines einzelnen Tabs bildet nach dem Verweilen (`DWELL_MS`) mit ihm eine neue Gruppe;
 // - ein Tab über der Mitte einer Kopfzeile kommt sofort ans Ende dieser Gruppe, zwischen ihren Tabs an diese Stelle;
 // - ein Tab aus einer Gruppe zwischen einzelnen Einträgen steht danach einzeln dort.
 // Gruppen und der Aufgaben-Tab werden nur umsortiert: Gruppen in Gruppen gibt es nicht, und der Aufgaben-Tab kommt in
 // keine Gruppe (Ticket 44).
+//
+// Die Grundrechnungen am Anfang (Schwelle, Lage, Einfügestelle, Verweilen, Scrollen am Rand) gelten für beide
+// Darstellungen: Seit Ticket 80 nimmt auch die Tab-Leiste sie von hier (`tabDrag.ts`), waagrecht statt senkrecht.
 
 import type { WorkspaceCommand } from '../../../shared/types';
 
-// ---------- Grundrechnungen: Schwelle, Lage, Einfügestelle, Verweilen, Scrollen am Rand ----------
+// ---------- Grundrechnungen, auch für die Tab-Leiste: Schwelle, Lage, Einfügestelle, Verweilen, Scrollen ----------
 
 /** Ab so vielen Pixeln Bewegung mit gedrückter Taste wird aus einem Klick ein Ziehen. */
 export const DRAG_THRESHOLD_PX = 4;
-/** Höhe der Ränder oben und unten in der Liste, an denen sie beim Ziehen von selbst weiterscrollt. */
+/**
+ * Breite der Ränder, an denen eine Liste beim Ziehen von selbst weiterscrollt: oben und unten in der Seitenleiste,
+ * links und rechts in der Tab-Leiste (dort so breit wie ihre weichen Kanten).
+ */
 export const AUTO_SCROLL_EDGE_PX = 28;
 /** Grösster Scroll-Schritt pro Bild, ganz am Rand. */
 export const AUTO_SCROLL_MAX_STEP_PX = 14;
@@ -30,8 +36,8 @@ export interface Point {
 }
 
 /**
- * Anfang und Ende auf einer Achse, wie aus `getBoundingClientRect`; in der Seitenleiste senkrecht, also `left` die
- * Oberkante und `right` die Unterkante.
+ * Anfang und Ende auf einer Achse, wie aus `getBoundingClientRect`: in der Tab-Leiste waagrecht, in der Seitenleiste
+ * senkrecht, dort also `left` die Oberkante und `right` die Unterkante.
  */
 export interface Span {
   left: number;
@@ -64,9 +70,9 @@ export function dropSlot(at: number, blocks: readonly Span[]): number {
 }
 
 /**
- * Über der Mitte einer Zeile: mindestens dieser Anteil ihrer Höhe von beiden Rändern entfernt. Dort nimmt eine Kopfzeile
- * einen gezogenen Tab sofort auf (Ticket 36), ein einzelner Tab erst nach dem Verweilen (Ticket 76); näher am Rand gilt
- * die Einfügestelle davor bzw. dahinter.
+ * Über der Mitte einer Zeile bzw. eines Tabs der Leiste: mindestens dieser Anteil ihrer Höhe bzw. Breite von beiden
+ * Rändern entfernt. Dort nimmt eine Kopfzeile bzw. ein Gruppen-Tab einen gezogenen Tab sofort auf (Ticket 36), ein
+ * einzelner Tab erst nach dem Verweilen (Ticket 76); näher am Rand gilt die Einfügestelle davor bzw. dahinter.
  */
 export const INTO_GROUP_EDGE = 0.25;
 
@@ -85,7 +91,8 @@ export interface Dwell {
 /**
  * Das Verweilen nach einer Bewegung oder einem Zeitgeber: Steht die Maus über der Mitte desselben einzelnen Tabs wie
  * vorher, läuft es weiter; über einem anderen beginnt es neu; sonst gibt es keines.
- * @param id der einzelne Tab, über dessen Mitte die Maus jetzt steht (`dwellTarget`), sonst `null`
+ * @param id der einzelne Tab, über dessen Mitte die Maus jetzt steht (`dwellTarget`, in der Leiste `aimInBar`), sonst
+ *   `null`
  */
 export function nextDwell(prev: Dwell | null, id: string | null, now: number): Dwell | null {
   if (id === null) return null;
@@ -117,9 +124,9 @@ export function leaveIndex(slot: number, groupIndex: number, lastInGroup: boolea
 }
 
 /**
- * Wie weit die Liste beim Ziehen in diesem Bild von selbst scrollt: negativ nach oben, positiv nach unten, 0 ausserhalb
- * der Ränder. Je näher die Maus am Rand, desto schneller. Ob es in diese Richtung noch etwas zu scrollen gibt, weiss die
- * Liste selbst.
+ * Wie weit die Liste beim Ziehen in diesem Bild von selbst scrollt: negativ nach oben (in der Tab-Leiste nach links),
+ * positiv nach unten (nach rechts), 0 ausserhalb der Ränder. Je näher die Maus am Rand, desto schneller. Ob es in diese
+ * Richtung noch etwas zu scrollen gibt, weiss die Liste selbst.
  * @param at Lage der Maus auf der Achse der Liste
  * @param list Anfang und Ende der Liste auf dieser Achse
  */

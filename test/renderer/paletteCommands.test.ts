@@ -49,7 +49,7 @@ const { runShortcut } = await import('../../src/renderer/commands');
 const { resolveShortcut } = await import('../../src/renderer/shortcuts');
 const { newTabMenuEntries } = await import('../../src/renderer/tabs/newTabMenu');
 const { keepAwakeMenuEntries } = await import('../../src/renderer/tabs/keepAwakeMenu');
-const { copyVersion, setKeepAwake } = await import('../../src/renderer/commands');
+const { copyVersion, setKeepAwake, setTabLayout } = await import('../../src/renderer/commands');
 const { versionLabel } = await import('../../src/renderer/version');
 const { addTerminalView } = await import('../../src/renderer/terminal/terminalViews');
 
@@ -81,7 +81,7 @@ function palette(
   keepAwake: { on: boolean; mode: KeepAwakeMode } = { on: false, mode: 'system' },
 ) {
   const ui = { startRename: vi.fn(), startRenameGroup: vi.fn(), openSettings: vi.fn(), openShortcuts: vi.fn() };
-  const ctx: PaletteContext = { computer, tabs, groups: [], activeTabId, ...ui, keepAwake };
+  const ctx: PaletteContext = { computer, tabs, groups: [], activeTabId, ...ui, keepAwake, tabLayout: 'tabbar' };
   return { ctx, ui, groups: rootGroups(ctx) };
 }
 
@@ -163,6 +163,8 @@ describe('Befehlspalette', () => {
         'Version kopieren',
         'Rechner wach halten',
         'Rechner und Bildschirm wach halten',
+        // Ticket 80: zur anderen Darstellung der Tabs.
+        'Tabs: Seitenleiste links',
       ]);
     });
 
@@ -347,6 +349,21 @@ describe('Befehlspalette', () => {
       expect(fromPalette).toBe('THub 0.2.0');
       expect(clipboardText).toBe(fromPalette);
       expect(copied).toBe(versionLabel(APP_INFO));
+    });
+
+    it('„Tabs: Seitenleiste links“ bzw. „Tabs: Tab-Leiste oben“ wechselt zur anderen Darstellung, wie in den Einstellungen (Ticket 80)', async () => {
+      const toSidebar = item(palette().groups, 'Tabs: Seitenleiste links');
+      expect(toSidebar.icon).toBe('sidebarLayout');
+      expect(await commandsOf(() => toSidebar.run!())).toEqual([{ type: 'updateSettings', patch: { tabLayout: 'sidebar' } }]);
+
+      const ctx: PaletteContext = { ...palette().ctx, tabLayout: 'sidebar' };
+      const labels = commandLabels(rootGroups(ctx)).filter((l) => l.startsWith('Tabs:'));
+      expect(labels).toEqual(['Tabs: Tab-Leiste oben']);
+      const toTabBar = item(rootGroups(ctx), 'Tabs: Tab-Leiste oben');
+      expect(toTabBar.icon).toBe('tabBarLayout');
+      expect(await commandsOf(() => toTabBar.run!())).toEqual([{ type: 'updateSettings', patch: { tabLayout: 'tabbar' } }]);
+      // Wie ein Klick auf den Knopf in den Einstellungen; die Wahl gehört immer dem eigenen Rechner.
+      expect(await commandsOf(() => setTabLayout('sidebar'))).toEqual([{ type: 'updateSettings', patch: { tabLayout: 'sidebar' } }]);
     });
 
     it('Wachhalten beenden wie ein Klick auf den eingeschalteten Schalter', async () => {

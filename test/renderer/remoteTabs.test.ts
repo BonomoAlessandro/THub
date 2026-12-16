@@ -39,6 +39,8 @@ const { RemoteArea } = await import('../../src/renderer/remote/RemoteArea');
 const { Sidebar } = await import('../../src/renderer/tabs/sidebar/Sidebar');
 const { SideTitleBar } = await import('../../src/renderer/tabs/sidebar/SideTitleBar');
 const { SideFooter } = await import('../../src/renderer/tabs/sidebar/SideFooter');
+const { TabBar } = await import('../../src/renderer/tabs/TabBar');
+const { UsageBar } = await import('../../src/renderer/usage/UsageBar');
 const { tabMenuEntries } = await import('../../src/renderer/tabs/tabMenu');
 const { rootGroups } = await import('../../src/renderer/palette/paletteEntries');
 const { runShortcut, worksViewOnly } = await import('../../src/renderer/commands');
@@ -172,8 +174,40 @@ describe('Umschalter', () => {
     expect(bar).toContain('<header class="titlebar with-sidebar remote">');
     expect(titleBar({})).not.toContain('switcher');
     expect(titleBar({})).toContain('<header class="titlebar with-sidebar">');
+
+    // In der Tab-Leiste (Ticket 80 wieder wählbar) ganz links vor den Tabs.
+    const strip = tabBar({ switcher: props, computer: fakeComputer(HOME, { remote: true }), viewOnly: true });
+    expect(strip.indexOf('class="switcher"')).toBeLessThan(strip.indexOf('role="tablist"'));
+    expect(strip).toContain('<header class="titlebar remote">');
+    expect(tabBar({})).not.toContain('switcher');
+    expect(tabBar({})).toContain('<header class="titlebar">');
   });
 });
+
+/** Die Titelleiste mit der Tab-Leiste: zwei Tabs und eine Gruppe. */
+function tabBar(overrides: Record<string, unknown>): string {
+  return renderToStaticMarkup(
+    createElement(TabBar, {
+      computer: fakeComputer(OWN),
+      tabs: TABS,
+      groups: [GROUP],
+      activeTabId: 'web',
+      shells: [{ id: 'cmd', name: 'cmd' }],
+      defaultShellId: 'cmd',
+      renaming: null,
+      onStartRename: vi.fn(),
+      onFinishRename: vi.fn(),
+      onOpenSettings: vi.fn(),
+      keepAwake: false,
+      keepAwakeMode: 'system',
+      tasksActive: false,
+      tasksDue: { overdue: 0, today: 0 },
+      onOpenTasks: vi.fn(),
+      accounts: defaultAccountSettings(),
+      ...overrides,
+    }),
+  );
+}
 
 /** Die Titelleiste über der Seitenleiste (Ticket 77). */
 function titleBar(overrides: Record<string, unknown>): string {
@@ -294,6 +328,7 @@ describe('Palette', () => {
       openSettings: vi.fn(),
       openShortcuts: vi.fn(),
       keepAwake: { on: false, mode: 'system' },
+      tabLayout: 'tabbar',
       viewOnly,
       showOwn,
       switchTargets: switchTargets(OWN, computers, shownId),
@@ -333,6 +368,8 @@ describe('Palette', () => {
       'copyVersion',
       'keepAwake',
       'keepAwakeDisplay',
+      // Die Darstellung der Tabs gehört dem eigenen Rechner (Ticket 80).
+      'tabLayout',
     ]);
     own.length = 0;
     commands.find((i) => i.id === 'openTasks')!.run!();
@@ -387,6 +424,43 @@ describe('Nur ansehen in der Seitenleiste und ihrem Fuss', () => {
           activeTabId: claude.id,
           accounts,
           logins: {},
+        }),
+      );
+    const remote = render(true);
+    expect(remote).toContain('aria-label="Claude-Konto: Arbeit"');
+    expect(remote).toContain('data-view-only="true"');
+    expect(remote).not.toContain('aria-haspopup');
+    expect(render(false)).toContain('aria-haspopup="menu"');
+  });
+});
+
+describe('Nur ansehen in der Tab-Leiste und im Verbrauchsbalken', () => {
+  it('kein Schliessen-Knopf, kein neuer Tab; blass, solange der Stand nicht aktuell ist', () => {
+    const remote = fakeComputer(HOME, { remote: true });
+    const html = tabBar({ computer: remote, viewOnly: true });
+    expect(html).not.toContain('tab-close');
+    expect(html).toMatch(/aria-label="Neues Terminal" disabled=""/);
+    expect(html).toMatch(/aria-label="Shell oder Ordner wählen" aria-haspopup="menu" aria-expanded="false" disabled=""/);
+    expect(tabBar({ computer: remote, viewOnly: true, faded: true })).toContain('class="tabstrip faded"');
+    // Der eigene Rechner wie bisher.
+    expect(tabBar({})).toContain('tab-close');
+    expect(tabBar({})).not.toContain('disabled');
+  });
+
+  it('der Kontoname ohne Auswahl', () => {
+    const accounts = { ...defaultAccountSettings(), extra: [{ id: 'k1', name: 'Arbeit', createdAt: 0 }] };
+    const claude = tab('web', 'web', { kind: 'claude', accountId: 'k1' });
+    const render = (viewOnly: boolean) =>
+      renderToStaticMarkup(
+        createElement(UsageBar, {
+          computer: fakeComputer(HOME, { remote: viewOnly }),
+          usage: { tabs: {}, limits: {} },
+          tab: claude,
+          tabs: [claude],
+          accounts,
+          logins: {},
+          onManageAccounts: vi.fn(),
+          viewOnly,
         }),
       );
     const remote = render(true);

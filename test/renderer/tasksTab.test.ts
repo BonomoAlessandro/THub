@@ -61,6 +61,7 @@ function palette(activeTabId: string | null): PaletteGroup[] {
     openSettings: vi.fn(),
     openShortcuts: vi.fn(),
     keepAwake: { on: false, mode: 'system' },
+    tabLayout: 'tabbar',
   };
   return rootGroups(ctx);
 }

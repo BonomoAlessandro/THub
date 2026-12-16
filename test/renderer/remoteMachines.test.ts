@@ -28,6 +28,7 @@ const { SharingButton, sharingIndicator, sharingMenuEntries, sharingTooltip } = 
   '../../src/renderer/remote/SharingButton'
 );
 const { SideTitleBar } = await import('../../src/renderer/tabs/sidebar/SideTitleBar');
+const { TabBar } = await import('../../src/renderer/tabs/TabBar');
 const { forgetQuestion } = await import('../../src/renderer/settings/remoteText');
 
 const ADDRESS = 'https://thub-k3x9qa.beispiel.workers.dev';
@@ -288,6 +289,36 @@ describe('Symbol der Freigabe', () => {
     );
     expect(titleBar(connected)).toContain('class="icon-btn share-btn on" aria-label="Freigabe"');
     expect(titleBar(connected)).toContain('data-connected="true"');
+  });
+
+  it('in der Titelleiste mit der Tab-Leiste dasselbe Symbol an derselben Stelle (Ticket 80)', () => {
+    const tabBar = (sharing: ReturnType<typeof sharingIndicator>) =>
+      renderToStaticMarkup(
+        createElement(TabBar, {
+          computer: fakeComputer('eigener'),
+          tabs: [],
+          groups: [],
+          activeTabId: null,
+          shells: [],
+          defaultShellId: 'cmd',
+          renaming: null,
+          onStartRename: vi.fn(),
+          onFinishRename: vi.fn(),
+          onOpenSettings: vi.fn(),
+          keepAwake: false,
+          keepAwakeMode: 'system',
+          tasksActive: false,
+          tasksDue: { overdue: 0, today: 0 },
+          onOpenTasks: vi.fn(),
+          accounts: { defaultAccountId: 'standard', accounts: [], rules: [] } as never,
+          sharing,
+        }),
+      );
+    expect(tabBar(null)).not.toContain('share-btn');
+    const on = tabBar(sharingIndicator(machines()));
+    expect(on).toContain('<button class="icon-btn share-btn" aria-label="Freigabe" aria-haspopup="menu" aria-expanded="false">');
+    expect(on.indexOf('share-btn')).toBeLessThan(on.indexOf('class="keepawake"'));
+    expect(on.indexOf('role="tablist"')).toBeLessThan(on.indexOf('share-btn'));
   });
 
   it('Tooltip und Menü: verbundene Rechner, „Freigabe ausschalten“, „Einstellungen …“', () => {

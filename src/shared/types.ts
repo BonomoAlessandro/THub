@@ -16,6 +16,12 @@ export type Theme = 'system' | 'light' | 'dark';
 /** Das Design, das gerade gilt: hell oder dunkel; „System“ ist dabei schon aufgelöst. */
 export type ResolvedTheme = 'light' | 'dark';
 
+/**
+ * Wie das Fenster seine Tabs zeigt (Ticket 80): `tabbar` oben in der Titelleiste mit dem Verbrauchsbalken unten, wie
+ * bis Version 0.10.0; `sidebar` links in der Seitenleiste mit ihrem Fuss, wie seit Ticket 77.
+ */
+export type TabLayout = 'tabbar' | 'sidebar';
+
 /** Terminal-Schriftgrösse in px: kleinste, grösste und Standardgrösse (`Ctrl+0` setzt darauf zurück). */
 export const FONT_SIZE = { min: 8, max: 32, default: 14 } as const;
 
@@ -100,6 +106,12 @@ export interface Settings {
   /** Kennung der Standard-Shell (z.B. "pwsh"); fehlt sie, wählt der Kern selbst. */
   defaultShellId?: string;
   theme: Theme;
+  /**
+   * Tab-Leiste oben oder Seitenleiste links (Ticket 80), Standard die Tab-Leiste, auch nach einem Update von 0.11.0, wo
+   * noch keine Wahl gespeichert ist. Gilt nur für dieses Fenster; den Tabs, Gruppen und ihrem gespeicherten Zustand ist
+   * sie gleich.
+   */
+  tabLayout: TabLayout;
   /** Terminal-Schriftgrösse, 8 bis 32 (`FONT_SIZE`). */
   fontSize: number;
   /**

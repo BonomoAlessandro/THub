@@ -1,7 +1,7 @@
-// Konto zum Verbrauch (Ticket 54, bis Ticket 77 im Verbrauchsbalken, seither im Fuss der Seitenleiste): zu welchem
-// Claude-Tab der Fuss steht, welches Konto er nennt, Tooltip des Kontonamens, die Einträge der Auswahl, die Rückfrage beim
-// Wechsel und die Stände der anderen Konten im Tooltip, als reine Funktionen ohne DOM. Die Zeit kommt von aussen (`now`,
-// ms seit 1970).
+// Konto zum Verbrauch (Ticket 54), im Verbrauchsbalken der Tab-Leiste und im Fuss der Seitenleiste (Ticket 77): zu
+// welchem Claude-Tab Balken bzw. Fuss stehen, welches Konto sie nennen, Beschriftung und Tooltip des Kontonamens, die
+// Einträge der Auswahl, die Rückfrage beim Wechsel und die Stände der anderen Konten im Tooltip, als reine Funktionen
+// ohne DOM. Die Zeit kommt von aussen (`now`, ms seit 1970).
 
 import {
   accountEntries,
@@ -16,16 +16,16 @@ import { loginText } from '../settings/accountsText';
 import { formatPercent, formatTime, type TooltipRow } from './usageItems';
 
 /**
- * Der Claude-Tab, zu dem der Fuss der Seitenleiste steht: der angezeigte Tab, wenn er eine Claude-Session hat (Claude-Tab,
- * auch pausiert und der Aufgaben-Tab) oder gerade sein Konto wechselt, sonst keiner. Eine Einstellung zählt nicht: Den
- * Schalter „Verbrauchsbalken anzeigen“ gibt es seit Ticket 54 nicht mehr.
+ * Der Claude-Tab, zu dem der Verbrauchsbalken bzw. der Fuss der Seitenleiste steht: der angezeigte Tab, wenn er eine
+ * Claude-Session hat (Claude-Tab, auch pausiert und der Aufgaben-Tab) oder gerade sein Konto wechselt, sonst keiner.
+ * Eine Einstellung zählt nicht: Den Schalter „Verbrauchsbalken anzeigen“ gibt es seit Ticket 54 nicht mehr.
  */
 export function usageTab(tabs: readonly TabSnapshot[], activeTabId: string | null): TabSnapshot | undefined {
   const tab = tabs.find((t) => t.id === activeTabId);
   return tab && (tab.kind === 'claude' || tab.switchingTo !== undefined) ? tab : undefined;
 }
 
-/** Das Konto, das der Fuss für den Tab nennt: während eines Wechsels das neue, sonst das der Session. */
+/** Das Konto, das Balken bzw. Fuss für den Tab nennen: während eines Wechsels das neue, sonst das der Session. */
 export function shownAccount(tab: TabSnapshot): string {
   return tab.switchingTo ?? tab.accountId ?? STANDARD_ACCOUNT_ID;
 }
@@ -36,6 +36,25 @@ export interface AccountLabel {
   text: string;
   /** Das Konto ist nicht angemeldet (gedämpft hervorgehoben). */
   loggedOut: boolean;
+}
+
+/**
+ * Der Kontoname links im Verbrauchsbalken; mit nur einem Konto keiner, der Balken sieht dann aus wie vor Ticket 54. Den
+ * Fuss der Seitenleiste beschriftet `footAccountText` (`tabs/sidebar/sideFooterView.ts`).
+ */
+export function accountLabel(
+  accounts: ClaudeAccountSettings,
+  accountId: string,
+  login: AccountLogin | undefined,
+): AccountLabel | null {
+  if (!hasSeveralAccounts(accounts)) return null;
+  const loggedOut = login?.state === 'loggedOut';
+  return { text: accountLabelText(accountName(accounts, accountId), loggedOut), loggedOut };
+}
+
+/** Wie der Knopf ein Konto nennt, im Balken wie im Fuss: „Privat“, nicht angemeldet „Privat · nicht angemeldet“. */
+export function accountLabelText(name: string, loggedOut: boolean): string {
+  return loggedOut ? `${name} · nicht angemeldet` : name;
 }
 
 /**

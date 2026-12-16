@@ -3,7 +3,7 @@
 
 import { accountName, hasSeveralAccounts, type ClaudeAccountSettings } from '../../../shared/accounts';
 import type { AccountLimits, AccountLogin, TabSnapshot, TabUsage, UsageSnapshot } from '../../../shared/types';
-import { shownAccount, usageTab } from '../../usage/usageAccount';
+import { accountLabelText, shownAccount, usageTab } from '../../usage/usageAccount';
 import { formatCost, usageLimits, type UsageLimitItem } from '../../usage/usageItems';
 
 /** Was der Fuss zum Verbrauch zeigt. */
@@ -80,7 +80,7 @@ export function footClaude(
 /** Das Konto, wie der Fuss es nennt: „Privat“ bzw. „Privat · nicht angemeldet“; ohne Konto `undefined`. */
 export function footAccountText(claude: FootClaude): string | undefined {
   if (claude.account === undefined) return undefined;
-  return claude.loggedOut ? `${claude.account} · nicht angemeldet` : claude.account;
+  return accountLabelText(claude.account, claude.loggedOut);
 }
 
 /** Als ein Text für Tooltip und Screenreader: „Privat · Opus 5.5 · high“, mit einem Konto „Opus 5.5 · high“. */

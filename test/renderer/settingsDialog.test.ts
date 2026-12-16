@@ -160,7 +160,7 @@ describe('Einstellungsdialog mit Seitenleiste (Ticket 56)', () => {
   it('je Bereich genau seine Einstellungen; „Mit Windows starten“ unter „Allgemein“', () => {
     const [general, appearance, notices, tasks, accounts, shortcuts] = panels(dialog()).map((p) => p.body);
     expect(labels(general)).toEqual(['Standardordner', 'Standard-Shell', 'Mit Windows starten']);
-    expect(labels(appearance)).toEqual(['Design', 'Schriftgrösse im Terminal']);
+    expect(labels(appearance)).toEqual(['Design', 'Tabs', 'Schriftgrösse im Terminal']);
     expect(labels(notices)).toEqual(['Hinweise im Fenster', 'Offene Punkte aus Claudes Antworten anzeigen']);
     expect(labels(tasks)).toEqual(['Erinnern ohne Uhrzeit um']);
     expect(labels(accounts)).toEqual([]);
@@ -180,6 +180,27 @@ describe('Einstellungsdialog mit Seitenleiste (Ticket 56)', () => {
     expect(on).toContain(
       '<button type="button" role="switch" class="switch on" aria-checked="true" aria-label="Mit Windows starten"></button>',
     );
+  });
+
+  it('„Tabs“ unter „Darstellung“: „Tab-Leiste oben“ (Standard) oder „Seitenleiste links“, mit dem Satz zum Balken (Ticket 80)', () => {
+    /** Die Knöpfe der Zeile „Tabs“: Beschriftung und ob gedrückt. */
+    const choice = (patch: Partial<Settings>) => {
+      const appearance = panels(dialog('appearance', patch)).at(1)!.body;
+      const row = /<div class="set-label">Tabs<\/div>(.*?)<div class="set-row">/.exec(appearance)?.[1] ?? '';
+      expect(row).toContain('<div class="set-desc">Mit der Tab-Leiste stehen die Angaben zu Claude unten im Balken.</div>');
+      expect(row).toContain('<div class="seg" role="group" aria-label="Tabs">');
+      return [...row.matchAll(/<button type="button"(?: class="on")? aria-pressed="(true|false)">([^<]+)<\/button>/g)].map(
+        (m) => [m[2], m[1] === 'true'],
+      );
+    };
+    expect(choice({})).toEqual([
+      ['Tab-Leiste oben', true],
+      ['Seitenleiste links', false],
+    ]);
+    expect(choice({ tabLayout: 'sidebar' })).toEqual([
+      ['Tab-Leiste oben', false],
+      ['Seitenleiste links', true],
+    ]);
   });
 
   it('nur der Bereich „Tastenkürzel“ ist selbst mit Tab erreichbar, damit sich die lange Übersicht ohne Maus scrollen lässt', () => {

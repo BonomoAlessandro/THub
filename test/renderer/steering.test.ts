@@ -204,6 +204,7 @@ describe('Menüs, Palette und Verbrauchsbalken eines entfernten Rechners, den di
       openSettings: vi.fn(),
       openShortcuts: vi.fn(),
       keepAwake: { on: false, mode: 'system' },
+      tabLayout: 'tabbar',
       viewOnly: false,
       showOwn: vi.fn(),
       switchTargets: [],

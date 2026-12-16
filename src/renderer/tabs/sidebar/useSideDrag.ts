@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import type { WorkspaceCommand } from '../../../shared/types';
+import { createGhost, swallowNextClick } from '../dragDom';
 import {
   autoScrollStep,
   currentDragged,
@@ -35,11 +36,12 @@ export interface SideDragHandlers {
 }
 
 /**
- * Ziehen in der Seitenleiste (Ticket 77), gebaut wie früher das Ziehen in der Tab-Leiste: ab 4 px Bewegung mit
- * gedrückter linker Taste folgt ein Abbild der Maus, die Zeile steht blass da, und eine waagrechte Marke zeigt die Einfügestelle; über
- * einer Kopfzeile bzw. nach dem Verweilen über einem einzelnen Tab ist das Ziel hervorgehoben. Am oberen und unteren Rand
- * der Liste scrollt sie von selbst. Abgelegt wird nur über der Liste und nur auf das angezeigte Ziel (`SideAimTracker`);
- * anderswo, mit Escape oder bei Fokusverlust bricht es ab. Was wohin fällt, rechnet `sideDrag.ts`.
+ * Ziehen in der Seitenleiste (Ticket 77), gebaut wie das Ziehen in der Tab-Leiste (`useTabDrag`): ab 4 px Bewegung mit
+ * gedrückter linker Taste folgt ein Abbild der Maus, die Zeile steht blass da, und eine waagrechte Marke zeigt die
+ * Einfügestelle; über einer Kopfzeile bzw. nach dem Verweilen über einem einzelnen Tab ist das Ziel hervorgehoben. Am
+ * oberen und unteren Rand der Liste scrollt sie von selbst. Abgelegt wird nur über der Liste und nur auf das angezeigte
+ * Ziel (`SideAimTracker`); anderswo, mit Escape oder bei Fokusverlust bricht es ab. Was wohin fällt, rechnet
+ * `sideDrag.ts`; Abbild und den Klick nach dem Loslassen teilt sie mit der Leiste (`dragDom.ts`, Ticket 80).
  * @param listRef die Liste der Seitenleiste; ihre Zeilen tragen `data-row`
  */
 export function useSideDrag(
@@ -137,7 +139,9 @@ export function useSideDrag(
         }
         const rect = el.getBoundingClientRect();
         grab = { x: start.x - rect.left, y: start.y - rect.top };
-        ghost = createGhost(el, rect);
+        // Das Abbild der Zeile (`.tab-ghost.side-ghost` in sidebar.css; die Regel gewinnt gegen die Klassen der Zeile,
+        // die die Kopie mitbringt, Ticket 79).
+        ghost = createGhost(el, rect, 'side-ghost');
         // Auf Symbolbreite zeigt auch das Abbild nur Symbol und Farbe.
         if (el.closest('.sidebar.collapsed')) ghost.classList.add('icon-only');
         setState({ ...IDLE, draggingId: draggedId });
@@ -238,35 +242,4 @@ function readRows(list: HTMLElement): SideRow[] {
     }
   }
   return rows;
-}
-
-/**
- * Ein Abbild der Zeile, das beim Ziehen der Maus folgt, wie das Ziehbild im Prototyp: eine Kopie ohne Kennungen und
- * Rollen, für Bildschirmleser stumm, fest positioniert über allem (`.tab-ghost.side-ghost` in sidebar.css; die Regel
- * gewinnt gegen die Klassen der Zeile, die die Kopie mitbringt).
- */
-function createGhost(el: HTMLElement, rect: DOMRect): HTMLElement {
-  const ghost = el.cloneNode(true) as HTMLElement;
-  for (const attr of ['id', 'data-tab-id', 'data-group-id', 'role', 'aria-selected']) ghost.removeAttribute(attr);
-  ghost.classList.remove('dragging');
-  ghost.setAttribute('aria-hidden', 'true');
-  ghost.inert = true;
-  ghost.classList.add('tab-ghost', 'side-ghost');
-  ghost.style.width = `${rect.width}px`;
-  ghost.style.transform = `translate(${rect.left}px, ${rect.top}px)`;
-  document.body.appendChild(ghost);
-  return ghost;
-}
-
-/**
- * Der Klick, den der Browser nach dem Loslassen noch schickt, gehört zum Ziehen: Er zeigt den Tab nicht an und klappt
- * keine Gruppe. Er kommt gleich nach dem pointerup, noch vor dem nächsten Zeitgeber.
- */
-function swallowNextClick(): void {
-  const swallow = (e: MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-  };
-  window.addEventListener('click', swallow, { capture: true, once: true });
-  window.setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
 }

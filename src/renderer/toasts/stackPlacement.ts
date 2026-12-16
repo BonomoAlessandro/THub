@@ -1,9 +1,9 @@
 /**
  * Lage des Stapels der Hinweise (Tickets 32 und 35): Er bleibt unten rechts, verdeckt aber nie die Eingabe im sichtbaren
- * Tab und nicht, was darunter steht. Seit Ticket 73 teilt er sich die Höhe mit der Spalte oben rechts (Erinnerungen
- * und Kurzmeldungen), ohne sie je zu überdecken (`shareHeight`). Reine Rechnung ohne DOM; die Oberfläche misst Fenster,
- * Terminal, Stapel und Spalte und setzt das Ergebnis. Den Verbrauchsbalken am unteren Fensterrand (Ticket 38), über dem
- * der Stapel blieb, gibt es seit Ticket 77 nicht mehr; seit Ticket 78 kennt die Rechnung ihn nicht mehr.
+ * Tab und nicht, was darunter steht, und seit Ticket 38 auch nicht den Verbrauchsbalken am unteren Fensterrand. Seit
+ * Ticket 73 teilt er sich die Höhe mit der Spalte oben rechts (Erinnerungen und Kurzmeldungen), ohne sie je zu
+ * überdecken (`shareHeight`). Reine Rechnung ohne DOM; die Oberfläche misst Fenster, Terminal, Balken, Stapel und Spalte
+ * und setzt das Ergebnis.
  */
 import type { InputRows } from '../terminal/inputArea';
 
@@ -37,6 +37,11 @@ export interface StackMeasures {
   input: InputRows | null;
   /** Höhe aller Karten samt den Abständen dazwischen. */
   stackHeight: number;
+  /**
+   * Höhe des Verbrauchsbalkens am unteren Fensterrand (Ticket 38); 0 ohne Balken. Der Stapel bleibt darüber, mit dem
+   * Abstand `edge` wie sonst zum Fensterrand.
+   */
+  bottomBar?: number;
 }
 
 /**
@@ -55,12 +60,16 @@ export interface StackPlacement {
   padBottom: number;
 }
 
-/** Der bisherige Platz: von der Titelleiste bis zum unteren Fensterrand. */
-export function freePlacement(windowHeight: number, titlebarHeight: number, edge: number): StackPlacement {
+/**
+ * Der bisherige Platz: von der Titelleiste bis zum unteren Fensterrand, mit Verbrauchsbalken (Ticket 38) bis zu dessen
+ * Oberkante.
+ * @param bottomBar Höhe des Verbrauchsbalkens; 0 ohne Balken
+ */
+export function freePlacement(windowHeight: number, titlebarHeight: number, edge: number, bottomBar = 0): StackPlacement {
   return {
     band: 'free',
     areaTop: titlebarHeight + EDGE_TOP,
-    areaBottom: windowHeight - edge,
+    areaBottom: windowHeight - bottomBar - edge,
     padTop: EDGE_TOP,
     padBottom: edge,
   };
@@ -83,7 +92,7 @@ export function freePlacement(windowHeight: number, titlebarHeight: number, edge
  * @param standing Band, in dem der Stapel gerade steht; null, solange keine Karte steht
  */
 export function placeStack(m: StackMeasures, standing: StackBand | null = null): StackPlacement {
-  const free = freePlacement(m.windowHeight, m.titlebarHeight, m.edge);
+  const free = freePlacement(m.windowHeight, m.titlebarHeight, m.edge, m.bottomBar ?? 0);
   if (!m.input || !(m.rowHeight > 0)) return free;
 
   const gap = m.edge;
@@ -136,7 +145,7 @@ export interface ColumnMeasures {
   top: number;
   /** Höhe ihrer Karten samt den Abständen dazwischen; 0 ohne Karte. */
   height: number;
-  /** Wie weit sie ohne Hinweise unten reichen darf: der bisherige Platz des Stapels, über dem Fensterrand. */
+  /** Wie weit sie ohne Hinweise unten reichen darf: der bisherige Platz des Stapels, über dem Fensterrand bzw. Balken. */
   bottom: number;
 }
 
@@ -164,7 +173,7 @@ export interface SharedHeight {
  *
  * Der Stapel reicht nie tiefer als in seinem Band: Ist das Band so kurz, dass es schon über der ersten Karte oben endet
  * (über einer Eingabe in den ersten Zeilen eines kleinen Fensters), bekommt er keine Fläche, und die Spalte endet
- * `COLUMN_GAP` über ihm, notfalls schon in ihrem Rand oben. Die Eingabe bleibt so frei.
+ * `COLUMN_GAP` über ihm, notfalls schon in ihrem Rand oben. Die Eingabe und der Verbrauchsbalken bleiben so frei.
  *
  * Ohne Karte oben bleibt der Stapel, wie er ist; ohne Karte unten reicht die Spalte bis `column.bottom`.
  * @param stackHeight Höhe der Karten unten samt Abständen; 0 ohne Karte
