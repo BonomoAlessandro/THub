@@ -111,7 +111,7 @@ Das ist der eigentliche Zweck des Tickets: Der Nutzer arbeitet eine Weile mit de
   - Im Hauptordner `git switch versuch/seitenleiste` und `npm start`. Die Entwicklungs-THub läuft mit eigenem Datenordner (`%APPDATA%\THub-dev`) neben der installierten THub; ihre Tabs und Gruppen sind also eigene.
   - Zurück mit `git switch main`.
   - Ein Installer entsteht für den Versuch nicht.
-- **Review:** Erst wenn der Nutzer den Versuch übernimmt, im Folgeticket, über alle Commits des Versuchs. Ein Review eines Stands, der vielleicht verworfen wird, lohnt nicht.
+- **Review:** Erst wenn der Nutzer den Versuch übernimmt, im Folgeticket, über alle Commits des Versuchs. Ein Review eines Stands, der vielleicht verworfen wird, lohnt nicht. Gemacht am 2026-12-16 über alle Commits des Versuchs und der Übernahme (`/code-review`, Stufe high): drei Befunde, zwei behoben, einer nicht nachgestellt und trotzdem abgesichert, siehe „Nacharbeit nach dem Review (2026-12-16)“.
 - **Spielregeln** aus [`README.md`](README.md), besonders:
   - keine echten Maus- oder Tastatureingaben;
   - geerbte `THUB_*` entfernen;
@@ -332,3 +332,21 @@ Den Versuch fertig gemacht für `main`: Fernsteuerung mit zwei Test-Apps geprüf
   - [`CHANGELOG.md`](../../CHANGELOG.md) unter „Unveröffentlicht“, „Geändert“: Seitenleiste und Fuss statt Verbrauchsbalken; die Einträge zu den Tickets 75 und 76 sprechen jetzt vom Streifen und von Gruppen in der Seitenleiste, weil sie mit derselben Version erscheinen.
   - [`docs/abnahme.md`](../abnahme.md#tabs-in-einer-seitenleiste-ticket-77): Abschnitt „Tabs in einer Seitenleiste (Ticket 77)“.
 - **Geprüft:** `npm run typecheck`, `npm test` und `npm run build` grün.
+
+## Nacharbeit nach dem Review (2026-12-16)
+
+Aus dem unabhängigen Review über alle Commits des Versuchs und der Übernahme (`/code-review`, Stufe high, `c1f7eb7..af8d69d`): drei Befunde. Zu jedem ein Test, der mit dem alten Verhalten scheitert; geprüft, indem die alte Logik vorübergehend wieder eingesetzt wurde (die neuen Tests scheiterten, mit der Nacharbeit alle grün). Dazu lief in zwei Test-Apps (Aufbau wie in „Übernahme (2026-12-15)“) dasselbe Skript mit dem alten und dem neuen Renderer: vorher 8 von 12 Prüfungen gut, nachher 12 von 12.
+
+- **Fokus nach dem Ziehen am rechten Rand:** Der Befund: Der Griff hat `tabIndex=0`, und `preventDefault` auf `pointerdown` unterdrückt das `mousedown` und damit `keepTerminalFocus`; nach dem Loslassen gingen getippte Zeichen und die Pfeiltasten an den Griff.
+  - In Electron 45 nicht nachgestellt: Mit Mausereignissen über CDP (`Input.dispatchMouseEvent`, derselbe Weg wie echte Eingaben) bekommt der Griff keinen Fokus, es kommt kein `focusin`, das Terminal behält ihn, und Pfeil links geht danach ans Terminal. Chromium verschiebt den Fokus nicht, wenn `pointerdown` abgebrochen ist.
+  - Trotzdem abgesichert, weil es wenig kostet: Hat der Griff nach dem Ziehen mit der Maus den Fokus, gibt ihn die Seitenleiste ans Terminal zurück (`release`: `blur`, `focusTerminal`). Mit der Tastatur bleibt der Rand bedienbar (Fokus auf dem Rand, Pfeiltasten), in der Test-App geprüft.
+  - Test in `test/renderer/sideResize.test.ts`: Nach dem Loslassen und nach `lostpointercapture` meldet das Ziehen `release`, nach einem Abbruch beim Aushängen nicht.
+- **Tooltip im Fuss blieb stehen oder kam wieder:** Verschwand der Fuss (kein Claude-Tab) oder wechselte er beim Zu- und Aufklappen zwischen Zeilen und Balken, war das überfahrene Element ohne `mouseleave` weg, und der Tooltip blieb gesetzt. Zurück im Claude-Tab stand er ungefragt an der alten Stelle, ebenso auf Symbolbreite.
+  - Jetzt merkt sich der Tooltip die Form des Fusses (`footForm`: Zeilen, Balken oder kein Fuss) und das überfahrene Element. Er steht nur in derselben Form und solange das Element im Fenster ist (`footTipShown` in `sideFooterView.ts`).
+  - Test in `test/renderer/sideFooter.test.ts`.
+  - In der Test-App: Tooltip zeigen, mit `Ctrl+Tab` zu einem normalen Terminal, die Maus weg, mit `Ctrl+Shift+Tab` zurück: vorher stand der Tooltip wieder da, jetzt nicht; ebenso nach dem Zuklappen.
+- **Neu eingehängt während des Ziehens:** Die Seitenleiste ist nach dem Rechner geschlüsselt. Wurde sie während des Ziehens am Rand neu eingehängt (`Ctrl+Shift+R`, oder eine entfernte Sitzung endet und das Fenster schaltet zum eigenen Rechner zurück), bekam der ausgehängte Griff kein `lostpointercapture` mehr; `col-resize` blieb an der Wurzel und das Markieren aus.
+  - Das Ziehen am Rand steht jetzt ohne React in `tabs/sidebar/sideResize.ts`. `startResize` liefert einen Abbruch; die Seitenleiste hält ihn in einer Ref und ruft ihn beim Aushängen auf, wie `useSideDrag` beim Ziehen der Zeilen. Der Abbruch nimmt Klasse und Listener weg, übernimmt keine Breite und rührt den Fokus nicht an.
+  - Test in `test/renderer/sideResize.test.ts`.
+  - In der Test-App: beim Notebook, das Zuhause zeigt, am Rand ziehen und mit `Ctrl+Shift+R` zum eigenen Rechner: vorher blieb `col-resize`, auch nach dem Loslassen; jetzt nicht.
+- **Ergebnisse:** Typecheck und Build grün; `npm test` 3799 Tests (vorher 3791).

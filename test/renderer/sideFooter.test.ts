@@ -3,7 +3,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultAccountSettings, type ClaudeAccountSettings } from '../../src/shared/accounts';
 import type { AccountLimits, TabSnapshot, THubApi, UsageSnapshot } from '../../src/shared/types';
-import { footAccountText, footClaude, footClaudeText, footUsage } from '../../src/renderer/tabs/sidebar/sideFooterView';
+import {
+  footAccountText,
+  footClaude,
+  footClaudeText,
+  footForm,
+  footTipShown,
+  footUsage,
+} from '../../src/renderer/tabs/sidebar/sideFooterView';
 import { formatPercent, formatTime } from '../../src/renderer/usage/usageItems';
 import { fakeComputer } from '../support/fakeComputer';
 
@@ -227,5 +234,35 @@ describe('Fuss: Markup', () => {
     expect(html).toContain('class="foot-vbars empty"');
     expect(html.match(/class="foot-vbar" data-none="true"/g)).toHaveLength(2);
     expect(html).toContain('aria-label="Claude – Claude-Verbrauch: Noch keine Angaben von Claude"');
+  });
+});
+
+describe('Fuss: Tooltip (Nacharbeit nach dem Review)', () => {
+  const connected = { isConnected: true };
+  const removed = { isConnected: false };
+
+  it('Form des Fusses: Zeilen, Balken auf Symbolbreite, ohne Claude-Tab keine', () => {
+    expect(footForm({ tab: tab('c1') }, false)).toBe('rows');
+    expect(footForm({ tab: tab('c1') }, true)).toBe('bars');
+    expect(footForm({}, false)).toBeNull();
+    expect(footForm({}, true)).toBeNull();
+  });
+
+  it('steht nur in derselben Form, über einem Element, das noch da ist', () => {
+    expect(footTipShown({ form: 'rows', el: connected }, 'rows')).toBe(true);
+    expect(footTipShown({ form: 'bars', el: connected }, 'bars')).toBe(true);
+    expect(footTipShown(null, 'rows')).toBe(false);
+  });
+
+  it('zu- oder aufgeklappt: Der Tooltip der anderen Form steht nicht mehr', () => {
+    expect(footTipShown({ form: 'rows', el: connected }, 'bars')).toBe(false);
+    expect(footTipShown({ form: 'bars', el: connected }, 'rows')).toBe(false);
+  });
+
+  it('ohne Fuss und zurück im Claude-Tab: Der Tooltip kommt nicht ungefragt an der alten Stelle wieder', () => {
+    // Ohne Claude-Tab gibt es keinen Fuss; das überfahrene Element ist ohne mouseleave weg.
+    expect(footTipShown({ form: 'rows', el: removed }, null)).toBe(false);
+    // Zurück im Claude-Tab steht ein neuer Fuss; das alte Element kommt nicht wieder.
+    expect(footTipShown({ form: 'rows', el: removed }, 'rows')).toBe(false);
   });
 });

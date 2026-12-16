@@ -7,7 +7,17 @@ import { AccountSwitcher, UsageTooltipContent, useLoginRefreshOnce } from '../..
 import { NO_DATA_TEXT, SEGMENTS, usageTooltip } from '../../usage/usageItems';
 import { Tooltip } from '../Tooltip';
 import { useTooltip } from '../useTooltip';
-import { footAccountText, footClaude, footClaudeText, footUsage, type FootClaude, type FootLimit } from './sideFooterView';
+import {
+  footAccountText,
+  footClaude,
+  footClaudeText,
+  footForm,
+  footTipShown,
+  footUsage,
+  type FootClaude,
+  type FootLimit,
+  type FootTip,
+} from './sideFooterView';
 
 interface SideFooterProps {
   /** Der angezeigte Rechner: Anmeldestand holen und Konto wechseln gehen an ihn, wie beim Verbrauchsbalken. */
@@ -52,15 +62,16 @@ export function SideFooter({
   accounts,
   logins,
 }: SideFooterProps) {
-  const tooltip = useTooltip<{ usage: true }>();
+  const tooltip = useTooltip<FootTip>();
   const hide = tooltip.hide;
   const view = footUsage(usage, tabs, activeTabId, accounts, now);
+  const form = footForm(view, collapsed);
   const claude = footClaude(view, usage, accounts, logins);
   const accountText = footAccountText(claude);
   // Den Anmeldestand einmal holen, wie der Verbrauchsbalken, sobald der Name zu sehen ist.
   useLoginRefreshOnce(computer, view.accountId, logins, view.tab !== undefined && accountText !== undefined);
   const usageHandlers = {
-    onMouseEnter: (e: { currentTarget: HTMLElement }) => tooltip.schedule(e.currentTarget, { usage: true }),
+    onMouseEnter: (e: { currentTarget: HTMLElement }) => tooltip.schedule(e.currentTarget, { form, el: e.currentTarget }),
     onMouseLeave: hide,
   };
 
@@ -69,7 +80,8 @@ export function SideFooter({
   const tab = view.tab;
   if (!tab) return null;
 
-  const tip = tooltip.state;
+  // Der Tooltip gilt nur, solange der Fuss in seiner Form steht und das überfahrene Element noch da ist.
+  const tip = footTipShown(tooltip.state, form) ? tooltip.state : null;
   const placement = collapsed ? 'right' : 'above';
   const fromTab = view.limits ? tabs.find((t) => t.id === view.limits?.tabId)?.name : undefined;
   // Ohne Kontoname (ein Konto) und ohne Modell (noch nicht gemeldet) gibt es keine Kopfzeile; der Stern steht dann vorne.

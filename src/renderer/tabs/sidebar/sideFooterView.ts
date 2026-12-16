@@ -102,3 +102,27 @@ export function footClaudeText(claude: FootClaude): string {
   const parts = [footAccountText(claude), claude.model].filter((part): part is string => part !== undefined);
   return parts.length > 0 ? parts.join(' · ') : 'Claude';
 }
+
+/** In welcher Form der Fuss steht: aufgeklappt mit Zeilen, auf Symbolbreite mit zwei Balken; ohne Claude-Tab gar nicht. */
+export type FootForm = 'rows' | 'bars' | null;
+
+export function footForm(view: Pick<FootUsage, 'tab'>, collapsed: boolean): FootForm {
+  if (!view.tab) return null;
+  return collapsed ? 'bars' : 'rows';
+}
+
+/** Ein Tooltip des Fusses: über welchem Element und in welcher Form des Fusses er aufging. */
+export interface FootTip {
+  form: FootForm;
+  el: { readonly isConnected: boolean };
+}
+
+/**
+ * Ob ein Tooltip des Fusses noch steht (Nacharbeit nach dem Review): nur in derselben Form des Fusses und solange das
+ * Element, über dem er aufging, noch im Fenster ist. Verschwindet der Fuss (kein Claude-Tab) oder wechselt er die Form
+ * (Zu- und Aufklappen), ist das überfahrene Element ohne `mouseleave` weg; sonst bliebe der Tooltip stehen oder käme
+ * zurück im Claude-Tab ungefragt an der alten Stelle wieder.
+ */
+export function footTipShown(tip: FootTip | null, form: FootForm): boolean {
+  return tip !== null && form !== null && tip.form === form && tip.el.isConnected;
+}

@@ -31,6 +31,7 @@ import { useTooltip } from '../useTooltip';
 import type { SideDragged } from './sideDrag';
 import { clampWidth, SIDEBAR_ICON_WIDTH, SIDEBAR_WIDTH } from './sidebarPrefs';
 import { headClick, shownRow, sideItems, type SideItem } from './sidebarRows';
+import { startResize } from './sideResize';
 import { SideGroupHead, SideTabRow, type HeadRenaming, type MemberPlace } from './SideRows';
 import { useSideDrag } from './useSideDrag';
 
@@ -261,47 +262,32 @@ export function Sidebar({
 
   // ---------- Breite: rechten Rand ziehen ----------
 
+  // Ziehen am rechten Rand (`sideResize.ts`). Wird die Seitenleiste dabei ausgehängt (sie ist nach dem Rechner
+  // geschlüsselt, etwa nach `Ctrl+Shift+R`), bricht der Abbruch es ab; sonst bliebe `col-resize` an der Wurzel.
+  const resizeAbort = useRef<(() => void) | null>(null);
+  useEffect(() => () => resizeAbort.current?.(), []);
   const onResizeStart = (e: PointerEvent<HTMLDivElement>) => {
     const aside = asideRef.current;
     if (!aside || e.button !== 0 || !e.isPrimary) return;
     // Kein Markieren und kein Fokuswechsel: Das Terminal behält den Fokus.
     e.preventDefault();
-    const el = e.currentTarget;
-    const { pointerId } = e;
-    try {
-      el.setPointerCapture(pointerId);
-    } catch {
-      return;
-    }
-    hideTooltip();
+    const grip = e.currentTarget;
     // Der Rand folgt der Maus mit dem Abstand, an dem sie ihn gegriffen hat.
     const left = aside.getBoundingClientRect().left + (e.clientX - aside.getBoundingClientRect().right);
-    const at = (x: number) => clampWidth(x - left);
-    let finished = false;
-    const onMove = (ev: globalThis.PointerEvent) => {
-      if (ev.pointerId === pointerId) setDragWidth(at(ev.clientX));
-    };
-    const finish = (next: number | null) => {
-      if (finished) return;
-      finished = true;
-      el.removeEventListener('pointermove', onMove);
-      el.removeEventListener('pointerup', onUp);
-      el.removeEventListener('pointercancel', onCancel);
-      el.removeEventListener('lostpointercapture', onCancel);
-      if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId);
-      document.documentElement.classList.remove('col-resize');
-      setDragWidth(null);
-      if (next !== null) onResize(next);
-    };
-    const onUp = (ev: globalThis.PointerEvent) => {
-      if (ev.pointerId === pointerId) finish(at(ev.clientX));
-    };
-    const onCancel = () => finish(null);
-    el.addEventListener('pointermove', onMove);
-    el.addEventListener('pointerup', onUp);
-    el.addEventListener('pointercancel', onCancel);
-    el.addEventListener('lostpointercapture', onCancel);
-    document.documentElement.classList.add('col-resize');
+    resizeAbort.current?.();
+    resizeAbort.current = startResize(grip, document.documentElement, e.pointerId, (x) => clampWidth(x - left), {
+      preview: setDragWidth,
+      commit: onResize,
+      // Hat der Griff doch den Fokus bekommen, geht er ans Terminal zurück (Nacharbeit nach dem Review); mit der
+      // Tastatur (Tab, Pfeile) bleibt der Rand bedienbar.
+      release: () => {
+        if (document.activeElement !== grip) return;
+        grip.blur();
+        focusTerminal(computer, activeTabId);
+      },
+    });
+    if (!resizeAbort.current) return;
+    hideTooltip();
     setDragWidth(width);
   };
   const onResizeKey = (e: KeyboardEvent<HTMLDivElement>) => {
