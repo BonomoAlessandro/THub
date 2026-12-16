@@ -676,7 +676,9 @@ Mit dem Installer oder `npm start`, mit rund zehn Tabs in zwei, drei Projekten, 
 
 Mit dem Installer oder `npm start`, mit einigen Tabs und einer Gruppe. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#umsortieren-per-ziehen) unter „Umsortieren per Ziehen“. Von Ticket 77 bis 78 stand das Abbild unterhalb des Fensters und war nicht zu sehen.
 
-- [ ] Ziehen in der Seitenleiste, hell und dunkel: Ein Abbild der Zeile folgt der Maus, über einem Ziel halb durchsichtig; auf Symbolbreite ebenso; nach dem Loslassen bleibt nichts liegen. (T79)
+**Stand 2026-12-16: abgenommen.** Vom Nutzer nach dem Ausprobieren mit Version 0.11.0 bestätigt.
+
+- [x] Ziehen in der Seitenleiste, hell und dunkel: Ein Abbild der Zeile folgt der Maus, über einem Ziel halb durchsichtig; auf Symbolbreite ebenso; nach dem Loslassen bleibt nichts liegen. (T79)
 
 ## Gefundene Abweichungen
 

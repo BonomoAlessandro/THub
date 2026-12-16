@@ -36,7 +36,9 @@ Beim Ziehen einer Zeile in der Seitenleiste folgt ein Abbild der Zeile der Maus,
 
 ## Abnahme von Hand
 
-- [ ] Ziehen in der Seitenleiste, hell und dunkel: Ein Abbild der Zeile folgt der Maus, über einem Ziel halb durchsichtig; auf Symbolbreite ebenso; nach dem Loslassen bleibt nichts liegen. (T79)
+Abgenommen vom Nutzer am 2026-12-16 (Version 0.11.0).
+
+- [x] Ziehen in der Seitenleiste, hell und dunkel: Ein Abbild der Zeile folgt der Maus, über einem Ziel halb durchsichtig; auf Symbolbreite ebenso; nach dem Loslassen bleibt nichts liegen. (T79)
 
 ## Hinweise
 
