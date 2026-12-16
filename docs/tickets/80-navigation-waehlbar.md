@@ -25,7 +25,7 @@ Tabs, Gruppen, Reihenfolge und Farben bleiben bei einem Wechsel gleich; es ände
 
 ## Entscheidung
 
-Beim Erfassen festgelegt. Der Nutzer kann vor der Umsetzung anders entscheiden; sonst so umsetzen und eine Abweichung in den Hinweisen aus der Umsetzung begründen.
+Beim Erfassen festgelegt; so umsetzen und eine Abweichung in den Hinweisen aus der Umsetzung begründen. Vom Nutzer am 2026-12-16 bestätigt: Der Verbrauchsbalken unten gehört zur „Tab-Leiste oben“ dazu.
 
 - **Wahl:** Im Bereich „Darstellung“ eine neue Zeile **„Tabs“** mit zwei Knöpfen wie beim Design: **„Seitenleiste links“** (Standard, auch nach einem Update) und **„Tab-Leiste oben“**. Ein Satz darunter erklärt, dass bei der Tab-Leiste die Angaben zu Claude unten im Balken stehen.
 - **„Tab-Leiste oben“ ist der Stand vor Ticket 77, mit den Tickets 75 und 76:**

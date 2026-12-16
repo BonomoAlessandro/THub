@@ -7,7 +7,7 @@ Spezifikation: noch keine. Je nach Umfang Präzisierungen in [termhub-v2.md](../
 
 ## Ziel
 
-In einem Claude-Tab sprichst du mit Claude, statt zu tippen, ohne weitere Software zu installieren. Ob Claude auch vorliest, ist noch offen (siehe „Offene Fragen“).
+In einem Claude-Tab sprichst du mit Claude, statt zu tippen, ohne weitere Software zu installieren. Claude hört nur zu; THub liest nichts vor.
 
 ## Bekannt (Stand 2026-12-16)
 
@@ -34,17 +34,16 @@ Aus der Dokumentation von Claude Code: [Voice dictation](https://code.claude.com
 | A | **Nur ausprobieren:** In einem Claude-Tab in THub `/voice` einschalten und mit `hold` und `tap` sprechen. Klappt es, braucht THub vielleicht gar nichts. | keiner |
 | B | **Einstellung in THub:** In den Einstellungen „Diktat in Claude“ an/aus, Art (`hold`/`tap`) und Sprache (Deutsch). THub schreibt das in die `settings.json` aller Konten, auch neuer, statt dass du es pro Konto mit `/voice` und `/config` einstellst. | klein |
 | C | **Sichtbar machen:** Ein Mikrofon-Knopf im Fuss der Seitenleiste bzw. im Verbrauchsbalken startet das Diktat im angezeigten Claude-Tab (wie `tap`). Am Tab steht, solange Claude zuhört. | mittel; wie THub das Zuhören erkennt, ist offen |
-| D | **Vorlesen:** THub liest Claudes Antwort mit der Sprachausgabe von Windows vor, wenn Claude fertig ist, abschaltbar pro Tab oder ganz, mit einem Knopf zum Anhalten. Mit „Offene Punkte“ etwa nur die Zusammenfassung und die Fragen. | mittel bis gross |
+| D | ~~**Vorlesen:** THub liest Claudes Antwort mit der Sprachausgabe von Windows vor, wenn Claude fertig ist, abschaltbar pro Tab oder ganz, mit einem Knopf zum Anhalten. Mit „Offene Punkte“ etwa nur die Zusammenfassung und die Fragen.~~ Entfällt (Entscheidung vom 2026-12-16). | – |
 | E | **Eigenes Diktat in THub,** unabhängig von Claude Code, etwa für normale Terminals oder ohne claude.ai-Konto, über die Spracherkennung von Windows. | gross; Qualität und Deutsch ungewiss |
 
-Empfehlung: zuerst A, dann B. C und D je nach Ergebnis und Wunsch. E nur, wenn A nicht reicht.
+Empfehlung: zuerst A, dann B. C je nach Ergebnis und Wunsch. E nur, wenn A nicht reicht.
 
 ## Offene Fragen
 
-- Soll Claude nur zuhören (Diktat), oder soll THub auch vorlesen (D)?
 - Ergibt A, dass `hold` in THub nicht geht? Dann klärt ein Folgeticket, ob THub die Tastenwiederholung anders weitergeben muss, oder es bleibt bei `tap`.
 - Welche Vorschläge kommen, und in welcher Reihenfolge? Daraus werden eigene AFK-Tickets, wie bei Ticket 74.
 
 ## Entscheidungen
 
-Noch keine.
+- **2026-12-16: Claude hört nur zu.** Es geht um das Diktat; THub liest Antworten nicht vor. Vorschlag D entfällt.
