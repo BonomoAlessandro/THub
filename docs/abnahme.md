@@ -672,6 +672,12 @@ Mit dem Installer oder `npm start`, mit rund zehn Tabs in zwei, drei Projekten, 
 - [x] Update von 0.10.0: Tabs, Gruppen und Reihenfolge sind wieder da; die Seitenleiste beginnt 240 px breit mit allen Gruppen aufgeklappt. (T77)
 - [x] Aussehen hell und dunkel: normale Breite mit auf- und zugeklappter Gruppe, schmal, auf Symbolbreite, mit Fuss, beim Ziehen (Abbild, Marke, hervorgehobenes Ziel) und bei einem entfernten Rechner. (T77)
 
+## Abbild beim Ziehen in der Seitenleiste (Ticket 79)
+
+Mit dem Installer oder `npm start`, mit einigen Tabs und einer Gruppe. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#umsortieren-per-ziehen) unter „Umsortieren per Ziehen“. Von Ticket 77 bis 78 stand das Abbild unterhalb des Fensters und war nicht zu sehen.
+
+- [ ] Ziehen in der Seitenleiste, hell und dunkel: Ein Abbild der Zeile folgt der Maus, über einem Ziel halb durchsichtig; auf Symbolbreite ebenso; nach dem Loslassen bleibt nichts liegen. (T79)
+
 ## Gefundene Abweichungen
 
 Pro Abweichung einen Eintrag; daraus wird später ein Ticket in [docs/tickets](tickets/README.md).

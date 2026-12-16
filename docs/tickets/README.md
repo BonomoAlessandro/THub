@@ -72,7 +72,7 @@ Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, 
 | 76 | [Gruppen per Ziehen bilden, ordnen und auflösen](76-gruppen-per-ziehen.md) | AFK | – | erledigt |
 | 77 | [Versuch: Tabs in einer Seitenleiste](77-seitenleiste-versuch.md) | HITL | 75, 76 | erledigt (übernommen) |
 | 78 | [Aufräumen nach der Seitenleiste: Tab-Leiste und Verbrauchsbalken entfernen](78-aufraeumen-nach-seitenleiste.md) | AFK | 77 | erledigt |
-| 79 | [Abbild beim Ziehen in der Seitenleiste sichtbar machen](79-abbild-beim-ziehen-sichtbar.md) | AFK | 78 | in Arbeit |
+| 79 | [Abbild beim Ziehen in der Seitenleiste sichtbar machen](79-abbild-beim-ziehen-sichtbar.md) | AFK | 78 | erledigt |
 
 ```mermaid
 flowchart LR
