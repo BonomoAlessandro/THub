@@ -61,9 +61,11 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
 
 ## Abnahme von Hand
 
-- [ ] In einem Claude-Tab mit längerem Gespräch erscheint rechts kein Scrollbalken, weder beim Überfahren mit der Maus noch beim Scrollen.
-- [ ] Das Mausrad scrollt in Claude-Tabs wie bisher.
-- [ ] In einem normalen Terminal mit viel Ausgabe ist der Scrollbalken weiterhin da.
+Abgenommen vom Nutzer am 2026-12-16 (Version 0.11.0).
+
+- [x] In einem Claude-Tab mit längerem Gespräch erscheint rechts kein Scrollbalken, weder beim Überfahren mit der Maus noch beim Scrollen.
+- [x] Das Mausrad scrollt in Claude-Tabs wie bisher.
+- [x] In einem normalen Terminal mit viel Ausgabe ist der Scrollbalken weiterhin da.
 
 ## Hinweise
 

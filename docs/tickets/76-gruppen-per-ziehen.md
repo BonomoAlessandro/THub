@@ -125,10 +125,12 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
 
 ## Abnahme von Hand
 
-- [ ] Einen Tab auf einen anderen ziehen und kurz verweilen bildet eine Gruppe. Schnelles Umsortieren bildet nie aus Versehen eine. Die 400 ms fühlen sich richtig an.
-- [ ] In der Liste einer Gruppe lässt sich die Reihenfolge durch Ziehen ändern.
-- [ ] Ein Tab lässt sich aus der Liste an eine beliebige Stelle der Leiste ziehen, auch in eine andere Gruppe.
-- [ ] Klick und Rechtsklick in der Liste funktionieren wie bisher.
+Abgenommen vom Nutzer am 2026-12-16 (Version 0.11.0).
+
+- [x] Einen Tab auf einen anderen ziehen und kurz verweilen bildet eine Gruppe. Schnelles Umsortieren bildet nie aus Versehen eine. Die 400 ms fühlen sich richtig an.
+- [x] In der Liste einer Gruppe lässt sich die Reihenfolge durch Ziehen ändern.
+- [x] Ein Tab lässt sich aus der Liste an eine beliebige Stelle der Leiste ziehen, auch in eine andere Gruppe.
+- [x] Klick und Rechtsklick in der Liste funktionieren wie bisher.
 
 ## Hinweise
 

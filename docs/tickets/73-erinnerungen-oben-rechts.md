@@ -81,10 +81,12 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
 
 ## Abnahme von Hand
 
-- [ ] Eine Erinnerung an eine Aufgabe erscheint oben rechts unter der Titelleiste. „Erledigt“, „Später ▾“, „Öffnen“ und `×` funktionieren wie bisher.
-- [ ] Erfasst Claude eine Aufgabe, während eine Erinnerung steht, erscheint die Kurzmeldung darunter, und die Erinnerung bleibt an ihrem Platz.
-- [ ] Hinweise von Claude („wartet“, „fertig“) erscheinen weiterhin unten rechts.
-- [ ] Die Windows-Benachrichtigung zur Erinnerung kommt wie bisher.
+Abgenommen vom Nutzer am 2026-12-16 (Version 0.11.0).
+
+- [x] Eine Erinnerung an eine Aufgabe erscheint oben rechts unter der Titelleiste. „Erledigt“, „Später ▾“, „Öffnen“ und `×` funktionieren wie bisher.
+- [x] Erfasst Claude eine Aufgabe, während eine Erinnerung steht, erscheint die Kurzmeldung darunter, und die Erinnerung bleibt an ihrem Platz.
+- [x] Hinweise von Claude („wartet“, „fertig“) erscheinen weiterhin unten rechts.
+- [x] Die Windows-Benachrichtigung zur Erinnerung kommt wie bisher.
 
 ## Hinweise
 

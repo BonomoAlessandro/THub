@@ -602,65 +602,75 @@ Mit zwei echten Rechnern, hier „Zuhause“ (wird gesteuert) und „Notebook“
 
 Mit dem Installer oder `npm start`. Wie es gedacht ist, steht im [Handbuch](handbuch.md#hell-und-dunkel).
 
-- [ ] In einem Claude-Tab mit längerem Gespräch erscheint rechts kein Scrollbalken, weder beim Überfahren mit der Maus noch beim Scrollen. Ebenso im Claude des Aufgaben-Tabs. (T58)
-- [ ] Das Mausrad und `Shift+Bild hoch` / `Shift+Bild runter` scrollen in Claude-Tabs wie bisher. (T58)
-- [ ] In einem normalen Terminal mit viel Ausgabe ist der Scrollbalken weiterhin da; endet Claude in einem Tab, ist er dort wieder da. (T58)
-- [ ] Mit der Fernsteuerung: Ein Claude-Tab des anderen Rechners zeigt beim Notebook ebenfalls keinen Scrollbalken, ein normales Terminal schon. (T58)
-- [ ] Aussehen hell und dunkel. (T58)
+**Stand 2026-12-16: abgenommen.** Vom Nutzer nach dem Ausprobieren mit Version 0.11.0 bestätigt.
+
+- [x] In einem Claude-Tab mit längerem Gespräch erscheint rechts kein Scrollbalken, weder beim Überfahren mit der Maus noch beim Scrollen. Ebenso im Claude des Aufgaben-Tabs. (T58)
+- [x] Das Mausrad und `Shift+Bild hoch` / `Shift+Bild runter` scrollen in Claude-Tabs wie bisher. (T58)
+- [x] In einem normalen Terminal mit viel Ausgabe ist der Scrollbalken weiterhin da; endet Claude in einem Tab, ist er dort wieder da. (T58)
+- [x] Mit der Fernsteuerung: Ein Claude-Tab des anderen Rechners zeigt beim Notebook ebenfalls keinen Scrollbalken, ein normales Terminal schon. (T58)
+- [x] Aussehen hell und dunkel. (T58)
 
 ## Erinnerungen oben rechts (Ticket 73)
 
 Mit dem Installer, denn im Entwicklungsstart zeigt Windows die Benachrichtigungen unter Umständen nicht. Aufgaben am einfachsten im Aufgaben-Tab mit Claude erfassen, etwa „Erinnere mich in 2 Minuten an den Installer-Test“. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#erinnerungen).
 
-- [ ] **[Claude]** Eine Erinnerung an eine Aufgabe erscheint oben rechts unter der Titelleiste. „Erledigt“, „Später ▾“ (das Menü geht nach unten auf), „Öffnen“ und `×` funktionieren wie bisher, und das Terminal behält beim Tippen den Fokus. (T73)
-- [ ] **[Claude]** Erfasst Claude eine Aufgabe, während eine Erinnerung steht, erscheint die Kurzmeldung darunter, und die Erinnerung bleibt an ihrem Platz. (T73)
-- [ ] **[Claude]** Hinweise von Claude („wartet“, „fertig“) erscheinen weiterhin unten rechts und weichen der Eingabe aus. (T73)
-- [ ] **[Claude]** Die Windows-Benachrichtigung zur Erinnerung kommt wie bisher. (T73)
-- [ ] Ein niedriges Fenster mit mehreren Erinnerungen oben und Hinweisen unten: Die beiden überdecken sich nicht; was keinen Platz hat, scrollt mit dem Mausrad. Verborgene Karten oben nennt „… weitere unten“; ein Klick darauf scrollt hin. (T73)
-- [ ] Aussehen hell und dunkel, mit einer Erinnerung allein, mit Kurzmeldung darunter und mit einem Sammelhinweis. (T73)
+**Stand 2026-12-16: abgenommen.** Vom Nutzer nach dem Ausprobieren mit Version 0.11.0 bestätigt.
+
+- [x] **[Claude]** Eine Erinnerung an eine Aufgabe erscheint oben rechts unter der Titelleiste. „Erledigt“, „Später ▾“ (das Menü geht nach unten auf), „Öffnen“ und `×` funktionieren wie bisher, und das Terminal behält beim Tippen den Fokus. (T73)
+- [x] **[Claude]** Erfasst Claude eine Aufgabe, während eine Erinnerung steht, erscheint die Kurzmeldung darunter, und die Erinnerung bleibt an ihrem Platz. (T73)
+- [x] **[Claude]** Hinweise von Claude („wartet“, „fertig“) erscheinen weiterhin unten rechts und weichen der Eingabe aus. (T73)
+- [x] **[Claude]** Die Windows-Benachrichtigung zur Erinnerung kommt wie bisher. (T73)
+- [x] Ein niedriges Fenster mit mehreren Erinnerungen oben und Hinweisen unten: Die beiden überdecken sich nicht; was keinen Platz hat, scrollt mit dem Mausrad. Verborgene Karten oben nennt „… weitere unten“; ein Klick darauf scrollt hin. (T73)
+- [x] Aussehen hell und dunkel, mit einer Erinnerung allein, mit Kurzmeldung darunter und mit einem Sammelhinweis. (T73)
 
 ## Eine Farbe pro Projekt (Ticket 75)
 
 Mit dem Installer oder `npm start`, mit zwei oder drei Git-Repositorys und einem Ordner ohne Repository. Wie es gedacht ist, steht im [Handbuch](handbuch.md#farbe-pro-projekt).
 
-- [ ] Tabs desselben Projekts (auch ein Tab in einem Unterordner des Repositorys) tragen unten dieselbe farbige Linie, andere Projekte andere. Ein Tab im Benutzerordner und der Aufgaben-Tab haben keine Linie. Die Farben sind gut zu unterscheiden und nicht mit dem Status zu verwechseln, auch nicht am aktiven Tab; dort sind Linie und neutraler Balken beide klar zu sehen. (T75)
-- [ ] `cd` in ein anderes Repository wechselt die Farbe des Tabs, der Name bleibt. Der Tooltip nennt das Projekt („Projekt: …“). (T75)
-- [ ] Nach einem Neustart sind die Farben dieselben, auch für ein Projekt, das eine Weile keinen Tab hatte. (T75)
-- [ ] „Farbe des Projekts ›“ im Rechtsklick-Menü ändert die Farbe aller Tabs des Projekts; „Automatisch“ vergibt sie neu. Bei einem Tab ohne Projekt und beim Aufgaben-Tab fehlt der Eintrag. Dasselbe über „Farbe des Projekts …“ in der Befehlspalette. (T75)
-- [ ] Ein Gruppen-Tab trägt die Farbe seines gewählten Tabs, nach der Wahl eines anderen Tabs in der Liste dessen Farbe; in der Liste steht vor jedem Tab eine kleine Marke in seiner Farbe. (T75)
-- [ ] Mit der Fernsteuerung: Die Leiste des anderen Rechners zeigt dessen Farben, auch auf der petrolfarbenen Titelleiste gut lesbar; ändern lässt sich die Farbe dort nur mit Steuerung. (T75)
-- [ ] Aussehen hell und dunkel. (T75)
+**Stand 2026-12-16: abgenommen.** Vom Nutzer nach dem Ausprobieren mit Version 0.11.0 bestätigt.
+
+- [x] Tabs desselben Projekts (auch ein Tab in einem Unterordner des Repositorys) tragen unten dieselbe farbige Linie, andere Projekte andere. Ein Tab im Benutzerordner und der Aufgaben-Tab haben keine Linie. Die Farben sind gut zu unterscheiden und nicht mit dem Status zu verwechseln, auch nicht am aktiven Tab; dort sind Linie und neutraler Balken beide klar zu sehen. (T75)
+- [x] `cd` in ein anderes Repository wechselt die Farbe des Tabs, der Name bleibt. Der Tooltip nennt das Projekt („Projekt: …“). (T75)
+- [x] Nach einem Neustart sind die Farben dieselben, auch für ein Projekt, das eine Weile keinen Tab hatte. (T75)
+- [x] „Farbe des Projekts ›“ im Rechtsklick-Menü ändert die Farbe aller Tabs des Projekts; „Automatisch“ vergibt sie neu. Bei einem Tab ohne Projekt und beim Aufgaben-Tab fehlt der Eintrag. Dasselbe über „Farbe des Projekts …“ in der Befehlspalette. (T75)
+- [x] Ein Gruppen-Tab trägt die Farbe seines gewählten Tabs, nach der Wahl eines anderen Tabs in der Liste dessen Farbe; in der Liste steht vor jedem Tab eine kleine Marke in seiner Farbe. (T75)
+- [x] Mit der Fernsteuerung: Die Leiste des anderen Rechners zeigt dessen Farben, auch auf der petrolfarbenen Titelleiste gut lesbar; ändern lässt sich die Farbe dort nur mit Steuerung. (T75)
+- [x] Aussehen hell und dunkel. (T75)
 
 ## Gruppen per Ziehen (Ticket 76)
 
 Mit dem Installer oder `npm start`, mit vier, fünf Tabs. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#gruppen) unter „Gruppen“ und „Umsortieren per Ziehen“.
 
-- [ ] Einen Tab auf die Mitte eines anderen einzelnen Tabs ziehen und kurz verweilen: Der Ziel-Tab wird hervorgehoben, beim Loslassen entsteht eine Gruppe an seiner Stelle, und ihr Name ist zum Ändern markiert. (T76)
-- [ ] Schnelles Umsortieren über mehrere Tabs hinweg bildet nie aus Versehen eine Gruppe. Die rund 400 ms fühlen sich richtig an, weder zu kurz noch zu lang. (T76)
-- [ ] In der Liste einer Gruppe lässt sich die Reihenfolge durch Ziehen ändern; die waagrechte Marke zeigt, wo der Tab landet, und die Liste bleibt offen. Nach einem Neustart ist die Reihenfolge noch da. (T76)
-- [ ] Ein Tab lässt sich aus der Liste an eine beliebige Stelle der Leiste ziehen, auch auf einen anderen Gruppen-Tab (er kommt in diese Gruppe) und, mit Verweilen, auf einen einzelnen Tab (neue Gruppe). Der letzte Tab herausgezogen lässt die Gruppe verschwinden. (T76)
-- [ ] Bei einer überlaufenden Leiste scrollt sie beim Ziehen aus der Liste an ihren Rändern von selbst. (T76)
-- [ ] Klick und Rechtsklick in der Liste funktionieren wie bisher, auch nach einem Ziehen. (T76)
-- [ ] Escape und Loslassen über dem Terminal brechen ab, und nichts ändert sich. (T76)
-- [ ] Mit der Fernsteuerung: In der Leiste des anderen Rechners geht alles genauso, solange du ihn steuerst; beim Zuschauen lässt sich nichts ziehen. (T76)
-- [ ] Aussehen hell und dunkel: der hervorgehobene Ziel-Tab mit dem durchscheinenden Abbild darüber, die Marke in der Liste, ein Eintrag über der Leiste. (T76)
+**Stand 2026-12-16: abgenommen.** Vom Nutzer nach dem Ausprobieren mit Version 0.11.0 bestätigt.
+
+- [x] Einen Tab auf die Mitte eines anderen einzelnen Tabs ziehen und kurz verweilen: Der Ziel-Tab wird hervorgehoben, beim Loslassen entsteht eine Gruppe an seiner Stelle, und ihr Name ist zum Ändern markiert. (T76)
+- [x] Schnelles Umsortieren über mehrere Tabs hinweg bildet nie aus Versehen eine Gruppe. Die rund 400 ms fühlen sich richtig an, weder zu kurz noch zu lang. (T76)
+- [x] In der Liste einer Gruppe lässt sich die Reihenfolge durch Ziehen ändern; die waagrechte Marke zeigt, wo der Tab landet, und die Liste bleibt offen. Nach einem Neustart ist die Reihenfolge noch da. (T76)
+- [x] Ein Tab lässt sich aus der Liste an eine beliebige Stelle der Leiste ziehen, auch auf einen anderen Gruppen-Tab (er kommt in diese Gruppe) und, mit Verweilen, auf einen einzelnen Tab (neue Gruppe). Der letzte Tab herausgezogen lässt die Gruppe verschwinden. (T76)
+- [x] Bei einer überlaufenden Leiste scrollt sie beim Ziehen aus der Liste an ihren Rändern von selbst. (T76)
+- [x] Klick und Rechtsklick in der Liste funktionieren wie bisher, auch nach einem Ziehen. (T76)
+- [x] Escape und Loslassen über dem Terminal brechen ab, und nichts ändert sich. (T76)
+- [x] Mit der Fernsteuerung: In der Leiste des anderen Rechners geht alles genauso, solange du ihn steuerst; beim Zuschauen lässt sich nichts ziehen. (T76)
+- [x] Aussehen hell und dunkel: der hervorgehobene Ziel-Tab mit dem durchscheinenden Abbild darüber, die Marke in der Liste, ein Eintrag über der Leiste. (T76)
 
 ## Tabs in einer Seitenleiste (Ticket 77)
 
 Mit dem Installer oder `npm start`, mit rund zehn Tabs in zwei, drei Projekten, einer Gruppe und einem Claude-Tab; für den Fuss mit zwei Claude-Konten. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#tabs) unter „Tabs“, „Gruppen“, „Umsortieren per Ziehen“ und „Fuss der Seitenleiste“. Den Versuch hat der Nutzer in sieben Runden ausprobiert und am 2026-12-15 übernommen; diese Punkte prüfen die Übernahme im Alltag. Die Punkte zu den Tickets 75 und 76 oben, die eine Linie am Tab, die Leiste oder die Liste einer Gruppe nennen, prüfst du jetzt in der Seitenleiste.
 
-- [ ] Die Tabs stehen links untereinander, je mit Symbol, Name und Streifen ihres Projekts; der angezeigte ist deutlich hervorgehoben, `×` erscheint beim Überfahren. Der Tooltip rechts daneben nennt Ordner, Projekt, Shell und Status. (T77)
-- [ ] Den rechten Rand zwischen 160 und 400 px ziehen; der Knopf ganz links in der Titelleiste klappt auf Symbolbreite zu und wieder auf. Auf Symbolbreite stehen Symbole und Streifen, der Tooltip nennt den Namen, und `F2` öffnet ein Feld neben der Zeile. Nach einem Neustart sind Breite und Zustand dieselben. (T77)
-- [ ] Gruppen: Der Pfeil klappt auf und zu, ebenso ein Klick auf die Kopfzeile, wenn ihr gewählter Tab angezeigt ist; sonst zeigt der Klick ihn an. Zugeklappt zeigt die Kopfzeile „Gruppe · Tab“, seinen Status, den Punkt für die anderen und seinen Streifen. Ein Doppelklick benennt die Gruppe um und lässt sie auf- bzw. zugeklappt. Zugeklappte Gruppen bleiben über einen Neustart zugeklappt. (T77)
-- [ ] Ziehen: umsortieren (waagrechte Marke), mit kurzem Verweilen auf einem Tab eine Gruppe bilden, auf die Mitte einer Kopfzeile ans Ende der Gruppe, zwischen die Tabs einer Gruppe (Marke eingerückt), aus der Gruppe heraus, eine Gruppe an der Kopfzeile als Block. Der Aufgaben-Tab lässt sich nur umsortieren. Am oberen und unteren Rand scrollt die Liste von selbst; Escape und Loslassen über dem Terminal ändern nichts. Die 0,4 Sekunden fühlen sich auch senkrecht richtig an. (T77)
-- [ ] Titelleiste: Die freie Fläche verschiebt das Fenster, auch über der Seitenleiste, ein Doppelklick maximiert; Fensterknöpfe und Andock-Layouts gehen wie bisher. Aufgaben mit Zahl, Wachhalten mit Pfeil, Zahnrad, Umschalter und Freigabe stehen und wirken wie bisher. (T77)
-- [ ] **[Claude]** Fuss in einem Claude-Tab: Modell mit Effort-Level, Session und Woche mit Mini-Balken, Prozent und Zeitpunkt des Resets, darunter die Kosten; die Werte stimmen mit `/usage` in Claude. Mit einem Konto steht kein Kontoname da, ab zwei Konten der Knopf „Privat ▾“ mit Auswahl; ein anderes Konto startet Claude nach der Rückfrage neu. Der Tooltip nennt Restzeiten und die anderen Konten. In einem normalen Terminal gibt es keinen Fuss, und unter keinem Terminal steht mehr ein Balken. (T77)
-- [ ] **[Claude]** Fuss schmal (unter 200 px: ohne Zeitpunkte, der Tooltip nennt sie) und auf Symbolbreite (zwei senkrechte Balken, Tooltip rechts daneben); im Aufgaben-Tab und bei einem pausierten Claude-Tab nach einem Neustart. (T77)
-- [ ] Viele Tabs (mehr als 20): Die Liste scrollt, der Fuss bleibt stehen, der angezeigte Tab bleibt nach `Ctrl+Tab`, `Ctrl+1` und einem neuen Tab sichtbar. `Ctrl+Tab` und `Ctrl+1` … `Ctrl+9` folgen der Reihenfolge der Seitenleiste; in einer aufgeklappten Gruppe erreicht `Ctrl+Tab` nur ihren gewählten Tab. (T77)
-- [ ] Hinweise unten rechts und Erinnerungen oben rechts stehen rechts der Seitenleiste und überdecken sie nicht; die Menüs (Rechtsklick an Tab und Kopfzeile, Pfeil neben `+`, Auswahl des Kontos) gehen ganz im Fenster auf. (T77)
-- [ ] Mit der Fernsteuerung und zwei Rechnern: Die Seitenleiste des anderen ist petrolfarben und zeigt seine Tabs, Gruppen und Farben, der Fuss seinen Verbrauch. Ziehen und Konto wechseln gehen nur beim Steuern; beim Zuschauen ändert sich nichts, auf- und zuklappen geht. Zurück beim eigenen Rechner ist die eigene Seitenleiste unverändert. (T77)
-- [ ] Update von 0.10.0: Tabs, Gruppen und Reihenfolge sind wieder da; die Seitenleiste beginnt 240 px breit mit allen Gruppen aufgeklappt. (T77)
-- [ ] Aussehen hell und dunkel: normale Breite mit auf- und zugeklappter Gruppe, schmal, auf Symbolbreite, mit Fuss, beim Ziehen (Abbild, Marke, hervorgehobenes Ziel) und bei einem entfernten Rechner. (T77)
+**Stand 2026-12-16: abgenommen.** Vom Nutzer nach dem Ausprobieren mit Version 0.11.0 bestätigt.
+
+- [x] Die Tabs stehen links untereinander, je mit Symbol, Name und Streifen ihres Projekts; der angezeigte ist deutlich hervorgehoben, `×` erscheint beim Überfahren. Der Tooltip rechts daneben nennt Ordner, Projekt, Shell und Status. (T77)
+- [x] Den rechten Rand zwischen 160 und 400 px ziehen; der Knopf ganz links in der Titelleiste klappt auf Symbolbreite zu und wieder auf. Auf Symbolbreite stehen Symbole und Streifen, der Tooltip nennt den Namen, und `F2` öffnet ein Feld neben der Zeile. Nach einem Neustart sind Breite und Zustand dieselben. (T77)
+- [x] Gruppen: Der Pfeil klappt auf und zu, ebenso ein Klick auf die Kopfzeile, wenn ihr gewählter Tab angezeigt ist; sonst zeigt der Klick ihn an. Zugeklappt zeigt die Kopfzeile „Gruppe · Tab“, seinen Status, den Punkt für die anderen und seinen Streifen. Ein Doppelklick benennt die Gruppe um und lässt sie auf- bzw. zugeklappt. Zugeklappte Gruppen bleiben über einen Neustart zugeklappt. (T77)
+- [x] Ziehen: umsortieren (waagrechte Marke), mit kurzem Verweilen auf einem Tab eine Gruppe bilden, auf die Mitte einer Kopfzeile ans Ende der Gruppe, zwischen die Tabs einer Gruppe (Marke eingerückt), aus der Gruppe heraus, eine Gruppe an der Kopfzeile als Block. Der Aufgaben-Tab lässt sich nur umsortieren. Am oberen und unteren Rand scrollt die Liste von selbst; Escape und Loslassen über dem Terminal ändern nichts. Die 0,4 Sekunden fühlen sich auch senkrecht richtig an. (T77)
+- [x] Titelleiste: Die freie Fläche verschiebt das Fenster, auch über der Seitenleiste, ein Doppelklick maximiert; Fensterknöpfe und Andock-Layouts gehen wie bisher. Aufgaben mit Zahl, Wachhalten mit Pfeil, Zahnrad, Umschalter und Freigabe stehen und wirken wie bisher. (T77)
+- [x] **[Claude]** Fuss in einem Claude-Tab: Modell mit Effort-Level, Session und Woche mit Mini-Balken, Prozent und Zeitpunkt des Resets, darunter die Kosten; die Werte stimmen mit `/usage` in Claude. Mit einem Konto steht kein Kontoname da, ab zwei Konten der Knopf „Privat ▾“ mit Auswahl; ein anderes Konto startet Claude nach der Rückfrage neu. Der Tooltip nennt Restzeiten und die anderen Konten. In einem normalen Terminal gibt es keinen Fuss, und unter keinem Terminal steht mehr ein Balken. (T77)
+- [x] **[Claude]** Fuss schmal (unter 200 px: ohne Zeitpunkte, der Tooltip nennt sie) und auf Symbolbreite (zwei senkrechte Balken, Tooltip rechts daneben); im Aufgaben-Tab und bei einem pausierten Claude-Tab nach einem Neustart. (T77)
+- [x] Viele Tabs (mehr als 20): Die Liste scrollt, der Fuss bleibt stehen, der angezeigte Tab bleibt nach `Ctrl+Tab`, `Ctrl+1` und einem neuen Tab sichtbar. `Ctrl+Tab` und `Ctrl+1` … `Ctrl+9` folgen der Reihenfolge der Seitenleiste; in einer aufgeklappten Gruppe erreicht `Ctrl+Tab` nur ihren gewählten Tab. (T77)
+- [x] Hinweise unten rechts und Erinnerungen oben rechts stehen rechts der Seitenleiste und überdecken sie nicht; die Menüs (Rechtsklick an Tab und Kopfzeile, Pfeil neben `+`, Auswahl des Kontos) gehen ganz im Fenster auf. (T77)
+- [x] Mit der Fernsteuerung und zwei Rechnern: Die Seitenleiste des anderen ist petrolfarben und zeigt seine Tabs, Gruppen und Farben, der Fuss seinen Verbrauch. Ziehen und Konto wechseln gehen nur beim Steuern; beim Zuschauen ändert sich nichts, auf- und zuklappen geht. Zurück beim eigenen Rechner ist die eigene Seitenleiste unverändert. (T77)
+- [x] Update von 0.10.0: Tabs, Gruppen und Reihenfolge sind wieder da; die Seitenleiste beginnt 240 px breit mit allen Gruppen aufgeklappt. (T77)
+- [x] Aussehen hell und dunkel: normale Breite mit auf- und zugeklappter Gruppe, schmal, auf Symbolbreite, mit Fuss, beim Ziehen (Abbild, Marke, hervorgehobenes Ziel) und bei einem entfernten Rechner. (T77)
 
 ## Gefundene Abweichungen
 

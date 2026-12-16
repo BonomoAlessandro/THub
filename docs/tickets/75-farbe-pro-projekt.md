@@ -99,10 +99,12 @@ Beim Schreiben des Tickets festgelegt (so umsetzen; eine Abweichung in den Hinwe
 
 ## Abnahme von Hand
 
-- [ ] Tabs desselben Projekts tragen dieselbe Farbe, andere Projekte andere. Die Farben sind gut zu unterscheiden und nicht mit dem Status zu verwechseln.
-- [ ] Nach einem Neustart sind die Farben dieselben.
-- [ ] „Farbe des Projekts ▸“ im Rechtsklick-Menü ändert die Farbe aller Tabs des Projekts; „Automatisch“ vergibt sie neu.
-- [ ] Ein Gruppen-Tab trägt die Farbe seines gewählten Tabs.
+Abgenommen vom Nutzer am 2026-12-16 (Version 0.11.0).
+
+- [x] Tabs desselben Projekts tragen dieselbe Farbe, andere Projekte andere. Die Farben sind gut zu unterscheiden und nicht mit dem Status zu verwechseln.
+- [x] Nach einem Neustart sind die Farben dieselben.
+- [x] „Farbe des Projekts ▸“ im Rechtsklick-Menü ändert die Farbe aller Tabs des Projekts; „Automatisch“ vergibt sie neu.
+- [x] Ein Gruppen-Tab trägt die Farbe seines gewählten Tabs.
 
 ## Hinweise
 
