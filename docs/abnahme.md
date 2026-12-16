@@ -409,7 +409,7 @@ Eine Gruppe aus zwei Claude-Tabs legst du an wie bei Ticket 36. Wie Symbol und P
 
 ## Verbrauchsbalken (Ticket 38)
 
-Mit echtem Claude Code: Claude im Tab neu starten (`/exit`, dann `claude`), damit es die neue Hook-Datei bekommt. Wie der Balken aussehen soll, steht im [Handbuch](handbuch.md#verbrauchsbalken).
+Mit echtem Claude Code: Claude im Tab neu starten (`/exit`, dann `claude`), damit es die neue Hook-Datei bekommt. Wie der Balken aussehen soll, steht im [Handbuch](handbuch.md#fuss-der-seitenleiste) (seit Ticket 77 im Fuss der Seitenleiste).
 
 - [ ] **[Claude]** Der Balken zeigt das Modell, den Verbrauch der Session mit Reset, die Kosten und die Woche mit Reset. Die Werte stimmen mit `/usage` in Claude überein. (T38)
 - [ ] **[Claude]** Claude zeigt in THub keine eigene Statuszeile mehr. Ausserhalb von THub (etwa im Windows Terminal) zeigt Claude deine Statuszeile wie bisher. (T38)
@@ -515,7 +515,7 @@ Mit dem Installer oder `npm start`. Wie es gedacht ist, steht im [Handbuch](hand
 
 ## Effort-Level im Verbrauchsbalken (Ticket 57)
 
-Mit dem Installer oder `npm start`. Wie es gedacht ist, steht im [Handbuch](handbuch.md#verbrauchsbalken).
+Mit dem Installer oder `npm start`. Wie es gedacht ist, steht im [Handbuch](handbuch.md#fuss-der-seitenleiste) (seit Ticket 77 im Fuss der Seitenleiste).
 
 - [ ] In einem Claude-Tab steht unten hinter dem Modell gedämpft das Effort-Level, etwa „Opus 5.5 · high“. (T57)
 - [ ] `/effort low` in Claude: Der Balken zeigt gleich danach „· low“, ohne dass du etwas fragst. Achtung: Claude merkt sich die Stufe für neue Sessions; danach wieder auf deine gewohnte stellen. (T57)
@@ -644,6 +644,23 @@ Mit dem Installer oder `npm start`, mit vier, fünf Tabs. Wie es sich verhalten 
 - [ ] Escape und Loslassen über dem Terminal brechen ab, und nichts ändert sich. (T76)
 - [ ] Mit der Fernsteuerung: In der Leiste des anderen Rechners geht alles genauso, solange du ihn steuerst; beim Zuschauen lässt sich nichts ziehen. (T76)
 - [ ] Aussehen hell und dunkel: der hervorgehobene Ziel-Tab mit dem durchscheinenden Abbild darüber, die Marke in der Liste, ein Eintrag über der Leiste. (T76)
+
+## Tabs in einer Seitenleiste (Ticket 77)
+
+Mit dem Installer oder `npm start`, mit rund zehn Tabs in zwei, drei Projekten, einer Gruppe und einem Claude-Tab; für den Fuss mit zwei Claude-Konten. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#tabs) unter „Tabs“, „Gruppen“, „Umsortieren per Ziehen“ und „Fuss der Seitenleiste“. Den Versuch hat der Nutzer in sieben Runden ausprobiert und am 2026-12-15 übernommen; diese Punkte prüfen die Übernahme im Alltag. Die Punkte zu den Tickets 75 und 76 oben, die eine Linie am Tab, die Leiste oder die Liste einer Gruppe nennen, prüfst du jetzt in der Seitenleiste.
+
+- [ ] Die Tabs stehen links untereinander, je mit Symbol, Name und Streifen ihres Projekts; der angezeigte ist deutlich hervorgehoben, `×` erscheint beim Überfahren. Der Tooltip rechts daneben nennt Ordner, Projekt, Shell und Status. (T77)
+- [ ] Den rechten Rand zwischen 160 und 400 px ziehen; der Knopf ganz links in der Titelleiste klappt auf Symbolbreite zu und wieder auf. Auf Symbolbreite stehen Symbole und Streifen, der Tooltip nennt den Namen, und `F2` öffnet ein Feld neben der Zeile. Nach einem Neustart sind Breite und Zustand dieselben. (T77)
+- [ ] Gruppen: Der Pfeil klappt auf und zu, ebenso ein Klick auf die Kopfzeile, wenn ihr gewählter Tab angezeigt ist; sonst zeigt der Klick ihn an. Zugeklappt zeigt die Kopfzeile „Gruppe · Tab“, seinen Status, den Punkt für die anderen und seinen Streifen. Ein Doppelklick benennt die Gruppe um und lässt sie auf- bzw. zugeklappt. Zugeklappte Gruppen bleiben über einen Neustart zugeklappt. (T77)
+- [ ] Ziehen: umsortieren (waagrechte Marke), mit kurzem Verweilen auf einem Tab eine Gruppe bilden, auf die Mitte einer Kopfzeile ans Ende der Gruppe, zwischen die Tabs einer Gruppe (Marke eingerückt), aus der Gruppe heraus, eine Gruppe an der Kopfzeile als Block. Der Aufgaben-Tab lässt sich nur umsortieren. Am oberen und unteren Rand scrollt die Liste von selbst; Escape und Loslassen über dem Terminal ändern nichts. Die 0,4 Sekunden fühlen sich auch senkrecht richtig an. (T77)
+- [ ] Titelleiste: Die freie Fläche verschiebt das Fenster, auch über der Seitenleiste, ein Doppelklick maximiert; Fensterknöpfe und Andock-Layouts gehen wie bisher. Aufgaben mit Zahl, Wachhalten mit Pfeil, Zahnrad, Umschalter und Freigabe stehen und wirken wie bisher. (T77)
+- [ ] **[Claude]** Fuss in einem Claude-Tab: Modell mit Effort-Level, Session und Woche mit Mini-Balken, Prozent und Zeitpunkt des Resets, darunter die Kosten; die Werte stimmen mit `/usage` in Claude. Mit einem Konto steht kein Kontoname da, ab zwei Konten der Knopf „Privat ▾“ mit Auswahl; ein anderes Konto startet Claude nach der Rückfrage neu. Der Tooltip nennt Restzeiten und die anderen Konten. In einem normalen Terminal gibt es keinen Fuss, und unter keinem Terminal steht mehr ein Balken. (T77)
+- [ ] **[Claude]** Fuss schmal (unter 200 px: ohne Zeitpunkte, der Tooltip nennt sie) und auf Symbolbreite (zwei senkrechte Balken, Tooltip rechts daneben); im Aufgaben-Tab und bei einem pausierten Claude-Tab nach einem Neustart. (T77)
+- [ ] Viele Tabs (mehr als 20): Die Liste scrollt, der Fuss bleibt stehen, der angezeigte Tab bleibt nach `Ctrl+Tab`, `Ctrl+1` und einem neuen Tab sichtbar. `Ctrl+Tab` und `Ctrl+1` … `Ctrl+9` folgen der Reihenfolge der Seitenleiste; in einer aufgeklappten Gruppe erreicht `Ctrl+Tab` nur ihren gewählten Tab. (T77)
+- [ ] Hinweise unten rechts und Erinnerungen oben rechts stehen rechts der Seitenleiste und überdecken sie nicht; die Menüs (Rechtsklick an Tab und Kopfzeile, Pfeil neben `+`, Auswahl des Kontos) gehen ganz im Fenster auf. (T77)
+- [ ] Mit der Fernsteuerung und zwei Rechnern: Die Seitenleiste des anderen ist petrolfarben und zeigt seine Tabs, Gruppen und Farben, der Fuss seinen Verbrauch. Ziehen und Konto wechseln gehen nur beim Steuern; beim Zuschauen ändert sich nichts, auf- und zuklappen geht. Zurück beim eigenen Rechner ist die eigene Seitenleiste unverändert. (T77)
+- [ ] Update von 0.10.0: Tabs, Gruppen und Reihenfolge sind wieder da; die Seitenleiste beginnt 240 px breit mit allen Gruppen aufgeklappt. (T77)
+- [ ] Aussehen hell und dunkel: normale Breite mit auf- und zugeklappter Gruppe, schmal, auf Symbolbreite, mit Fuss, beim Ziehen (Abbild, Marke, hervorgehobenes Ziel) und bei einem entfernten Rechner. (T77)
 
 ## Gefundene Abweichungen
 

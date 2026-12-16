@@ -2,30 +2,27 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import type { ClaudeAccountSettings } from '../../shared/accounts';
 import { barEntries } from '../../shared/barEntries';
 import type { Computer, GroupSnapshot, KeepAwakeMode, KeepAwakeState, RecentDir, ShellOption, TabSnapshot } from '../../shared/types';
-import { setKeepAwake } from '../commands';
-import { TasksButton } from '../tasks/TasksButton';
-import { tasksButtonTooltip, type TasksDue } from '../tasks/tasksOverview';
-import { ChevronIcon, GearIcon, PlusIcon } from '../icons';
+import type { TasksDue } from '../tasks/tasksOverview';
+import { ChevronIcon, PlusIcon } from '../icons';
 import { Menu, type MenuPoint } from '../popup/Menu';
 import { ComputerSwitcher, type SwitcherProps } from '../remote/ComputerSwitcher';
 import { notifyDenied } from '../remote/controlText';
-import { SharingButton, sharingTooltip, type SharingIndicator } from '../remote/SharingButton';
+import type { SharingIndicator } from '../remote/SharingButton';
 import { shortcutHint } from '../shortcuts';
 import { focusTerminal } from '../terminal/terminalViews';
 import { groupTipRows } from './groupLabels';
 import { groupListEntries, groupMenuEntries } from './groupMenu';
 import { GroupTab, type GroupRenaming } from './GroupTab';
-import { keepAwakeMenuEntries, KeepAwakeModeIcon, keepAwakeTooltip } from './keepAwakeMenu';
 import { newTabMenuEntries } from './newTabMenu';
 import { choosesProjectColor, projectColorEntries } from './projectColor';
 import { Tab } from './Tab';
 import { tabMenuEntries } from './tabMenu';
 import { TabTipContent } from './TabTip';
+import { TitleButtons } from './TitleButtons';
 import { Tooltip } from './Tooltip';
 import { useTabDrag } from './useTabDrag';
+import { useTooltip } from './useTooltip';
 
-/** So lange liegt die Maus auf einem Element, bis sein Tooltip erscheint. */
-const TOOLTIP_DELAY_MS = 550;
 /** Breite der weichen Kanten der Leiste bei Überlauf; ein angesteuerter Tab rückt ganz heraus. */
 const FADE_PX = 28;
 
@@ -124,13 +121,8 @@ interface GroupMenuState {
   at: MenuPoint;
 }
 
-/** Was der Tooltip zeigt; beim Knopf „Aufgaben“ die Zahlen zur Zeit des Zeichnens (Ticket 45). */
-type TooltipContent =
-  | { kind: 'tab'; tabId: string }
-  | { kind: 'group'; groupId: string }
-  | { kind: 'tasks' }
-  | { kind: 'text'; text: string };
-type TooltipState = TooltipContent & { anchor: DOMRect };
+/** Was der Tooltip zeigt; die Knöpfe rechts haben seit Ticket 77 ihren eigenen (`TitleButtons`). */
+type TooltipContent = { kind: 'tab'; tabId: string } | { kind: 'group'; groupId: string } | { kind: 'text'; text: string };
 
 /**
  * Titelleiste mit der Tab-Leiste, gestaltet wie im Prototyp: Tabs, `+` mit Pfeil-Menü, freie Fläche zum
@@ -169,15 +161,12 @@ export function TabBar({
 }: TabBarProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   const chevronRef = useRef<HTMLButtonElement>(null);
-  const keepAwakeChevronRef = useRef<HTMLButtonElement>(null);
-  /** Das offene Pfeil-Menü am Schalter „Rechner wach halten“, und ob es per Tastatur geöffnet wurde. */
-  const [keepAwakeMenu, setKeepAwakeMenu] = useState<{ viaKeyboard: boolean } | null>(null);
   const [fade, setFade] = useState({ left: false, right: false });
   const [menu, setMenu] = useState<NewTabMenuState | null>(null);
   const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null);
   const [groupList, setGroupList] = useState<GroupListState | null>(null);
   const [groupMenu, setGroupMenu] = useState<GroupMenuState | null>(null);
-  const tooltip = useTooltip();
+  const tooltip = useTooltip<TooltipContent>();
   const hideTooltip = tooltip.hide;
   // Die Reihenfolge ändert der Kern; die Leiste zeigt sie mit dem nächsten Ereignis. Jede Geste ist ein Befehl (Ticket 76).
   const drag = useTabDrag(stripRef, {
@@ -263,18 +252,6 @@ export function TabBar({
   const startRenameGroup = (groupId: string) => {
     setGroupList(null);
     onStartRename({ kind: 'group', id: groupId });
-  };
-
-  // Ein zweiter Klick auf den Pfeil schliesst das Menü wieder.
-  const toggleKeepAwakeMenu = (viaKeyboard: boolean) => {
-    hideTooltip();
-    if (keepAwakeMenu) closeKeepAwakeMenu();
-    else setKeepAwakeMenu({ viaKeyboard });
-  };
-
-  const closeKeepAwakeMenu = () => {
-    setKeepAwakeMenu(null);
-    focusTerminal(computer, activeTabId);
   };
 
   // Ein inzwischen geschlossener Tab hat kein Menü mehr, eine verschwundene Gruppe weder Liste noch Menü.
@@ -501,70 +478,20 @@ export function TabBar({
       {/* Freie Fläche zum Verschieben des Fensters; Doppelklick maximiert. Sie bleibt mindestens
           56 px breit, auch wenn die Tab-Leiste überläuft. */}
       <div className="titlebar-space" />
-      {sharing && (
-        <SharingButton
-          sharing={sharing}
-          onTurnOff={() => onTurnOffSharing?.()}
-          onOpenSettings={() => onOpenRemoteSettings?.()}
-          onHover={(el) => (el ? tooltip.schedule(el, { kind: 'text', text: sharingTooltip(sharing) }) : hideTooltip())}
-          onMenuClosed={() => focusTerminal(computer, activeTabId)}
-        />
-      )}
-      {/* Rechner wach halten (Ticket 28): Symbol und kleiner Schalter sind eine Schaltfläche; der Pfeil wählt die Stufe. */}
-      <div className="keepawake">
-        <button
-          className={keepAwake ? 'icon-btn ka-switch on' : 'icon-btn ka-switch'}
-          role="switch"
-          aria-checked={keepAwake}
-          aria-label="Rechner wach halten"
-          onClick={() => {
-            hideTooltip();
-            setKeepAwake(!keepAwake);
-          }}
-          onMouseEnter={(e) =>
-            tooltip.schedule(e.currentTarget, { kind: 'text', text: keepAwakeTooltip(keepAwake, keepAwakeMode, keepAwakeState) })
-          }
-          onMouseLeave={hideTooltip}
-          onMouseDown={hideTooltip}
-        >
-          <KeepAwakeModeIcon mode={keepAwakeMode} />
-          <span className="ka-track" aria-hidden="true" />
-        </button>
-        <button
-          ref={keepAwakeChevronRef}
-          className={keepAwakeMenu ? 'icon-btn chevron open' : 'icon-btn chevron'}
-          aria-label="Stufe wählen"
-          aria-haspopup="menu"
-          aria-expanded={keepAwakeMenu !== null}
-          // Per Tastatur ausgelöst (Enter, Leertaste) ist `detail` 0: dann gleich den ersten Eintrag hervorheben.
-          onClick={(e) => toggleKeepAwakeMenu(e.detail === 0)}
-          onMouseEnter={(e) => !keepAwakeMenu && tooltip.schedule(e.currentTarget, { kind: 'text', text: 'Stufe wählen' })}
-          onMouseLeave={hideTooltip}
-          onMouseDown={hideTooltip}
-        >
-          <ChevronIcon />
-        </button>
-      </div>
-      <TasksButton
-        active={tasksActive}
-        due={tasksDue}
-        onClick={onOpenTasks}
-        onHover={(el) => (el ? tooltip.schedule(el, { kind: 'tasks' }) : hideTooltip())}
+      <TitleButtons
+        computer={computer}
+        activeTabId={activeTabId}
+        onOpenSettings={onOpenSettings}
+        keepAwake={keepAwake}
+        keepAwakeMode={keepAwakeMode}
+        keepAwakeState={keepAwakeState}
+        tasksActive={tasksActive}
+        tasksDue={tasksDue}
+        onOpenTasks={onOpenTasks}
+        sharing={sharing}
+        onTurnOffSharing={onTurnOffSharing}
+        onOpenRemoteSettings={onOpenRemoteSettings}
       />
-      <button
-        className="icon-btn"
-        aria-label="Einstellungen"
-        aria-haspopup="dialog"
-        onClick={() => {
-          hideTooltip();
-          onOpenSettings();
-        }}
-        onMouseEnter={(e) => tooltip.schedule(e.currentTarget, { kind: 'text', text: 'Einstellungen' })}
-        onMouseLeave={hideTooltip}
-        onMouseDown={hideTooltip}
-      >
-        <GearIcon />
-      </button>
 
       {menu && chevronRef.current && (
         <Menu
@@ -573,15 +500,6 @@ export function TabBar({
           anchor={chevronRef.current}
           highlightFirst={menu.viaKeyboard}
           onClose={closeMenu}
-        />
-      )}
-      {keepAwakeMenu && keepAwakeChevronRef.current && (
-        <Menu
-          label="Stufe wählen"
-          entries={keepAwakeMenuEntries(keepAwakeMode)}
-          anchor={keepAwakeChevronRef.current}
-          highlightFirst={keepAwakeMenu.viaKeyboard}
-          onClose={closeKeepAwakeMenu}
         />
       )}
       {tabMenu && menuTab && !tabMenu.colors && (
@@ -633,7 +551,6 @@ export function TabBar({
       )}
 
       {tip?.kind === 'text' && <Tooltip anchor={tip.anchor}>{tip.text}</Tooltip>}
-      {tip?.kind === 'tasks' && <Tooltip anchor={tip.anchor}>{tasksButtonTooltip(tasksDue)}</Tooltip>}
       {tip && tipTab && (
         <Tooltip anchor={tip.anchor}>
           <TabTipContent tab={tipTab} accounts={accounts} />
@@ -654,27 +571,4 @@ export function TabBar({
       )}
     </header>
   );
-}
-
-/** Ein Tooltip zur Zeit, mit Verzögerung; die Lage des Elements wird beim Erscheinen gemessen. */
-function useTooltip() {
-  const [state, setState] = useState<TooltipState | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-
-  const hide = useCallback(() => {
-    window.clearTimeout(timer.current);
-    setState(null);
-  }, []);
-
-  const schedule = useCallback((el: HTMLElement, content: TooltipContent) => {
-    window.clearTimeout(timer.current);
-    setState(null);
-    timer.current = window.setTimeout(() => {
-      if (el.isConnected) setState({ ...content, anchor: el.getBoundingClientRect() });
-    }, TOOLTIP_DELAY_MS);
-  }, []);
-
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  return { state, schedule, hide };
 }

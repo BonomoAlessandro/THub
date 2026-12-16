@@ -1,0 +1,575 @@
+/*
+ * Tabs in einer Seitenleiste (Ticket 77): die Tabs links in einer Seitenleiste unter der Titelleiste, bis zum unteren
+ * Rand, in Claude-Tabs mit dem Fuss; rechts davon die Terminal-Fläche. Farben, Masse und Symbole aus tokens.css und
+ * app.css; eigene Werte nur für die Seitenleiste. Das CSS der Tab-Leiste in app.css fällt mit Ticket 78 weg.
+ */
+
+/* ---------- Aufbau des Fensters ---------- */
+.workbench {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.workpane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Die Hinweise unten und die Spalte oben rechts bleiben rechts der Seitenleiste (`--side-w` setzt Sidebar.tsx). */
+.toasts,
+.top-column {
+  max-width: calc(100% - var(--side-w, 0px));
+}
+
+/* ---------- Titelleiste ---------- */
+/* Der Knopf ganz links klappt die Seitenleiste zu und auf; der Umschalter rückt daneben. */
+.titlebar.with-sidebar .side-toggle {
+  margin-right: 6px;
+}
+
+/* ---------- Seitenleiste ---------- */
+.sidebar {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: var(--side-w);
+  min-height: 0;
+  padding: 0 0 7px 7px;
+  user-select: none;
+}
+/* Ein entfernter Rechner: dieselbe Farbe wie seine Titelleiste (Ticket 65). */
+.sidebar.remote {
+  background: var(--titlebar-remote);
+}
+
+/* Oben `+` und der Pfeil „Shell oder Ordner wählen“ als geteilter Knopf, wie neben der Tab-Leiste. */
+.side-top {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 36px;
+  padding: 0 0 4px 1px;
+}
+.side-top .newtab {
+  margin-left: 0;
+}
+.sidebar.collapsed .side-top {
+  justify-content: center;
+  padding-left: 0;
+}
+
+/* Die Liste scrollt senkrecht; bei Überlauf weiche Kanten wie bei der Tab-Leiste. */
+.side-list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 1px 1px 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.side-list::-webkit-scrollbar {
+  display: none;
+}
+.side-list.fade-t {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px);
+  mask-image: linear-gradient(to bottom, transparent, #000 20px);
+}
+.side-list.fade-b {
+  -webkit-mask-image: linear-gradient(to top, transparent, #000 20px);
+  mask-image: linear-gradient(to top, transparent, #000 20px);
+}
+.side-list.fade-t.fade-b {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+}
+/* Verbindung unterbrochen: der letzte Stand blass. */
+.side-list.faded {
+  opacity: 0.5;
+}
+
+/* ---------- Zeilen ---------- */
+/*
+ * Eine Zeile pro Tab mit Symbol und Name; Status als Text und Ordner stehen im Tooltip. Ruhend ohne Fläche; überfahren
+ * wie ein überfahrener Tab, der angezeigte wie der aktive Tab der Leiste (Fläche, Rand, fetter Name).
+ */
+.side-row {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: var(--r-sm);
+  color: var(--tab-fg);
+  font-size: 13.5px;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast),
+    box-shadow var(--dur-fast);
+}
+.side-row:hover {
+  background: var(--tab-hover);
+  color: var(--text);
+}
+.side-row.active {
+  background: var(--tab-active-bg);
+  color: var(--tab-active-fg);
+  box-shadow: var(--tab-active-shadow);
+}
+.side-row.active .side-name {
+  font-weight: 600;
+}
+.side-row:hover .st[data-s='idle'],
+.side-row.active .st[data-s='idle'] {
+  color: var(--text-muted);
+}
+
+.side-tab {
+  min-height: 38px;
+  padding: 4px 4px 4px 12px;
+  animation: tab-in var(--dur) var(--ease);
+}
+/* Die Tabs einer Gruppe stehen eingerückt unter ihrer Kopfzeile. */
+.side-tab.member {
+  margin-left: 14px;
+}
+
+.side-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 20px;
+}
+.side-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Die Farbe des Projekts (Ticket 75) als schmaler Streifen am linken Rand: ein Kennzeichen, keine Hervorhebung. */
+.side-stripe {
+  position: absolute;
+  left: 3px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--project);
+  pointer-events: none;
+}
+
+/* `×` erscheint beim Überfahren. */
+.side-close {
+  display: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: var(--r-xs);
+  opacity: 0.65;
+  transition:
+    opacity var(--dur-fast),
+    background var(--dur-fast);
+}
+.side-close svg.i {
+  width: 13px;
+  height: 13px;
+}
+.side-row:hover .side-close {
+  display: grid;
+}
+.side-close:hover {
+  opacity: 1;
+  background: var(--hover-strong);
+}
+
+/* Umbenennen: Der Name wird in der Zeile zum Eingabefeld (`.tab-rename` aus app.css). */
+.side-row.renaming {
+  background: var(--tab-active-bg);
+  color: var(--tab-active-fg);
+  box-shadow:
+    inset 0 0 0 1px var(--border-strong),
+    var(--tab-active-shadow);
+}
+
+/* ---------- Gruppen ---------- */
+.side-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/*
+ * Kopfzeile: Pfeil zum Auf- und Zuklappen, Ordner-Symbol, Name, gedämpft die Zahl der Tabs. Zugeklappt wie der
+ * Gruppen-Tab der Leiste: Status und Name des gewählten Tabs, der Punkt für die anderen und der Streifen seines Projekts.
+ */
+.side-head {
+  min-height: 36px;
+  padding: 0 6px 0 4px;
+}
+.side-head .side-line {
+  gap: 6px;
+}
+.side-head.closed {
+  min-height: 38px;
+}
+.side-fold {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: var(--r-xs);
+  color: var(--text-muted);
+  transition:
+    background var(--dur-fast),
+    transform var(--dur-fast);
+}
+.side-fold svg.i {
+  width: 13px;
+  height: 13px;
+}
+.side-fold:hover {
+  background: var(--hover-strong);
+  color: var(--text);
+}
+.side-head.closed .side-fold {
+  transform: rotate(-90deg);
+}
+.side-head .grp-count {
+  margin-left: auto;
+}
+/* Punkt für die anderen Tabs einer zugeklappten Gruppe (Ticket 40): orange, rot bzw. grün, ruhig. */
+.side-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.side-dot[data-s='waiting'] {
+  background: var(--st-waiting);
+}
+.side-dot[data-s='error'] {
+  background: var(--st-error);
+}
+.side-dot[data-s='finished'] {
+  background: var(--st-finished);
+}
+
+/* ---------- Ziehen (mit den Befehlen aus Ticket 76) ---------- */
+.side-row.dragging,
+.side-group.dragging {
+  opacity: 0.4;
+}
+/* Ein gezogener Tab käme hinein bzw. bildete mit diesem Tab eine Gruppe: neutral hervorgehoben, wie in der Leiste. */
+.side-row.drop-into {
+  background: var(--tab-hover);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+/* Waagrechte Einfügemarke; zwischen den Tabs einer Gruppe eingerückt wie diese. */
+.side-drop-mark {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.side-drop-mark.in-group {
+  left: 18px;
+}
+/* Das Abbild einer Zeile beim Ziehen (`.tab-ghost` aus app.css) ohne die Animation beim Erscheinen. */
+.tab-ghost.side-ghost {
+  display: flex;
+  border-radius: var(--r-sm);
+  animation: none;
+}
+
+/* ---------- Breite ---------- */
+/* Der rechte Rand lässt sich ziehen (160 bis 400 px); er liegt in der Lücke zur Terminal-Karte. */
+.side-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -6px;
+  z-index: 2;
+  width: 8px;
+  cursor: col-resize;
+  outline: none;
+}
+.side-resize::after {
+  content: '';
+  position: absolute;
+  top: 40px;
+  bottom: 10px;
+  left: 3px;
+  width: 2px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background var(--dur-fast);
+}
+.side-resize:hover::after,
+.side-resize.dragging::after,
+.side-resize:focus-visible::after {
+  background: var(--border-strong);
+}
+
+/* ---------- Auf Symbolbreite zugeklappt ---------- */
+/* Nur Symbol und Farbe; Name, Status und Ordner stehen im Tooltip. */
+.sidebar.collapsed .side-name,
+.sidebar.collapsed .side-close,
+.sidebar.collapsed .grp-count,
+.sidebar.collapsed .grp-prefix,
+.side-ghost.icon-only .side-name,
+.side-ghost.icon-only .side-close,
+.side-ghost.icon-only .grp-count {
+  display: none;
+}
+.sidebar.collapsed .side-tab,
+.side-ghost.icon-only.side-tab {
+  min-height: 38px;
+  padding: 0;
+  align-items: center;
+}
+.sidebar.collapsed .side-tab.member {
+  margin-left: 6px;
+}
+.sidebar.collapsed .side-head {
+  padding: 0;
+  align-items: center;
+}
+.sidebar.collapsed .side-head .side-line {
+  gap: 2px;
+}
+.sidebar.collapsed .side-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+/* Umbenennen auf Symbolbreite: ein Feld rechts neben der Zeile, über der Terminal-Fläche. */
+.side-rename-float {
+  position: absolute;
+  left: calc(100% + 2px);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  width: 220px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  background: var(--dialog-bg);
+  box-shadow:
+    inset 0 0 0 1px var(--border-strong),
+    var(--shadow-lg);
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+/* ---------- Fuss ---------- */
+/*
+ * Unten angedockt, durch eine feine Linie von der Liste getrennt; die Liste scrollt darüber, der Fuss bleibt stehen.
+ * Nur in einem Claude-Tab: Konto, Modell, Session, Woche und Kosten, wie früher der Verbrauchsbalken. Ruhig wie die
+ * Zeilen, ohne Fläche. Symbol und Text stehen bündig mit denen der Tabs (12 px Einzug).
+ */
+.side-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-right: 1px;
+  padding: 6px 0 4px;
+  border-top: 1px solid var(--border);
+  container-type: inline-size;
+}
+.foot-ic {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 20px;
+  flex: none;
+  color: var(--text-faint);
+}
+
+/*
+ * Claude-Verbrauch: Session und Woche als Raster (Symbol, Bezeichnung, Mini-Balken, Prozent), im Look der Mini-Balken des
+ * Verbrauchsbalkens (12 Segmente, ab 90 % in der Farbe für Warnungen, nach dem Reset gedämpft). In einer schmalen
+ * Seitenleiste werden die Segmente schmaler, unter 200 px entfällt der Stern.
+ */
+.foot-usage {
+  display: grid;
+  grid-template-columns: 14px auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 3px;
+  padding: 5px 8px 6px 12px;
+  border-radius: var(--r-sm);
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.foot-usage.empty {
+  grid-template-columns: 14px minmax(0, 1fr);
+}
+/*
+ * Konto und Modell über den Limits: Stern, ab zwei Konten das Konto als Knopf mit Auswahl (`AccountSwitcher`), dahinter
+ * Modell und Effort-Level; zu Langes endet mit „…“.
+ */
+.foot-claude {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 8px 0 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.foot-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+/* Mit nur einem Konto steht das Modell vorne, in voller Textfarbe. */
+.foot-claude .foot-ic + .foot-model {
+  color: var(--text);
+}
+.foot-claude .usage-account {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 24px;
+  margin-left: -6px;
+  color: var(--text);
+  font-size: 12px;
+}
+.foot-claude .usage-account-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.foot-claude .usage-account[data-logged-out] {
+  color: var(--st-waiting);
+}
+/* Der Trennstrich nach dem Kontonamen gehört zum Balken, nicht in den Fuss. */
+.foot-claude .usage-sep {
+  display: none;
+}
+.foot-limit {
+  display: contents;
+}
+.foot-usage .foot-ic,
+.foot-claude .foot-ic {
+  height: 16px;
+}
+.foot-claude svg.spark,
+.foot-usage svg.spark {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  fill: none;
+  stroke-linecap: round;
+}
+.foot-pct {
+  min-width: 3.2em;
+  text-align: right;
+  color: var(--text);
+}
+.foot-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-faint);
+}
+.foot-mini {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.foot-mini > span {
+  flex: 0 1 5px;
+  min-width: 1px;
+  height: 9px;
+  border-radius: 1.5px;
+  background: var(--border-strong);
+}
+.foot-mini > span.on {
+  background: var(--text-muted);
+}
+.foot-limit[data-warn] .foot-mini > span.on {
+  background: var(--st-waiting);
+}
+.foot-limit[data-warn] .foot-pct {
+  color: var(--st-waiting);
+}
+.foot-limit[data-expired] > * {
+  opacity: 0.5;
+}
+/* Zeitpunkt des Resets hinter den Prozenten, gedämpft; die Spalte ist so breit wie der längste. */
+.foot-reset {
+  text-align: right;
+  color: var(--text-faint);
+}
+@container (max-width: 199px) {
+  .foot-usage:not(.empty) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 6px;
+  }
+  /* Schmal fallen Stern und Reset weg; der Tooltip nennt den Reset weiter. */
+  .foot-usage:not(.empty) .foot-ic,
+  .foot-usage:not(.empty) .foot-reset,
+  .foot-cost > span:last-child {
+    display: none;
+  }
+  .foot-mini {
+    gap: 1px;
+  }
+}
+
+/* ---------- Fuss auf Symbolbreite: zwei schmale senkrechte Balken ---------- */
+.side-foot.collapsed {
+  align-items: center;
+  gap: 4px;
+}
+/* Zwei schmale senkrechte Balken für Session und Woche, von unten gefüllt, mit denselben Farben wie die Mini-Balken. */
+.foot-vbars {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--r-sm);
+}
+.foot-vbars:hover {
+  background: var(--tab-hover);
+}
+.foot-vbar {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 1px;
+  width: 6px;
+}
+.foot-vbar > span {
+  height: 2px;
+  border-radius: 1px;
+  background: var(--border-strong);
+}
+.foot-vbar > span.on {
+  background: var(--text-muted);
+}
+.foot-vbar[data-warn] > span.on {
+  background: var(--st-waiting);
+}
+.foot-vbar[data-expired],
+.foot-vbar[data-none] {
+  opacity: 0.5;
+}

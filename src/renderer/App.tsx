@@ -37,7 +37,11 @@ import { FIRST_SETTINGS_SECTION, type SettingsSectionId } from './settings/setti
 import { resolveShortcut, resolveWheel, type ShortcutAction } from './shortcuts';
 import { CloseDialog } from './tabs/CloseDialog';
 import type { CloseQuestion } from './useWorkspace';
-import { TabBar, type RenameTarget } from './tabs/TabBar';
+import type { RenameTarget } from './tabs/TabBar';
+import { SideFooter } from './tabs/sidebar/SideFooter';
+import { SideTitleBar } from './tabs/sidebar/SideTitleBar';
+import { Sidebar } from './tabs/sidebar/Sidebar';
+import { closedGroupsOf, useSidebarPrefs } from './tabs/sidebar/sidebarPrefs';
 import { tasksDue } from './tasks/tasksOverview';
 import { useTasksOverview } from './tasks/useTasksOverview';
 import { TerminalArea } from './terminal/TerminalArea';
@@ -45,8 +49,6 @@ import { useTaskCaptured } from './toasts/TaskCapturedNotes';
 import { Toasts, type RemoteToastSource } from './toasts/Toasts';
 import { TopColumn } from './toasts/TopColumn';
 import { useStackPlacement } from './toasts/useStackPlacement';
-import { UsageBar } from './usage/UsageBar';
-import { usageBarTab } from './usage/accountBar';
 import { focusTerminal } from './terminal/terminalViews';
 import { useMinuteClock } from './useMinuteClock';
 import { useComputerView, usePageVisible, useWindowFocus, useWindowReports, useWorkspace } from './useWorkspace';
@@ -70,15 +72,20 @@ const NO_TABS: ShownView = {
 };
 
 /**
- * Das Fenster: Tab-Leiste oben, darunter die Terminal-Fläche (im Aufgaben-Tab mit der Übersicht links), in Claude-Tabs
- * ganz unten der Verbrauchsbalken, unten rechts die Hinweise, oben rechts die Kurzmeldungen „Aufgabe erfasst“; darüber
- * bei Bedarf die Befehlspalette, die Einstellungen, die Übersicht der Tastenkürzel oder die Rückfrage vor dem Schliessen.
+ * Das Fenster (seit Ticket 77): oben die Titelleiste, darunter links die Seitenleiste mit den Tabs bis zum unteren Rand,
+ * in Claude-Tabs mit dem Fuss (Konto, Modell, Limits, Kosten), rechts davon die Terminal-Fläche (im Aufgaben-Tab mit der
+ * Übersicht links); unten rechts die Hinweise, oben rechts die Kurzmeldungen „Aufgabe erfasst“; darüber bei Bedarf die
+ * Befehlspalette, die Einstellungen, die Übersicht der Tastenkürzel oder die Rückfrage vor dem Schliessen. Die
+ * Titelleiste hat links den Knopf zum Zuklappen der Seitenleiste und den Umschalter, rechts Freigabe, Wachhalten,
+ * Aufgaben und Zahnrad; der Rest ist freie Fläche zum Verschieben. Tab-Leiste und Verbrauchsbalken zeigt das Fenster
+ * nicht mehr; ihr Code fällt mit Ticket 78 weg.
  * Was Tabs zeigt oder bedient, bekommt den Rechner hineingereicht, dessen Tabs das Fenster zeigt (Ticket 60).
  *
  * Fernsteuerung (Ticket 65): Ganz links in der Titelleiste wählt der Umschalter, welchen Rechner das Fenster zeigt; THub
  * startet immer mit dem eigenen. Die Terminal-Fläche des eigenen Rechners bleibt beim Umschalten bestehen und wird nur
  * verdeckt; ein entfernter hat eine eigene Fläche. Rechts in der Titelleiste, Einstellungen, Aufgaben, Hinweise, Design
- * und Schriftgrösse gehören immer zum eigenen Rechner; Aufgaben-Knopf, `Ctrl+Shift+A`, „Öffnen“ an einer Erinnerung und
+ * und Schriftgrösse gehören immer zum eigenen Rechner (der Verbrauch im Fuss der Seitenleiste ist dagegen der des
+ * angezeigten Rechners, wie beim Verbrauchsbalken); Aufgaben-Knopf, `Ctrl+Shift+A`, „Öffnen“ an einer Erinnerung und
  * ein Klick auf einen eigenen Hinweis schalten zu ihm zurück.
  *
  * Steuern (Ticket 67): Umschalten auf einen entfernten Rechner übernimmt die Steuerung; zurück zum eigenen behält sie.
@@ -109,6 +116,8 @@ export function App() {
   );
   // Fernsteuerung (Ticket 62): `null`, wenn es sie nicht gibt; dann fehlt ihr Bereich in den Einstellungen.
   const remote = useRemote();
+  // Breite und Zustand der Seitenleiste (Ticket 77), gespeichert von der Oberfläche.
+  const sidebar = useSidebarPrefs();
   // Die Rechner, die dieser steuern kann (Ticket 65); `null` ohne Fernsteuerung.
   const computers = useComputers();
 
@@ -482,6 +491,9 @@ export function App() {
   // Zählung des eigenen Rechners für Menü und Punkt des Umschalters.
   const ownTabs = ownView?.tabs;
   const ownCounts = useMemo(() => tabCounts(ownTabs ?? []), [ownTabs]);
+  // Die zugeklappten Gruppen des angezeigten Rechners in der Seitenleiste (Ticket 77).
+  const sidebarPrefs = sidebar.prefs;
+  const closedGroups = useMemo(() => closedGroupsOf(sidebarPrefs, computer.id), [sidebarPrefs, computer.id]);
   if (!ownView || !shown) return null;
 
   // Ein inzwischen geschlossener Tab, eine verschwundene Gruppe wird nicht mehr umbenannt.
@@ -493,10 +505,8 @@ export function App() {
       ? renaming
       : null;
 
-  // Der Verbrauchsbalken (Ticket 38) steht unter jedem Claude-Tab, auch einem pausierten und dem Aufgaben-Tab, und seit
-  // Ticket 54 ohne Schalter; in normalen Terminals reicht das Terminal bis unten. Kommt oder geht er, passt das Terminal
-  // seine Grösse an (TerminalArea).
-  const barTab = usageBarTab(shown.tabs, shown.activeTabId);
+  // Den Verbrauchsbalken (Ticket 38) gibt es seit Ticket 77 nicht mehr: Konto mit Wechsel, Modell, Limits und Kosten
+  // stehen im Fuss der Seitenleiste; das Terminal reicht immer bis unten.
   // Im Aufgaben-Tab (Ticket 44) steht links die Übersicht, rechts das Terminal mit Claude; nur beim eigenen Rechner.
   const tasksActive = ownTasksShown;
   // Zuschauen (Ticket 67): Am eigenen Rechner lassen sich der Aufgaben-Tab und, während er angezeigt ist, jeder andere
@@ -535,17 +545,13 @@ export function App() {
   // Terminal-Fläche des eigenen Rechners bleibt bestehen und ist nur verdeckt, solange ein anderer angezeigt wird.
   return (
     <>
-      <TabBar
-        key={`${computer.id}:tabs`}
+      <SideTitleBar
+        key={`${computer.id}:titlebar`}
         computer={computer}
-        tabs={shown.tabs}
-        groups={shown.groups}
         activeTabId={shown.activeTabId}
-        shells={shown.shells}
-        defaultShellId={shown.defaultShellId}
-        renaming={renamingNow}
-        onStartRename={startRename}
-        onFinishRename={finishRename}
+        collapsed={sidebar.prefs.collapsed}
+        onToggleSidebar={sidebar.toggleCollapsed}
+        switcher={switcher}
         onOpenSettings={openSettings}
         tasksActive={tasksActive && !shownRemote}
         tasksDue={tasksDue(tasksTimeline)}
@@ -553,67 +559,97 @@ export function App() {
         keepAwake={ownView.settings.keepAwake}
         keepAwakeMode={ownView.settings.keepAwakeMode}
         keepAwakeState={ownView.keepAwake}
-        accounts={shown.settings.claudeAccounts}
         sharing={sharingIndicator(remote?.machines)}
         onTurnOffSharing={turnOffSharing}
         onOpenRemoteSettings={openRemoteSettings}
-        switcher={switcher}
-        viewOnly={viewOnly}
-        canActivate={canActivate}
-        faded={remoteState !== null && remoteState.kind !== 'live'}
       />
-      <TerminalArea
-        key={`${ownComputer.id}:terminals`}
-        computer={ownComputer}
-        tabs={ownView.tabs}
-        activeTabId={ownView.activeTabId}
-        fontSize={ownView.settings.fontSize}
-        hidden={shownRemote !== null}
-        watched={ownBar ? { bar: ownBar, onReclaim: () => ownComputer.send({ type: 'takeControl' }) } : null}
-        tasks={
-          tasksActive
-            ? {
-                view: ownView.tasks.view,
-                onChange: changeTasksView,
-                timeline: tasksTimeline,
-                now: tasksNow,
-                reminderTime,
-                lists: ownView.tasks.lists,
-                tasks: ownView.tasks.tasks,
-                generalListId: ownView.tasks.generalListId,
-                actions: taskActions,
-                overview: tasksOverview,
-              }
-            : null
-        }
-      />
-      {remoteComputerShown && remoteState && (
-        <RemoteArea
-          key={`${remoteComputerShown.id}:remote`}
-          computer={remoteComputerShown}
-          fontSize={ownView.settings.fontSize}
-          name={remoteName}
-          view={remoteView}
-          shown={remoteState}
-          onBack={showOwn}
-          controlling={controlling}
-          bar={remoteBar}
-          onTake={() => remoteComputerShown.send({ type: 'takeControl' })}
-        />
-      )}
-      {barTab && (
-        <UsageBar
-          key={`${computer.id}:usage`}
+      <div className="workbench">
+        <Sidebar
+          key={`${computer.id}:sidebar`}
           computer={computer}
-          usage={shown.usage}
-          tab={barTab}
           tabs={shown.tabs}
+          groups={shown.groups}
+          activeTabId={shown.activeTabId}
+          shells={shown.shells}
+          defaultShellId={shown.defaultShellId}
+          renaming={renamingNow}
+          onStartRename={startRename}
+          onFinishRename={finishRename}
           accounts={shown.settings.claudeAccounts}
-          logins={shown.accountLogins}
-          onManageAccounts={manageAccounts}
-          viewOnly={viewOnly && barTab.special === undefined}
+          viewOnly={viewOnly}
+          canActivate={canActivate}
+          faded={remoteState !== null && remoteState.kind !== 'live'}
+          width={sidebar.prefs.width}
+          collapsed={sidebar.prefs.collapsed}
+          onResize={sidebar.setWidth}
+          closedGroups={closedGroups}
+          onToggleGroup={(groupId) =>
+            sidebar.toggleGroup(
+              computer.id,
+              groupId,
+              shown.groups.map((g) => g.id),
+            )
+          }
+          footer={
+            // Der Fuss (Ticket 77): in einem Claude-Tab Konto mit Wechsel, Modell, Limits und Kosten des angezeigten
+            // Rechners; er ersetzt den Verbrauchsbalken.
+            <SideFooter
+              key={`${computer.id}:foot`}
+              computer={computer}
+              onManageAccounts={manageAccounts}
+              viewOnly={viewOnly}
+              collapsed={sidebar.prefs.collapsed}
+              now={tasksNow}
+              usage={shown.usage}
+              tabs={shown.tabs}
+              activeTabId={shown.activeTabId}
+              accounts={shown.settings.claudeAccounts}
+              logins={shown.accountLogins}
+            />
+          }
         />
-      )}
+        <div className="workpane">
+          <TerminalArea
+            key={`${ownComputer.id}:terminals`}
+            computer={ownComputer}
+            tabs={ownView.tabs}
+            activeTabId={ownView.activeTabId}
+            fontSize={ownView.settings.fontSize}
+            hidden={shownRemote !== null}
+            watched={ownBar ? { bar: ownBar, onReclaim: () => ownComputer.send({ type: 'takeControl' }) } : null}
+            tasks={
+              tasksActive
+                ? {
+                    view: ownView.tasks.view,
+                    onChange: changeTasksView,
+                    timeline: tasksTimeline,
+                    now: tasksNow,
+                    reminderTime,
+                    lists: ownView.tasks.lists,
+                    tasks: ownView.tasks.tasks,
+                    generalListId: ownView.tasks.generalListId,
+                    actions: taskActions,
+                    overview: tasksOverview,
+                  }
+                : null
+            }
+          />
+          {remoteComputerShown && remoteState && (
+            <RemoteArea
+              key={`${remoteComputerShown.id}:remote`}
+              computer={remoteComputerShown}
+              fontSize={ownView.settings.fontSize}
+              name={remoteName}
+              view={remoteView}
+              shown={remoteState}
+              onBack={showOwn}
+              controlling={controlling}
+              bar={remoteBar}
+              onTake={() => remoteComputerShown.send({ type: 'takeControl' })}
+            />
+          )}
+        </div>
+      </div>
       <Toasts
         key={`${toastComputer.id}:toasts`}
         computer={toastComputer}

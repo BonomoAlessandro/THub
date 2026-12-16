@@ -6,14 +6,37 @@ Ausführliche Bedienung von THub. Eine Kurzfassung steht im [README](../README.m
 
 ### Tabs
 
-- **Neues Terminal:** `+` oder `Ctrl+Shift+T` öffnet sofort ein Terminal mit der Standard-Shell im Standardordner, am Ende der Leiste. Das gilt für jeden neuen Tab (Pfeil-Menü, Befehlspalette), egal welcher Tab aktiv ist; nur „Duplizieren“ legt ihn direkt neben die Quelle, und ein wieder geöffneter Tab kommt an seine alte Stelle.
+Die Tabs stehen links in einer **Seitenleiste** unter der Titelleiste, untereinander bis zum unteren Rand des Fensters; rechts davon ist das Terminal des angezeigten Tabs. Bis Version 0.10.0 standen die Tabs oben in der Titelleiste, und unter Claude-Tabs lag der Verbrauchsbalken; seit Ticket 77 ersetzt die Seitenleiste beides. Eine Wahl zwischen oben und links gibt es nicht.
+
+```
+ +  ▾
+▌>_ termhub
+▌✱  api
+ ▾ ▤ Kunde X                 2
+   ▌>_ web
+   ▌>_ db
+▌▸ ▤ Notizen · todo       •  3
+──────────────────────────────
+ ✱ Opus 5.5 · high
+   Session ▰▰▰▰▰▱▱▱▱▱▱▱ 38 %  15:40
+   Woche   ▰▰▰▱▱▱▱▱▱▱▱▱ 21 %  Mo 09:00
+   API                  $4.12
+```
+
+- **Zeilen:** Pro Tab eine Zeile mit dem Symbol (Status bzw. Typ, siehe [Status am Tab](#status-am-tab)) und dem Namen, links ein schmaler Streifen in der [Farbe seines Projekts](#farbe-pro-projekt) (oben „▌“). Der angezeigte Tab ist hervorgehoben: Fläche, Rand und fetter Name. Gruppen stehen als Abschnitt mit Kopfzeile, ihre Tabs eingerückt darunter (siehe [Gruppen](#gruppen)).
+- **Oben** in der Seitenleiste stehen `+` und der Pfeil „Shell oder Ordner wählen“, **unten** in einem Claude-Tab der [Fuss](#fuss-der-seitenleiste) mit Konto, Modell, Verbrauch und Kosten. In einem normalen Terminal gibt es keinen Fuss, die Liste reicht dann bis unten.
+- **Breite:** Den rechten Rand der Seitenleiste ziehst du mit der Maus, zwischen 160 und 400 px; anfangs ist sie 240 px breit. Mit dem Fokus auf dem Rand ändern auch die Pfeiltasten links und rechts die Breite, um je 16 px.
+- **Zuklappen:** Der Knopf ganz links in der Titelleiste klappt die Seitenleiste auf Symbolbreite (56 px) zu und wieder auf. Zugeklappt stehen nur Symbol und Streifen da, bei einer Gruppe dazu Pfeil und Punkt; Name, Ordner und Status nennt der Tooltip rechts neben der Zeile, und Umbenennen öffnet ein Feld rechts neben der Zeile. Ein Tastenkürzel zum Zuklappen gibt es nicht.
+- **Bleibt über einen Neustart:** Breite, Zuklappen und welche [Gruppen](#gruppen) zugeklappt sind. Das gehört zur Oberfläche, nicht zum Zustand der Tabs: THub merkt es sich im Datenordner unter `Local Storage`; eine ältere THub weiss nichts davon.
+- **Titelleiste:** links der Knopf zum Zuklappen der Seitenleiste und, mit der [Fernsteuerung](#umschalten), der Umschalter zwischen den Rechnern; rechts das Symbol der [Freigabe](#freigabe), solange sie an ist, der Schalter „[Rechner wach halten](#rechner-wach-halten)“ mit seinem Pfeil, der Knopf „[Aufgaben](#aufgaben-tab)“ mit der Zahl und das Zahnrad für die [Einstellungen](#einstellungen), dann die Fensterknöpfe. Alles dazwischen ist freie Fläche, auch über der Seitenleiste: Sie verschiebt das Fenster, ein Doppelklick maximiert es.
+- **Neues Terminal:** `+` oder `Ctrl+Shift+T` öffnet sofort ein Terminal mit der Standard-Shell im Standardordner, am Ende der Seitenleiste. Das gilt für jeden neuen Tab (Pfeil-Menü, Befehlspalette), egal welcher Tab aktiv ist; nur „Duplizieren“ legt ihn direkt unter die Quelle, und ein wieder geöffneter Tab kommt an seine alte Stelle.
 - **Pfeil neben `+`** („Shell oder Ordner wählen“): zuerst die erkannten Shells, die Standard-Shell mit dem Etikett „Standard“; ein Klick öffnet einen Tab mit dieser Shell im Standardordner. Darunter „Neues Terminal in …“ mit den zuletzt benutzten Ordnern (Name, darunter der Pfad) und „Ordner wählen …“ (Ordner-Dialog von Windows).
 - **Namen:** Ein neuer Tab heisst wie sein Ordner, im Benutzerordner wie der Benutzer, auf einem Laufwerk wie das Laufwerk (`D:`). Bei Gleichstand kommt „ 2“, „ 3“ usw. dazu; Gross- und Kleinschreibung zählen dabei nicht. Der Name bleibt danach, auch nach `cd`.
-- **Umbenennen:** Doppelklick auf den Tab, `F2`, Rechtsklick-Menü oder Befehlspalette. Der Tab wird selbst zum Eingabefeld; Enter oder ein Klick daneben übernimmt, Escape bricht ab. Ein leerer Name zählt nicht; ein von Hand vergebener Name wird nie automatisch überschrieben. Nur der [Aufgaben-Tab](#aufgaben-tab) heisst fest „Aufgaben“.
-- **Wechseln:** Klick auf den Tab, `Ctrl+Tab` / `Ctrl+Shift+Tab` und `Ctrl+PageDown` / `Ctrl+PageUp` (im Kreis), `Ctrl+1` … `Ctrl+9` oder die Befehlspalette. Eine Gruppe zählt dabei als ein Eintrag, ihr gewählter Tab (siehe [Gruppen](#gruppen)). Ein Klick auf einen Tab lässt den Fokus im Terminal. Die Klickfläche eines Tabs reicht über die ganze Höhe der Titelleiste: Im maximierten Fenster trifft auch ein Klick ganz oben am Bildschirmrand den Tab; im normalen Fenster bleibt dort der Rand, an dem man die Fenstergrösse zieht.
-- **Tooltip** beim Überfahren: Name, aktueller Ordner, sein Projekt (siehe [Farbe pro Projekt](#farbe-pro-projekt)), Shell und Status.
-- **Viele Tabs:** Die Tabs werden schmaler (bis 112 px), die Leiste wird scrollbar, auch mit dem Mausrad; der aktive Tab bleibt sichtbar. Zwischen `+` und dem Zahnrad bleibt immer eine freie Fläche von mindestens 56 px: Sie verschiebt das Fenster, ein Doppelklick maximiert es.
-- **Menüs** (Pfeil neben `+`, Stufe von „Rechner wach halten“, Rechtsklick-Menü am Tab, Liste und Menü einer Gruppe, Umschalter und Symbol der Freigabe der [Fernsteuerung](#fernsteuerung)) schliessen bei jedem Klick daneben, auch auf die freie Fläche der Titelleiste, dazu mit Escape und wenn THub den Fokus verliert. Bei offenem Menü schliesst der erste Klick auf die freie Fläche nur das Menü, wie bei den Menüs von Windows; erst danach verschiebt sie das Fenster wieder. Ein Klick auf einen anderen Tab schliesst das Menü und zeigt den Tab.
+- **Umbenennen:** Doppelklick auf die Zeile, `F2`, Rechtsklick-Menü oder Befehlspalette. Der Name in der Zeile wird selbst zum Eingabefeld (auf Symbolbreite ein Feld rechts neben der Zeile); Enter oder ein Klick daneben übernimmt, Escape bricht ab. Ein leerer Name zählt nicht; ein von Hand vergebener Name wird nie automatisch überschrieben. Nur der [Aufgaben-Tab](#aufgaben-tab) heisst fest „Aufgaben“.
+- **Wechseln:** Klick auf die Zeile, `Ctrl+Tab` / `Ctrl+Shift+Tab` und `Ctrl+PageDown` / `Ctrl+PageUp` (im Kreis), `Ctrl+1` … `Ctrl+9` oder die Befehlspalette. Die Tastenkürzel zählen die Einträge der Seitenleiste von oben nach unten; eine Gruppe zählt dabei als ein Eintrag, ihr gewählter Tab, auch wenn sie aufgeklappt ist (siehe [Gruppen](#gruppen)). Ein Klick auf einen Tab lässt den Fokus im Terminal.
+- **Tooltip** beim Überfahren, rechts neben der Zeile: Name, aktueller Ordner, sein Projekt (siehe [Farbe pro Projekt](#farbe-pro-projekt)), Shell und Status, ab zwei [Claude-Konten](#claude-konten) bei einem Claude-Tab sein Konto.
+- **Viele Tabs:** Die Liste scrollt senkrecht, auch mit dem Mausrad, und blendet an ihren Rändern weich aus; der Fuss bleibt dabei stehen. Der angezeigte Tab bleibt sichtbar, auch nach `Ctrl+Tab` oder einem neuen Tab, in einer zugeklappten Gruppe ihre Kopfzeile.
+- **Menüs** (Pfeil neben `+`, Stufe von „Rechner wach halten“, Rechtsklick-Menü an einem Tab und an der Kopfzeile einer Gruppe, Auswahl des Kontos im Fuss, Umschalter und Symbol der Freigabe der [Fernsteuerung](#fernsteuerung)) schliessen bei jedem Klick daneben, auch auf die freie Fläche der Titelleiste, dazu mit Escape und wenn THub den Fokus verliert. Bei offenem Menü schliesst der erste Klick auf die freie Fläche nur das Menü, wie bei den Menüs von Windows; erst danach verschiebt sie das Fenster wieder. Ein Klick auf einen anderen Tab schliesst das Menü und zeigt den Tab.
 - **Beendete Shell** (etwa nach `exit`): Im Terminal steht „Prozess beendet mit Code n – beliebige Taste startet die Shell neu“.
 - **Kopieren und Einfügen** wie im Windows Terminal:
   - **`Ctrl+C`** kopiert, wenn du im Terminal etwas markiert hast, und hebt die Markierung auf; das Programm bekommt die Taste dann nicht. Ohne Markierung geht `Ctrl+C` wie gewohnt an die Shell bzw. das Programm und bricht ab. Eine vergessene Markierung schluckt also das erste `Ctrl+C`, erst das zweite bricht ab.
@@ -27,7 +50,7 @@ Ausführliche Bedienung von THub. Eine Kurzfassung steht im [README](../README.m
 
 ### Schliessen und wieder öffnen
 
-- **Schliessen:** `×` am Tab (sichtbar beim aktiven Tab und beim Überfahren), mittlere Maustaste, `Ctrl+Shift+W`, Rechtsklick-Menü oder Befehlspalette.
+- **Schliessen:** `×` an der Zeile des Tabs (beim Überfahren, auch beim angezeigten Tab), mittlere Maustaste, `Ctrl+Shift+W`, Rechtsklick-Menü oder Befehlspalette.
 - **Rückfrage nur, wenn noch etwas läuft:** Claude wartet auf dich, Claude arbeitet, oder im Terminal laufen Prozesse. Ein ruhender Tab schliesst sofort, auch ein ruhender Claude-Tab. Massgeblich ist, was wirklich läuft, nicht das Symbol: Ein grüner Tab mit laufendem Dev-Server fragt nach, „fertig“ oder „pausiert“ allein nicht. Die Rückfrage nennt den Grund und `Ctrl+Shift+Z`; den Fokus hat „Abbrechen“, „Schliessen“ ist der Gefahr-Knopf.
 - **Andere Tabs schliessen** (Rechtsklick-Menü, Befehlspalette): höchstens eine gemeinsame Rückfrage, die die Tabs nennt, in denen noch etwas läuft. Bestätigt schliessen alle, „Abbrechen“ lässt alle offen. Bei einem Tab in einer Gruppe schliesst es nur die anderen Tabs dieser Gruppe; ebenso fragt „Gruppe schliessen“ höchstens einmal.
 - **Fenster schliessen oder THub beenden** fragt nicht nach, auch nicht, wenn Claude gerade arbeitet: Alles kommt beim nächsten Start zurück. Einzige Ausnahme: Ist der Rechner für die [Fernsteuerung](#fernsteuerung) freigegeben, fragt THub kurz nach, weil er danach nicht mehr erreichbar ist (siehe [Schliessen](#schliessen)).
@@ -37,96 +60,110 @@ Ausführliche Bedienung von THub. Eine Kurzfassung steht im [README](../README.m
 
 ### Rechtsklick-Menü am Tab
 
-Rechtsklick auf einen Tab öffnet sein Menü an der Stelle des Klicks, ohne den Tab zu aktivieren, nie das Fenstermenü von Windows. Dasselbe Menü öffnet ein Rechtsklick auf einen Tab in der Liste einer Gruppe. Bedienung auch mit Pfeiltasten, Pos1/Ende, Enter und Escape.
+Rechtsklick auf die Zeile eines Tabs öffnet sein Menü an der Stelle des Klicks, ohne den Tab anzuzeigen, nie das Fenstermenü von Windows; ebenso bei einem Tab in einer aufgeklappten Gruppe. Bedienung auch mit Pfeiltasten, Pos1/Ende, Enter und Escape.
 
 | Eintrag | Wirkung |
 |---|---|
 | Umbenennen (`F2`) | wie ein Doppelklick auf diesen Tab |
-| Duplizieren | neuer Tab direkt rechts daneben, im aktuellen Ordner des Tabs (gibt es ihn nicht mehr: Startordner, Standardordner, Benutzerordner), mit derselben Shell und einem Namen nach dem Ordner. Er wird aktiv und startet eine eigene Shell ohne Verlauf. Von einem Claude-Tab nur das Terminal, ohne Claude-Session und ohne offene Punkte. In einer Gruppe steht das Duplikat direkt nach dem Original in der Gruppe. |
+| Duplizieren | neuer Tab direkt darunter, im aktuellen Ordner des Tabs (gibt es ihn nicht mehr: Startordner, Standardordner, Benutzerordner), mit derselben Shell und einem Namen nach dem Ordner. Er wird aktiv und startet eine eigene Shell ohne Verlauf. Von einem Claude-Tab nur das Terminal, ohne Claude-Session und ohne offene Punkte. In einer Gruppe steht das Duplikat direkt nach dem Original in der Gruppe. |
 | Farbe des Projekts › | nur bei einem Tab mit Projekt: An derselben Stelle geht ein Menü mit den acht Farben und „Automatisch“ auf. Die Wahl gilt für alle Tabs des Projekts (siehe [Farbe pro Projekt](#farbe-pro-projekt)) |
 | Neue Gruppe | nur bei einem einzelnen Tab: eine Gruppe mit diesem Tab an seiner Stelle (siehe [Gruppen](#gruppen)) |
 | In Gruppe „…“ | ein Eintrag pro Gruppe, ohne die eigene: Der Tab kommt ans Ende dieser Gruppe |
-| Aus Gruppe nehmen | nur bei einem Tab in einer Gruppe: Er steht danach einzeln rechts neben der Gruppe |
+| Aus Gruppe nehmen | nur bei einem Tab in einer Gruppe: Er steht danach einzeln direkt unter der Gruppe |
 | Ordner im Explorer öffnen | der aktuelle Ordner des Tabs wie im Tooltip, also auch nach `cd`; nur, wenn es ihn gibt |
 | Pfad kopieren | derselbe Ordner in die Zwischenablage |
 | Schliessen (`Ctrl+Shift+W`) | wie `×`, mit Rückfrage, wenn noch etwas läuft |
-| Andere Tabs schliessen | bei einem einzelnen Tab alle übrigen Einträge der Leiste samt Gruppen, bei einem Tab in einer Gruppe die anderen Tabs dieser Gruppe; mit höchstens einer gemeinsamen Rückfrage |
+| Andere Tabs schliessen | bei einem einzelnen Tab alle übrigen Einträge der Seitenleiste samt Gruppen, bei einem Tab in einer Gruppe die anderen Tabs dieser Gruppe; mit höchstens einer gemeinsamen Rückfrage |
 
 Beim [Aufgaben-Tab](#aufgaben-tab) fehlen Umbenennen, Duplizieren, „Farbe des Projekts“ und die Einträge zu Gruppen.
 
 ### Umsortieren per Ziehen
 
-- Ab 4 px Bewegung mit gedrückter linker Taste wird ein Tab gezogen: Ein Abbild folgt der Maus, der Tab steht blass an seinem Platz, eine Marke zeigt, wo er landet.
-- In den äussersten 28 px einer überlaufenden Leiste scrollt sie von selbst, je näher am Rand, desto schneller; das Mausrad scrollt sie auch.
-- Abgelegt wird nur über der Leiste. Losgelassen über den Fensterknöpfen, der freien Fläche, dem Terminal oder ausserhalb des Fensters, mit Escape oder bei Fokusverlust bricht das Ziehen ab.
-- Ein Klick ohne Bewegung aktiviert den Tab wie gewohnt.
+- Ab 4 px Bewegung mit gedrückter linker Taste wird eine Zeile gezogen: Ein Abbild folgt der Maus, die Zeile steht blass an ihrem Platz, und eine waagrechte Marke zeigt, wo sie landet. Über einem einzelnen Tab gilt: obere Hälfte davor, untere dahinter.
+- In den obersten und untersten 28 px einer überlaufenden Liste scrollt sie von selbst, je näher am Rand, desto schneller; das Mausrad scrollt sie auch.
+- Abgelegt wird nur über der Liste der Seitenleiste. Losgelassen über der Titelleiste, `+`, dem Fuss, dem Terminal oder ausserhalb des Fensters, mit Escape oder bei Fokusverlust bricht das Ziehen ab, und nichts ändert sich.
+- Ein Klick ohne Bewegung zeigt den Tab wie gewohnt.
 - Die Reihenfolge übersteht einen Neustart, und `Ctrl+1` … `Ctrl+9` folgen ihr.
-- Gruppen-Tabs zieht man genauso; die Gruppe wandert als Ganzes. Einen Tab auf die Mitte eines Gruppen-Tabs ziehen schiebt ihn in die Gruppe (siehe [Gruppen](#gruppen)).
-- **Gruppe aus zwei Tabs:** Einen Tab auf die Mitte eines anderen einzelnen Tabs ziehen und dort kurz verweilen (rund 0,4 Sekunden) bildet aus beiden eine Gruppe. Sobald das gilt, ist der Ziel-Tab hervorgehoben, und die Marke verschwindet. Vorher und nahe am Rand eines Tabs gilt die Einfügestelle; wer zügig über Tabs hinweg umsortiert, bildet also nie aus Versehen eine Gruppe. Eine gezogene Gruppe bildet nie eine Gruppe.
-- **Aus der Liste einer Gruppe** lassen sich Tabs ebenso ziehen: in der Liste umsortieren oder in die Leiste hinaus (siehe [Gruppen](#gruppen)).
-- Der [Aufgaben-Tab](#aufgaben-tab) lässt sich verschieben, aber in keine Gruppe ziehen, und kein Tab bildet mit ihm eine: Über einem Gruppen-Tab gilt für ihn nur die Einfügestelle davor oder dahinter, ebenso für einen Tab über ihm.
+- **Gruppen** zieht man an ihrer Kopfzeile; die Gruppe wandert mit ihren Tabs als Block und bildet nie eine Gruppe. Einen Tab auf die Mitte einer Kopfzeile ziehen schiebt ihn sofort ans Ende dieser Gruppe (siehe [Gruppen](#gruppen)).
+- **Gruppe aus zwei Tabs:** Einen Tab auf die Mitte eines anderen einzelnen Tabs ziehen und dort kurz verweilen (rund 0,4 Sekunden) bildet aus beiden eine Gruppe. Sobald das gilt, ist der Ziel-Tab hervorgehoben, und die Marke verschwindet. Vorher und nahe am oberen oder unteren Rand eines Tabs gilt die Einfügestelle; wer zügig über Tabs hinweg umsortiert, bildet also nie aus Versehen eine Gruppe.
+- **Tabs einer Gruppe** zieht man ebenso: zwischen ihren Tabs umsortieren, aus der Gruppe heraus oder in eine andere Gruppe (siehe [Gruppen](#gruppen)).
+- Der [Aufgaben-Tab](#aufgaben-tab) lässt sich verschieben, aber in keine Gruppe ziehen, und kein Tab bildet mit ihm eine: Über einer Gruppe gilt für ihn nur die Einfügestelle davor oder dahinter, ebenso für einen Tab über ihm.
 
 ### Gruppen
 
-Mehrere Tabs lassen sich zu einer Gruppe zusammenfassen, etwa alle Konsolen eines Projekts. Eine Gruppe braucht in der Leiste nur den Platz eines Tabs; aus ihrer Liste wählst du die Konsole, die du sehen willst. Es ist immer genau ein Terminal zu sehen.
+Mehrere Tabs lassen sich zu einer Gruppe zusammenfassen, etwa alle Konsolen eines Projekts. In der Seitenleiste ist eine Gruppe ein Abschnitt: oben ihre Kopfzeile, darunter ihre Tabs, eingerückt. Zugeklappt braucht sie nur eine Zeile. Es ist immer genau ein Terminal zu sehen.
 
 ```
-[>_ termhub] [▤ Kunde X · api  3 ▾•] [>_ notes]  +
+▌>_ termhub
+ ▾ ▤ Kunde X                 3      aufgeklappt
+   ▌>_ api
+   ▌>_ web
+   ▌✱  db
+▌▸ ● Notizen · todo       •  2      zugeklappt: Status von „todo“, Punkt für die anderen
+▌>_ notes
 ```
 
-- **Gruppen-Tab:** Ordner-Symbol, „Gruppenname · gewählter Tab“ (zu Langes endet mit „…“), gedämpft die Zahl der Tabs und ein Pfeil. Der **gewählte Tab** ist der zuletzt angezeigte Tab der Gruppe. Wird er gerade angezeigt, ist die Gruppe aktiv und sieht aus wie ein aktiver Tab. Der Tooltip nennt Name und Zahl der Tabs, dazu Name, Ordner, Projekt, Shell und als letzte Zeile den Status des gewählten Tabs. Die Linie unten trägt die [Farbe des Projekts](#farbe-pro-projekt) des gewählten Tabs. Trägt der Pfeil einen Punkt, nennen die Zeilen darunter („Andere“) die anderen Tabs, die auf dich warten, einen API-Fehler haben oder fertig sind, etwa „web wartet auf dich“ oder „db hat einen API-Fehler“.
-- **Status:** Das Symbol zeigt den Status des gewählten Tabs, mit denselben Symbolen wie an einem Tab (siehe [Status am Tab](#status-am-tab)), auch wenn ein anderer Tab der Gruppe gerade mehr los hat. Ruht der gewählte Tab, steht dort gedämpft der Ordner.
-- **Punkt am Pfeil:** Wartet ein anderer Tab der Gruppe auf dich, trägt der Pfeil oben rechts einen kleinen orangen Punkt; hat einer einen API-Fehler (noch nicht angeschaut), einen roten; ist einer fertig (noch nicht angeschaut), einen grünen. Es gilt orange vor rot vor grün; der Tooltip nennt etwa „db hat einen API-Fehler“. Arbeitet ein anderer Tab, laufen dort Prozesse oder ist er pausiert, gibt es keinen Punkt; der gewählte Tab zählt nie mit, sein Status steht ja links. Der Punkt ist ruhig, ohne Animation; der Pfeil bleibt, wo er ist. Er verschwindet, sobald kein anderer Tab mehr wartet, einen API-Fehler hat oder fertig ist, etwa wenn du diesen Tab anzeigst. Die Liste zeigt, welcher Tab es ist, und wie bisher kommt für ihn ein Hinweis unten rechts.
-- „Fertig“ verschwindet erst, wenn genau dieser Tab angezeigt wird; dass seine Gruppe aktiv ist, genügt nicht.
-- **Klick** auf den Gruppen-Tab zeigt den gewählten Tab an. Ist die Gruppe schon aktiv, öffnet der Klick die Liste; der Pfeil öffnet sie immer.
-- **Liste:** die Tabs der Gruppe in ihrer Reihenfolge, mit Status- bzw. Typ-Symbol wie am Tab, einer kleinen Marke in der Farbe seines Projekts am linken Rand und einem Haken beim gewählten. Ein Klick zeigt den Tab an, er wird der gewählte. Ein Rechtsklick öffnet das Menü dieses Tabs. Unter dem Strich legt **Neues Terminal** einen Tab am Ende der Gruppe an und zeigt ihn: mit der Standard-Shell im aktuellen Ordner des gewählten Tabs, mit einem Namen nach dem Ordner. Bedienung auch mit Pfeiltasten, Enter und Escape.
-- **Ziehen in der Liste:** Ab 4 px Bewegung mit gedrückter linker Taste wird ein Tab der Liste gezogen: Ein Abbild folgt der Maus, der Eintrag steht blass an seinem Platz, und eine waagrechte Marke zeigt, wo er in der Gruppe landet. Loslassen sortiert ihn dort ein; die Liste bleibt offen, und der gewählte Tab bleibt der gewählte. Über der Leiste gilt, was unter „Herausnehmen“ steht; danach schliesst sich die Liste. Escape, Fokusverlust und Loslassen anderswo, etwa über dem Terminal, brechen ab, und nichts ändert sich; nach Escape bleibt die Liste offen.
-- **Anlegen:** Rechtsklick auf einen einzelnen Tab → „Neue Gruppe“. Die Gruppe steht an der Stelle des Tabs und heisst wie sein aktueller Ordner (bei Gleichstand mit einer anderen Gruppe mit „ 2“ usw.). Der Name ist gleich zum Ändern markiert: Enter übernimmt, Escape behält den Vorschlag. Gruppen in Gruppen gibt es nicht.
-- **Anlegen per Ziehen:** einen Tab auf die Mitte eines anderen einzelnen Tabs ziehen und kurz verweilen, bis dieser hervorgehoben ist (siehe [Umsortieren per Ziehen](#umsortieren-per-ziehen)). Die Gruppe steht an der Stelle des Ziel-Tabs, er zuerst, der gezogene dahinter; sie heisst wie der aktuelle Ordner des Ziel-Tabs, und der Name ist gleich zum Ändern markiert wie bei „Neue Gruppe“. War einer der beiden Tabs angezeigt, bleibt er angezeigt und ist der gewählte Tab der Gruppe, sonst der Ziel-Tab. Der gezogene Tab darf aus der Liste einer anderen Gruppe kommen.
-- **Hineinschieben:** Rechtsklick auf einen Tab → „In Gruppe „…““ (ein Eintrag pro Gruppe), oder den Tab auf die Mitte des Gruppen-Tabs ziehen; der Gruppen-Tab ist dabei hervorgehoben. Der Tab kommt ans Ende der Gruppe, auch aus der Liste einer anderen Gruppe. Nahe am Rand des Gruppen-Tabs oder zwischen zwei Tabs abgelegt, wird wie bisher umsortiert.
-- **Herausnehmen:** Rechtsklick auf den Tab in der Liste → „Aus Gruppe nehmen“. Er steht danach einzeln rechts neben der Gruppe. Oder ihn aus der Liste in die Leiste ziehen:
-  - zwischen zwei Einträgen bzw. nahe am Rand eines Tabs abgelegt, steht er einzeln an der Stelle der Marke;
-  - über der Mitte eines anderen Gruppen-Tabs kommt er ans Ende dieser Gruppe;
-  - über der Mitte eines einzelnen Tabs bildet er nach kurzem Verweilen mit ihm eine neue Gruppe;
-  - über dem eigenen Gruppen-Tab gilt nichts davon, dort ändert Loslassen nichts.
+- **Kopfzeile:** Pfeil zum Auf- und Zuklappen, Ordner-Symbol, der Name der Gruppe und gedämpft die Zahl ihrer Tabs. Der **gewählte Tab** ist der zuletzt angezeigte Tab der Gruppe.
+- **Aufgeklappt** stehen ihre Tabs darunter, jeder mit Symbol, Name und Streifen seines Projekts wie ein einzelner Tab; der angezeigte ist hervorgehoben. Die Kopfzeile zeigt dann weder Status noch Punkt noch Farbe, das zeigt jeder Tab darunter selbst.
+- **Zugeklappt** zeigt die Kopfzeile „Gruppenname · gewählter Tab“ (zu Langes endet mit „…“), als Symbol den Status des gewählten Tabs, mit denselben Symbolen wie an einem Tab (siehe [Status am Tab](#status-am-tab)), auch wenn ein anderer Tab der Gruppe gerade mehr los hat; ruht er, steht dort gedämpft das Ordner-Symbol. Links trägt sie den Streifen seines Projekts, dazu bei Bedarf den Punkt (siehe unten). Ist ihr gewählter Tab angezeigt, ist sie hervorgehoben wie ein angezeigter Tab.
+- **Klick** auf die Kopfzeile zeigt den gewählten Tab an. Ist er schon angezeigt, klappt der Klick die Gruppe auf bzw. zu; der Pfeil klappt immer. Ein Doppelklick benennt die Gruppe um und lässt sie, wie sie war. Welche Gruppen zugeklappt sind, bleibt über einen Neustart; ein Tastenkürzel zum Auf- und Zuklappen gibt es nicht.
+- **Punkt:** Zugeklappt trägt die Kopfzeile einen kleinen Punkt, wenn ein anderer Tab der Gruppe auf dich wartet (orange), einen API-Fehler hat (rot, noch nicht angeschaut) oder fertig ist (grün, noch nicht angeschaut); es gilt orange vor rot vor grün. Arbeitet ein anderer Tab, laufen dort Prozesse oder ist er pausiert, gibt es keinen Punkt; der gewählte Tab zählt nie mit, sein Status steht ja vorne. Der Punkt ist ruhig, ohne Animation, und verschwindet, sobald kein anderer Tab mehr wartet, einen API-Fehler hat oder fertig ist, etwa wenn du diesen Tab anzeigst. Aufgeklappt gibt es keinen Punkt; die Tabs darunter zeigen ihren Status selbst, und wie bisher kommt für sie ein Hinweis unten rechts.
+- „Fertig“ verschwindet erst, wenn genau dieser Tab angezeigt wird; dass seine Gruppe hervorgehoben ist, genügt nicht.
+- **Tooltip** der Kopfzeile, rechts daneben: Name und Zahl der Tabs, dazu Name, Ordner, Projekt, Shell und als letzte Zeile den Status des gewählten Tabs. Wartet ein anderer Tab der Gruppe auf dich, hat er einen API-Fehler oder ist er fertig, nennen ihn die Zeilen darunter („Andere“), etwa „web wartet auf dich“ oder „db hat einen API-Fehler“.
+- **Anlegen:** Rechtsklick auf einen einzelnen Tab → „Neue Gruppe“. Die Gruppe steht an der Stelle des Tabs und heisst wie sein aktueller Ordner (bei Gleichstand mit einer anderen Gruppe mit „ 2“ usw.). Der Name ist in der Kopfzeile gleich zum Ändern markiert: Enter übernimmt, Escape behält den Vorschlag. Gruppen in Gruppen gibt es nicht.
+- **Anlegen per Ziehen:** einen Tab auf die Mitte eines anderen einzelnen Tabs ziehen und kurz verweilen, bis dieser hervorgehoben ist (siehe [Umsortieren per Ziehen](#umsortieren-per-ziehen)). Die Gruppe steht an der Stelle des Ziel-Tabs, er zuerst, der gezogene dahinter; sie heisst wie der aktuelle Ordner des Ziel-Tabs, und der Name ist gleich zum Ändern markiert wie bei „Neue Gruppe“. War einer der beiden Tabs angezeigt, bleibt er angezeigt und ist der gewählte Tab der Gruppe, sonst der Ziel-Tab. Der gezogene Tab darf aus einer anderen Gruppe kommen.
+- **Hineinschieben:** Rechtsklick auf einen Tab → „In Gruppe „…““ (ein Eintrag pro Gruppe): Der Tab kommt ans Ende der Gruppe. Oder ihn ziehen, auch aus einer anderen Gruppe:
+  - auf die Mitte der Kopfzeile: sofort ans Ende der Gruppe; die Kopfzeile ist dabei hervorgehoben;
+  - zwischen die Tabs einer aufgeklappten Gruppe: an diese Stelle; die Marke ist dann eingerückt;
+  - auf das untere Viertel der Kopfzeile: an die erste Stelle einer aufgeklappten Gruppe, bei einer zugeklappten einzeln hinter sie;
+  - auf das obere Viertel der Kopfzeile: einzeln vor die Gruppe.
+- **Herausnehmen:** Rechtsklick auf einen Tab der Gruppe → „Aus Gruppe nehmen“: Er steht danach einzeln direkt unter der Gruppe. Oder ihn aus der Gruppe ziehen:
+  - zwischen einzelne Einträge bzw. auf die obere oder untere Hälfte eines einzelnen Tabs: einzeln an die Stelle der Marke, die dann über die volle Breite geht; im unteren Viertel des letzten Tabs der Gruppe einzeln direkt unter sie;
+  - auf die Mitte einer anderen Kopfzeile: ans Ende dieser Gruppe;
+  - auf die Mitte eines einzelnen Tabs, mit Verweilen: eine neue Gruppe mit ihm;
+  - auf die eigene Kopfzeile: obere Hälfte einzeln vor die Gruppe, untere an ihre erste Stelle.
 
-  War er der gewählte Tab, wählt die Gruppe den nächsten Tab (sonst den vorherigen), wie beim Schliessen; mit ihrem letzten Tab verschwindet sie. War er angezeigt, bleibt er angezeigt. Am Rand einer überlaufenden Leiste scrollt sie dabei von selbst.
-- **Rechtsklick auf den Gruppen-Tab:**
+  War er der gewählte Tab, wählt die Gruppe den nächsten Tab (sonst den vorherigen), wie beim Schliessen; mit ihrem letzten Tab verschwindet sie. War er angezeigt, bleibt er angezeigt. Am oberen und unteren Rand einer überlaufenden Liste scrollt sie dabei von selbst.
+- **Umsortieren in der Gruppe:** einen Tab zwischen die anderen Tabs seiner Gruppe ziehen; die Marke ist eingerückt, und der gewählte Tab bleibt der gewählte. Escape, Fokusverlust und Loslassen anderswo, etwa über dem Terminal, brechen ab, und nichts ändert sich.
+- **Rechtsklick auf die Kopfzeile:**
 
   | Eintrag | Wirkung |
   |---|---|
-  | Gruppe umbenennen | wie ein Doppelklick auf den Gruppen-Tab: Der Name wird zum Eingabefeld |
-  | Neues Terminal in der Gruppe | wie „Neues Terminal“ in der Liste |
+  | Gruppe umbenennen | wie ein Doppelklick auf die Kopfzeile: Der Name wird zum Eingabefeld |
+  | Neues Terminal in der Gruppe | legt einen Tab am Ende der Gruppe an und zeigt ihn: mit der Standard-Shell im aktuellen Ordner des gewählten Tabs, mit einem Namen nach dem Ordner |
   | Gruppe auflösen | Die Tabs bleiben offen und stehen in ihrer Reihenfolge einzeln an der Stelle der Gruppe |
   | Gruppe schliessen | alle Tabs der Gruppe; läuft in einem davon etwas, kommt eine gemeinsame Rückfrage wie bei „Andere Tabs schliessen“ |
 
-- **Umbenennen eines Tabs:** `F2` benennt den aktiven Tab um, auch in einer Gruppe; „Umbenennen“ im Menü eines Tabs aus der Liste ebenso. Der Gruppen-Tab zeigt dann gedämpft den Gruppennamen und den Namen des Tabs als Eingabefeld.
-- **Tastatur:** `Ctrl+Tab` / `Ctrl+Shift+Tab`, `Ctrl+PageDown` / `Ctrl+PageUp` und `Ctrl+1` … `Ctrl+9` zählen die Einträge der Leiste; eine Gruppe zählt als ihr gewählter Tab. Die anderen Tabs einer Gruppe erreichst du über die Liste und die Befehlspalette. Neue Tastenkürzel gibt es nicht.
+- **Umbenennen eines Tabs:** `F2` benennt den angezeigten Tab um, auch in einer Gruppe; „Umbenennen“ im Menü eines Tabs ebenso. In einer aufgeklappten Gruppe wird seine Zeile zum Eingabefeld, in einer zugeklappten zeigt die Kopfzeile gedämpft den Gruppennamen und den Namen des Tabs als Eingabefeld.
+- **Tastatur:** `Ctrl+Tab` / `Ctrl+Shift+Tab`, `Ctrl+PageDown` / `Ctrl+PageUp` und `Ctrl+1` … `Ctrl+9` zählen die Einträge der Seitenleiste; eine Gruppe zählt als ihr gewählter Tab, auch wenn sie aufgeklappt ist. `Ctrl+Tab` springt also von einer Gruppe zum nächsten Eintrag, nicht zum nächsten Tab in der Gruppe. Die anderen Tabs einer Gruppe erreichst du mit einem Klick und über die Befehlspalette. Neue Tastenkürzel gibt es nicht.
 - **Befehlspalette:** Tabs in einer Gruppe heissen „Gruppenname › Tabname“, und die Suche trifft auch den Namen der Gruppe. Befehle für den aktiven Tab: „Neue Gruppe“ (einzelner Tab), „Aus Gruppe nehmen“, „Gruppe umbenennen“ und „Gruppe auflösen“ (Tab in einer Gruppe).
 - **Hinweise** nennen einen Tab in einer Gruppe „Gruppenname › Tabname“. Ein Klick zeigt genau diesen Tab an; er wird der gewählte Tab seiner Gruppe.
-- **Schliessen:** Schliesst sich der gewählte Tab, wird der nächste Tab der Gruppe gewählt (sonst der vorherige) und, war die Gruppe aktiv, angezeigt. Mit dem letzten Tab verschwindet die Gruppe. „Andere Tabs schliessen“ schliesst bei einem Tab in einer Gruppe nur die anderen Tabs dieser Gruppe, bei einem einzelnen Tab alle anderen Einträge der Leiste samt Gruppen.
+- **Schliessen:** Schliesst sich der gewählte Tab, wird der nächste Tab der Gruppe gewählt (sonst der vorherige) und, war er angezeigt, angezeigt. Mit dem letzten Tab verschwindet die Gruppe. „Andere Tabs schliessen“ schliesst bei einem Tab in einer Gruppe nur die anderen Tabs dieser Gruppe, bei einem einzelnen Tab alle anderen Einträge der Seitenleiste samt Gruppen.
 - **Wieder öffnen:** Ein geschlossener Tab kehrt in seine Gruppe zurück, an seine alte Stelle darin, auch wenn du die Gruppe vorher umsortiert hast. Gibt es die Gruppe nicht mehr, entsteht sie mit Namen und Stelle neu, und weitere wieder geöffnete Tabs derselben Gruppe kommen dazu. So holt `Ctrl+Shift+Z` nach „Gruppe schliessen“ die Gruppe Tab für Tab zurück. „Zuletzt geschlossen …“ in der Palette nennt die Gruppe.
-- **Neue Tabs** über `+`, `Ctrl+Shift+T` und das Pfeil-Menü kommen wie bisher einzeln ans Ende der Leiste, nie in eine Gruppe. Duplizieren in einer Gruppe legt das Duplikat direkt nach das Original in die Gruppe.
-- **Nach einem Neustart** sind Gruppen, ihre Namen, Reihenfolge, Zugehörigkeit und gewählte Tabs wieder da. Eine ältere THub liest den Zustand weiter, zeigt aber alle Tabs einzeln und speichert die Gruppen nicht mit.
-- **Ziehen beim anderen Rechner:** Steuerst du einen anderen Rechner (siehe [Steuern](#steuern)), geht alles Ziehen in seiner Leiste und in seinen Listen genauso. Beim Zuschauen lässt sich dort nichts ziehen. Zwischen zwei Rechnern lässt sich nichts ziehen.
-- **Nicht dabei:** Gruppen in Gruppen, eine eigene Farbe pro Gruppe (sie trägt die Farbe des Projekts ihres gewählten Tabs), automatische Gruppen nach Ordner, ein eigenes Tastenkürzel für die Liste.
+- **Neue Tabs** über `+`, `Ctrl+Shift+T` und das Pfeil-Menü kommen wie bisher einzeln ans Ende der Seitenleiste, nie in eine Gruppe. Duplizieren in einer Gruppe legt das Duplikat direkt nach das Original in die Gruppe.
+- **Nach einem Neustart** sind Gruppen, ihre Namen, Reihenfolge, Zugehörigkeit und gewählten Tabs wieder da, und zugeklappte Gruppen sind wieder zugeklappt. Eine ältere THub liest den Zustand weiter, zeigt aber alle Tabs einzeln und speichert die Gruppen nicht mit.
+- **Beim anderen Rechner:** Steuerst du einen anderen Rechner (siehe [Steuern](#steuern)), geht alles Ziehen in seiner Seitenleiste genauso. Beim Zuschauen lässt sich dort nichts ziehen; auf- und zuklappen geht, das ist nur Ansicht. Welche seiner Gruppen zugeklappt sind, merkt sich dein Rechner für sich; der andere zeigt sie, wie er sie selbst zugeklappt hat. Zwischen zwei Rechnern lässt sich nichts ziehen.
+- **Nicht dabei:** Gruppen in Gruppen, eine eigene Farbe pro Gruppe (zugeklappt trägt sie die Farbe des Projekts ihres gewählten Tabs), automatische Gruppen nach Ordner, ein Tastenkürzel zum Auf- und Zuklappen und `Ctrl+Tab` durch die Tabs einer aufgeklappten Gruppe. Die Liste einer Gruppe als Menü am Gruppen-Tab (bis Version 0.10.0) gibt es nicht mehr: Ihre Tabs stehen unter der Kopfzeile, und „Neues Terminal in der Gruppe“ steht im Menü der Kopfzeile.
 
 ### Farbe pro Projekt
 
-Jeder Tab zeigt mit einer feinen farbigen Linie an seinem unteren Rand, zu welchem Projekt er gehört. Tabs desselben Projekts tragen dieselbe Farbe, auch nach einem Neustart.
+Jeder Tab zeigt mit einem schmalen farbigen Streifen am linken Rand seiner Zeile in der Seitenleiste, zu welchem Projekt er gehört. Tabs desselben Projekts tragen dieselbe Farbe, auch nach einem Neustart.
 
 ```
-[>_ Benutzerordner] [>_ alpha] [>_ src] [>_ beta] [▤ Kunde · gamma  2 ▾]
- (ohne Linie)        Rosa       Rosa     Gelb      Magenta (von gamma)
+ >_ Benutzerordner            ohne Streifen
+▌>_ alpha                     Rosa
+▌>_ src                       Rosa
+▌>_ beta                      Gelb
+▌▸ ▤ Kunde · gamma        2   Magenta, von gamma (zugeklappt)
 ```
 
-- **Projekt:** wie bei den [Aufgaben-Listen](#wie-eine-aufgabe-ihre-liste-findet) das Git-Repository des Tabs, vom Ordner seiner Claude-Session aus, sonst von seinem aktuellen Ordner aus; ohne Repository der Ordner selbst. Ein Worktree ist ein eigenes Projekt. Im Benutzerordner, an einer Laufwerkswurzel und im Aufgaben-Ordner hat ein Tab kein Projekt und keine Linie, ebenso der [Aufgaben-Tab](#aufgaben-tab).
+- **Projekt:** wie bei den [Aufgaben-Listen](#wie-eine-aufgabe-ihre-liste-findet) das Git-Repository des Tabs, vom Ordner seiner Claude-Session aus, sonst von seinem aktuellen Ordner aus; ohne Repository der Ordner selbst. Ein Worktree ist ein eigenes Projekt. Im Benutzerordner, an einer Laufwerkswurzel und im Aufgaben-Ordner hat ein Tab kein Projekt und keinen Streifen, ebenso der [Aufgaben-Tab](#aufgaben-tab).
 - **Die Farbe folgt dem Ordner** wie der Tooltip: Wechselst du in einem Tab mit `cd` in ein anderes Repository, wechselt seine Farbe; sein Name bleibt.
 - **Von selbst:** Ein Projekt bekommt beim ersten Erscheinen die erste Farbe, die kein Projekt eines offenen Tabs trägt; sind alle acht vergeben, die, die am wenigsten offene Tabs tragen. Danach behält es seine Farbe, auch wenn es eine Weile keinen Tab hat. THub merkt sich höchstens 64 Projekte; wer am längsten nicht mehr zu sehen war, fällt zuerst heraus.
 - **Von Hand:** Rechtsklick auf einen Tab → „Farbe des Projekts ›“ → eine der acht Farben (Türkis, Gelb, Magenta, Limette, Rosa, Cyan, Braun, Oliv). Die Wahl gilt für alle Tabs des Projekts und bleibt gespeichert. Der Haken steht bei der gewählten Farbe; ist sie automatisch vergeben, steht der Haken bei „Automatisch“, und die heutige Farbe trägt „jetzt“. „Automatisch“ vergibt die Farbe neu nach der Regel oben. Dieselbe Wahl bietet die Befehlspalette mit „Farbe des Projekts …“ für den aktiven Tab.
-- **Gruppen** tragen die Farbe des Projekts ihres gewählten Tabs; wählst du in der Liste einen anderen Tab, wechselt sie mit. In der Liste steht vor jedem Tab eine kleine Marke in seiner Farbe.
+- **Gruppen:** Aufgeklappt trägt jeder Tab darunter seinen eigenen Streifen. Zugeklappt trägt die Kopfzeile den Streifen des Projekts ihres gewählten Tabs; wählst du einen anderen Tab der Gruppe, wechselt er mit.
 - **Tooltip:** Die Zeile „Projekt“ nennt den Namen des Projektordners, etwa „termhub“.
-- **Der aktive Tab** hat wie bisher den neutralen Balken unter dem Namen; die Linie des Projekts liegt darunter am Rand. Die Farben sind ein Kennzeichen, keine Hervorhebung: Sie sehen am aktiven Tab gleich aus wie an den anderen und sind mit keiner Farbe des [Status](#status-am-tab) zu verwechseln.
+- **Der angezeigte Tab** ist neutral hervorgehoben (Fläche, Rand, fetter Name); der Streifen seines Projekts sieht an ihm gleich aus wie an den anderen. Die Farben sind ein Kennzeichen, keine Hervorhebung, und mit keiner Farbe des [Status](#status-am-tab) zu verwechseln.
 - **Fernsteuerung:** Projekt und Farbe bestimmt der Rechner, dem der Tab gehört; die Tabs eines anderen Rechners zeigen dessen Farben. Ändern kannst du sie dort nur, solange du ihn [steuerst](#steuern).
 - **Nicht dabei:** Farben in der Befehlspalette, in den Hinweisen und im Aufgaben-Tab, eigene Farben ausserhalb der Palette, eine Farbe pro Gruppe statt pro Projekt und ein Worktree mit der Farbe seines Haupt-Repositorys.
 
@@ -183,6 +220,7 @@ Beim Beenden sichert THub alles. Beim nächsten Start ist es wieder da:
 
 - **alle Tabs** in ihrer Reihenfolge, mit Namen und Shell; der zuletzt aktive Tab wird angezeigt.
 - **Gruppen** mit ihren Namen, Tabs und gewählten Tabs (siehe [Gruppen](#gruppen)).
+- **Die Seitenleiste** mit ihrer Breite, auf Symbolbreite zugeklappt oder nicht und mit den zugeklappten Gruppen (siehe [Tabs](#tabs)).
 - **Normale Tabs** starten im zuletzt aktiven Ordner. Ihr früherer Inhalt steht ausgegraut im Scrollback über der neuen Eingabezeile, mit der Trennlinie „Wiederhergestellt · <Datum, Uhrzeit der Sicherung>“; eine Bewegung des Mausrads nach oben zeigt ihn. Laufende Programme kommen nicht zurück, nur die Shell.
 - **Claude-Tabs** setzen ihre Session fort, siehe [Claude Code in THub](#claude-code-in-thub).
 - **Der Aufgaben-Tab** mit der Breite des Claude-Fensters und ob es eingeklappt ist; Claude darin startet wie beim Öffnen (siehe [Aufgaben-Tab](#aufgaben-tab)).
@@ -210,7 +248,7 @@ Links vom Tab-Namen zeigt ein Symbol, was im Tab los ist; der Tooltip nennt es a
 
 - Trifft mehreres zu, gilt: pausiert → wartet → arbeitet → API-Fehler → fertig → Prozesse laufen → ruht.
 - Nicht sichtbar heisst: nicht der aktive Tab, oder das Fenster ist nicht im Vordergrund.
-- Ein Gruppen-Tab zeigt das Symbol seines gewählten Tabs; ob ein anderer Tab der Gruppe wartet, einen API-Fehler hat oder fertig ist, zeigt ein Punkt am Pfeil (siehe [Gruppen](#gruppen)).
+- Die Kopfzeile einer zugeklappten Gruppe zeigt das Symbol ihres gewählten Tabs; ob ein anderer Tab der Gruppe wartet, einen API-Fehler hat oder fertig ist, zeigt ein Punkt (siehe [Gruppen](#gruppen)). Aufgeklappt zeigt jeder Tab sein Symbol selbst.
 - Bei reduzierter Bewegung (Windows-Einstellung) stehen die Animationen still; nur der Stern dreht sich langsam.
 - Wie THub die Zustände erkennt: [Status erkennen](#status-erkennen).
 
@@ -240,30 +278,36 @@ Braucht Claude für den nächsten Schritt eine Entscheidung, Antwort oder Handlu
 - Abschaltbar in den Einstellungen („Offene Punkte aus Claudes Antworten anzeigen“), unabhängig von „Hinweise im Fenster“. Ausgeschaltet verschwinden auch die stehenden Hinweise, und THub gibt Claude die Anweisung nicht mehr mit.
 - Wie THub die Punkte findet: [Offene Punkte erkennen](#offene-punkte-erkennen).
 
-### Verbrauchsbalken
+### Fuss der Seitenleiste
 
-Zeigt das Fenster einen Claude-Tab, steht ganz unten eine Zeile mit dem Modell und seinem Effort-Level, dem Verbrauch deines Abos und den Kosten der Session:
+Zeigt das Fenster einen Claude-Tab, steht unten in der [Seitenleiste](#tabs) ein Fuss mit dem Konto, dem Modell und seinem Effort-Level, dem Verbrauch deines Abos und den Kosten der Session. Er ersetzt den Verbrauchsbalken, der bis Version 0.10.0 unter dem Terminal stand; das Terminal reicht jetzt immer bis unten.
 
 ```
-✱ Opus 5.5 · high │ Session ▰▰▰▰▰▱▱▱▱▱▱▱ 38 %  Reset 15:40 │ API $4.12 │ Woche ▰▰▰▱▱▱▱▱▱▱▱▱ 21 %  Reset Mo 09:00
+✱ Privat ▾  Opus 5.5 · high
+  Session ▰▰▰▰▰▱▱▱▱▱▱▱ 38 %     15:40
+  Woche   ▰▰▰▱▱▱▱▱▱▱▱▱ 21 %  Mo 09:00
+  API                  $4.12
 ```
 
+- **In jedem Claude-Tab, und nur dort:** Der Fuss steht, sobald der angezeigte Tab eine Claude-Session hat, auch pausiert, in einer Gruppe und im [Aufgaben-Tab](#aufgaben-tab). In normalen Terminals gibt es keinen Fuss, die Liste der Tabs reicht dann bis unten; endet Claude in einem Tab, verschwindet er. Scrollt die Liste, bleibt er stehen. Ausschalten lässt er sich nicht.
+- **Kopfzeile:** ein Stern und, ab zwei [Claude-Konten](#claude-konten), das Konto, mit dem der Tab läuft, als Knopf „Privat ▾“ (bei einem nicht angemeldeten Konto „Privat · nicht angemeldet“), dahinter gedämpft das Modell. Mit nur einem Konto steht vorne das Modell in voller Textfarbe. Hat Claude noch kein Modell gemeldet und gibt es nur ein Konto, entfällt die Kopfzeile, und der Stern steht vor den Limits.
 - **Modell:** der Anzeigename des Modells, das im angezeigten Tab läuft.
-- **Effort-Level:** gedämpft hinter dem Modell, wie gründlich Claude in diesem Tab nachdenkt: `low`, `medium`, `high`, `xhigh` oder `max`, dieselben Wörter wie bei `/effort`. Ändern kannst du es in Claude mit `/effort`; der Balken zeigt die neue Stufe gleich danach. Es ist immer die Stufe, die wirklich gilt: Kennt ein Modell `xhigh` nicht, steht nach `/effort xhigh` die Stufe da, die Claude stattdessen nimmt, und nach `/effort auto` die Vorgabe des Modells. Bei einem Modell ohne Stufen (etwa Haiku 4.5) steht nur das Modell da.
-- **Session:** wie viel deines 5-Stunden-Fensters verbraucht ist, mit Mini-Balken aus 12 Segmenten, und wann es zurückgesetzt wird.
-- **API:** was die Session zum Listenpreis der API gekostet hätte, so wie Claude Code es berechnet. Nach einem Fortsetzen zählt Claude die früheren Kosten der Session mit; nach `/clear` beginnt eine neue Session bei $0.00.
-- **Woche:** dein Wochenlimit, ebenso mit Mini-Balken und Reset.
-- Ein Reset am selben Tag steht als Uhrzeit da („Reset 15:40“), an einem anderen Tag mit Wochentag („Reset Mo 09:00“), ab einer Woche mit Datum. Ab 90 % ist ein Limit orange hervorgehoben. Ist ein Reset vorbei, zeigt der Balken das Limit gedämpft mit 0 %, bis Claude einen neuen Stand meldet.
-- **Tooltip** (Maus auf dem Balken): die Kennung des Modells, das Effort-Level, die Restzeit bis zu jedem Reset, weitere Limits, falls Claude welche meldet, und „Stand 10:45 aus Tab „web““. Die Limits gelten für das ganze Konto, mit dem der Tab läuft; Claude kennt sie aus seiner letzten Antwort, THub nimmt den neuesten Stand aus allen Claude-Tabs dieses Kontos. Verbrauch an einem anderen Ort (ein anderes Terminal, claude.ai) zeigt der Balken deshalb erst nach der nächsten Antwort in THub.
+- **Effort-Level:** hinter dem Modell, wie gründlich Claude in diesem Tab nachdenkt: `low`, `medium`, `high`, `xhigh` oder `max`, dieselben Wörter wie bei `/effort`. Ändern kannst du es in Claude mit `/effort`; der Fuss zeigt die neue Stufe gleich danach. Es ist immer die Stufe, die wirklich gilt: Kennt ein Modell `xhigh` nicht, steht nach `/effort xhigh` die Stufe da, die Claude stattdessen nimmt, und nach `/effort auto` die Vorgabe des Modells. Bei einem Modell ohne Stufen (etwa Haiku 4.5) steht nur das Modell da.
+- **Session:** wie viel deines 5-Stunden-Fensters verbraucht ist, mit Mini-Balken aus 12 Segmenten und Prozent, dahinter gedämpft, wann es zurückgesetzt wird.
+- **Woche:** dein Wochenlimit, ebenso mit Mini-Balken, Prozent und Reset.
+- **API:** darunter, was die Session zum Listenpreis der API gekostet hätte, so wie Claude Code es berechnet. Nach einem Fortsetzen zählt Claude die früheren Kosten der Session mit; nach `/clear` beginnt eine neue Session bei $0.00.
+- Ein Reset am selben Tag steht als Uhrzeit da („15:40“), an einem anderen Tag mit Wochentag („Mo 09:00“), ab einer Woche mit Datum. Ab 90 % ist ein Limit orange hervorgehoben. Ist ein Reset vorbei, zeigt der Fuss das Limit gedämpft mit 0 % und ohne Zeitpunkt, bis Claude einen neuen Stand meldet.
+- **Tooltip** (Maus auf Session, Woche oder Kosten, er geht darüber auf): oben Konto und Modell, darunter die Kennung des Modells, das Effort-Level, die Kosten, die Restzeit bis zu jedem Reset, weitere Limits, falls Claude welche meldet, und „Stand 10:45 aus Tab „web““. Die Limits gelten für das ganze Konto, mit dem der Tab läuft; Claude kennt sie aus seiner letzten Antwort, THub nimmt den neuesten Stand aus allen Claude-Tabs dieses Kontos. Verbrauch an einem anderen Ort (ein anderes Terminal, claude.ai) zeigt der Fuss deshalb erst nach der nächsten Antwort in THub. Ab zwei Konten nennt der Tooltip unter „Andere Konten“ den letzten Stand jedes anderen Kontos („Firma: Session 40 %, Woche 12 % · Stand 10:45“) bzw. „noch keine Angaben“.
+- **Konto:** Der Tooltip des Knopfs nennt E-Mail-Adresse und Organisation, wie Claude sie meldet. Ein Klick öffnet die Auswahl: siehe [Konto wechseln](#konto-wechseln).
 - **Ohne Angaben:** Gedämpft „Noch keine Angaben von Claude“, bis Claude sich meldet (kurz nach dem Start). Ein Claude-Tab, der noch nichts gemeldet hat (frisch gestartet oder pausiert nach einem Neustart), zeigt die Limits seines Kontos, aber weder Modell und Effort-Level noch Kosten. Ohne Abo (mit API-Schlüssel) meldet Claude keine Limits; dann stehen nur Modell, Effort-Level und Kosten da. Der letzte Stand der Limits des heutigen Kontos übersteht einen Neustart von THub, der weiterer [Claude-Konten](#claude-konten) nicht.
-- **Schmales Fenster:** Zuerst entfallen die Resets, dann die Mini-Balken, zuletzt die Kosten. Modell, Effort-Level und Prozente bleiben, die Zeile bricht nie um.
-- **In jedem Claude-Tab, und nur dort:** Der Balken steht, sobald der angezeigte Tab eine Claude-Session hat, auch pausiert, in einer Gruppe und im [Aufgaben-Tab](#aufgaben-tab). In normalen Terminals gibt es keinen Balken, das Terminal reicht bis unten; endet Claude in einem Tab, verschwindet er. Wechselst du zwischen einem Claude-Tab und einem Terminal, passt das Terminal seine Grösse an. Hinweise unten rechts stehen über dem Balken. Ausschalten lässt er sich nicht; den früheren Schalter „Verbrauchsbalken anzeigen“ gibt es nicht mehr.
-- **Mit mehreren [Claude-Konten](#claude-konten)** steht links im Balken der Name des Kontos, mit dem der Tab läuft, etwa „Privat ▾“, bei einem nicht angemeldeten Konto „Privat · nicht angemeldet“. Sein Tooltip nennt E-Mail-Adresse und Organisation, wie Claude sie meldet. Der Balken zeigt die Limits genau dieses Kontos; der Tooltip des übrigen Balkens nennt darunter unter „Andere Konten“ den letzten Stand jedes anderen Kontos („Firma: Session 40 %, Woche 12 % · Stand 10:45“) bzw. „noch keine Angaben“. Ein Klick auf den Namen öffnet die Auswahl: siehe [Konto wechseln](#konto-wechseln). Mit nur einem Konto sieht der Balken aus wie oben.
+- **Schmale Seitenleiste:** Unter 200 px Breite entfallen die Zeitpunkte der Resets und der Stern vor den Limits, und die Mini-Balken werden schmaler; der Tooltip nennt die Resets weiter. Zu Langes in der Kopfzeile endet mit „…“.
+- **Auf Symbolbreite** stehen statt der Zeilen zwei schmale senkrechte Balken für Session und Woche, von unten gefüllt, ohne Angaben leer und gedämpft. Konto, Modell, Limits und Kosten nennt der Tooltip rechts daneben; das Konto lässt sich dort nicht wechseln.
+- **Hinweise** unten rechts stehen rechts der Seitenleiste und verdecken den Fuss nie.
 - Woher die Angaben kommen und warum Claude in THub keine eigene Statuszeile zeigt: [Verbrauch und Statuszeile](#verbrauch-und-statuszeile).
 
 ### Rechner wach halten
 
-Links neben dem Zahnrad sitzt ein Schalter mit einem Pfeil daneben. Eingeschaltet hält THub den Rechner wach, solange THub läuft: Windows geht nach der eingestellten Zeit ohne Eingabe nicht in den Energiesparmodus, und lange Claude-Sessions, Builds oder Testläufe laufen weiter, während du nicht am Rechner bist.
+Rechts in der Titelleiste, links neben dem Knopf „Aufgaben“, sitzt ein Schalter mit einem Pfeil daneben. Eingeschaltet hält THub den Rechner wach, solange THub läuft: Windows geht nach der eingestellten Zeit ohne Eingabe nicht in den Energiesparmodus, und lange Claude-Sessions, Builds oder Testläufe laufen weiter, während du nicht am Rechner bist.
 
 | Stufe | Symbol | Wirkung |
 |---|---|---|
@@ -308,14 +352,14 @@ Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Links stehen di
 | Fernsteuerung | **Dürfen diesen Rechner steuern** mit „Rechner koppeln“ und **Diese Rechner kann ich steuern** mit „Mit Code koppeln“, je mit „Entfernen“ (siehe [Koppeln](#koppeln)) | leer |
 | Tastenkürzel | die [Übersicht der Tastenkürzel](#tastenkürzel), nur zum Lesen | – |
 
-„Konten verwalten …“ im Verbrauchsbalken öffnet die Einstellungen beim Bereich „Claude-Konten“, „Tastenkürzel anzeigen“ in der Befehlspalette beim Bereich „Tastenkürzel“.
+„Konten verwalten …“ in der Auswahl des Kontos im [Fuss der Seitenleiste](#fuss-der-seitenleiste) öffnet die Einstellungen beim Bereich „Claude-Konten“, „Tastenkürzel anzeigen“ in der Befehlspalette beim Bereich „Tastenkürzel“.
 
 **Version:** Unten in der Seitenleiste der Einstellungen steht gedämpft die Version, etwa „THub 0.2.0“; „Entwicklung“ dahinter heisst, dass THub unpaketiert läuft (`npm start`). Ein Klick kopiert die Zeile in die Zwischenablage, ebenso der Befehl „Version kopieren“ in der Palette. Füge sie bei einer Fehlermeldung ein. Was sich je Version geändert hat, steht im [CHANGELOG](../CHANGELOG.md).
 
 ### Hell und dunkel
 
 - **Design „System“** folgt Windows und zieht bei einem Wechsel in Windows sofort mit; „Hell“ und „Dunkel“ legen es fest. Die Wahl gilt für die Oberfläche, die Terminalfläche (je ein abgestimmtes Farbschema), die Fensterknöpfe und die Dialoge von Windows.
-- **Eigene Titelleiste** ohne Windows-Rahmen: Die Tabs sitzen in der Titelleiste, rechts davon die nativen Fensterknöpfe mit den Andock-Layouts von Windows 11. Mit der [Fernsteuerung](#fernsteuerung) kommen ganz links der Umschalter zwischen den Rechnern und links neben „Rechner wach halten“ das Symbol der Freigabe dazu; zeigt das Fenster einen anderen Rechner, ist die Titelleiste samt Fensterknöpfen petrolfarben. Deckender Hintergrund ohne Transparenz, neutrale Hervorhebung ohne Akzentfarbe, das Terminal als abgerundete Karte.
+- **Eigene Titelleiste** ohne Windows-Rahmen, rechts die nativen Fensterknöpfe mit den Andock-Layouts von Windows 11; die Tabs stehen darunter links in der [Seitenleiste](#tabs). Mit der [Fernsteuerung](#fernsteuerung) kommen links, neben dem Knopf zum Zuklappen der Seitenleiste, der Umschalter zwischen den Rechnern und rechts, links neben „Rechner wach halten“, das Symbol der Freigabe dazu; zeigt das Fenster einen anderen Rechner, sind Titelleiste samt Fensterknöpfen und Seitenleiste petrolfarben. Deckender Hintergrund ohne Transparenz, neutrale Hervorhebung ohne Akzentfarbe, das Terminal als abgerundete Karte.
 - **Schriftgrösse** aller Terminals zugleich: in den Einstellungen, mit `Ctrl` + Mausrad, `Ctrl` `+` / `Ctrl` `-` und `Ctrl` `0` (zurück auf 14). Die Terminals passen Spalten und Zeilen an, die Shells erfahren die neue Grösse. Der Zoom der ganzen Oberfläche ist abgeschaltet, und `Ctrl` + Mausrad scrollt das Terminal nicht.
 - **Scrollbalken:** Claude-Tabs haben keinen Scrollbalken, auch der Claude im Aufgaben-Tab und ein Claude-Tab eines anderen Rechners nicht; durch den Verlauf scrollst du mit dem Mausrad oder mit `Shift+Bild hoch` / `Shift+Bild runter`. Normale Terminals zeigen rechts den Scrollbalken, sobald es Verlauf gibt, beim Überfahren und beim Scrollen.
 
@@ -349,7 +393,8 @@ Die Tabelle entspricht `SHORTCUTS` in [src/renderer/shortcuts.ts](../src/rendere
 - `Ctrl+Shift+R` wechselt bei genau einem erreichbaren Rechner, den du steuern kannst, zwischen ihm und dem eigenen hin und her, sonst öffnet es das Menü des Umschalters. Kannst du keinen Rechner steuern, geht die Taste ans Terminal.
 - Alle anderen Tasten gehen ans Terminal, auch `Ctrl+K`.
 - Solange ein Menü, ein Dialog oder die Befehlspalette offen ist oder ein Tab umbenannt wird, ruhen die Kürzel.
-- Mit der Maus: Doppelklick auf einen Tab benennt ihn um, die mittlere Maustaste schliesst ihn, Rechtsklick öffnet sein Menü; Rechtsklick ins Terminal kopiert bzw. fügt ein, `Ctrl` + Klick auf einen Link öffnet ihn im Browser. Hat das Programm im Terminal die Maus eingeschaltet (Claude im Vollbild), gehören ihm Rechtsklick und `Ctrl` + Klick; mit zusätzlich `Shift` handelt THub.
+- `Ctrl+Tab`, `Ctrl+PageDown` / `Ctrl+PageUp` und `Ctrl+1` … `Ctrl+9` zählen die Einträge der Seitenleiste von oben nach unten; eine Gruppe zählt als ihr gewählter Tab, auch aufgeklappt (siehe [Gruppen](#gruppen)).
+- Mit der Maus: Doppelklick auf die Zeile eines Tabs bzw. die Kopfzeile einer Gruppe benennt um, die mittlere Maustaste schliesst einen Tab, Rechtsklick öffnet sein Menü bzw. das der Gruppe; Rechtsklick ins Terminal kopiert bzw. fügt ein, `Ctrl` + Klick auf einen Link öffnet ihn im Browser. Hat das Programm im Terminal die Maus eingeschaltet (Claude im Vollbild), gehören ihm Rechtsklick und `Ctrl` + Klick; mit zusätzlich `Shift` handelt THub.
 
 ## Aufgaben
 
@@ -357,13 +402,13 @@ THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den In
 
 ### Aufgaben-Tab
 
-- **Öffnen:** der Knopf „Aufgaben“ (Haken im Kreis) in der Titelleiste links neben dem Zahnrad, `Ctrl+Shift+A` oder „Aufgaben öffnen“ in der Befehlspalette. Beim ersten Mal entsteht der Tab am Ende der Leiste, danach springen Knopf und Kürzel zu ihm. Es gibt ihn höchstens einmal. Solange er angezeigt wird, ist der Knopf hervorgehoben.
+- **Öffnen:** der Knopf „Aufgaben“ (Haken im Kreis) in der Titelleiste links neben dem Zahnrad, `Ctrl+Shift+A` oder „Aufgaben öffnen“ in der Befehlspalette. Beim ersten Mal entsteht der Tab am Ende der Seitenleiste, danach springen Knopf und Kürzel zu ihm. Es gibt ihn höchstens einmal. Solange er angezeigt wird, ist der Knopf hervorgehoben.
 - **Aufbau:** Links steht die [Übersicht](#übersicht-und-zahl-am-knopf) mit der Kopfzeile „Aufgaben“ und der Zeitleiste. Rechts läuft ein Claude, bei dem du Aufgaben direkt erfasst („Bis Freitag muss ich noch …“) und abfragst („Was steht an?“); was er anlegt oder ändert, steht sofort links.
 - **Breite:** Die Linie zwischen den beiden Seiten lässt sich mit der Maus ziehen, mit dem Fokus darauf auch mit den Pfeiltasten. Das Claude-Fenster ist anfangs 40 % breit, höchstens 85 % und mindestens 15 %. Der Knopf rechts in der Kopfzeile klappt Claude ein; dann bleibt rechts ein schmaler Streifen „Claude“, ein Klick darauf klappt es wieder auf. Breite und Einklappen bleiben über einen Neustart. Eingeklappt läuft Claude weiter, in seiner bisherigen Breite.
 - **Claude darin** läuft mit der Standard-Shell im Ordner `aufgaben` im Datenordner von THub, nie im Standardordner für neue Tabs. Der Tab startet Claude selbst über den [Starter](#wie-thub-claude-erkennt), beim ersten Öffnen mit einer neuen Session. THub merkt sich die Session des Tabs und setzt sie fort: nach dem Schliessen und Wiederöffnen, nach einem Neustart von THub und auch, wenn du Claude darin mit `/exit` beendet hattest. Hatte die Session noch keinen Prompt, beginnt eine neue. Beim allerersten Start fragt Claude, ob es dem Ordner vertraut.
 - **Claude beendet:** Die Shell bleibt; `claude` startet es neu wie in jedem Tab, und THub merkt sich danach diese neue Session. Lässt sich die gemerkte Session nicht mehr fortsetzen (etwa weil Claude alte Sessions aufgeräumt hat), steht im Terminal „Claude-Session konnte nicht fortgesetzt werden“, und das nächste Öffnen beginnt eine neue.
 - **Aufgaben aus diesem Claude** ohne genannte Liste kommen immer nach „Allgemein“, auch wenn Claude dort in einem anderen Ordner läuft.
-- **Status und Verbrauch:** Der Tab zeigt den Status von Claude wie jeder Claude-Tab, ruhend den Haken im Kreis; darunter steht der [Verbrauchsbalken](#verbrauchsbalken).
+- **Status und Verbrauch:** Der Tab zeigt den Status von Claude wie jeder Claude-Tab, ruhend den Haken im Kreis; unten in der Seitenleiste steht der [Fuss](#fuss-der-seitenleiste) mit Konto, Modell und Verbrauch.
 - **Fester Tab:** Er heisst immer „Aufgaben“ und lässt sich verschieben, aber nicht umbenennen (weder mit Doppelklick noch mit `F2`), nicht duplizieren und in keine Gruppe nehmen. Diese Einträge fehlen in seinem Rechtsklick-Menü und in der Befehlspalette.
 - **Schliessen** geht ohne Rückfrage, auch wenn Claude gerade arbeitet. Der Tab kommt nicht unter „Zuletzt geschlossen“, weil Knopf und Kürzel ihn wieder öffnen.
 - **Nach einem Neustart** ist ein offener Aufgaben-Tab wieder da. Wird er nicht gleich angezeigt, ist er pausiert wie andere Claude-Tabs und startet Claude, sobald du ihn anzeigst.
@@ -402,7 +447,7 @@ THub merkt sich einmalige Aufgaben für dich: „Bis Montag muss ich noch den In
 - **Mehrere Termine:** Jeder Termin erinnert für sich. Werden mehrere Termine einer Aufgabe zugleich fällig (etwa nach einem Neustart), gibt es eine einzige Erinnerung, und eine Reaktion darauf gilt für alle. Wird ein weiterer Termin fällig, während die Erinnerung zu einem früheren noch steht, bleibt es bei dieser Karte; die Windows-Benachrichtigung kommt aber neu, damit du es merkst. Steht nur die Erinnerung „Frist erreicht“, kommt zum Termin wie gewohnt eine eigene Karte „Aufgabe fällig“; steht schon ein Sammelhinweis, kommt der Termin dort zur Zeile der Aufgabe. Entfernst oder änderst du einen Termin, zu dem eine Erinnerung steht, verschwindet sie; einen weiteren Termin hinzuzufügen, lässt sie stehen. Ein entfernter und später wieder gesetzter Termin erinnert wieder.
 - **Hinweis:** Oben rechts unter der Titelleiste erscheint „Aufgabe fällig · Liste“ bzw. „Frist erreicht · Liste“ mit dem Titel der Aufgabe und den Knöpfen „Erledigt“, „Später ▾“ und „Öffnen“. Er bleibt stehen, bis du reagierst, ohne Countdown, und kommt auch, wenn „Hinweise im Fenster“ aus ist. Er gehört zu keinem Tab; die Karte selbst ist nicht anklickbar, nur ihre Knöpfe, und sie nimmt dem Terminal den Fokus nicht.
   - **Oben rechts** steht er in einer Spalte mit der [Kurzmeldung „Aufgabe erfasst“](#kurzmeldung-aufgabe-erfasst): oben die Erinnerungen, in der Reihenfolge ihres Erscheinens (eine neue kommt unter die bisherigen), darunter die Kurzmeldungen. So bleibt eine Erinnerung an ihrem Platz, wenn Kurzmeldungen kommen und gehen. Die Hinweise von Claude, Fehler und „gelöscht“ bleiben unten rechts.
-  - **Nichts weicht aus:** Wie die Kurzmeldung verdeckt die Spalte die obersten Zeilen rechts im Terminal; Menüs aus der Tab-Leiste gehen über ihr auf, und die Knöpfe der Titelleiste bleiben frei. Mit den Hinweisen unten rechts teilt sie sich die Höhe, ohne sie je zu überdecken; reicht der Platz in einem niedrigen Fenster nicht, scrollt sie in sich (Mausrad). Was dann unten verborgen ist, auch eine eben gekommene Erinnerung oder Kurzmeldung, nennt ein Zeichen am unteren Rand, etwa „2 weitere unten“; ein Klick darauf scrollt hin. Von selbst scrollt die Spalte nicht, damit keine Erinnerung unter der Maus wegrückt.
+  - **Nichts weicht aus:** Wie die Kurzmeldung verdeckt die Spalte die obersten Zeilen rechts im Terminal; Menüs aus Seiten- und Titelleiste gehen über ihr auf, und die Knöpfe der Titelleiste bleiben frei. Mit den Hinweisen unten rechts teilt sie sich die Höhe, ohne sie je zu überdecken; reicht der Platz in einem niedrigen Fenster nicht, scrollt sie in sich (Mausrad). Was dann unten verborgen ist, auch eine eben gekommene Erinnerung oder Kurzmeldung, nennt ein Zeichen am unteren Rand, etwa „2 weitere unten“; ein Klick darauf scrollt hin. Von selbst scrollt die Spalte nicht, damit keine Erinnerung unter der Maus wegrückt.
   - Eine Erinnerung gleitet von oben herein wie die Kurzmeldung, mit reduzierter Bewegung (Windows-Einstellung) erscheint sie ohne Gleiten. Zeigt das Fenster gerade einen anderen Rechner ([Fernsteuerung](#fernsteuerung)), stehen die eigenen Erinnerungen trotzdem oben rechts.
   - **Erledigt** hakt die Aufgabe ab.
   - **Später ▾** öffnet sein Menü nach unten, ganz im Fenster, und bietet „In 1 Stunde“, „In 3 Stunden“ (ab jetzt, auf die Minute), „Morgen früh“ (morgen um die Uhrzeit aus „Erinnern ohne Uhrzeit um“, anfangs 09:00) und „Nächsten Montag früh“ (zur selben Uhrzeit, an einem Montag eine Woche später); rechts steht jeweils der neue Termin. Die Wahl setzt einen Termin mit Uhrzeit an die Stelle des Termins, zu dem die Erinnerung gehört; weitere Termine der Aufgabe bleiben. Bei „Frist erreicht“ kommt der neue Termin dazu, die Frist bleibt. Zum neuen Termin erinnert THub wieder.
@@ -460,7 +505,7 @@ Legt Claude eine neue Aufgabe an, erscheint oben rechts im Fenster, unter der Ti
 - **Rückgängig** löscht die eben erfasste Aufgabe wieder, etwa wenn Claude eine angelegt hat, die du nicht wolltest. Unten rechts erscheint dann wie beim [Löschen](#bearbeiten-und-löschen) in der Übersicht „„Installer testen“ gelöscht“, und dessen „Rückgängig“ holt sie zurück. `×` (beim Überfahren) nimmt nur die Kurzmeldung weg. Löschst du die Aufgabe in der Übersicht, verschwindet ihre Kurzmeldung ebenfalls.
 - **Mehrere:** Legt Claude in einer Antwort mehrere Aufgaben an, stapeln sich die Kurzmeldungen nach unten, die neueste oben, höchstens drei. Darunter fasst eine Zeile den Rest zusammen, etwa „+2 weitere Aufgaben erfasst“; ein Klick darauf öffnet die Übersicht.
 - **Immer:** Die Kurzmeldung kommt bei jeder neuen Aufgabe, aus jedem Tab, auch im Aufgaben-Tab selbst und auch, wenn „Hinweise im Fenster“ aus ist. Eine eigene Einstellung dafür gibt es nicht. Ändert oder erledigt Claude eine Aufgabe, kommt keine, das bestätigt Claude in seiner Antwort; ebenso keine für eine Aufgabe, die „Rückgängig“ nach dem Löschen zurückholt.
-- **Ruhig:** Es gibt keine Windows-Benachrichtigung dazu, und die Kurzmeldung nimmt dem Terminal nie den Fokus, auch nicht mit ihren Knöpfen: Tippen geht weiter ins Terminal. Menüs aus der Tab-Leiste gehen über ihr auf, und die Knöpfe der Titelleiste bleiben frei.
+- **Ruhig:** Es gibt keine Windows-Benachrichtigung dazu, und die Kurzmeldung nimmt dem Terminal nie den Fokus, auch nicht mit ihren Knöpfen: Tippen geht weiter ins Terminal. Menüs aus Seiten- und Titelleiste gehen über ihr auf, und die Knöpfe der Titelleiste bleiben frei.
 
 ### Wie eine Aufgabe ihre Liste findet
 
@@ -508,7 +553,7 @@ Ist THub nicht erreichbar, startet `claude` unverändert. In cmd fragt `Ctrl+C` 
 
 **`~/.claude/settings.json` bleibt unberührt.** Die Hooks stehen in einer eigenen Datei `claude-hooks.json` im Datenordner von THub, die THub bei jedem Start neu schreibt und die der Starter mit `--settings` mitgibt. Ebenso liegt der MCP-Server für die Aufgaben in einer eigenen Datei `claude-mcp.json` daneben; Adresse und Tab setzt Claude aus der Umgebung des Terminals ein, das Token steht nicht darin. Claude führt sie zusätzlich zu deinen eigenen Hooks aus, und nur in Sessions, die in einem THub-Tab gestartet wurden. Sessions ausserhalb von THub merken davon nichts.
 
-**Claude zeigt in THub nie deine eigene Statuszeile.** Die Hook-Datei setzt dafür eine eigene Statuszeile, die ihre Angaben an THub weitergibt und nichts anzeigt; THub zeigt Modell, Effort-Level, Verbrauch und Kosten stattdessen im [Verbrauchsbalken](#verbrauchsbalken) unter dem Terminal. So steht nichts doppelt, und das Terminal hat die Zeilen deiner Statuszeile mehr. Ausserhalb von THub zeigt Claude deine Statuszeile wie bisher. Abschalten lässt sich das nicht mehr: Der Balken nennt mit mehreren Konten auch das Konto des Tabs und ist der Ort, an dem du es wechselst (siehe [Verbrauch und Statuszeile](#verbrauch-und-statuszeile)).
+**Claude zeigt in THub nie deine eigene Statuszeile.** Die Hook-Datei setzt dafür eine eigene Statuszeile, die ihre Angaben an THub weitergibt und nichts anzeigt; THub zeigt Modell, Effort-Level, Verbrauch und Kosten stattdessen im [Fuss der Seitenleiste](#fuss-der-seitenleiste). So steht nichts doppelt, und das Terminal hat die Zeilen deiner Statuszeile mehr. Ausserhalb von THub zeigt Claude deine Statuszeile wie bisher. Abschalten lässt sich das nicht: Der Fuss nennt mit mehreren Konten auch das Konto des Tabs und ist der Ort, an dem du es wechselst (siehe [Verbrauch und Statuszeile](#verbrauch-und-statuszeile)).
 
 Hilfen zur Fehlersuche: `THUB_STARTER_DEBUG=1` zeigt die gebaute Befehlszeile, `THUB_STARTER_DRYRUN=1` nur die Einordnung des Aufrufs, ohne etwas zu starten.
 
@@ -556,7 +601,7 @@ Die Hooks melden THub, was Claude tut; THub hört nur zu. Daraus folgt der Statu
 
 - **Woher die Angaben kommen:** Claude Code gibt dem Befehl einer Statuszeile ein JSON mit Modell, Effort-Level, Kosten der Session und, bei einem Abo, den Limits des Kontos mit. Die Hook-Datei setzt als Statuszeile einen Befehl, der dieses JSON mit dem `curl.exe` von Windows an die lokale Schnittstelle von THub schickt. THub antwortet leer, deshalb zeigt Claude keine Statuszeile. Claude ruft den Befehl beim Start, nach jeder Antwort, nach `/clear`, `/effort` und `/model` und bei einer neuen Grösse des Terminals auf, nicht im Leerlauf.
 - **Vorrang:** Die Statuszeile aus der Hook-Datei geht deiner eigenen (`~/.claude/settings.json`) und der eines Projekts vor, nur in Sessions, die THub startet. Setzt du dort `padding` oder `refreshInterval`, gilt das auch für THubs Statuszeile, weil Claude die Einstellungen zusammenführt.
-- **Ohne `curl.exe`** (vor Windows 10 1803) setzt THub keine Statuszeile: Deine eigene bleibt, und der Balken zeigt „Noch keine Angaben von Claude“. Ebenso, wenn du Claude mit einem eigenen `--settings` startest, wenn `"disableAllHooks": true` gesetzt ist oder wenn von Administratoren verwaltete Einstellungen eine Statuszeile vorgeben. Sonst zeigt Claude in THub deine eigene Statuszeile nie; einen Schalter dafür gibt es nicht mehr.
+- **Ohne `curl.exe`** (vor Windows 10 1803) setzt THub keine Statuszeile: Deine eigene bleibt, und der Fuss zeigt „Noch keine Angaben von Claude“. Ebenso, wenn du Claude mit einem eigenen `--settings` startest, wenn `"disableAllHooks": true` gesetzt ist oder wenn von Administratoren verwaltete Einstellungen eine Statuszeile vorgeben. Sonst zeigt Claude in THub deine eigene Statuszeile nie; einen Schalter dafür gibt es nicht mehr.
 - **Mehrere Konten:** Die Statuszeile nennt kein Konto. THub ordnet jede Meldung dem Konto der Session des Tabs zu, aus dem sie kommt, und führt die Limits je Konto.
 - Die Limits fragt THub nie selbst bei Anthropic ab und liest keine Zugangsdaten.
 
@@ -573,7 +618,7 @@ Mit mehreren Claude-Konten, etwa einem Firmen-Abo und einem privaten Abo, läuft
 - **Standard-Konto** (◉ vor dem Namen): Mit ihm starten neue Sessions ohne passende Regel und, solange du dort kein Konto gewählt hast, der [Aufgaben-Tab](#aufgaben-tab).
 - **Regeln (Ordner → Konto):** „+ Regel hinzufügen“ öffnet den Ordner-Dialog; das Konto wählst du daneben. Eine Regel gilt für den Ordner und alle Unterordner, ohne Unterschied von Gross- und Kleinschreibung; passen mehrere, gewinnt die genaueste (der längste Pfad). Jeden Ordner gibt es nur einmal. Es zählt der Ordner, in dem Claude startet, also auch nach `cd`.
 - **Welches Konto eine Session bekommt:** Setzt der Start eine Session fort, die THub kennt (`claude --resume <Kennung>`, Fortsetzen nach einem Neustart, Wiederöffnen eines geschlossenen Tabs), läuft sie mit ihrem Konto weiter, auch wenn sich eine Regel oder das Standard-Konto inzwischen geändert hat; mit einem anderen Ordner fände Claude sie nicht („No conversation found with session ID“). Sonst gilt das Konto, das du im Tab [von Hand gewählt](#konto-wechseln) hast, sonst die genaueste Regel, sonst das Standard-Konto. Der Aufgaben-Tab kennt keine Regel: Er startet mit dem von Hand gewählten Konto, sonst mit dem Standard-Konto, auch wenn sein Ordner unter eine Regel fällt. Geänderte Regeln gelten nur für neue Sessions. Dasselbe gilt für Aufrufe mit eigener Session, die nicht im Tab laufen: `claude -p …`/`--print`, `--bg`/`--background` und `--cloud` (mit `--resume <Kennung>` das Konto dieser Session); sie machen den Tab nicht zum Claude-Tab.
-- **Tooltip:** Ab zwei Konten nennt der Tooltip eines Claude-Tabs sein Konto, ebenso der [Verbrauchsbalken](#verbrauchsbalken) links.
+- **Tooltip:** Ab zwei Konten nennt der Tooltip eines Claude-Tabs sein Konto, ebenso der [Fuss der Seitenleiste](#fuss-der-seitenleiste) oben.
 - **Entfernen** geht bei allen ausser dem heutigen Konto. Nutzt ein offener Tab das Konto (laufende oder fortzusetzende Session, von Hand gewählt oder gerade beim Wechsel darauf), nennt THub die Tabs und entfernt nichts. Sonst fragt THub zurück und nennt die Regeln, die mit dem Konto verschwinden. Der Ordner des Kontos bleibt liegen, mit Anmeldung und Verlauf; ein neues Konto bekommt immer einen neuen, leeren Ordner, auch mit demselben Namen. War es das Standard-Konto, ist danach wieder das heutige Konto Standard. Ein geschlossener Tab, dessen Session zu einem entfernten Konto gehörte, beginnt beim Wiederöffnen eine neue Session nach den Regeln.
 
 **Gut zu wissen:**
@@ -582,15 +627,15 @@ Mit mehreren Claude-Konten, etwa einem Firmen-Abo und einem privaten Abo, läuft
 - **Unterbefehle im Tab** wie `claude mcp add …`, `claude plugin …` oder `claude auth …` reicht der Starter ohne THub durch: Sie gelten immer dem heutigen Konto bzw. der Umgebung des Tabs, auch in einem Ordner mit Regel und auch, wenn ein weiteres Konto Standard ist. Ebenso `claude --version`, `--help` und `--desktop`. Für ein weiteres Konto setzt du `CLAUDE_CONFIG_DIR` dafür selbst, etwa in PowerShell `$env:CLAUDE_CONFIG_DIR = "$env:APPDATA\THub\claude-konten\k1"; claude mcp list` in einem eigenen Tab.
 - **Verwaltete Einstellungen:** Legen Administratoren mit verwalteten Einstellungen von Claude Code eine Organisation oder Art der Anmeldung fest (`forceLoginOrgUUID`, `forceLoginMethod`), lässt sich ein privates Konto unter Umständen nicht anmelden. Das betrifft alle Konten auf dem Rechner, nicht nur THub.
 - **Ausserhalb von THub** läuft Claude unverändert mit deinem normalen Ordner `.claude`. Die Entwicklungs-THub (`npm start`) hat mit ihrem eigenen Datenordner auch eigene Konten.
-- **Verbrauchsbalken:** Er zeigt die Limits des Kontos des angezeigten Tabs. Den Stand weiterer Konten merkt sich THub nur, solange es läuft; nach einem Neustart steht dort „noch keine Angaben“, bis Claude in diesem Konto wieder antwortet.
+- **Fuss der Seitenleiste:** Er zeigt die Limits des Kontos des angezeigten Tabs. Den Stand weiterer Konten merkt sich THub nur, solange es läuft; nach einem Neustart steht dort „noch keine Angaben“, bis Claude in diesem Konto wieder antwortet.
 
 #### Konto wechseln
 
-Ab zwei Konten wechselst du das Konto eines Claude-Tabs in der Leiste unten:
+Ab zwei Konten wechselst du das Konto eines Claude-Tabs im Fuss der Seitenleiste:
 
-1. **Klick auf den Kontonamen** links im [Verbrauchsbalken](#verbrauchsbalken): Es öffnet sich eine Auswahl mit allen Konten, das aktuelle mit Haken, darunter je die E-Mail-Adresse bzw. „nicht angemeldet“ (THub holt den Anmeldestand beim Öffnen neu), und „Konten verwalten …“, das die Einstellungen beim Bereich „Claude-Konten“ öffnet.
+1. **Klick auf den Kontonamen** oben im [Fuss der Seitenleiste](#fuss-der-seitenleiste): Es öffnet sich eine Auswahl mit allen Konten, das aktuelle mit Haken, darunter je die E-Mail-Adresse bzw. „nicht angemeldet“ (THub holt den Anmeldestand beim Öffnen neu), und „Konten verwalten …“, das die Einstellungen beim Bereich „Claude-Konten“ öffnet.
 2. **Ein anderes Konto wählen:** THub fragt zurück: „Claude in diesem Tab mit dem Konto „Privat“ neu starten? Das Gespräch beginnt neu.“ Arbeitet Claude gerade (oder wartet es auf deine Antwort), steht eine Warnung dabei, dass die laufende Antwort abgebrochen wird; läuft ein Programm, das Claude gestartet hat (der Tab zeigt „Prozesse laufen“, etwa ein Dev-Server), eine Warnung, dass es beim Wechsel beendet wird. „Abbrechen“ ändert nichts.
-3. **„Neu starten“:** THub beendet Claude im Tab samt allem, was Claude gestartet hat; die Shell des Tabs bleibt. Danach tippt THub den Startbefehl für eine neue Session in die Shell, und Claude startet im selben Ordner mit dem gewählten Konto. Der Balken bleibt dabei stehen und nennt schon das neue Konto.
+3. **„Neu starten“:** THub beendet Claude im Tab samt allem, was Claude gestartet hat; die Shell des Tabs bleibt. Danach tippt THub den Startbefehl für eine neue Session in die Shell, und Claude startet im selben Ordner mit dem gewählten Konto. Der Fuss bleibt dabei stehen und nennt schon das neue Konto.
 
 - **Das alte Gespräch** bleibt im Ordner des alten Kontos; THub setzt es nicht mehr fort. Ausserhalb von THub kannst du es mit diesem Konto noch fortsetzen.
 - **Das Konto bleibt beim Tab:** Auch spätere neue Sessions im Tab (du tippst wieder `claude`) und Sessions nach einem Neustart von THub laufen mit dem gewählten Konto, vor jeder Regel, bis du wieder wechselst. Ein geschlossener und wieder geöffneter Tab behält es ebenso; im Aufgaben-Tab übersteht es auch das Schliessen. Setzt du mit `claude --resume <Kennung>` eine bekannte Session fort, läuft sie trotzdem mit ihrem eigenen Konto.
@@ -673,18 +718,18 @@ Gekoppelt wird pro Paar und pro Richtung, an beiden Rechnern zugleich:
 
 ### Umschalten
 
-Sobald du mindestens einen Rechner steuern kannst, steht **ganz links in der Titelleiste der Umschalter** mit dem Namen des angezeigten Rechners, beim eigenen „Dieser Rechner“.
+Sobald du mindestens einen Rechner steuern kannst, steht **links in der Titelleiste der Umschalter**, gleich neben dem Knopf zum Zuklappen der Seitenleiste, mit dem Namen des angezeigten Rechners, beim eigenen „Dieser Rechner“.
 
 - **Menü:** zuerst „Dieser Rechner“, dann die anderen nach Name, jeder mit seinem Zustand bzw. wie viele Claude-Sessions dort auf dich warten oder fertig sind („1 wartet · 2 fertig“). Wählbar sind nur erreichbare; die übrigen stehen gedämpft mit dem Grund da. Ein Punkt am Umschalter zeigt, dass auf einem anderen als dem angezeigten Rechner etwas wartet (orange) oder fertig ist (grün).
 - **`Ctrl+Shift+R`:** Mit genau einem erreichbaren Rechner wechselt es zwischen ihm und dem eigenen hin und her, sonst öffnet es das Menü. Ohne Rechner, den du steuern kannst, geht die Taste ans Terminal. Die Befehlspalette bietet dazu „Zu Zuhause wechseln“ bzw. „Zu diesem Rechner wechseln“.
-- **Eigene Farbe:** Zeigt das Fenster einen anderen Rechner, ist die Titelleiste samt Fensterknöpfen petrolfarben, im hellen wie im dunklen Design. So siehst du jederzeit, wo ein Befehl landet.
+- **Eigene Farbe:** Zeigt das Fenster einen anderen Rechner, sind Titelleiste samt Fensterknöpfen und Seitenleiste petrolfarben, im hellen wie im dunklen Design. So siehst du jederzeit, wo ein Befehl landet.
 - **THub startet immer mit dem eigenen Rechner.** Klappst du das Notebook auf, nimmt es also niemandem die Steuerung weg.
 - **Deine eigenen Tabs laufen weiter,** während du einen anderen Rechner zeigst, und sind beim Zurückschalten unverändert.
 
 ### Was vom anderen Rechner kommt
 
-- **Alle Tabs und Gruppen** mit Name, Symbol, Status und der [Farbe ihres Projekts](#farbe-pro-projekt), Shells wie Claude-Tabs, ohne den Aufgaben-Tab.
-- **Der Verbrauchsbalken** eines Claude-Tabs mit Modell, Limits und Konto dieses Rechners. Das Konto eines Tabs kannst du dort wechseln; „Konten verwalten …“ fehlt, Konten verwaltest du am Rechner selbst.
+- **Alle Tabs und Gruppen** in der Seitenleiste, mit Name, Symbol, Status und der [Farbe ihres Projekts](#farbe-pro-projekt), Shells wie Claude-Tabs, ohne den Aufgaben-Tab. Welche seiner Gruppen zugeklappt sind, merkt sich dein Rechner für sich, getrennt von den eigenen; Breite und Zuklappen der Seitenleiste gelten für das Fenster, egal welcher Rechner gerade angezeigt wird.
+- **Der Fuss der Seitenleiste** in einem Claude-Tab mit Konto, Modell, Limits und Kosten dieses Rechners. Das Konto eines Tabs kannst du dort wechseln, solange du ihn steuerst; „Konten verwalten …“ fehlt, Konten verwaltest du am Rechner selbst.
 - **Immer vom eigenen Rechner:** rechts in der Titelleiste alles (Aufgaben, Wachhalten, Symbol der Freigabe, Zahnrad), die Einstellungen, Aufgaben und Erinnerungen, Design, Schriftgrösse und Tastenkürzel. Aufgaben, Erinnerungen und Einstellungen des anderen Rechners siehst du nie. Der Knopf „Aufgaben“ und `Ctrl+Shift+A` schalten auf den eigenen Rechner zurück und öffnen dort den Aufgaben-Tab; ebenso ein Klick auf einen eigenen Hinweis und „Öffnen“ an einer Erinnerung.
 - **Aufgaben über Claude:** Erfasst Claude auf Zuhause eine Aufgabe, liegt sie dort. Steuerst du Zuhause gerade, erscheint bei dir kurz „Aufgabe erfasst auf Zuhause“ mit dem Titel, ohne Klick und ohne Knöpfe.
 
@@ -702,7 +747,7 @@ Sobald du mindestens einen Rechner steuern kannst, steht **ganz links in der Tit
 ### Zuschauen und Steuerung zurückholen
 
 - **Auf Zuhause** siehst du live, was passiert. Über dem Terminal steht „Wird von Notebook gesteuert“ mit „Steuerung zurückholen“. Beide Seiten zeigen denselben Tab; das Terminal hat die Grösse des Notebooks und wird verkleinert, wenn es nicht passt, nie vergrössert.
-- **Beim Zuschauen** kannst du scrollen, markieren und kopieren, aber nichts verändern: Tasten, Einfügen, Klicks ins Programm und alles, was Tabs ändert, gehen nicht; der Balken leuchtet dann kurz auf. Aufgaben, Einstellungen und Wachhalten deines Rechners bedienst du weiter, auch den Aufgaben-Tab samt seinem Claude, ohne die Steuerung zurückzuholen.
+- **Beim Zuschauen** kannst du scrollen, markieren und kopieren, aber nichts verändern: Tasten, Einfügen, Klicks ins Programm und alles, was Tabs ändert, gehen nicht; der Balken leuchtet dann kurz auf. In der Seitenleiste lässt sich nichts ziehen, `×` fehlt, `+` und der Pfeil daneben sind aus, und das Menü eines Tabs hat nur „Pfad kopieren“; Gruppen auf- und zuklappen geht, das ist nur Ansicht. Das Konto im Fuss lässt sich nicht wechseln, ausser am eigenen Rechner im Aufgaben-Tab. Aufgaben, Einstellungen und Wachhalten deines Rechners bedienst du weiter, auch den Aufgaben-Tab samt seinem Claude, ohne die Steuerung zurückzuholen.
 - **„Steuerung zurückholen“** gibt sie Zuhause zurück, und die Terminals bekommen wieder die Grösse seines Fensters. Ein Klick auf einen eigenen Hinweis zu einem Tab und „Anmelden“ bei einem Claude-Konto holen sie ebenfalls zurück. Auf dem Notebook steht dann „Zuhause steuert“ mit „Steuerung übernehmen“.
 - **Ein dritter Rechner,** der auf Zuhause umschaltet, übernimmt die Steuerung; die anderen schauen zu.
 
@@ -717,7 +762,7 @@ Sobald du mindestens einen Rechner steuern kannst, steht **ganz links in der Tit
 ### Verbindung
 
 - **Von selbst:** THub verbindet sich nach dem Start mit dem Vermittler, sobald einer eingerichtet ist und die Freigabe an ist oder ein Rechner gekoppelt ist. Ohne Freigabe und Kopplung steht im Bereich „bereit, noch kein Rechner gekoppelt“.
-- **Abbruch:** Das letzte Bild bleibt blass stehen, darüber „Verbindung unterbrochen, wird neu aufgebaut“; die Tab-Leiste ist so lange gesperrt. Was du in dieser Zeit tippst, verwirft THub und schickt es nie später nach. Auf Zuhause läuft alles weiter. Danach verbindet sich THub von selbst wieder, auch nach dem Aufklappen des Notebooks, und zeigt den aktuellen Stand; die Steuerung liegt, wo sie lag.
+- **Abbruch:** Das letzte Bild bleibt blass stehen, darüber „Verbindung unterbrochen, wird neu aufgebaut“; die Seitenleiste steht so lange blass da und ist gesperrt. Was du in dieser Zeit tippst, verwirft THub und schickt es nie später nach. Auf Zuhause läuft alles weiter. Danach verbindet sich THub von selbst wieder, auch nach dem Aufklappen des Notebooks, und zeigt den aktuellen Stand; die Steuerung liegt, wo sie lag.
 - **Hängende Verbindung:** Kommt eine Eingabe mehr als rund 5 Sekunden später an als üblich, nimmt Zuhause nichts mehr aus dieser Verbindung an, und sie wird neu aufgebaut. So landen nie einzelne Tasten verspätet oder aus der Mitte des Getippten in der Shell.
 - **Schlaf:** Bevor ein Rechner einschläft, trennt sich THub; nach dem Aufwachen verbindet es sich sofort wieder.
 - **Verschiedene Versionen** von THub verstehen sich, solange sie verträglich sind. Sonst steht beim Rechner „Update nötig“ und welcher Rechner es braucht, etwa „Für Zuhause braucht dieser Rechner ein Update.“
@@ -828,6 +873,7 @@ Ausführlich in der Spezifikation unter [„Shell-Integration“ → „Bekannte
 
 - ein Knopf oder Befehl zum Starten von Claude, zusätzliche Claude-Startoptionen oder Claude-Profile;
 - eigene Startbefehle pro Tab (etwa `npm run dev` nach einem Neustart);
+- Tabs oben in einer Leiste: Seit Ticket 77 stehen sie links in der [Seitenleiste](#tabs), ohne Wahl zwischen oben und links;
 - geteilte Ansicht und mehrere Fenster, Abgleich von Tabs zwischen Rechnern (die [Fernsteuerung](#fernsteuerung) zeigt und steuert die Tabs eines anderen Rechners, gleicht aber nichts ab);
 - ein globaler Hook in `~/.claude/settings.json`;
 - Windows-Benachrichtigungen und Blinken in der Taskleiste für den Claude-Status (Windows-Benachrichtigungen gibt es nur zu [Erinnerungen](#erinnerungen) an Aufgaben);

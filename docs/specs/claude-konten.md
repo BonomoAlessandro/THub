@@ -77,6 +77,8 @@ THub führt mehrere Claude-Konten nebeneinander, jedes unter einem Namen, den ic
 
 ### Anzeige und Wechsel in der Leiste unten
 
+Geändert mit Ticket 77 ([termhub-v2.md](termhub-v2.md), User Stories 126 und 127): Den Verbrauchsbalken unten gibt es nicht mehr. Was die User Stories dieses Abschnitts der Leiste unten zuschreiben (Konto ab zwei Konten, Auswahl, Rückfrage, Limits des Kontos, Stand der anderen Konten im Tooltip), zeigt der Fuss der Seitenleiste, ebenfalls nur in Claude-Tabs.
+
 40. Als Nutzer möchte ich, dass der Verbrauchsbalken immer da ist, sobald der aktive Tab eine Claude-Session hat, und in einem normalen Terminal-Tab nie, und dass die Einstellung zum Ausschalten wegfällt, damit ich das Konto jederzeit sehe und wechseln kann.
 41. Als Nutzer möchte ich ab zwei Konten links im Verbrauchsbalken den Namen des Kontos sehen, mit dem der aktive Tab läuft.
 42. Als Nutzer möchte ich, dass der Tooltip des Kontonamens die E-Mail-Adresse bzw. Organisation zeigt, wie Claude sie meldet.
@@ -192,6 +194,8 @@ Gemessen in der Vorprüfung (Ticket 52, [Spike](../spikes/claude-hooks.md#claude
 - Der Abschnitt „Verbrauchsbalken“ mit seinem Schalter fällt weg.
 
 ### Leiste unten
+
+Geändert mit Ticket 77: Die Regeln dieses Abschnitts gelten für den Fuss der Seitenleiste, der den Verbrauchsbalken ersetzt (termhub-v2.md, „Präzisierungen aus der Umsetzung (Ticket 77)“). Er nutzt dieselben Teile (`AccountSwitcher`, `accountMenuItems`, `switchQuestion`, `otherAccountRows`).
 
 - **Sichtbarkeit** (Präzisierung des Nutzers vom 2026-12-03): Der Verbrauchsbalken erscheint immer, wenn der aktive Tab eine Claude-Session hat (Claude-Tab, auch der Aufgaben-Tab), und nur dann. In einem normalen Terminal-Tab gibt es ihn nicht; endet Claude in einem Tab und wird er wieder ein normales Terminal, verschwindet der Balken. Ausschalten lässt er sich nicht mehr.
 - **Ab zwei Konten** steht links der Name des Kontos des aktiven Tabs, als Knopf mit dem Tooltip „<E-Mail-Adresse> · <Organisation>“ bzw. „nicht angemeldet“. Der Klick öffnet ein Menü wie die übrigen Menüs von THub: die Konten (das aktuelle mit Haken), ein Trenner, „Konten verwalten …“.

@@ -313,6 +313,28 @@ export function PanelOpenIcon() {
   );
 }
 
+/** Fenster mit Bereich links, Pfeil hinein: die Seitenleiste auf Symbolbreite zuklappen (Ticket 77). */
+export function SidebarCloseIcon() {
+  return (
+    <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M9 3v18" />
+      <path d="m16 15-3-3 3-3" />
+    </svg>
+  );
+}
+
+/** Fenster mit Bereich links, Pfeil heraus: die Seitenleiste aufklappen (Ticket 77). */
+export function SidebarOpenIcon() {
+  return (
+    <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M9 3v18" />
+      <path d="m14 9 3 3-3 3" />
+    </svg>
+  );
+}
+
 /** Papierkorb: eine Aufgabe löschen (Ticket 46), auch im Hinweis „gelöscht“. */
 export function TrashIcon() {
   return (
