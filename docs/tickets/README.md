@@ -75,6 +75,7 @@ Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, 
 | 79 | [Abbild beim Ziehen in der Seitenleiste sichtbar machen](79-abbild-beim-ziehen-sichtbar.md) | AFK | 78 | erledigt |
 | 80 | [Navigation wählbar: Seitenleiste links oder Tab-Leiste oben](80-navigation-waehlbar.md) | AFK | 79 | erledigt |
 | 81 | [Claude per Sprache bedienen](81-claude-per-sprache.md) | HITL | – | offen |
+| 82 | [Export und Import von Einstellungen, Tabs und Aufgaben](82-export-und-import.md) | AFK | – | offen |
 
 ```mermaid
 flowchart LR
@@ -137,6 +138,7 @@ flowchart LR
 - **79** macht das Abbild beim Ziehen in der Seitenleiste sichtbar; beim Aufräumen in 78 gefunden, seit 77 verdeckt.
 - **80** (Wunsch vom 2026-12-16) macht die Darstellung wählbar: Seitenleiste links oder Tab-Leiste oben wie bis 0.10.0. Es holt zurück, was 78 entfernt hat, und benutzt, was 78 an gemeinsame Orte gezogen hat.
 - **81** (Wunsch vom 2026-12-16, Claude per Sprache) ist unabhängig davon; zuerst entscheidet der Nutzer über Umfang und Vorschläge, daraus werden AFK-Tickets.
+- **82** (Wunsch vom 2026-12-16, Anlass ein neuer Rechner): Export und Import von Einstellungen, Tabs mit Gruppen und Aufgaben; unabhängig von 80 und 81.
 
 ## Aufgaben
 
