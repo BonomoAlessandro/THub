@@ -1,6 +1,6 @@
 # 82 – Export und Import von Einstellungen, Tabs und Aufgaben
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` · Typ: AFK
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers vom 2026-12-16, Anlass ein neuer Rechner. Der Nutzer will alle selbst gemachten Einstellungen und Konfigurationen exportieren und wieder importieren können. Umfang und Art des Imports hat er gleich entschieden (siehe „Entscheidung“).
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), „Gespeicherter Zustand (Schema Version 2)“, „Einstellungen und Aussehen“; [aufgaben.md](../specs/aufgaben.md) für die Aufgaben
