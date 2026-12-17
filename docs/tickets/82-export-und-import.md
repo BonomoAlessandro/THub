@@ -49,10 +49,19 @@ Beim Erfassen dazu festgelegt (so umsetzen; eine Abweichung in den Hinweisen aus
   - Eine ältere THub lehnt einen Export mit neuerer Formatversion mit einer klaren Meldung ab, statt halb zu importieren.
 - **Export:**
   - In den Einstellungen im Bereich „Allgemein“ unter „Daten“ ein Knopf „Exportieren …“; ebenso ein Eintrag in der Befehlspalette.
-  - Er öffnet den Speichern-Dialog von Windows; die Datei enthält immer alle drei Bereiche.
+  - Er öffnet den Speichern-Dialog von Windows (Explorer), in dem du Ordner und Dateinamen wählst (Wunsch des Nutzers vom 2026-12-17):
+    - vorgeschlagen `THub-Export-<JJJJ-MM-TT>.json` im Ordner des letzten Exports bzw. Imports, beim ersten Mal in „Dokumente“;
+    - Filter „THub-Export (*.json)“; ein Name ohne Endung bekommt `.json`;
+    - eine bestehende Datei ersetzt THub erst nach der Rückfrage von Windows;
+    - „Abbrechen“ schreibt nichts.
+  - Die Datei enthält immer alle drei Bereiche.
   - Danach eine Kurzmeldung mit dem Pfad.
 - **Import:**
-  - „Importieren …“ daneben, ebenso in der Befehlspalette; öffnet den Öffnen-Dialog.
+  - „Importieren …“ daneben, ebenso in der Befehlspalette. Es öffnet den Öffnen-Dialog von Windows (Explorer), in dem du die `.json`-Datei auf dem Rechner suchst und auswählst (Wunsch des Nutzers vom 2026-12-17):
+    - im Ordner des letzten Exports bzw. Imports, sonst in „Dokumente“;
+    - Filter „THub-Export (*.json)“, umschaltbar auf „Alle Dateien“;
+    - eine Datei;
+    - „Abbrechen“ ändert nichts.
   - THub prüft die Datei ganz, bevor es etwas ändert, mit denselben Regeln wie beim Laden des Zustands und der Aufgaben. Ist sie unlesbar oder unbekannt, kommt eine Meldung, und nichts ändert sich.
   - Dann eine Rückfrage:
     - welche der enthaltenen Bereiche übernommen werden (Häkchen, alle an);
@@ -68,7 +77,7 @@ Beim Erfassen dazu festgelegt (so umsetzen; eine Abweichung in den Hinweisen aus
 1. **Kern (Main-Prozess):**
    - Export erzeugen und Import prüfen als reine, getestete Funktionen: Zustand und Aufgaben zur Datei und zurück, über die vorhandenen `normalize…`;
    - Sicherung schreiben, gewählte Bereiche ersetzen, Neustart;
-   - Datei-Dialoge Speichern und Öffnen.
+   - Datei-Dialoge Speichern und Öffnen von Windows (`dialog.showSaveDialog` bzw. `dialog.showOpenDialog` am Fenster) mit Vorschlag, Filter und dem Ordner des letzten Exports bzw. Imports.
    - Im Testmodus geht kein Dialog auf: Die Wahl kommt aus `THUB_TEST_PICK_FILE`, sonst gilt sie als abgebrochen (wie `THUB_TEST_PICK_DIR`).
    - Der Neustart im Testmodus bleibt im Testmodus (verstecktes Fenster, derselbe `THUB_TEST_DATA_DIR`) oder wird dort nur in der Ausgabe gemeldet; nie ein sichtbares Fenster.
 2. **Oberfläche:**
@@ -89,9 +98,9 @@ Beim Erfassen dazu festgelegt (so umsetzen; eine Abweichung in den Hinweisen aus
 
 ## Akzeptanzkriterien
 
-- [ ] „Exportieren …“ in „Allgemein“ und in der Befehlspalette schreibt eine Datei mit Einstellungen, Tabs und Gruppen und Aufgaben; die Kurzmeldung nennt den Pfad.
+- [ ] „Exportieren …“ in „Allgemein“ und in der Befehlspalette öffnet den Speichern-Dialog mit Vorschlag und Filter `*.json`. Dort, wo du ihn hinlegst, schreibt es eine Datei mit Einstellungen, Tabs und Gruppen und Aufgaben; die Kurzmeldung nennt den Pfad. „Abbrechen“ schreibt nichts. (Im Testmodus über `THUB_TEST_PICK_FILE` geprüft; die Optionen des Dialogs im Test.)
 - [ ] Die Datei enthält keine Geheimnisse und nichts aus Konten, Fernsteuerung, Verlauf oder Gesprächen (Test und Blick in eine echte Exportdatei aus der Test-App).
-- [ ] „Importieren …“ prüft die Datei ganz. Ist sie kaputt, fremd oder neuer, kommt eine Meldung, und nichts ändert sich.
+- [ ] „Importieren …“ öffnet den Öffnen-Dialog mit Filter `*.json`; „Abbrechen“ ändert nichts. Es prüft die gewählte Datei ganz. Ist sie kaputt, fremd oder neuer, kommt eine Meldung, und nichts ändert sich.
 - [ ] Die Rückfrage zeigt Zeitpunkt und Version des Exports und lässt die Bereiche wählen. „Abbrechen“ ändert nichts.
 - [ ] Vor dem Ersetzen liegt die Sicherung unter `sicherungen\vor-import-<Zeit>.json`, und sie lässt sich wieder importieren.
 - [ ] Nach dem Import und Neustart sind die gewählten Bereiche wie im Export, die übrigen unverändert.
@@ -104,6 +113,7 @@ Beim Erfassen dazu festgelegt (so umsetzen; eine Abweichung in den Hinweisen aus
 
 ## Abnahme von Hand
 
+- [ ] Beim Exportieren im Explorer einen Ordner und Namen wählen; die Datei liegt dort. Beim Importieren die Datei im Explorer suchen und auswählen. (T82)
 - [ ] Auf dem alten Rechner exportieren, die Datei auf den neuen Rechner bringen, dort THub installieren und importieren: Einstellungen, Tabs mit Gruppen und Farben sowie Aufgaben sind da. (T82)
 - [ ] Die Sicherung vom Import wieder importieren: Der Stand vor dem Import ist zurück. (T82)
 - [ ] Die Exportdatei kurz ansehen: keine Anmeldung, keine Schlüssel, kein Terminal-Inhalt. (T82)
