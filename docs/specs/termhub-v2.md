@@ -221,6 +221,14 @@ Geändert mit Ticket 77: Was die User Stories 106 bis 109 und 114 dem Balken gan
 128. Als Nutzer möchte ich Aufgaben, Wachhalten, Einstellungen, den Umschalter und die Freigabe weiter in der Titelleiste finden, damit sich an diesen Knöpfen nichts ändert und die übrige Titelleiste das Fenster verschiebt.
 129. Als Nutzer möchte ich bei einem anderen Rechner dessen Tabs, Gruppen, Farben und Verbrauch in der Seitenleiste sehen und sie ordnen, solange ich ihn steuere, beim Zuschauen nur ansehen, damit die Fernsteuerung so funktioniert wie mit der Leiste oben.
 
+### Export und Import (Ticket 82)
+
+Wunsch des Nutzers vom 2026-12-16, Anlass ein neuer Rechner; Speichern- und Öffnen-Dialog des Explorers auf Wunsch vom 2026-12-17.
+
+131. Als Nutzer möchte ich meine Einstellungen, meine Tabs mit Gruppen und Farben und meine Aufgaben in den Einstellungen und in der Befehlspalette in eine Datei exportieren und auf einem anderen Rechner oder später wieder importieren, wobei ich Ordner und Datei im Explorer wähle, damit ich auf einem neuen Rechner nicht von vorn anfange und keine Ordner von Hand kopieren muss.
+132. Als Nutzer möchte ich vor dem Import sehen, von wann und aus welcher Version von THub der Export stammt, wählen, welche Bereiche er ersetzt, und mich darauf verlassen, dass THub vorher eine Sicherung anlegt, die sich wieder importieren lässt, und dass eine kaputte, fremde oder neuere Datei nichts ändert, damit ich nichts aus Versehen verliere.
+133. Als Nutzer möchte ich, dass ein Export keine Anmeldungen, Schlüssel, Gespräche, Terminal-Inhalte und nichts von Konten und Fernsteuerung enthält, damit ich die Datei ohne Sorge auf einen Stick oder in einen geteilten Ordner legen kann.
+
 ## Implementierungsentscheidungen
 
 ### Architektur im Überblick
@@ -709,12 +717,33 @@ Der gespeicherte Zustand wird auf Version 2 angehoben, mit automatischer Überna
   - Fenster: Grösse und Position im normalen Zustand, maximiert ja/nein
   - der letzte Stand der Limits des Claude-Kontos für den Verbrauchsbalken: Session und Woche mit Prozent und Reset, weitere Limits, Zeitpunkt und Tab der Meldung (Ticket 38, ohne neue Schema-Version; fehlt er, gibt es noch keinen Stand). Seit Ticket 54 der des heutigen Kontos; die Limits weiterer Konten nur im Arbeitsspeicher. Modell, Effort-Level und Kosten pro Tab werden nicht gespeichert.
 - **Farbe pro Projekt** (Ticket 75, ohne neue Schema-Version; fehlt die Angabe, beginnt die Zuordnung leer): `projectColors`, je Projekt der Projektordner, die Farbe (Nummer der Palette, 0 bis 7), ob sie von Hand gewählt ist, und wann ein Tab das Projekt zuletzt zeigte; höchstens 64 Projekte. Das Projekt eines Tabs selbst wird nicht gespeichert, der Kern rechnet es aus den Ordnern des Tabs.
+- **Ordner des letzten Exports bzw. Imports** (Ticket 82, ohne neue Schema-Version; fehlt die Angabe, öffnen die Datei-Dialoge in „Dokumente“): `transferDir`. Er gehört zu keinem Bereich eines Exports; ein Import setzt ihn auf den Ordner der importierten Datei.
 - Laufzeit-Status (arbeitet, wartet, Prozess-IDs usw.) wird nicht gespeichert. Der Verlauf liegt pro Tab in separaten Dateien.
 - **Übernahme aus Version 1:**
   - Sessions werden zu normalen Tabs.
   - `settings.shell` wird abgebildet: `pwsh.exe` → `pwsh`, `powershell.exe` → `powershell`, `cmd.exe` → `cmd`, alles andere → Standard-Shell. Das Ergebnis gilt als Shell aller übernommenen Tabs.
   - Ein `defaultCwd`, der dem Benutzerordner entspricht, wird zu „leer“.
   - Namen bleiben unverändert.
+
+### Export und Import
+
+Umsetzung: [Ticket 82](../tickets/82-export-und-import.md) (User Stories 131 bis 133); Bedienung im [Handbuch](../handbuch.md#export-und-import), Aufbau in [docs/entwicklung.md](../entwicklung.md#export-und-import).
+
+- **Datei:** JSON, eingerückt, mit Kennung `thub-export`, eigener Formatversion (`formatVersion`, heute 1), Version von THub, Zeitpunkt (ISO 8601 in UTC) und drei Bereichen; vorgeschlagen als `THub-Export-<JJJJ-MM-TT>.json`.
+  - **Einstellungen:** `Settings` ohne `claudeAccounts`, die zuletzt benutzten Ordner und von der Seitenleiste (`localStorage` der Oberfläche, `thub.sidebar`) Breite und Symbolbreite.
+  - **Tabs und Gruppen:** die Tabs wie gespeichert, aber ohne offene Punkte (Text aus Claudes Antworten); Gruppen; angezeigter Tab (und der gemeinsame, wenn der angezeigte der Aufgaben-Tab ist); Projektfarben; die Ansicht des Aufgaben-Tabs samt seiner Claude-Session; die in der Seitenleiste zugeklappten Gruppen des eigenen Rechners. Einen eigenen Startbefehl hat ein Tab nicht; was beim Start läuft, folgt aus der Claude-Zuordnung.
+  - **Aufgaben:** der Inhalt von `aufgaben.json` und `generalListId`, die Liste „Allgemein“.
+  - **Nie:** Claude-Konten (Namen, Regeln, Ordner, Zähler), Anmeldungen, Gespräche, Verlauf, zuletzt geschlossene Tabs, Fenster, Limits, alles aus `fernsteuerung.json`, die zugeklappten Gruppen anderer Rechner. Was hineinkommt, ist im Code Feld für Feld aufgezählt.
+  - Eine spätere THub liest ältere Formatversionen weiter; eine ältere lehnt eine neuere mit einer Meldung ab, die beide Versionen nennt.
+- **Prüfen:** ganz, bevor etwas geändert wird. Abgelehnt werden kein JSON-Objekt (unlesbar), eine andere Kennung oder ungültige Formatversion (fremd), eine neuere Formatversion und eine Datei ohne Bereich. Sonst gelten die Bereiche, die Objekte sind, nach denselben Regeln wie beim Laden von `state.json` und `aufgaben.json`.
+- **Ersetzen:** Die gewählten Bereiche ersetzen den bisherigen Stand; was nicht im Export steht, bleibt (Claude-Konten, Fenster, Limits, Fernsteuerung). Mit den Tabs fallen die zuletzt geschlossenen Tabs und der ganze Verlauf weg. Die Liste „Allgemein“ und der Aufgaben-Tab bekommen den Aufgaben-Ordner dieses Rechners; andere Ordner bleiben, wie sie sind.
+- **Ablauf:** Sicherung des bisherigen Stands aller drei Bereiche als Export nach `<Datenordner>\sicherungen\vor-import-<JJJJ-MM-TT_HH-MM-SS>.json`, dann der neue Stand als `state.json.import` und `aufgaben.json.import`, dann Neustart. Ersetzt wird erst nach dem Ende des Kerns, jede Datei per Umbenennen; scheitert die zweite, kommt die erste zurück. Scheitert die Sicherung oder das Vorbereiten, ändert sich nichts und THub läuft weiter. Die Kurzmeldung nach dem Neustart nennt die Sicherung oder den Fehler.
+
+**Präzisierungen aus der Umsetzung (Ticket 82):**
+- **Zugeklappte Gruppen** stehen in der Datei bei den Tabs, nicht bei den Einstellungen: Sie nennen Kennungen von Gruppen und passen nur zu den Tabs derselben Datei. Breite und Symbolbreite der Seitenleiste gehören zu den Einstellungen.
+- **Ansicht des Aufgaben-Tabs** (`tasksView`) gehört zu den Tabs: Sie ist die Ansicht eines Tabs und trägt seine Claude-Session. Ein Filter auf eine Liste, die es nach dem Import nicht gibt, fällt beim Start wie bisher auf „alle“.
+- **Neustart:** `app.relaunch()` und geordnetes Beenden wie „THub schliessen“, ohne die Rückfrage der Freigabe (der Import hat schon gefragt). Electron startet die neue App erst, wenn die alte beendet ist; sie bekommt Umgebung und Argumente der alten, im Testmodus also wieder versteckt mit demselben Datenordner.
+- **Seitenleiste nach dem Import:** Der Hauptprozess merkt sich, was zu setzen ist, im Ergebnis des Imports (`import-ergebnis.json`); die Oberfläche setzt es nach dem Neustart vor dem ersten Zeichnen.
 
 ### Tab-Namen
 

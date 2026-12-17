@@ -20,6 +20,8 @@ export class StateStore implements StateStorage {
   private pending: PersistedState | null = null;
   private saveTimer: NodeJS.Timeout | null = null;
   private readonly historyDir: string;
+  /** Geschlossen (Ticket 82): Nichts wird mehr geschrieben. */
+  private closed = false;
 
   constructor(private readonly file: string) {
     this.historyDir = path.join(path.dirname(file), HISTORY_DIR_NAME);
@@ -49,6 +51,7 @@ export class StateStore implements StateStorage {
   }
 
   saveState(state: PersistedState): void {
+    if (this.closed) return;
     this.pending = state;
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
@@ -64,6 +67,17 @@ export class StateStore implements StateStorage {
       this.saveTimer = null;
     }
     this.writePending();
+  }
+
+  /**
+   * Schreibt ab jetzt nichts mehr, auch nichts Vorgemerktes (Ticket 82): nach dem Ende des Kerns, bevor ein Import
+   * `state.json` und den Verlauf ersetzt. Sonst könnte ein verspätetes Speichern den neuen Stand überschreiben.
+   */
+  close(): void {
+    this.closed = true;
+    this.pending = null;
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
   }
 
   loadHistory(tabId: string): TabHistory | null {
@@ -85,11 +99,13 @@ export class StateStore implements StateStorage {
   }
 
   saveHistory(tabId: string, history: TabHistory): void {
+    if (this.closed) return;
     const file: HistoryFile = { version: 1, savedAt: history.savedAt, content: history.content };
     writeAtomically(this.historyFile(tabId), JSON.stringify(file));
   }
 
   deleteHistory(tabId: string): void {
+    if (this.closed) return;
     fs.rmSync(this.historyFile(tabId), { force: true });
   }
 

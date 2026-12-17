@@ -2,7 +2,7 @@
 // Ohne DOM, damit sich prüfen lässt, dass jeder Befehl dasselbe bewirkt wie über Maus oder Tastenkürzel. Seit Ticket 65
 // auch „Zu Zuhause wechseln“; die Tabs eines entfernten Rechners lassen sich nur ansehen (`viewOnly`). Seit Ticket 75 die
 // Unterliste „Farbe des Projekts“ für den aktiven Tab, seit Ticket 80 „Tabs: Seitenleiste links“ bzw. „Tabs: Tab-Leiste
-// oben“.
+// oben“, seit Ticket 82 „Exportieren …“ und „Importieren …“.
 
 import type {
   ClosedTabInfo,
@@ -62,7 +62,9 @@ export type PaletteIcon =
   | 'tasks'
   | 'computer'
   | 'tabBarLayout'
-  | 'sidebarLayout';
+  | 'sidebarLayout'
+  | 'export'
+  | 'import';
 
 export interface PaletteItem {
   /** Eindeutig in der Palette. */
@@ -110,6 +112,9 @@ export interface PaletteContext {
   keepAwake: { on: boolean; mode: KeepAwakeMode };
   /** Wie das Fenster die Tabs zeigt (Ticket 80); der Befehl wechselt zur anderen Darstellung. */
   tabLayout: TabLayout;
+  /** „Exportieren …“ und „Importieren …“ wie unter „Daten“ in den Einstellungen (Ticket 82); ohne sie keine Einträge. */
+  exportData?(): void;
+  importData?(): void;
   /**
    * Die Tabs lassen sich nur ansehen (Ticket 65: die eines entfernten Rechners): Die Palette zeigt weder sie noch einen
    * Befehl, der Tabs ändert; was den eigenen Rechner betrifft, bleibt.
@@ -273,6 +278,9 @@ export function rootGroups(ctx: PaletteContext): PaletteGroup[] {
           run: () => setTabLayout('sidebar'),
         }
       : { id: 'tabLayout', icon: 'tabBarLayout', label: 'Tabs: Tab-Leiste oben', run: () => setTabLayout('tabbar') },
+    // Wie unter „Daten“ in den Einstellungen (Ticket 82); gehört dem eigenen Rechner, also auch beim Zuschauen.
+    ctx.exportData !== undefined && { id: 'exportData', icon: 'export', label: 'Exportieren …', run: ctx.exportData },
+    ctx.importData !== undefined && { id: 'importData', icon: 'import', label: 'Importieren …', run: ctx.importData },
   ];
   const shown = commands.filter((c): c is PaletteItem => c !== false && !(ctx.viewOnly && CHANGES_TABS.has(c.id)));
   return [

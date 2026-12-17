@@ -218,6 +218,7 @@ Jeder Tab zeigt mit einem schmalen farbigen Streifen am linken Rand seiner Zeile
 | Rechner und Bildschirm wach halten | Stufe „Rechner und Bildschirm“ wählen und einschalten |
 | Wachhalten beenden | nur, solange der Rechner wach gehalten wird; wie ein Klick auf den Schalter |
 | Zu Zuhause wechseln, Zu diesem Rechner wechseln | nur mit [Fernsteuerung](#umschalten): je ein Eintrag für jeden anderen erreichbaren Rechner, dazu zurück zum eigenen, solange ein anderer angezeigt wird |
+| Exportieren …, Importieren … | wie unter „Daten“ in den Einstellungen ([Export und Import](#export-und-import)); auch beim Zuschauen |
 
 - Rechts neben einem Befehl steht sein Tastenkürzel. Befehle für Claude gibt es bewusst keine; was einen aktiven Tab braucht, fehlt ohne ihn.
 - **Suche:** unscharf. Die Zeichen müssen in dieser Reihenfolge vorkommen, nicht nebeneinander: „termhb“ findet „termhub“, „neu term“ findet „Neues Terminal“. Zusammenhängende Treffer und Wortanfänge zählen mehr. Vom Ordner eines Tabs zählen nur die letzten zwei Teile, und schwächer als der Name. Die Gruppe mit dem besten Treffer steht oben, bei gleich gutem Treffer Tabs vor Befehlen.
@@ -366,6 +367,7 @@ Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Links stehen di
 | Allgemein | **Standardordner:** „Ändern …“ öffnet den Ordner-Dialog, „Zurücksetzen“ stellt auf den Benutzerordner zurück | Benutzerordner |
 | Allgemein | **Standard-Shell** für `+` und `Ctrl+Shift+T`, unter den erkannten Shells; offene Tabs behalten ihre Shell | PowerShell 7, sonst Windows PowerShell |
 | Allgemein | **Mit Windows starten:** THub startet nach der Anmeldung bei Windows (siehe [Mit Windows starten](#mit-windows-starten)) | aus |
+| Allgemein | **Daten:** „Exportieren …“ und „Importieren …“ (siehe [Export und Import](#export-und-import)) | – |
 | Darstellung | **Design:** System, Hell oder Dunkel | System |
 | Darstellung | **Tabs:** „Tab-Leiste oben“ oder „Seitenleiste links“ (siehe [Tab-Leiste oben oder Seitenleiste links](#tab-leiste-oben-oder-seitenleiste-links)); wirkt sofort | Tab-Leiste oben |
 | Darstellung | **Schriftgrösse im Terminal:** 8 bis 32, auch mit `Ctrl` + Mausrad | 14 |
@@ -383,6 +385,37 @@ Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Links stehen di
 „Konten verwalten …“ in der Auswahl des Kontos im [Fuss der Seitenleiste](#fuss-der-seitenleiste) bzw. im Verbrauchsbalken öffnet die Einstellungen beim Bereich „Claude-Konten“, „Tastenkürzel anzeigen“ in der Befehlspalette beim Bereich „Tastenkürzel“.
 
 **Version:** Unten in der Seitenleiste der Einstellungen steht gedämpft die Version, etwa „THub 0.2.0“; „Entwicklung“ dahinter heisst, dass THub unpaketiert läuft (`npm start`). Ein Klick kopiert die Zeile in die Zwischenablage, ebenso der Befehl „Version kopieren“ in der Palette. Füge sie bei einer Fehlermeldung ein. Was sich je Version geändert hat, steht im [CHANGELOG](../CHANGELOG.md).
+
+### Export und Import
+
+Unter „Daten“ im Bereich „Allgemein“ der Einstellungen sicherst du deinen Stand von THub in eine Datei und holst ihn von dort wieder, etwa auf einem neuen Rechner (siehe [Umzug auf einen neuen Rechner](#umzug-auf-einen-neuen-rechner)). Beides gibt es auch in der Befehlspalette („Exportieren …“, „Importieren …“).
+
+**Was in der Datei steht**, in drei Bereichen:
+
+| Bereich | Inhalt |
+|---|---|
+| Einstellungen | alles aus den Einstellungen ausser den Claude-Konten: Standardordner, Standard-Shell, Design, Tabs oben oder links, Schriftgrösse, Hinweise, offene Punkte, Wachhalten, „Erinnern ohne Uhrzeit um“, „Mit Windows starten“; dazu Breite und Symbolbreite der Seitenleiste und die zuletzt benutzten Ordner |
+| Tabs und Gruppen | je Tab Name, Ordner, Shell und die Claude-Session (damit sie sich fortsetzen lässt, wenn ihre Daten auf dem Rechner sind); die Gruppen mit Namen, Reihenfolge und ob sie in der Seitenleiste zugeklappt sind; der angezeigte Tab; die Farben der Projekte; die Ansicht des Aufgaben-Tabs |
+| Aufgaben | alle Listen und Aufgaben mit Terminen, Fristen, Notizen und Erledigtem |
+
+**Nie in der Datei:** Anmeldungen von Claude, die Konten selbst (Namen, Regeln, ihre Ordner), Gespräche von Claude, der Inhalt der Terminals (Verlauf), offene Punkte aus Claudes Antworten, Fenstergrösse und Limits, alles zur Fernsteuerung (Vermittler, Kopplungen, Schlüssel). Die Datei enthält keine Geheimnisse; sie ist lesbares JSON. Pfade zu deinen Projekten stehen aber darin.
+
+**Exportieren …** öffnet den Speichern-Dialog von Windows. Vorgeschlagen ist `THub-Export-<JJJJ-MM-TT>.json` im Ordner des letzten Exports bzw. Imports, beim ersten Mal in „Dokumente“; der Filter zeigt `*.json`, und ein Name ohne Endung bekommt `.json`. Eine bestehende Datei ersetzt THub erst nach der Rückfrage von Windows. Die Datei enthält immer alle drei Bereiche; danach nennt oben rechts eine Kurzmeldung den Pfad. „Abbrechen“ schreibt nichts.
+
+**Importieren …** öffnet den Öffnen-Dialog von Windows im Ordner des letzten Exports bzw. Imports, sonst in „Dokumente“; der Filter zeigt `*.json` und lässt sich auf „Alle Dateien“ umschalten. „Abbrechen“ ändert nichts. Dann:
+
+1. THub prüft die gewählte Datei ganz, bevor es etwas ändert. Ist sie unlesbar, kein Export von THub oder aus einer neueren THub mit einem Format, das diese THub noch nicht kennt, sagt eine Meldung das, und nichts ändert sich. Was in einem Export unbrauchbar ist (etwa ein unbekanntes Design), gilt wie beim Start als Standardwert.
+2. Eine Rückfrage nennt, von wann der Export stammt und aus welcher Version, und hat ein Häkchen für jeden enthaltenen Bereich, alle an. Ein Bereich, der in der Datei fehlt, ist ausgegraut. „Abbrechen“ ändert nichts.
+3. „Importieren und neu starten“: THub schreibt zuerst den bisherigen Stand aller drei Bereiche als Export nach `%APPDATA%\THub\sicherungen\vor-import-<Zeit>.json`. Diese Sicherung lässt sich wie jeder Export wieder importieren. Lässt sie sich nicht schreiben, bricht THub ab, und nichts ändert sich.
+4. THub beendet sich wie beim Schliessen und startet neu: Laufende Terminals enden, Claude-Sessions werden wie nach jedem Neustart fortgesetzt. Erst beim Beenden ersetzen die gewählten Bereiche den bisherigen Stand, jede Datei auf einmal; scheitert das, bleibt der alte Stand. Nach dem Neustart nennt eine Kurzmeldung oben rechts den Pfad der Sicherung bzw., was schiefging.
+
+**Was beim Import gilt:**
+
+- Die gewählten Bereiche **ersetzen** den bisherigen Stand; die übrigen bleiben, wie sie sind. Konten, Fernsteuerung, Fenster und Limits ändert ein Import nie.
+- Werden die Tabs ersetzt, fällt der Verlauf der bisherigen Tabs weg, ebenso „Zuletzt geschlossen“; die Sicherung enthält beides nicht.
+- **Ordner, die es nicht gibt:** Ein Tab behält seinen Ordner. Gibt es ihn auf diesem Rechner nicht, startet die Shell wie nach jedem Neustart im Standardordner bzw. im Benutzerordner.
+- **Konten, die es nicht gibt:** Ein Tab, dessen Claude-Session oder gewähltes Konto zu einem Konto gehört, das es auf diesem Rechner nicht gibt, läuft wie nach dem Löschen eines Kontos: Die Session wird nicht fortgesetzt, eine neue startet nach dem Standard-Konto bzw. den Regeln nach Ordner. Die Liste „Allgemein“ und der Aufgaben-Tab bekommen den Aufgaben-Ordner dieses Rechners.
+- **„Mit Windows starten“** kommt mit den Einstellungen; THub trägt sich nach dem Neustart bei Windows ein, wenn es an ist.
 
 ### Hell und dunkel
 
@@ -858,9 +891,25 @@ Sobald du mindestens einen Rechner steuern kannst, steht **links in der Titellei
 
 **Bewusst nicht dabei:** ein Handy oder Browser als Gast (dafür bleibt die Fernsteuerung von Claude Code); andere Personen einladen und unterschiedliche Rechte; Bilder und Dateien übertragen; Seiten auf `localhost` des anderen Rechners durchleiten; eine direkte Verbindung ohne Vermittler, auch im gleichen WLAN; Aufgaben, Einstellungen oder Tabs zwischen Rechnern abgleichen; Einstellungen und Konten des anderen Rechners verwalten oder dort bei Claude anmelden; einen Rechner aufwecken oder sofort schlafen legen; THub im Infobereich oder vor der Anmeldung bei Windows; ein Protokoll der Verbindungen, Windows-Benachrichtigungen dazu und eine PIN; mehrere Rechner nebeneinander zeigen oder über einen Rechner auf einen dritten zugreifen; eine eigene Farbe pro Rechner; THub auf dem anderen Rechner aktualisieren.
 
+## Umzug auf einen neuen Rechner
+
+1. Auf dem alten Rechner in den Einstellungen unter „Allgemein“ → „Daten“ **„Exportieren …“** wählen und die Datei speichern, etwa auf einem USB-Stick oder in einem Ordner, den beide Rechner sehen.
+2. Auf dem neuen Rechner THub installieren und starten, die Datei dorthin bringen und **„Importieren …“** wählen, die Datei auswählen und die Rückfrage mit „Importieren und neu starten“ bestätigen (siehe [Export und Import](#export-und-import)).
+3. Nach dem Neustart sind Einstellungen, Tabs mit Gruppen und Farben sowie Aufgaben da.
+
+**Was nicht mitkommt** und wie du es auf dem neuen Rechner bekommst:
+
+- **Konten und Anmeldung:** Die Claude-Konten, ihre Namen, Regeln und Anmeldung legst du in den Einstellungen unter „Claude-Konten“ neu an und meldest dich an. Ein Tab mit einem Konto, das es dort nicht gibt, startet nach dem Standard-Konto.
+- **Gespräche von Claude:** Sie liegen ausserhalb der Datei in deinem Ordner `.claude` bzw. für weitere Konten unter `%APPDATA%\THub\claude-konten`. Ohne sie lässt sich eine Claude-Session nach dem Import nicht fortsetzen; Claude meldet das, und du beginnst eine neue.
+- **Fernsteuerung:** Vermittler und Kopplungen richtest du neu ein bzw. koppelst neu. Ihre Schlüssel sind an deine Windows-Anmeldung auf dem alten Rechner gebunden.
+- **Verlauf:** Der Inhalt der Terminals kommt nicht mit; die Tabs starten leer.
+- **Gleiche Pfade für Projekte:** Tabs, Standardordner, Regeln und Projekt-Listen merken sich Ordner. Liegen deine Projekte auf dem neuen Rechner an denselben Pfaden, passt alles; sonst startet ein Tab im Standardordner bzw. im Benutzerordner, und eine Aufgabe landet beim nächsten Erfassen in einer neuen Projekt-Liste.
+
+Den ganzen Datenordner `%APPDATA%\THub` von Hand zu kopieren geht weiterhin, wenn THub auf beiden Rechnern beendet ist. Dann kommen auch der Verlauf und die Ordner der weiteren Claude-Konten mit, die Fernsteuerung aber nicht.
+
 ## Update und Deinstallation
 
-THub legt alles, was es sich merkt, in seinem Datenordner `%APPDATA%\THub` ab: Tabs und ihren Verlauf, Einstellungen, Aufgaben samt Ordner `aufgaben`, die Dateien für Hooks und Aufgaben-Werkzeuge von Claude, die Ordner der weiteren Claude-Konten und `fernsteuerung.json` mit Vermittler, Kopplungen und Schlüsseln der [Fernsteuerung](#daten-der-fernsteuerung).
+THub legt alles, was es sich merkt, in seinem Datenordner `%APPDATA%\THub` ab: Tabs und ihren Verlauf, Einstellungen, Aufgaben samt Ordner `aufgaben`, die Dateien für Hooks und Aufgaben-Werkzeuge von Claude, die Ordner der weiteren Claude-Konten, `fernsteuerung.json` mit Vermittler, Kopplungen und Schlüsseln der [Fernsteuerung](#daten-der-fernsteuerung) und unter `sicherungen` die Sicherungen vor einem [Import](#export-und-import).
 
 - **Update:** Einen neuen Installer startest du einfach über die installierte THub. Er ersetzt nur das Programm. Ein Update löscht nie Daten: Tabs, Verlauf, Aufgaben, Einstellungen, Konten, Kopplungen und „Mit Windows starten“ bleiben, obwohl der Installer dabei den Deinstaller der alten Version aufruft.
 - **Deinstallieren** über „Installierte Apps“ in den Einstellungen von Windows (Windows 10: „Apps & Features“). Läuft THub noch, fragt der Deinstaller, ob er es beenden darf. Seine erste Seite „THub deinstallieren“ hat das Häkchen **„Auch alle Daten von THub löschen (Tabs, Verlauf, Aufgaben, die weiteren Claude-Konten und die Kopplungen der Fernsteuerung)“**. Es ist anfangs aus.

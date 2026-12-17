@@ -58,6 +58,10 @@ interface SettingsDialogProps {
    * „Fernsteuerung“ fehlt in der Seitenleiste.
    */
   remote?: RemoteView | null;
+  /** „Exportieren …“ unter „Daten“ (Ticket 82). */
+  onExport?(): void;
+  /** „Importieren …“ unter „Daten“ (Ticket 82). */
+  onImport?(): void;
   onClose(): void;
 }
 
@@ -78,6 +82,8 @@ export function SettingsDialog({
   toasts,
   initialSection = FIRST_SETTINGS_SECTION,
   remote = null,
+  onExport,
+  onImport,
   onClose,
 }: SettingsDialogProps) {
   const sections = settingsSections(remote !== null);
@@ -104,7 +110,17 @@ export function SettingsDialog({
   };
 
   const content: Partial<Record<SettingsSectionId, ReactNode>> = {
-    general: <GeneralSection settings={settings} homeDir={homeDir} shells={shells} defaultShellId={defaultShellId} update={update} />,
+    general: (
+      <GeneralSection
+        settings={settings}
+        homeDir={homeDir}
+        shells={shells}
+        defaultShellId={defaultShellId}
+        update={update}
+        onExport={onExport}
+        onImport={onImport}
+      />
+    ),
     appearance: <AppearanceSection settings={settings} update={update} />,
     notices: <NoticesSection settings={settings} update={update} />,
     tasks: <TaskSettings reminderTime={settings.reminderTime} onChange={update} />,
@@ -201,14 +217,25 @@ interface SectionProps {
   update(patch: Partial<Settings>): void;
 }
 
-/** Bereich „Allgemein“: Standardordner, Standard-Shell und „Mit Windows starten“ (bis Ticket 56 unter „Aufgaben“). */
+/**
+ * Bereich „Allgemein“: Standardordner, Standard-Shell und „Mit Windows starten“ (bis Ticket 56 unter „Aufgaben“), darunter
+ * „Daten“ mit Export und Import (Ticket 82).
+ */
 function GeneralSection({
   settings,
   homeDir,
   shells,
   defaultShellId,
   update,
-}: SectionProps & { homeDir: string; shells: ShellOption[]; defaultShellId: string }) {
+  onExport,
+  onImport,
+}: SectionProps & {
+  homeDir: string;
+  shells: ShellOption[];
+  defaultShellId: string;
+  onExport?(): void;
+  onImport?(): void;
+}) {
   const changeRef = useRef<HTMLButtonElement>(null);
   const folder = settings.defaultCwd;
   const { openAtLogin } = settings;
@@ -279,6 +306,21 @@ function GeneralSection({
             aria-label="Mit Windows starten"
             onClick={() => update({ openAtLogin: !openAtLogin })}
           />
+        </div>
+      </div>
+      <h4>Daten</h4>
+      <div className="set-row data-transfer">
+        <div>
+          <div className="set-label">Export und Import</div>
+          <div className="set-desc">Einstellungen, Tabs mit Gruppen und Aufgaben in einer Datei, etwa für einen neuen Rechner.</div>
+        </div>
+        <div className="set-ctl">
+          <button type="button" className="btn sm" onClick={() => onExport?.()}>
+            Exportieren …
+          </button>
+          <button type="button" className="btn sm" onClick={() => onImport?.()}>
+            Importieren …
+          </button>
         </div>
       </div>
     </>

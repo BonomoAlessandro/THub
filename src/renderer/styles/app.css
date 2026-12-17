@@ -1823,6 +1823,14 @@ kbd {
 .set-row.tab-layout > .set-ctl {
   flex: none;
 }
+/* „Export und Import“ (Ticket 82): ebenso mit zwei Knöpfen rechts. */
+.set-row.data-transfer > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.set-row.data-transfer > .set-ctl {
+  flex: none;
+}
 
 /*
  * Der Dialog der Einstellungen (Ticket 56): links die Bereiche, rechts der gewählte. Er behält beim Wechsel Breite und
@@ -1932,6 +1940,60 @@ kbd {
 .path-box.placeholder {
   font-family: var(--font-ui);
   color: var(--text-faint);
+}
+
+/*
+ * Export und Import (Ticket 82): die Rückfrage beim Import mit Herkunft, Datei, je Bereich einem Häkchen und dem Hinweis
+ * auf Sicherung und Neustart; dieselbe Zeile der Datei in der Meldung, wenn eine Datei nicht ging.
+ */
+.dialog.import-dialog {
+  width: min(480px, calc(100% - 32px));
+}
+.dlg-body .import-source {
+  margin: 0;
+  color: var(--text);
+}
+.dlg-body .import-file {
+  margin: 2px 0 10px;
+  font: 12px var(--font-mono);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.import-areas {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+.import-area {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.import-area input {
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+.import-area-name {
+  display: block;
+  color: var(--text);
+  font-weight: 500;
+}
+.import-area-detail {
+  display: block;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.import-area.missing .import-area-name {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+.dlg-body .import-warning {
+  margin: 10px 0 0;
+  font-size: 12.5px;
 }
 
 /*
@@ -2954,6 +3016,23 @@ kbd {
 .capture.remote:hover {
   border-color: var(--border-strong);
   box-shadow: var(--shadow-lg);
+}
+/* Ticket 82: Kurzmeldung ohne Aufgabe („Exportiert“, „Import abgeschlossen“): kein Klick, nur ×; der Text nennt einen
+   Pfad und bricht um, statt mit „…“ zu enden. */
+.capture.notice {
+  cursor: default;
+}
+.capture.notice:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-lg);
+}
+.capture.notice.error .t-ic {
+  color: var(--st-error);
+}
+.capture .t-text {
+  font-size: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 .capture .t-ic {
   margin-top: 0;

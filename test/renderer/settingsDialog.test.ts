@@ -157,9 +157,9 @@ describe('Einstellungsdialog mit Seitenleiste (Ticket 56)', () => {
     });
   });
 
-  it('je Bereich genau seine Einstellungen; „Mit Windows starten“ unter „Allgemein“', () => {
+  it('je Bereich genau seine Einstellungen; „Mit Windows starten“ und seit Ticket 82 „Export und Import“ unter „Allgemein“', () => {
     const [general, appearance, notices, tasks, accounts, shortcuts] = panels(dialog()).map((p) => p.body);
-    expect(labels(general)).toEqual(['Standardordner', 'Standard-Shell', 'Mit Windows starten']);
+    expect(labels(general)).toEqual(['Standardordner', 'Standard-Shell', 'Mit Windows starten', 'Export und Import']);
     expect(labels(appearance)).toEqual(['Design', 'Tabs', 'Schriftgrösse im Terminal']);
     expect(labels(notices)).toEqual(['Hinweise im Fenster', 'Offene Punkte aus Claudes Antworten anzeigen']);
     expect(labels(tasks)).toEqual(['Erinnern ohne Uhrzeit um']);

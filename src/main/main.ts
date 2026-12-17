@@ -16,6 +16,7 @@ import {
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import type { ExportResult, ImportApply, ImportOutcome, ImportPick } from '../shared/dataTransfer';
 import type { RelaySetupCommand } from '../shared/relaySetup';
 import type { RemoteCommand } from '../shared/remote';
 import { TERMINAL_COLORS } from '../shared/terminalColors';
@@ -48,6 +49,8 @@ import { shellIntegrationDir } from './shellLaunch';
 import { detectShells } from './shells';
 import { STATE_FILE_NAME, StateStore } from './store';
 import { TASKS_FILE_NAME, TASKS_FOLDER_NAME, TaskFileStore } from './taskStore';
+import { DataTransfer } from './transfer/dataTransfer';
+import { testPick, type FileFilter } from './transfer/transferDialogs';
 import { createProcessProbe } from './processProbe';
 import { createKeepAwake } from './keepAwake';
 import { createNotifications, setAppId } from './notifications';
@@ -102,6 +105,13 @@ let shutdown: 'running' | 'stopping' | 'done' = 'running';
 let themeSource: ThemeSource | null = null;
 /** Rückfrage beim Schliessen, solange die Freigabe an ist (Ticket 70); entsteht mit dem Fenster. */
 let quitGuard: QuitGuard | null = null;
+/** Export und Import (Ticket 82). */
+let transfer: DataTransfer | null = null;
+/** Die Speicher von Zustand und Aufgaben: Vor dem Ersetzen durch einen Import schreiben sie nichts mehr (Ticket 82). */
+let stateStore: StateStore | null = null;
+let taskStore: TaskFileStore | null = null;
+/** Wie der letzte Import ausging (Ticket 82); die Oberfläche holt es einmal ab. */
+let importOutcome: ImportOutcome | null = null;
 
 // Nur eine Instanz: Ein zweiter Start gibt hier sofort auf, bevor er Zustand lädt, Shells oder die lokale
 // Schnittstelle startet oder Dateien (Zustand, Hook-Datei) schreibt. Die laufende Instanz bekommt dafür
@@ -132,6 +142,8 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
 
   // Erst nach der Einzelinstanz-Sperre, damit nie zwei Starts zugleich übernehmen, und vor dem Laden.
   takeOverOldData(folders);
+  // Nach einem Import (Ticket 82): wie er ausging, für die Kurzmeldung; Reste eines abgebrochenen fallen weg.
+  importOutcome = DataTransfer.atStart(app.getPath('userData'));
   const [api, shells] = await Promise.all([startLocalApi(), detectedShells]);
   localApi = api?.server ?? null;
   console.log(`Erkannte Shells: ${shells.map((s) => `${s.name} (${s.file})`).join(', ')}`);
@@ -150,6 +162,10 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
         now: () => performance.now(),
       })
     : undefined;
+  stateStore = new StateStore(path.join(app.getPath('userData'), STATE_FILE_NAME));
+  // Die Aufgaben in einer eigenen Datei neben state.json (Ticket 42).
+  taskStore = new TaskFileStore(path.join(app.getPath('userData'), TASKS_FILE_NAME));
+  const tasksFolder = createTasksFolder();
   workspace = createWorkspace(
     {
       // Die Integrationsdateien liegen im Paket ausserhalb des asar-Archivs (extraResources). Den claude-Ersatz
@@ -159,9 +175,8 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
         claudeStarter: () => executionPolicy.starterAllowed(),
         processes,
       }),
-      storage: new StateStore(path.join(app.getPath('userData'), STATE_FILE_NAME)),
-      // Die Aufgaben in einer eigenen Datei neben state.json (Ticket 42).
-      tasks: new TaskFileStore(path.join(app.getPath('userData'), TASKS_FILE_NAME)),
+      storage: stateStore,
+      tasks: taskStore,
       clock: systemClock,
       processes,
       system: hostSystem,
@@ -197,13 +212,14 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
     {
       shells,
       localApi: api?.info,
-      tasksFolder: createTasksFolder(),
+      tasksFolder,
       // Liegt eine verwaltete MCP-Konfiguration von Claude Code vor, bekommt Claude keine eigene (Ticket 42).
       managedMcpConfig: path.join(process.env.ProgramFiles || 'C:\\Program Files', 'ClaudeCode', 'managed-mcp.json'),
     },
   );
   localApi?.connect(workspace);
   workspace.subscribe((event) => sendToRenderer(IPC.workspaceEvent, event));
+  transfer = startTransfer(workspace, tasksFolder);
 
   // Design hell/dunkel nach der Wahl in den Einstellungen; bei „System“ folgt es Windows (nativeTheme)
   // und zieht bei jedem Wechsel sofort mit. Vor dem Fenster, damit es gleich richtig erscheint.
@@ -337,6 +353,73 @@ function registerRemoteIpc(): void {
 }
 
 /**
+ * Export und Import (Ticket 82) mit den echten Datei-Dialogen von Windows am Fenster. Im Testmodus geht nie ein Dialog
+ * auf: Die Wahl ist `THUB_TEST_PICK_FILE`, ohne die Variable ein Abbruch; die Angaben des Dialogs stehen in der Ausgabe.
+ */
+function startTransfer(ws: Workspace, tasksFolder: string): DataTransfer {
+  const filters = (list: FileFilter[]) => list.map((f) => `${f.name} (*.${f.extensions.join(', *.')})`).join(', ');
+  return new DataTransfer({
+    dataDir: app.getPath('userData'),
+    tasksFolder,
+    appVersion: app.getVersion(),
+    documentsDir: app.getPath('documents'),
+    now: () => systemClock.now(),
+    directoryExists: (dir) => hostSystem.directoryExists(dir),
+    pickSaveFile: async (options) => {
+      if (TEST_HIDDEN) {
+        const picked = testPick(process.env);
+        console.log(
+          `Testmodus: Speichern-Dialog „${options.title}“ (Vorschlag ${options.defaultPath}, Filter ${filters(options.filters)}) liefert ${picked ?? 'Abbruch'}.`,
+        );
+        return picked;
+      }
+      if (!mainWindow) return null;
+      const result = await dialog.showSaveDialog(mainWindow, options);
+      return result.canceled || !result.filePath ? null : result.filePath;
+    },
+    pickOpenFile: async (options) => {
+      if (TEST_HIDDEN) {
+        const picked = testPick(process.env);
+        console.log(
+          `Testmodus: Öffnen-Dialog „${options.title}“ (Ordner ${options.defaultPath}, Filter ${filters(options.filters)}) liefert ${picked ?? 'Abbruch'}.`,
+        );
+        return picked;
+      }
+      if (!mainWindow) return null;
+      const result = await dialog.showOpenDialog(mainWindow, options);
+      return result.canceled ? null : (result.filePaths[0] ?? null);
+    },
+    workspace: ws,
+    schema: () => ({ homeDir: hostSystem.homeDir(), defaultShellId: ws.snapshot().defaultShellId }),
+    restart: restartForImport,
+  });
+}
+
+/**
+ * Nach einem bestätigten Import: THub beendet sich geordnet wie über „THub schliessen“ (`onBeforeQuit`, ohne die
+ * Rückfrage der Freigabe) und startet neu; ersetzt wird dazwischen, nach dem Ende des Kerns. Im Testmodus startet THub
+ * versteckt neu, mit derselben Umgebung (`THUB_TEST_HIDDEN`, `THUB_TEST_DATA_DIR`) und denselben Argumenten.
+ */
+function restartForImport(): void {
+  if (shutdown !== 'running') return;
+  if (TEST_HIDDEN) console.log('Testmodus: THub startet nach dem Import neu, versteckt und mit demselben Datenordner.');
+  app.relaunch();
+  // Erst nach der Antwort an die Oberfläche.
+  setTimeout(() => app.quit(), 0);
+}
+
+/**
+ * Nach dem Ende des Kerns, wenn ein Import bestätigt ist (Ticket 82): Zustand und Aufgaben schreiben ab jetzt nichts mehr,
+ * dann ersetzen die vorbereiteten Dateien. Scheitert das, bleibt der alte Stand; die Meldung kommt nach dem Neustart.
+ */
+function commitPendingImport(): void {
+  if (!transfer?.hasStaged()) return;
+  stateStore?.close();
+  taskStore?.close();
+  transfer.commit();
+}
+
+/**
  * Einmalige Übernahme von Zustand und Verlauf aus dem Datenordner, den die App unter ihrem alten Namen
  * „TermHub“ hatte. Scheitert sie, startet die App ohne die alten Daten, wie bei einem ersten Start.
  */
@@ -411,6 +494,9 @@ function onBeforeQuit(event: Electron.Event): void {
     .shutdown()
     .catch((err: unknown) => console.error('Zustand konnte beim Beenden nicht gesichert werden:', err))
     .then(() => localApi?.close())
+    .catch((err: unknown) => console.error('Die lokale Schnittstelle liess sich nicht schliessen:', err))
+    // Ein bestätigter Import ersetzt erst jetzt, nach dem letzten Schreiben des Kerns (Ticket 82).
+    .then(() => commitPendingImport())
     .finally(() => {
       shutdown = 'done';
       app.quit();
@@ -682,6 +768,29 @@ function registerIpc(ws: Workspace, clipboardPort: ClipboardPort): void {
 
   // Version für die Versionszeile im Einstellungsdialog (Ticket 30).
   ipcMain.handle(IPC.appInfo, () => ({ version: app.getVersion(), packaged: app.isPackaged }));
+
+  // Export und Import (Ticket 82); während THub endet, geht beides nicht mehr.
+  ipcMain.handle(IPC.dataExport, (_e, sidebar: unknown): Promise<ExportResult> | ExportResult =>
+    transfer && shutdown === 'running'
+      ? transfer.exportData(sidebar)
+      : { kind: 'failed', message: 'THub wird gerade beendet.' },
+  );
+  ipcMain.handle(IPC.dataImportPick, (): Promise<ImportPick> | ImportPick =>
+    transfer && shutdown === 'running' ? transfer.pickImport() : { kind: 'canceled' },
+  );
+  ipcMain.handle(
+    IPC.dataImportApply,
+    (_e, token: unknown, areas: unknown, sidebar: unknown): ImportApply =>
+      transfer && shutdown === 'running'
+        ? transfer.applyImport(token, areas, sidebar)
+        : { kind: 'failed', message: 'THub wird gerade beendet; nichts wurde geändert.' },
+  );
+  // Einmal: Ein Neuladen der Oberfläche zeigt die Kurzmeldung nicht noch einmal.
+  ipcMain.handle(IPC.dataImportOutcome, () => {
+    const outcome = importOutcome;
+    importOutcome = null;
+    return outcome;
+  });
 
   // Antwort auf die Rückfrage beim Schliessen eines freigegebenen Rechners (Ticket 70); ohne offene Frage ohne Wirkung.
   ipcMain.on(IPC.windowAnswerQuit, (_e, quit: unknown) => quitGuard?.answer(quit));

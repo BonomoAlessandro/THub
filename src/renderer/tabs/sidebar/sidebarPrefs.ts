@@ -4,9 +4,10 @@
 // des Kerns (`state.json`) bleibt unverändert; eine ältere THub merkt davon nichts.
 
 import { useCallback, useEffect, useState } from 'react';
+import { clampWidth, SIDEBAR_WIDTH, type SidebarTransfer } from '../../../shared/sidebar';
 
-/** Schmalste und breiteste Seitenleiste in px, und die Vorgabe. */
-export const SIDEBAR_WIDTH = { min: 160, max: 400, default: 240 } as const;
+// Breite und ihre Grenzen gelten auch im Hauptprozess (Export und Import, Ticket 82).
+export { clampWidth, SIDEBAR_WIDTH };
 /** Breite der auf Symbolbreite zugeklappten Seitenleiste in px. */
 export const SIDEBAR_ICON_WIDTH = 56;
 /** Unter diesem Schlüssel liegt der Zustand im `localStorage`. */
@@ -23,12 +24,6 @@ export interface SidebarPrefs {
 }
 
 export const DEFAULT_SIDEBAR_PREFS: SidebarPrefs = { width: SIDEBAR_WIDTH.default, collapsed: false, closedGroups: {} };
-
-/** Eine Breite im erlaubten Bereich, auf ganze px gerundet; Unbrauchbares ergibt die Vorgabe. */
-export function clampWidth(width: unknown): number {
-  if (typeof width !== 'number' || !Number.isFinite(width)) return SIDEBAR_WIDTH.default;
-  return Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
-}
 
 /** Liest den gespeicherten Zustand tolerant: Was fehlt oder unbrauchbar ist, gilt wie die Vorgabe. */
 export function readSidebarPrefs(raw: string | null): SidebarPrefs {
@@ -76,6 +71,44 @@ export function toggleGroup(
 /** Die zugeklappten Gruppen eines Rechners. */
 export function closedGroupsOf(prefs: SidebarPrefs, computerId: string): ReadonlySet<string> {
   return new Set(prefs.closedGroups[computerId] ?? []);
+}
+
+/**
+ * Was vom Zustand in einen Export gehört (Ticket 82): Breite, Symbolbreite und die zugeklappten Gruppen des eigenen
+ * Rechners (`computerId`); die anderer Rechner gehören zur Fernsteuerung.
+ */
+export function sidebarTransfer(prefs: SidebarPrefs, computerId: string): SidebarTransfer {
+  return { width: prefs.width, collapsed: prefs.collapsed, closedGroups: [...(prefs.closedGroups[computerId] ?? [])] };
+}
+
+/**
+ * Nach einem Import (Ticket 82): Breite und Symbolbreite aus den Einstellungen, die zugeklappten Gruppen des eigenen
+ * Rechners aus den Tabs und Gruppen, je nachdem, was übernommen wurde. Was fehlt, und die Gruppen anderer Rechner bleiben.
+ */
+export function withImportedSidebar(
+  prefs: SidebarPrefs,
+  computerId: string,
+  imported: Partial<SidebarTransfer>,
+): SidebarPrefs {
+  const next: SidebarPrefs = { ...prefs, closedGroups: { ...prefs.closedGroups } };
+  if (imported.width !== undefined) next.width = clampWidth(imported.width);
+  if (imported.collapsed !== undefined) next.collapsed = imported.collapsed === true;
+  if (imported.closedGroups !== undefined) {
+    const ids = imported.closedGroups.filter((id) => typeof id === 'string');
+    if (ids.length > 0) next.closedGroups[computerId] = ids;
+    else delete next.closedGroups[computerId];
+  }
+  return next;
+}
+
+/** Der gespeicherte Zustand, tolerant gelesen; ohne Speicher die Vorgabe. */
+export function loadSidebarPrefs(): SidebarPrefs {
+  return readSidebarPrefs(load());
+}
+
+/** Schreibt den Zustand in den `localStorage`, etwa nach einem Import vor dem ersten Zeichnen (Ticket 82). */
+export function saveSidebarPrefs(prefs: SidebarPrefs): void {
+  save(JSON.stringify(prefs));
 }
 
 /** Breite und Zustand der Seitenleiste, aus dem `localStorage` gelesen und bei jeder Änderung dorthin geschrieben. */

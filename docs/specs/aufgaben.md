@@ -232,6 +232,7 @@ Wunsch des Nutzers vom 2026-12-02, umgesetzt in Ticket 51. Anlass: Er wollte an 
   - `settings.reminderTime` (`"09:00"`) und `settings.openAtLogin` (`false`);
   - `tasksView` mit Ansicht (`groupBy`: `time` / `list`), Filter (`filter`: Listen-Kennung oder `null`), „Erledigte“ (`showDone`), Breite des Claude-Fensters (`claudeWidth`, Anteil von 0,15 bis 0,85, Standard 0,4), ob es eingeklappt ist (`claudeCollapsed`), und der gemerkten Claude-Session des Aufgaben-Tabs (`claude`: `sessionId`, `hadPrompt`, `confirmed`; Ticket 44);
   - der Aufgaben-Tab als Eintrag in `tabs` mit dem Merkmal `"special": "tasks"`, mit seiner Claude-Zuordnung wie jeder Claude-Tab. Beim Lesen gibt es ihn höchstens einmal (ein weiterer verliert das Merkmal), mit festem Namen und ohne Gruppe; in `closedTabs` steht er nie. Eine ältere THub übergeht das Merkmal und zeigt einen gewöhnlichen Claude-Tab im Aufgaben-Ordner. Das prüft ein Test mit dem Leser einer älteren Version.
+- **Export und Import** (Ticket 82, [Spezifikation THub 2](termhub-v2.md#export-und-import)): Der Bereich „Aufgaben“ eines Exports ist der ganze Inhalt von `aufgaben.json` samt `lastIds`, dazu `generalListId`, die Liste „Allgemein“. Beim Import ersetzt er die Aufgaben ganz; „Allgemein“ bekommt den Aufgaben-Ordner des Rechners, damit sie nicht doppelt entsteht. Geprüft wird die Datei wie beim Laden (`readTaskFile`). `reminderTime` und `openAtLogin` gehören zum Bereich „Einstellungen“, `tasksView` und der Aufgaben-Tab zu „Tabs und Gruppen“.
 
 ### Listen-Zuordnung
 

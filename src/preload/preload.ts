@@ -86,6 +86,11 @@ const api: THubApi = {
     return () => ipcRenderer.off(IPC.windowAskQuit, handler);
   },
   answerQuit: (quit) => ipcRenderer.send(IPC.windowAnswerQuit, quit === true),
+  // Export und Import (Ticket 82).
+  exportData: (sidebar) => ipcRenderer.invoke(IPC.dataExport, sidebar),
+  pickImport: () => ipcRenderer.invoke(IPC.dataImportPick),
+  applyImport: (token, areas, sidebar) => ipcRenderer.invoke(IPC.dataImportApply, token, areas, sidebar),
+  loadImportOutcome: () => ipcRenderer.invoke(IPC.dataImportOutcome),
 };
 
 contextBridge.exposeInMainWorld('thub', api);

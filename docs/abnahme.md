@@ -692,6 +692,15 @@ Mit dem Installer oder `npm start`, mit einigen Tabs in zwei, drei Projekten, ei
 - [x] Hell und dunkel sehen beide Darstellungen richtig aus. (T80)
 - [x] „Tab-Leiste oben“, dunkel: den angezeigten Tab nach unten über das Terminal ziehen. Das Abbild ist deckend, mit Schatten, wie bei einem anderen Tab, einem Gruppen-Tab und einem Eintrag aus der Liste einer Gruppe; das Terminal scheint nicht durch. (T80)
 
+## Export und Import (Ticket 82)
+
+Mit dem Installer, auf dem alten Rechner mit eingerichteten Einstellungen, einigen Tabs in Gruppen mit Farben und Aufgaben; für den zweiten Punkt ein neuer Rechner oder ein frischer Windows-Benutzer **[Frisch]**. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#export-und-import) unter „Export und Import“ und „Umzug auf einen neuen Rechner“.
+
+- [ ] Beim Exportieren im Explorer einen Ordner und Namen wählen; die Datei liegt dort. Beim Importieren die Datei im Explorer suchen und auswählen. (T82)
+- [ ] Auf dem alten Rechner exportieren, die Datei auf den neuen Rechner bringen, dort THub installieren und importieren: Einstellungen, Tabs mit Gruppen und Farben sowie Aufgaben sind da. (T82)
+- [ ] Die Sicherung vom Import wieder importieren: Der Stand vor dem Import ist zurück. (T82)
+- [ ] Die Exportdatei kurz ansehen: keine Anmeldung, keine Schlüssel, kein Terminal-Inhalt. (T82)
+
 ## Gefundene Abweichungen
 
 Pro Abweichung einen Eintrag; daraus wird später ein Ticket in [docs/tickets](tickets/README.md).
