@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { defaultAccountSettings } from '../shared/accounts';
 import { tabCounts } from '../shared/remoteComputers';
 import { DEFAULT_REMINDER_TIME } from '../shared/taskDates';
+import type { ImportOutcome } from '../shared/dataTransfer';
 import { timeline } from '../shared/timeline';
 import type { Computer, ComputerSnapshot } from '../shared/types';
 import { openTasks, runShortcut, takesSharedKey, taskActions } from './commands';
@@ -32,6 +33,8 @@ import { useComputers } from './remote/useComputers';
 import { useRemote } from './remote/useRemote';
 import type { PaletteContext } from './palette/paletteEntries';
 import { isPopupOpen } from './popup/popups';
+import { useDataTransfer } from './settings/DataTransfer';
+import { importOutcomeNotice } from './settings/dataTransferText';
 import { SettingsDialog } from './settings/SettingsDialog';
 import { FIRST_SETTINGS_SECTION, type SettingsSectionId } from './settings/settingsSections';
 import { resolveShortcut, resolveWheel, type ShortcutAction } from './shortcuts';
@@ -41,7 +44,7 @@ import type { RenameTarget } from './tabs/RenameInput';
 import { SideFooter } from './tabs/sidebar/SideFooter';
 import { SideTitleBar } from './tabs/sidebar/SideTitleBar';
 import { Sidebar } from './tabs/sidebar/Sidebar';
-import { closedGroupsOf, useSidebarPrefs } from './tabs/sidebar/sidebarPrefs';
+import { closedGroupsOf, sidebarTransfer, useSidebarPrefs } from './tabs/sidebar/sidebarPrefs';
 import { TabBar } from './tabs/TabBar';
 import { tasksDue } from './tasks/tasksOverview';
 import { useTasksOverview } from './tasks/useTasksOverview';
@@ -103,8 +106,12 @@ const NO_TABS: ShownView = {
  * Wer nicht steuert, schaut zu: Ein Balken über dem Terminal nennt, wer steuert, mit „Steuerung zurückholen“ bzw.
  * „Steuerung übernehmen“, und was Tabs ändert, geht nicht. Aufgaben, Einstellungen und Wachhalten des eigenen Rechners
  * bleiben bedienbar, auch der Aufgaben-Tab samt seinem Claude.
+ *
+ * Export und Import (Ticket 82) gehören dem eigenen Rechner: aus den Einstellungen und der Befehlspalette, mit der
+ * Rückfrage beim Import über allem. Nach dem Neustart eines Imports nennt eine Kurzmeldung die Sicherung
+ * (`importOutcome`, vor dem ersten Zeichnen geholt; die Seitenleiste ist dann schon gesetzt).
  */
-export function App() {
+export function App({ importOutcome = null }: { importOutcome?: ImportOutcome | null }) {
   /** Was gerade umbenannt wird: ein Tab oder eine Gruppe (Ticket 36). */
   const [renaming, setRenaming] = useState<RenameTarget | null>(null);
   // Aufgeklappte Aufgabe und Scroll-Lage der Übersicht überstehen einen Tab-Wechsel (Ticket 46).
@@ -278,6 +285,23 @@ export function App() {
     setSettingsAt(null);
     focusShown();
   }, [focusShown]);
+
+  // Export und Import (Ticket 82): mit der Seitenleiste des eigenen Rechners, Kurzmeldungen oben rechts.
+  const sidebarPrefsRef = useRef(sidebar.prefs);
+  sidebarPrefsRef.current = sidebar.prefs;
+  const transfer = useDataTransfer({
+    notify: (notice) => captured.addNotice?.(notice),
+    sidebar: () => sidebarTransfer(sidebarPrefsRef.current, ownComputer.id),
+    onDone: focusShown,
+  });
+  // Nach dem Neustart eines Imports einmal die Kurzmeldung mit der Sicherung.
+  const addNotice = captured.addNotice;
+  const outcomeShown = useRef(false);
+  useEffect(() => {
+    if (!importOutcome || outcomeShown.current || !addNotice) return;
+    outcomeShown.current = true;
+    addNotice(importOutcomeNotice(importOutcome));
+  }, [importOutcome, addNotice]);
 
   const manageAccounts = useCallback(() => setSettingsAt('accounts'), []);
   // Symbol der Freigabe (Ticket 64): „Einstellungen …“ öffnet beim Bereich „Fernsteuerung“.
@@ -465,6 +489,8 @@ export function App() {
       openShortcuts: () => setSettingsAt('shortcuts'),
       keepAwake: { on: keepAwakeOn, mode: keepAwakeMode },
       tabLayout,
+      exportData: transfer.exportData,
+      importData: transfer.importData,
       viewOnly,
       showOwn,
       switchTargets: targets,
@@ -478,6 +504,8 @@ export function App() {
       keepAwakeOn,
       keepAwakeMode,
       tabLayout,
+      transfer.exportData,
+      transfer.importData,
       startRenameTab,
       startRenameGroup,
       openSettings,
@@ -748,9 +776,12 @@ export function App() {
           toasts={ownView.toasts}
           initialSection={settingsAt}
           remote={remote}
+          onExport={transfer.exportData}
+          onImport={transfer.importData}
           onClose={closeSettings}
         />
       )}
+      {transfer.dialog}
       {paletteOpen && <Palette context={paletteContext} onClose={closePalette} />}
       {shownQuestion && <CloseDialog question={shownQuestion} onAnswer={answerClose} />}
       {sleepAsk && (

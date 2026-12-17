@@ -6,11 +6,13 @@ import {
   CloseOthersIcon,
   CoffeeIcon,
   CopyIcon,
+  ExportIcon,
   FolderIcon,
   FolderOpenIcon,
   FolderOutputIcon,
   FolderPlusIcon,
   HistoryIcon,
+  ImportIcon,
   KeyboardIcon,
   LaptopIcon,
   MonitorIcon,
@@ -59,6 +61,8 @@ const ICONS: Record<PaletteIcon, ReactNode> = {
   computer: <LaptopIcon />,
   tabBarLayout: <TabBarLayoutIcon />,
   sidebarLayout: <SidebarLayoutIcon />,
+  export: <ExportIcon />,
+  import: <ImportIcon />,
 };
 
 /** Überschrift über dem Suchfeld in einer Unterliste. */

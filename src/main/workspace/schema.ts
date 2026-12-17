@@ -183,6 +183,12 @@ export interface PersistedState {
    * kennt es nicht und lässt es weg.
    */
   projectColors: PersistedProjectColor[];
+  /**
+   * Der Ordner des letzten Exports bzw. Imports (Ticket 82), dort öffnen die Datei-Dialoge beim nächsten Mal. Ohne neue
+   * Schema-Version: Fehlt das Feld, öffnen sie in „Dokumente“. Gehört zu keinem Bereich eines Exports. Eine ältere THub
+   * kennt es nicht und lässt es weg.
+   */
+  transferDir?: string;
 }
 
 export const MAX_CLOSED_TABS = 10;
@@ -391,6 +397,7 @@ function normalizeV2(raw: Record<string, unknown>, ctx: SchemaContext): Persiste
   if (window) state.window = window;
   const usageLimits = normalizeAccountLimits(raw.usageLimits);
   if (usageLimits) state.usageLimits = usageLimits;
+  if (isNonEmptyString(raw.transferDir)) state.transferDir = raw.transferDir.trim();
   return state;
 }
 

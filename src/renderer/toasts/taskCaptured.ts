@@ -2,7 +2,8 @@
 // ohne DOM, damit sie sich prüfen lassen. Der Kern meldet jede Aufgabe, die Claude neu erfasst, mit dem Ereignis
 // `taskCaptured`; welche Kurzmeldungen stehen und wie lange, führt die Oberfläche selbst (`TaskCapturedNotes.tsx`).
 // Die Zeiten des Countdowns kommen von aussen, in ms einer stetigen Uhr (`performance.now()`). Dazu das Halten unter
-// der Maus (`CaptureHold`, seit Ticket 73), mit der Lage der Karten von aussen.
+// der Maus (`CaptureHold`, seit Ticket 73), mit der Lage der Karten von aussen. Seit Ticket 82 stehen dort auch
+// Kurzmeldungen ohne Aufgabe (`addNoticeCaptured`), etwa nach einem Export.
 
 import { DEFAULT_REMINDER_TIME } from '../../shared/taskDates';
 import type { Task, TaskList } from '../../shared/tasks';
@@ -71,6 +72,20 @@ export function currentCapture(capture: TaskCapture, tasks: readonly Task[], lis
   };
 }
 
+/** So lange steht eine Kurzmeldung ohne Aufgabe (Ticket 82): Sie nennt einen Pfad, den man lesen können soll. */
+export const NOTICE_MS = 8000;
+
+/**
+ * Ticket 82: eine Kurzmeldung ohne Aufgabe, etwa „Exportiert“ mit dem Pfad der Datei oder „Import abgeschlossen“ mit dem
+ * Pfad der Sicherung. Kein Klick, nur ×.
+ */
+export interface CapturedNotice {
+  heading: string;
+  text: string;
+  /** Etwas ist schiefgegangen: Das Zeichen ist rot. */
+  error?: boolean;
+}
+
 /** Eine stehende Kurzmeldung. */
 export interface CapturedNote {
   capture: TaskCapture;
@@ -79,6 +94,10 @@ export interface CapturedNote {
    * kennt die Kurzmeldung nur den Titel (`remoteCapture`), hat keinen Klick und keine Knöpfe.
    */
   from?: string;
+  /** Ticket 82: eine Kurzmeldung ohne Aufgabe; `capture` trägt dann nur ihren Schlüssel. */
+  notice?: CapturedNotice;
+  /** Wie lange sie insgesamt steht, in ms; ohne Angabe `TASK_CAPTURED_MS`. */
+  totalMs?: number;
   /** Übrig beim Erscheinen bzw. beim letzten Anhalten, in ms. */
   remainingMs: number;
   /** Seit wann ihr Countdown läuft; `null`, solange er anhält. */
@@ -121,6 +140,29 @@ function remoteCapture(key: string, title: string): TaskCapture {
   return { taskId: key, title, list: { name: '', color: 'slate' }, listCreated: false, termine: [], frist: null };
 }
 
+/**
+ * Ticket 82: eine Kurzmeldung ohne Aufgabe kommt oben dazu, etwa nach einem Export. Sie steht `NOTICE_MS` lang; `key` ist
+ * über alle Kurzmeldungen eindeutig und keine Kennung einer Aufgabe.
+ */
+export function addNoticeCaptured(
+  notes: CapturedNotes,
+  key: string,
+  notice: CapturedNotice,
+  now: number,
+  running: boolean,
+): CapturedNotes {
+  if (notes.some((n) => n.capture.taskId === key)) return notes;
+  return [
+    { capture: remoteCapture(key, notice.heading), notice, remainingMs: NOTICE_MS, totalMs: NOTICE_MS, since: running ? now : null, leaving: false },
+    ...notes,
+  ];
+}
+
+/** Ob eine Kurzmeldung zu einer eigenen Aufgabe gehört (nicht zu einem entfernten Rechner, keine ohne Aufgabe). */
+export function ownTaskNote(note: CapturedNote): boolean {
+  return note.from === undefined && note.notice === undefined;
+}
+
 /** Wie die Kurzmeldung eines entfernten Rechners heisst: „Aufgabe erfasst auf Zuhause“. */
 export function remoteCapturedHeading(from: string): string {
   return `Aufgabe erfasst auf ${from}`;
@@ -150,8 +192,8 @@ export function capturedStack(notes: CapturedNotes): { cards: CapturedNote[]; mo
   return {
     cards: notes.filter((n) => n.leaving || shown.has(n)),
     // Kurzmeldungen eines entfernten Rechners (Ticket 69) zählen nicht mit: Ihre Aufgaben stehen nicht in der eigenen
-    // Übersicht, die ein Klick auf die Zeile öffnet.
-    more: active.filter((n) => !shown.has(n) && n.from === undefined).length,
+    // Übersicht, die ein Klick auf die Zeile öffnet. Ebenso die ohne Aufgabe (Ticket 82).
+    more: active.filter((n) => !shown.has(n) && ownTaskNote(n)).length,
   };
 }
 

@@ -2,12 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { Task, TaskList } from '../../shared/tasks';
 import type { TaskCapture, ToastCountdown } from '../../shared/types';
 import { openTasks } from '../commands';
-import { BellIcon, CloseIcon, FlagIcon, TasksIcon } from '../icons';
+import { AlertIcon, BellIcon, CheckIcon, CloseIcon, FlagIcon, TasksIcon } from '../icons';
 import { listColorVar } from '../tasks/tasksOverview';
 import {
   CaptureHold,
   TASK_CAPTURED_MS,
   addCaptured,
+  addNoticeCaptured,
   addRemoteCaptured,
   capturedStack,
   currentCapture,
@@ -16,12 +17,14 @@ import {
   forgetCaptured,
   moreCapturedText,
   nextExpiry,
+  ownTaskNote,
   remoteCapturedHeading,
   removeCaptured,
   runCaptured,
   taskCapturedText,
   type CapturedNote,
   type CapturedNotes,
+  type CapturedNotice,
 } from './taskCaptured';
 import { CountdownLine } from './Toasts';
 
@@ -35,6 +38,8 @@ export interface TaskCapturedState {
   add(capture: TaskCapture): void;
   /** Ticket 69: Auf einem entfernten Rechner, den dieser steuert, hat Claude eine Aufgabe mit diesem Titel erfasst. */
   addRemote?(from: string, title: string): void;
+  /** Ticket 82: eine Kurzmeldung ohne Aufgabe, etwa „Exportiert“ mit dem Pfad. */
+  addNotice?(notice: CapturedNotice): void;
   /** Nimmt die Kurzmeldung dieser Aufgabe weg (Klick, „Rückgängig“, ×). */
   remove(taskId: string): void;
   /** Nimmt alle weg, für die `pick` zutrifft. */
@@ -122,6 +127,12 @@ export function useTaskCaptured(): TaskCapturedState {
     const key = `remote-${++remoteCount.current}`;
     setNotes((n) => addRemoteCaptured(n, key, from, title, performance.now(), runningRef.current));
   }, []);
+  // Kurzmeldungen ohne Aufgabe (Ticket 82) ebenso.
+  const noticeCount = useRef(0);
+  const addNotice = useCallback((notice: CapturedNotice) => {
+    const key = `notice-${++noticeCount.current}`;
+    setNotes((n) => addNoticeCaptured(n, key, notice, performance.now(), runningRef.current));
+  }, []);
   const removeWhere = useCallback(
     (pick: (note: CapturedNote) => boolean) => setNotes((n) => removeCaptured(n, pick)),
     [],
@@ -142,8 +153,8 @@ export function useTaskCaptured(): TaskCapturedState {
     [hold],
   );
   return useMemo(
-    () => ({ notes, add, addRemote, remove, removeWhere, removeHidden, forget, stack }),
-    [notes, add, addRemote, remove, removeWhere, removeHidden, forget, stack],
+    () => ({ notes, add, addRemote, addNotice, remove, removeWhere, removeHidden, forget, stack }),
+    [notes, add, addRemote, addNotice, remove, removeWhere, removeHidden, forget, stack],
   );
 }
 
@@ -169,8 +180,8 @@ export function TaskCapturedNotes({ captured, tasks, lists, now, reminderTime, o
   const { removeWhere } = captured;
   const gone = useMemo(() => {
     const ids = new Set(tasks.map((t) => t.id));
-    // Eine Kurzmeldung eines entfernten Rechners (Ticket 69) gehört zu keiner eigenen Aufgabe.
-    return (note: CapturedNote) => note.from === undefined && !ids.has(note.capture.taskId);
+    // Eine Kurzmeldung eines entfernten Rechners (Ticket 69) oder ohne Aufgabe (Ticket 82) gehört zu keiner eigenen.
+    return (note: CapturedNote) => ownTaskNote(note) && !ids.has(note.capture.taskId);
   }, [tasks]);
   useEffect(() => removeWhere(gone), [gone, removeWhere]);
 
@@ -188,6 +199,22 @@ export function TaskCapturedNotes({ captured, tasks, lists, now, reminderTime, o
     >
       {cards.map((note) => {
         const { taskId } = note.capture;
+        if (note.notice !== undefined) {
+          return (
+            <NoticeCard
+              key={taskId}
+              notice={note.notice}
+              countdown={{
+                totalMs: note.totalMs ?? TASK_CAPTURED_MS,
+                remainingMs: note.remainingMs,
+                running: note.since !== null,
+              }}
+              leaving={note.leaving}
+              onDismiss={() => captured.removeWhere((n) => n.capture.taskId === taskId)}
+              onLeft={() => captured.forget(taskId)}
+            />
+          );
+        }
         if (note.from !== undefined) {
           return (
             <RemoteCapturedCard
@@ -384,6 +411,61 @@ export function RemoteCapturedCard({
           {title}
         </div>
       </div>
+      <CountdownLine key={`${countdown.remainingMs}:${countdown.running}`} countdown={countdown} />
+    </div>
+  );
+}
+
+/**
+ * Ticket 82: eine Kurzmeldung ohne Aufgabe, etwa „Exportiert“ mit dem Pfad der Datei oder „Import abgeschlossen“ mit dem
+ * Pfad der Sicherung. Ein Haken bzw. bei einem Fehler ein rotes Zeichen, die Überschrift und der Text, der umbrechen darf;
+ * kein Klick, nur ×. Sie verschwindet mit dem Countdown wie die übrigen.
+ */
+export function NoticeCard({
+  notice,
+  countdown,
+  leaving,
+  onDismiss,
+  onLeft,
+}: {
+  notice: CapturedNotice;
+  countdown: ToastCountdown;
+  leaving: boolean;
+  onDismiss(): void;
+  onLeft(): void;
+}) {
+  const classes = ['capture', 'notice', notice.error ? 'error' : '', leaving ? 'out' : ''].filter(Boolean).join(' ');
+  return (
+    <div
+      className={classes}
+      role="status"
+      // Nie den Fokus nehmen, wie die übrigen Kurzmeldungen.
+      onMouseDown={(e) => e.preventDefault()}
+      onAnimationEnd={(e) => {
+        if (leaving && e.target === e.currentTarget) onLeft();
+      }}
+    >
+      <span className="t-ic" aria-hidden="true">
+        {notice.error ? <AlertIcon /> : <CheckIcon />}
+      </span>
+      <div className="t-body">
+        <div className="t-kind">
+          <span className="t-kind-label">{notice.heading}</span>
+        </div>
+        <div className="t-text">{notice.text}</div>
+      </div>
+      <button
+        type="button"
+        className="t-close"
+        aria-label="Kurzmeldung schliessen"
+        tabIndex={-1}
+        onClick={(e) => {
+          e.stopPropagation();
+          onDismiss();
+        }}
+      >
+        <CloseIcon />
+      </button>
       <CountdownLine key={`${countdown.remainingMs}:${countdown.running}`} countdown={countdown} />
     </div>
   );

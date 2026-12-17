@@ -76,6 +76,11 @@ export class TaskCore {
     if (changed) this.changed = changed;
   }
 
+  /** Der ganze Inhalt von `aufgaben.json`, wie er jetzt gespeichert würde (Ticket 82, Export); eine Kopie. */
+  fileSnapshot(): TaskFile {
+    return structuredClone(this.file);
+  }
+
   /** Alle Listen, in der Reihenfolge ihres Entstehens. */
   lists(): TaskList[] {
     return structuredClone(this.file.lists);

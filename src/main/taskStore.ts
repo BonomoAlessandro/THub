@@ -16,6 +16,8 @@ export const TASKS_FOLDER_NAME = 'aufgaben';
 export class TaskFileStore implements TaskStorage {
   private pending: TaskFile | null = null;
   private saveTimer: NodeJS.Timeout | null = null;
+  /** Geschlossen (Ticket 82): Nichts wird mehr geschrieben. */
+  private closed = false;
 
   constructor(private readonly file: string) {}
 
@@ -45,6 +47,7 @@ export class TaskFileStore implements TaskStorage {
   }
 
   save(file: TaskFile): void {
+    if (this.closed) return;
     this.pending = file;
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
@@ -63,6 +66,17 @@ export class TaskFileStore implements TaskStorage {
       this.saveTimer = null;
     }
     this.writePending();
+  }
+
+  /**
+   * Schreibt ab jetzt nichts mehr, auch nichts Vorgemerktes (Ticket 82): nach dem Ende des Kerns, bevor ein Import
+   * `aufgaben.json` ersetzt.
+   */
+  close(): void {
+    this.closed = true;
+    this.pending = null;
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
   }
 
   /** Schreibt über eine Temp-Datei: Ein Absturz hinterlässt nie eine halbe Datei. */

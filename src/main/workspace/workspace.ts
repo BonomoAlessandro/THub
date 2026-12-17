@@ -121,6 +121,7 @@ import {
 } from './tabStatus';
 import { TaskReminders } from './taskReminders';
 import { TaskCore, type PlacedTask, type TaskChange } from './tasks';
+import type { TaskFile } from './taskSchema';
 import { callTaskTool, type ToolResult } from './taskTools';
 import { STATUS_TOASTS, ToastBoard, type ToastInfo } from './toasts';
 import { mergeLimits, nextTabUsage, readStatusLine } from './usage';
@@ -656,6 +657,16 @@ export interface Workspace extends ClaudeReceiver {
    * während des Beendens.
    */
   saveNow(): Promise<boolean>;
+
+  /**
+   * Zustand und Aufgaben, wie sie jetzt gespeichert würden (Ticket 82): für einen Export und die Sicherung vor einem
+   * Import. Eine Kopie; Änderungen daran wirken nicht auf den Kern.
+   */
+  exportData(): { state: PersistedState; tasks: TaskFile };
+  /** Der Ordner des letzten Exports bzw. Imports (Ticket 82); fehlt, solange es keinen gab. */
+  transferDir(): string | undefined;
+  /** Merkt sich den Ordner eines Exports (Ticket 82); gespeichert wie jede Änderung. Ein leerer Ordner ändert nichts. */
+  setTransferDir(dir: string): void;
 
   updateSettings(patch: Partial<Settings>): void;
   /**
@@ -4793,12 +4804,33 @@ class WorkspaceCore implements Workspace {
   }
 
   private save(): void {
-    // Gespeichert wird der Tab, den der eigene Rechner zeigt, und der gemeinsame nur, wenn er ein anderer ist (Ticket 61).
+    this.markShownTabs();
+    this.ports.storage.saveState(structuredClone(this.state));
+  }
+
+  /** Gespeichert wird der Tab, den der eigene Rechner zeigt, und der gemeinsame nur, wenn er ein anderer ist (Ticket 61). */
+  private markShownTabs(): void {
     this.state.activeTabId = this.localTabId();
     if (this.sharedTabId !== null && this.sharedTabId !== this.state.activeTabId) {
       this.state.sharedActiveTabId = this.sharedTabId;
     } else delete this.state.sharedActiveTabId;
-    this.ports.storage.saveState(structuredClone(this.state));
+  }
+
+  // ---------- Export und Import (Ticket 82) ----------
+
+  exportData(): { state: PersistedState; tasks: TaskFile } {
+    this.markShownTabs();
+    return { state: structuredClone(this.state), tasks: this.tasks.fileSnapshot() };
+  }
+
+  transferDir(): string | undefined {
+    return this.state.transferDir;
+  }
+
+  setTransferDir(dir: string): void {
+    if (this.stopping || !dir.trim() || dir === this.state.transferDir) return;
+    this.state.transferDir = dir;
+    this.save();
   }
 
   /** Merkt noch nicht gespeicherte Fensterangaben sofort zum Speichern vor. */

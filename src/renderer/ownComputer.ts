@@ -64,4 +64,9 @@ export const ownApi: OwnComputerApi = {
   // Rückfrage beim Schliessen eines freigegebenen Rechners (Ticket 70).
   onAskQuit: (listener) => window.thub.onAskQuit(listener),
   answerQuit: (quit) => window.thub.answerQuit(quit),
+  // Export und Import (Ticket 82) gehören immer dem Rechner, an dem man sitzt.
+  exportData: (sidebar) => window.thub.exportData(sidebar),
+  pickImport: () => window.thub.pickImport(),
+  applyImport: (token, areas, sidebar) => window.thub.applyImport(token, areas, sidebar),
+  loadImportOutcome: () => window.thub.loadImportOutcome(),
 };

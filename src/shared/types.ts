@@ -3,11 +3,13 @@
 // Schnappschuss und danach Änderungsereignisse und schickt nur Befehle.
 
 import type { ClaudeAccountSettings } from './accounts';
+import type { ExportResult, ImportApply, ImportOutcome, ImportPick, TransferArea } from './dataTransfer';
 import type { FolderSuggestions } from './folderInput';
 import type { LaterChoice, ReminderKind } from './reminders';
 import type { RelaySetupCommand, RelaySetupView } from './relaySetup';
 import type { RemoteCommand, RemoteView } from './remote';
 import type { RemoteComputersView } from './remoteComputers';
+import type { SidebarTransfer } from './sidebar';
 import type { ListColor, Task, TaskList } from './tasks';
 import type { ScreenItem, TerminalImage } from './terminalImage';
 
@@ -1149,6 +1151,21 @@ export interface OwnComputerApi {
   onAskQuit(listener: (question: QuitQuestion) => void): Unsubscribe;
   /** Antwort darauf: `true` schliesst THub, `false` lässt alles weiterlaufen. */
   answerQuit(quit: boolean): void;
+
+  /**
+   * „Exportieren …“ (Ticket 82): Speichern-Dialog von Windows, dann die Datei mit Einstellungen, Tabs und Gruppen und
+   * Aufgaben. `sidebar` ist der Zustand der Seitenleiste des eigenen Rechners, den nur die Oberfläche kennt.
+   */
+  exportData(sidebar: SidebarTransfer): Promise<ExportResult>;
+  /** „Importieren …“ (Ticket 82): Öffnen-Dialog von Windows und die Prüfung der Datei, bis zur Rückfrage. */
+  pickImport(): Promise<ImportPick>;
+  /**
+   * Die Rückfrage ist bestätigt (Ticket 82): Sicherung, dann Ersetzen der gewählten Bereiche und Neustart. `sidebar` kommt
+   * in die Sicherung.
+   */
+  applyImport(token: string, areas: TransferArea[], sidebar: SidebarTransfer): Promise<ImportApply>;
+  /** Wie der letzte Import ausging (Ticket 82), einmal nach dem Neustart; sonst `null`. */
+  loadImportOutcome(): Promise<ImportOutcome | null>;
 }
 
 /**
@@ -1199,4 +1216,9 @@ export const IPC = {
   // Ticket 68
   computerPaste: 'computer:paste',
   computerFolders: 'computer:folders',
+  // Export und Import (Ticket 82).
+  dataExport: 'data:export',
+  dataImportPick: 'data:import-pick',
+  dataImportApply: 'data:import-apply',
+  dataImportOutcome: 'data:import-outcome',
 } as const;
