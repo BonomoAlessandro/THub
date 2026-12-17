@@ -2,6 +2,12 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## Unveröffentlicht
+
+**Neu**
+
+- Export und Import: In den Einstellungen unter „Allgemein“ → „Daten“ und in der Befehlspalette sicherst du mit „Exportieren …“ deine Einstellungen, Tabs mit Gruppen und Farben und deine Aufgaben in eine Datei; Ordner und Namen wählst du im Speichern-Dialog von Windows (vorgeschlagen `THub-Export-<Datum>.json`). „Importieren …“ öffnet den Öffnen-Dialog, prüft die gewählte Datei ganz und fragt mit Zeitpunkt und Version des Exports nach, welche Bereiche sie ersetzen soll. Vorher legt THub eine Sicherung des bisherigen Stands unter `%APPDATA%\THub\sicherungen` an, die sich wie jeder Export wieder importieren lässt; danach startet THub neu, und eine Kurzmeldung nennt die Sicherung. Eine kaputte, fremde oder neuere Datei ändert nichts. Die Datei enthält keine Anmeldungen, Schlüssel, Gespräche, Terminal-Inhalte und nichts von Konten und Fernsteuerung. Gedacht für den Umzug auf einen neuen Rechner; was dabei nicht mitkommt, steht im Handbuch. (82)
+
 ## 0.12.0 – 2026-12-16
 
 **Neu**
