@@ -34,6 +34,7 @@ import {
 import {
   commitImport,
   discardStagedImport,
+  ImportCommitError,
   stageImport,
   takeImportOutcome,
   writeBackup,
@@ -240,10 +241,13 @@ export class DataTransfer {
       } catch {
         // Der nächste Start löscht sie.
       }
+      const partial = err instanceof ImportCommitError && err.partial;
       outcome = {
         kind: 'failed',
         backup: staged.backup,
-        message: `Die Dateien liessen sich nicht ersetzen (${errorText(err)}). Der bisherige Stand ist geblieben.`,
+        message: partial
+          ? `Die Aufgaben liessen sich nicht ersetzen (${errorText(err)}), der übrige Stand schon. Importiere die Sicherung, um den bisherigen Stand zurückzuholen.`
+          : `Die Dateien liessen sich nicht ersetzen (${errorText(err)}). Der bisherige Stand ist geblieben.`,
       };
     }
     try {

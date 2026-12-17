@@ -436,6 +436,23 @@ describe('Import bestätigt', () => {
     expect(outcome?.kind === 'failed' && outcome.message).toMatch(/Der bisherige Stand ist geblieben\.$/);
   });
 
+  it('lässt sich danach auch der bisherige Zustand nicht zurückschreiben, sagt die Meldung, dass die Sicherung hilft', async () => {
+    const s = setup();
+    const pick = await ready(s, await exportFrom(makeTempDir()));
+    s.transfer.applyImport(pick.token, ['settings', 'tabs', 'tasks'], SIDEBAR);
+    fs.rmSync(path.join(s.dataDir, 'aufgaben.json'));
+    fs.mkdirSync(path.join(s.dataDir, 'aufgaben.json', 'drin'), { recursive: true });
+    // Ein Ordner, wo das Zurückschreiben seine Temp-Datei anlegt.
+    fs.mkdirSync(path.join(s.dataDir, 'state.json.tmp', 'drin'), { recursive: true });
+
+    s.transfer.commit();
+
+    const outcome = DataTransfer.atStart(s.dataDir);
+    expect(outcome?.kind === 'failed' && outcome.message).toMatch(
+      /^Die Aufgaben liessen sich nicht ersetzen \(.*\), der übrige Stand schon\. Importiere die Sicherung, um den bisherigen Stand zurückzuholen\.$/,
+    );
+  });
+
   it('beim Start fallen vorbereitete Dateien eines abgebrochenen Imports weg; eine unlesbare Meldung zählt nicht', () => {
     const s = setup();
     fs.writeFileSync(path.join(s.dataDir, 'state.json.import'), '{}');

@@ -91,27 +91,49 @@ export interface CommitPlan {
 }
 
 /**
+ * Das Ersetzen ist gescheitert. `partial` heisst: Der neue Zustand steht schon, die Aufgaben nicht, und auch der alte
+ * Zustand liess sich nicht zurückschreiben; dann hilft nur die Sicherung.
+ */
+export class ImportCommitError extends Error {
+  constructor(
+    message: string,
+    readonly partial: boolean,
+  ) {
+    super(message);
+  }
+}
+
+/**
  * Ersetzt `state.json` und gegebenenfalls `aufgaben.json` durch die vorbereiteten Dateien, jede atomar. Scheitert das
  * Ersetzen der Aufgaben, kommt der bisherige Zustand zurück, und der Fehler geht weiter: Es bleibt der alte Stand. Der
  * Verlauf der bisherigen Tabs fällt erst danach weg; schlägt das fehl, bleibt er liegen und schadet nicht.
  * @param log meldet, was nur in die Ausgabe gehört
+ * @throws ImportCommitError
  */
 export function commitImport(dataDir: string, plan: CommitPlan, log: (line: string) => void = console.error): void {
   const staged = stagedFiles(dataDir);
   const stateFile = path.join(dataDir, STATE_FILE_NAME);
   const tasksFile = path.join(dataDir, TASKS_FILE_NAME);
   if (!fs.existsSync(staged.state) || (plan.tasks && !fs.existsSync(staged.tasks))) {
-    throw new Error('Die vorbereiteten Dateien fehlen.');
+    throw new ImportCommitError('Die vorbereiteten Dateien fehlen.', false);
   }
   const previousState = readIfExists(stateFile);
-  fs.renameSync(staged.state, stateFile);
+  try {
+    fs.renameSync(staged.state, stateFile);
+  } catch (err) {
+    throw new ImportCommitError(errorText(err), false);
+  }
   if (plan.tasks) {
     try {
       fs.renameSync(staged.tasks, tasksFile);
     } catch (err) {
-      if (previousState) writeFileAtomically(stateFile, previousState);
-      else fs.rmSync(stateFile, { force: true });
-      throw err;
+      try {
+        if (previousState) writeFileAtomically(stateFile, previousState);
+        else fs.rmSync(stateFile, { force: true });
+      } catch {
+        throw new ImportCommitError(errorText(err), true);
+      }
+      throw new ImportCommitError(errorText(err), false);
     }
   }
   if (plan.clearHistory) {
@@ -162,6 +184,10 @@ function readOutcome(raw: unknown): ImportOutcome | null {
   if (read && 'collapsed' in sidebarRaw) sidebar.collapsed = read.collapsed;
   if (read && 'closedGroups' in sidebarRaw) sidebar.closedGroups = read.closedGroups;
   return { kind: 'done', backup: value.backup, areas, sidebar };
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }
 
 function readIfExists(file: string): Buffer | null {
