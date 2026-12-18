@@ -416,6 +416,17 @@ export function LaptopIcon() {
   );
 }
 
+/** Mikrofon: Sprach-Knopf neben Claudes Eingabe (Ticket 81). Kapsel, Bügel und ein kurzer Fuss ohne Standplatte. */
+export function MicIcon() {
+  return (
+    <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="8.25" y="2.5" width="7.5" height="12" rx="3.75" />
+      <path d="M4.75 11.25c0 4.1 3.05 7 7.25 7s7.25-2.9 7.25-7" />
+      <path d="M12 18.25v3.25" />
+    </svg>
+  );
+}
+
 /** Ablage mit Pfeil hinaus: „Exportieren …“ (Ticket 82, Befehlspalette). */
 export function ExportIcon() {
   return (

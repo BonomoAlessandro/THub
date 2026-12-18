@@ -701,6 +701,18 @@ Mit dem Installer, auf dem alten Rechner mit eingerichteten Einstellungen, einig
 - [ ] Die Sicherung vom Import wieder importieren: Der Stand vor dem Import ist zurück. (T82)
 - [ ] Die Exportdatei kurz ansehen: keine Anmeldung, keine Schlüssel, kein Terminal-Inhalt. (T82)
 
+## Sprach-Knopf neben Claudes Eingabe (Ticket 81)
+
+**[Claude]**, angemeldet mit einem claude.ai-Konto, mit Mikrofon und eingeschaltetem Diktat (`/voice hold`). Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#sprach-knopf-in-claude-tabs). Geprüft ist alles mit einem nachgemachten `claude`; ob das echte auf den Takt anspricht und `listening…` in THub zeigt, zeigt erst der erste Punkt.
+
+- [ ] In einem Claude-Tab auf das Mikrofon klicken, einen Satz sprechen, nochmals klicken: Der Text steht in der Eingabe, Enter schickt ihn ab. (T81)
+- [ ] Ein längeres Diktat mit Sprechpausen bricht nicht von selbst ab. (T81)
+- [ ] Während der Aufnahme in ein anderes Programm wechseln und weitersprechen, auch mit minimiertem THub: Die Aufnahme läuft weiter. (T81)
+- [ ] Während Claude arbeitet und bei mehrzeiliger Eingabe steht der Knopf ruhig neben der Eingabe und stört beim Tippen nicht. (T81)
+- [ ] Claude während einer Aufnahme etwas fragen lassen (etwa nach einer Berechtigung): Die Aufnahme endet, und in der Rückfrage ist nichts ausgewählt. (T81)
+- [ ] Nach `/voice off` zeigt ein Klick den Hinweis, und in der Eingabe steht nichts Neues. (T81)
+- [ ] Den Schalter in den Einstellungen aus- und wieder einschalten: Der Knopf verschwindet und kommt sofort wieder. (T81)
+
 ## Gefundene Abweichungen
 
 Pro Abweichung einen Eintrag; daraus wird später ein Ticket in [docs/tickets](tickets/README.md).

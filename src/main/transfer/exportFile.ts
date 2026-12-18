@@ -152,6 +152,7 @@ function exportedSettings(settings: Settings): ExportedSettings {
     keepAwakeMode: settings.keepAwakeMode,
     reminderTime: settings.reminderTime,
     openAtLogin: settings.openAtLogin,
+    voiceButton: settings.voiceButton,
   };
   if (settings.defaultShellId !== undefined) result.defaultShellId = settings.defaultShellId;
   return result;

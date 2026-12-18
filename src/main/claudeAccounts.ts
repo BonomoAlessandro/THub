@@ -8,13 +8,14 @@
 //   neuen Kontos `.claude.json` an; das ist erwartet.
 // - Die Dateien von Claude (`.credentials.json`, `oauthAccount`) liest THub nie: Ihr Format ist nicht dokumentiert, und
 //   unter Windows kann die Anmeldung in der Anmeldeverwaltung von Windows liegen.
+// - Ausnahme seit Ticket 81: `voice` in der dokumentierten settings.json des Kontos, nur lesend (`voiceMode`).
 // - `claude auth logout` endet mit 0, auch wenn Anthropic den Widerruf nicht bestätigt; die Warnung steht dann auf stdout.
 
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { extraAccountNumber, STANDARD_ACCOUNT_ID } from '../shared/accounts';
-import type { AccountStatus, ClaudeAccounts, LogoutResult } from './workspace/ports';
+import type { AccountStatus, ClaudeAccounts, LogoutResult, VoiceMode } from './workspace/ports';
 
 /** Der Unterordner des Datenordners für die Ordner der weiteren Konten, je benannt nach der Kennung. */
 export const ACCOUNTS_FOLDER_NAME = 'claude-konten';
@@ -55,6 +56,8 @@ export interface AccountFiles {
   exists(path: string): boolean;
   copyFile(from: string, to: string): void;
   isFile(file: string): boolean;
+  /** Der Inhalt als UTF-8; wirft, wenn es die Datei nicht gibt oder sie sich nicht lesen lässt. */
+  readFile(file: string): string;
 }
 
 export interface ClaudeAccountsOptions {
@@ -156,6 +159,16 @@ class ProcessClaudeAccounts implements ClaudeAccounts {
     return readLogout(result);
   }
 
+  voiceMode(accountId: string): VoiceMode {
+    try {
+      const dir = accountId === STANDARD_ACCOUNT_ID ? this.standardDir : this.folder(accountId);
+      return readVoiceMode(this.files.readFile(path.win32.join(dir, 'settings.json')));
+    } catch {
+      // Keine settings.json: Das Diktat war in diesem Konto nie eingeschaltet.
+      return 'off';
+    }
+  }
+
   /**
    * Ruft `claude` mit diesen Argumenten auf, mit `CLAUDE_CONFIG_DIR` aus `authDir`: für ein weiteres Konto sein Ordner,
    * für das heutige die unveränderte Umgebung (im Testmodus der Ordner unter dem Test-Datenordner). `null`, wenn es
@@ -194,6 +207,31 @@ export function readAuthStatus(stdout: string): AccountStatus | null {
   if (typeof json.email === 'string' && json.email.trim() !== '') status.email = json.email.trim();
   if (typeof json.orgName === 'string' && json.orgName.trim() !== '') status.orgName = json.orgName.trim();
   return status;
+}
+
+/**
+ * Das Diktat aus dem Text einer settings.json (Ticket 81): `"voice": {"enabled": true, "mode": "hold"}`. Ohne `mode` gilt
+ * `hold`, der Standard von Claude Code. Ohne `voice.enabled` zählt das ältere `"voiceEnabled": true`, das Claude Code
+ * weiter liest; sind beide gesetzt, gilt `voice.enabled`. Alles andere, auch unlesbares JSON und ein unbekannter Modus,
+ * heisst `off`: Dann füllte die Leertaste nur die Eingabe.
+ */
+export function readVoiceMode(text: string): VoiceMode {
+  let settings: unknown;
+  try {
+    // Manche Editoren stellen ein BOM voran; JSON.parse lehnt es ab.
+    settings = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch {
+    return 'off';
+  }
+  if (!isObject(settings)) return 'off';
+  const voice = isObject(settings.voice) ? settings.voice : {};
+  if ((voice.enabled ?? settings.voiceEnabled) !== true) return 'off';
+  if (voice.mode === undefined) return 'hold';
+  return voice.mode === 'hold' || voice.mode === 'tap' ? voice.mode : 'off';
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -284,6 +322,7 @@ const nodeFiles: AccountFiles = {
   mkdir: (dir) => fs.mkdirSync(dir, { recursive: true }),
   exists: (file) => fs.existsSync(file),
   copyFile: (from, to) => fs.copyFileSync(from, to),
+  readFile: (file) => fs.readFileSync(file, 'utf8'),
   isFile: (file) => {
     try {
       return fs.statSync(file).isFile();

@@ -8,6 +8,7 @@ import {
   isInside,
   LOGOUT_TIMEOUT_MS,
   readAuthStatus,
+  readVoiceMode,
   runProcess,
   STATUS_TIMEOUT_MS,
   type AccountFiles,
@@ -83,6 +84,15 @@ class RecordingFiles implements AccountFiles {
   isFile(file: string): boolean {
     return this.existing.has(file);
   }
+  /** Inhalte für `readFile` (Ticket 81) und was gelesen wurde. */
+  readonly contents = new Map<string, string>();
+  readonly reads: string[] = [];
+  readFile(file: string): string {
+    this.reads.push(file);
+    const content = this.contents.get(file);
+    if (content === undefined) throw new Error(`ENOENT: ${file}`);
+    return content;
+  }
 }
 
 function setup(options: { result?: Partial<ProcessResult>; testMode?: boolean; claude?: string | null; existing?: string[] } = {}) {
@@ -107,6 +117,60 @@ function setup(options: { result?: Partial<ProcessResult>; testMode?: boolean; c
 }
 
 describe('Port „Claude-Konten“', () => {
+  describe('Stand des Diktats (Ticket 81)', () => {
+    const on = (mode?: unknown) => JSON.stringify({ theme: 'dark', voice: { enabled: true, ...(mode === undefined ? {} : { mode }) } });
+
+    it.each([
+      ['hold', on('hold'), 'hold'],
+      ['ohne Modus gilt hold, der Standard von Claude Code', on(), 'hold'],
+      ['mit BOM', `\uFEFF${on('hold')}`, 'hold'],
+      ['tap', on('tap'), 'tap'],
+      ['ein unbekannter Modus', on('drücken'), 'off'],
+      ['ausgeschaltet', '{"voice":{"enabled":false,"mode":"hold"}}', 'off'],
+      ['enabled ist kein Wahrheitswert', '{"voice":{"enabled":"true","mode":"hold"}}', 'off'],
+      ['ohne voice', '{"theme":"dark"}', 'off'],
+      ['voice ist kein Objekt', '{"voice":true}', 'off'],
+      ['das ältere voiceEnabled allein', '{"voiceEnabled":true}', 'hold'],
+      ['voiceEnabled mit Modus', '{"voiceEnabled":true,"voice":{"mode":"tap"}}', 'tap'],
+      ['voice.enabled geht vor: aus', '{"voiceEnabled":true,"voice":{"enabled":false}}', 'off'],
+      ['voice.enabled geht vor: an', '{"voiceEnabled":false,"voice":{"enabled":true}}', 'hold'],
+      ['voiceEnabled aus', '{"voiceEnabled":false}', 'off'],
+      ['voiceEnabled ist kein Wahrheitswert', '{"voiceEnabled":"true"}', 'off'],
+      ['kein Objekt', '[]', 'off'],
+      ['leer', '', 'off'],
+      ['kaputt', '{"voice":{"enabled":true', 'off'],
+    ])('%s', (_name, text, expected) => {
+      expect(readVoiceMode(text)).toBe(expected);
+    });
+
+    it('liest die settings.json des Kontos, bei jedem Aufruf neu, und schreibt nie', () => {
+      const { port, files } = setup();
+      const standard = `${STANDARD_DIR}\\settings.json`;
+      const extra = `${DATA}\\claude-konten\\k1\\settings.json`;
+      files.contents.set(standard, on('hold'));
+      files.contents.set(extra, on('tap'));
+
+      expect([port.voiceMode('standard'), port.voiceMode('k1')]).toEqual(['hold', 'tap']);
+      files.contents.set(standard, '{}');
+      expect(port.voiceMode('standard')).toBe('off');
+      expect(files.reads).toEqual([standard, extra, standard]);
+      expect([files.mkdirs, files.copies]).toEqual([[], []]);
+    });
+
+    it('eine fehlende Datei und eine unbrauchbare Kennung heissen „aus“, ohne zu werfen', () => {
+      const { port, files } = setup();
+      expect(port.voiceMode('standard')).toBe('off');
+      expect(port.voiceMode('..\\..\\.claude')).toBe('off');
+      expect(files.reads).toEqual([`${STANDARD_DIR}\\settings.json`]);
+    });
+
+    it('im Testmodus nie aus dem echten .claude', () => {
+      const { port, files } = setup({ testMode: true });
+      port.voiceMode('standard');
+      expect(files.reads).toEqual([`${DATA}\\claude-konten\\standard-testmodus\\settings.json`]);
+    });
+  });
+
   describe('Ordner', () => {
     it('liegt im Datenordner unter claude-konten, benannt nach der Kennung', () => {
       const { port } = setup();

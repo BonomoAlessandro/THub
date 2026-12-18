@@ -154,15 +154,33 @@ export function deliverToTerminals(computer: Computer, event: ComputerEvent): bo
   }
 }
 
-type TerminalChangeListener = (computerId: string, tabId: string) => void;
+type TerminalInputListener = (computerId: string, tabId: string, data: string) => void;
+const inputListeners = new Set<TerminalInputListener>();
+
+/**
+ * Meldet eine Eingabe des Nutzers im Terminal eines Tabs, bevor sie an den Kern geht: Tasten und Einfügen, nicht die
+ * Antworten, die xterm.js selbst schickt. Der Sprach-Knopf muss sie kennen (Ticket 81).
+ */
+export function notifyTerminalInput(computer: Pick<Computer, 'id'>, tabId: string, data: string): void {
+  for (const listener of inputListeners) listener(computer.id, tabId, data);
+}
+
+/** Hört auf Eingaben in allen Terminals aller Rechner; liefert, wie man wieder aufhört. */
+export function onTerminalInput(listener: TerminalInputListener): () => void {
+  inputListeners.add(listener);
+  return () => inputListeners.delete(listener);
+}
+
+type TerminalChangeListener = (computerId: string, tabId: string, output: boolean) => void;
 const changeListeners = new Set<TerminalChangeListener>();
 
 /**
  * Meldet, dass sich im Terminal eines Tabs etwas geändert hat, das die Lage seiner Eingabe betreffen kann: Ausgabe,
  * Cursor, Scrollen, Grösse oder Schrift. Die Hinweise weichen damit der Eingabe aus (Ticket 32).
+ * @param output das Programm hat etwas ausgegeben; nur das belegt, dass es läuft (Ticket 81)
  */
-export function notifyTerminalChange(computer: Pick<Computer, 'id'>, tabId: string): void {
-  for (const listener of changeListeners) listener(computer.id, tabId);
+export function notifyTerminalChange(computer: Pick<Computer, 'id'>, tabId: string, output = false): void {
+  for (const listener of changeListeners) listener(computer.id, tabId, output);
 }
 
 /** Hört auf Änderungen in allen Terminals aller Rechner; liefert, wie man wieder aufhört. */

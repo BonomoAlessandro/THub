@@ -35,6 +35,7 @@ import { PtyManager } from './ptyManager';
 import { QuitGuard } from './quitQuestion';
 import { createRelayConnector, type ElectronWebSocketClass } from './relayConnection';
 import { startRelaySetup } from './relaySetupMain';
+import { SharedRelease } from './sharedRelease';
 import { MirrorHub } from './mirror/mirrors';
 import { remoteStartup } from './remote/enabled';
 import type { RelaySetupController } from './remote/relaySetup';
@@ -193,7 +194,7 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
       window: {
         ...frontForOwn(bringWindowToFront, () => sendToRenderer(IPC.windowShowOwn)),
         // Für den Stand des Spiegels löst der Kern die Bremse der Oberfläche kurz (Ticket 66).
-        releaseThrottle: releaseRendererThrottle,
+        releaseThrottle: () => rendererThrottle.hold(),
       },
       // „Mit Windows starten“ (Ticket 48); im Testmodus und im Entwicklungsstart nur eine Zeile in der Ausgabe.
       autostart: createAutostart({ testMode: TEST_HIDDEN, app }),
@@ -505,22 +506,25 @@ function onBeforeQuit(event: Electron.Event): void {
 
 /**
  * Löst die Bremse der Oberfläche, damit sie trotz minimiertem Fenster sofort antwortet (Ticket 66, Stand für den
- * Spiegel); wie lange, bestimmt der Kern (höchstens 5 Sekunden). Danach gilt sie wieder, und die Oberfläche meldet ihre
+ * Spiegel; Ticket 81, Claudes Fusszeile während einer Aufnahme); wie lange, bestimmt der Kern (für den Spiegel höchstens 5
+ * Sekunden). Brauchen sie beide, gilt sie erst wieder, wenn der Letzte fertig ist. Danach meldet die Oberfläche ihre
  * Sichtbarkeit neu: Gelöst meldete sie sich immer als sichtbar. Beim Beenden bleibt sie gelöst (`handleWindowEnd`).
  */
-function releaseRendererThrottle(): () => void {
-  const win = mainWindow;
-  if (!win || win.isDestroyed()) return () => undefined;
-  win.webContents.setBackgroundThrottling(false);
-  // Gelöst meldet sich auch ein minimiertes Fenster als sichtbar; die Gast-Seite holt dafür nichts.
-  sides?.guest.pauseVisibility(true);
-  return () => {
+const rendererThrottle = new SharedRelease(
+  () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    mainWindow.webContents.setBackgroundThrottling(false);
+    // Gelöst meldet sich auch ein minimiertes Fenster als sichtbar; die Gast-Seite holt dafür nichts.
+    sides?.guest.pauseVisibility(true);
+    return true;
+  },
+  () => {
     sides?.guest.pauseVisibility(false);
-    if (shutdown !== 'running' || win.isDestroyed()) return;
-    win.webContents.setBackgroundThrottling(true);
-    win.webContents.send(IPC.windowReportVisible);
-  };
-}
+    if (shutdown !== 'running' || !mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.setBackgroundThrottling(true);
+    mainWindow.webContents.send(IPC.windowReportVisible);
+  },
+);
 
 function sendToRenderer(channel: string, ...args: unknown[]): void {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, ...args);
@@ -604,6 +608,19 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
       return;
     case 'restartTab':
       ws.restartTab(command.tabId);
+      return;
+    // Sprach-Knopf (Ticket 81); der Kern prüft Tab, Aufnahme und Zahl.
+    case 'dictationStart':
+      ws.dictationStart(command.tabId);
+      return;
+    case 'dictationStop':
+      ws.dictationStop();
+      return;
+    case 'dictationSeen':
+      ws.dictationSeen(command.run, command.footer);
+      return;
+    case 'dictationErase':
+      ws.dictationErase(command.run, command.count);
       return;
     case 'saveHistory':
       ws.saveHistory(command.tabId, command.content);
@@ -847,6 +864,13 @@ function createWindow(ws: Workspace, theme: ThemeSource): void {
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   win.webContents.on('will-redirect', (event) => event.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
+  // Lädt die Oberfläche neu, stürzt sie ab oder antwortet sie nicht mehr, könnte niemand eine Aufnahme über den
+  // Sprach-Knopf beenden, und das Bild fehlte, an dem THub ihr Ende erkennt: Sie endet sofort (Ticket 81).
+  const endDictation = (): void => ws.dictationStop('reload');
+  win.webContents.on('did-start-loading', endDictation);
+  win.webContents.on('render-process-gone', endDictation);
+  win.on('unresponsive', endDictation);
 
   // Gemeldet werden die normale Grösse und Lage (auch im maximierten Zustand) und ob maximiert.
   // Minimiert bleibt der zuletzt gemeldete Zustand stehen, sonst ginge „maximiert“ verloren.

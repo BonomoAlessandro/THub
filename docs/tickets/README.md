@@ -74,7 +74,7 @@ Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, 
 | 78 | [Aufräumen nach der Seitenleiste: Tab-Leiste und Verbrauchsbalken entfernen](78-aufraeumen-nach-seitenleiste.md) | AFK | 77 | erledigt |
 | 79 | [Abbild beim Ziehen in der Seitenleiste sichtbar machen](79-abbild-beim-ziehen-sichtbar.md) | AFK | 78 | erledigt |
 | 80 | [Navigation wählbar: Seitenleiste links oder Tab-Leiste oben](80-navigation-waehlbar.md) | AFK | 79 | erledigt |
-| 81 | [Sprach-Knopf neben Claudes Eingabe](81-claude-per-sprache.md) | AFK | – | in Arbeit |
+| 81 | [Sprach-Knopf neben Claudes Eingabe](81-claude-per-sprache.md) | AFK | – | erledigt |
 | 82 | [Export und Import von Einstellungen, Tabs und Aufgaben](82-export-und-import.md) | AFK | – | erledigt |
 
 ```mermaid

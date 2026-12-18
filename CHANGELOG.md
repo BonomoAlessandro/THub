@@ -2,6 +2,12 @@
 
 Was sich in jeder Version von THub geändert hat, neueste zuerst. Die Nummern in Klammern verweisen auf die Tickets in [docs/tickets](docs/tickets/README.md). Wie Versionen vergeben werden, steht in [docs/entwicklung.md](docs/entwicklung.md#version-und-installer). Welche Version installiert ist, zeigt THub unten in den Einstellungen.
 
+## Unveröffentlicht
+
+**Neu**
+
+- Sprach-Knopf in Claude-Tabs: Links neben Claudes Eingabe steht ein Mikrofon, auch beim Claude im Aufgaben-Tab. Ein Klick startet das Diktat von Claude Code, als hieltest du die Leertaste, ein zweiter beendet es; der Text steht dann in der Eingabe, und Enter schickt ihn ab. Auch jede Taste im Terminal, ein anderer Tab und eine Rückfrage von Claude beenden die Aufnahme, ein Wechsel in ein anderes Programm nicht; nach 10 Minuten ist Schluss. Dafür muss das Diktat in Claude mit `/voice hold` eingeschaltet sein, sonst sagt es ein Hinweis. Wer den Knopf nicht will, schaltet ihn in den Einstellungen unter „Allgemein“ → „Sprach-Knopf in Claude-Tabs“ aus. (81)
+
 ## 0.13.0 – 2026-12-17
 
 **Neu**

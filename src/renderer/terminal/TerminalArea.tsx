@@ -11,6 +11,8 @@ import { TasksSplitter } from '../tasks/TasksSplitter';
 import type { TasksOverview } from '../tasks/useTasksOverview';
 import { TerminalView } from './TerminalView';
 import { addTerminalView, notifyTerminalChange, removeTerminalView, terminalViews } from './terminalViews';
+import { useVoice, VoiceButton } from './VoiceButton';
+import { voiceTab } from './voicePlacement';
 
 /**
  * Der Aufbau des Aufgaben-Tabs (Ticket 44): seine Ansicht und wie die Oberfläche sie ändert, dazu was die Übersicht zeigt
@@ -61,6 +63,8 @@ interface TerminalAreaProps {
    * Aufgaben-Tab. Die Ansichten folgen seiner Grösse und schicken nichts ans Programm, ausser der des Aufgaben-Tabs.
    */
   watched?: { bar: ControlBarContent; onReclaim(): void } | null;
+  /** Einstellung „Sprach-Knopf in Claude-Tabs“ (Ticket 81); ohne Angabe gibt es ihn nicht. */
+  voiceButton?: boolean;
 }
 
 /**
@@ -72,10 +76,24 @@ interface TerminalAreaProps {
  * von ihr ein schmaler Streifen zum Aufklappen. Der Stapel bleibt dabei dasselbe Element mit denselben Ansichten: In
  * einem eigenen Teilbaum baute React die Ansicht neu auf, und ihr Inhalt ginge verloren. Ändert sich so die Breite der
  * Karte, passt sich die Ansicht über den Grössenbeobachter des Stapels an.
+ *
+ * Im linken Rand der Karte steht in Claude-Tabs der Sprach-Knopf (Ticket 81). Er liegt über dem Innenabstand, ausserhalb
+ * des Stapels; die Ansichten behalten ihre Breite.
  */
-export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks, hidden = false, watched = null }: TerminalAreaProps) {
+export function TerminalArea({
+  computer,
+  tabs,
+  activeTabId,
+  fontSize,
+  tasks,
+  hidden = false,
+  watched = null,
+  voiceButton = false,
+}: TerminalAreaProps) {
   const areaRef = useRef<HTMLElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const voice = useVoice(computer);
   const activeRef = useRef(activeTabId);
   activeRef.current = activeTabId;
   /** Der Anteil des Claude-Fensters, solange die Trennlinie gezogen wird; danach gilt die gespeicherte Ansicht. */
@@ -123,6 +141,10 @@ export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks, hid
     .filter(Boolean)
     .join(' ');
   const areaStyle = tasks ? ({ '--claude-width': `${claudeWidth * 100}%` } as CSSProperties) : undefined;
+  const voiceAt = voiceTab(
+    tabs.find((t) => t.id === activeTabId),
+    { enabled: voiceButton, remote: computer.remote, hidden: hidden || collapsed, watched: watched !== null },
+  );
 
   return (
     <main ref={areaRef} className={areaClass} style={areaStyle}>
@@ -145,7 +167,7 @@ export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks, hid
           }}
         />
       )}
-      <div className={watched && !tasks ? 'terminal-card watched' : 'terminal-card'}>
+      <div ref={cardRef} className={watched && !tasks ? 'terminal-card watched' : 'terminal-card'}>
         {/* Zuschauen (Ticket 67): Der Aufgaben-Tab gehört immer dem eigenen Rechner und hat keinen Balken. */}
         {watched && !tasks && <ControlBar content={watched.bar} onClick={watched.onReclaim} />}
         <div className="terminal-stack" ref={stackRef}>
@@ -165,6 +187,8 @@ export function TerminalArea({ computer, tabs, activeTabId, fontSize, tasks, hid
               />
             ))}
         </div>
+        {/* Nach dem Stapel: Beim ersten Messen gibt es die Ansicht des Tabs schon. */}
+        {voiceAt && <VoiceButton key={voiceAt.id} computer={computer} tab={voiceAt} voice={voice} cardRef={cardRef} />}
         {tabs.length === 0 && (
           <div className="empty-state">
             <p>Kein Terminal offen.</p>
