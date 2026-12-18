@@ -1,6 +1,6 @@
 # 81 – Sprach-Knopf neben Claudes Eingabe
 
-Status: `in Arbeit` (seit 2026-12-18) · Typ: AFK
+Status: `erledigt` (2026-12-18, Abnahme von Hand siehe [docs/abnahme.md](../abnahme.md)) · Typ: AFK
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers vom 2026-12-16: „Ich will einbauen, dass Claude per Sprache verwendet werden kann.“ Den Umfang hat er am 2026-12-18 festgelegt: ein Knopf neben der Textleiste, der das Diktat startet, als hielte man die Leertaste gedrückt, ein- und ausschaltbar in den Einstellungen. Der Knopf steht links von der Eingabe (ebenfalls 2026-12-18).
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), „Einstellungen und Aussehen“ und „Oberfläche (Renderer)“
@@ -53,16 +53,16 @@ Nicht Teil des Tickets: ein Tastenkürzel (die Leertaste gibt es schon), eine An
 
 ## Akzeptanzkriterien
 
-- [ ] Der Knopf steht in jedem eigenen Claude-Tab und im Aufgaben-Tab neben der Eingabe, in beiden Darstellungen. Er fehlt in normalen Terminals, bei Tabs anderer Rechner und bei ausgeschalteter Einstellung.
-- [ ] Die Spaltenzahl des Terminals ist mit und ohne Knopf gleich. Der Knopf steht links von der Eingabe und verdeckt keine Spalte, auch nicht das `❯`.
-- [ ] Ein Klick schickt Leerzeichen im festgelegten Takt, der zweite beendet sie sofort. THub sendet nie Enter, und der Fokus bleibt im Terminal.
-- [ ] Taste, Tabwechsel, Ende von Claude, Schliessen des Tabs, Ausschalten der Einstellung und die Zeitgrenze beenden die Aufnahme; danach kommt kein Leerzeichen mehr an. Je ein Test.
-- [ ] Im Status `waiting` und ohne sichtbare Eingabe schickt ein Klick nichts.
-- [ ] Bei ausgeschaltetem Diktat, `tap`, fehlender und kaputter `settings.json` schickt ein Klick nichts und zeigt den Hinweis. THub schreibt die Datei nie.
-- [ ] Beginnt keine Aufnahme, sind die Leerzeichen von THub wieder weg, und der Text, der vorher in der Eingabe stand, ist unverändert.
-- [ ] Die Einstellung wirkt sofort, übersteht einen Neustart und ist im Export enthalten. Eine ältere Exportdatei ohne das Feld lässt sich weiter importieren.
-- [ ] In der App im Testmodus mit nachgemachtem `claude` geprüft, das die Fusszeile nachstellt und die Leerzeichen zählt. Kein echtes Claude, kein echtes Mikrofon. Bildschirmfotos hell und dunkel, nicht im Repository.
-- [ ] Typecheck, `npm test` und Build grün; die Doku ist nachgeführt.
+- [x] Der Knopf steht in jedem eigenen Claude-Tab und im Aufgaben-Tab neben der Eingabe, in beiden Darstellungen. Er fehlt in normalen Terminals, bei Tabs anderer Rechner und bei ausgeschalteter Einstellung.
+- [x] Die Spaltenzahl des Terminals ist mit und ohne Knopf gleich. Der Knopf steht links von der Eingabe und verdeckt keine Spalte, auch nicht das `❯`.
+- [x] Ein Klick schickt Leerzeichen im festgelegten Takt, der zweite beendet sie sofort. THub sendet nie Enter, und der Fokus bleibt im Terminal.
+- [x] Taste, Tabwechsel, Ende von Claude, Schliessen des Tabs, Ausschalten der Einstellung und die Zeitgrenze beenden die Aufnahme; danach kommt kein Leerzeichen mehr an. Je ein Test.
+- [x] Im Status `waiting` und ohne sichtbare Eingabe schickt ein Klick nichts.
+- [x] Bei ausgeschaltetem Diktat, `tap`, fehlender und kaputter `settings.json` schickt ein Klick nichts und zeigt den Hinweis. THub schreibt die Datei nie.
+- [x] Beginnt keine Aufnahme, sind die Leerzeichen von THub wieder weg, und der Text, der vorher in der Eingabe stand, ist unverändert.
+- [x] Die Einstellung wirkt sofort, übersteht einen Neustart und ist im Export enthalten. Eine ältere Exportdatei ohne das Feld lässt sich weiter importieren.
+- [x] In der App im Testmodus mit nachgemachtem `claude` geprüft, das die Fusszeile nachstellt und die Leerzeichen zählt. Kein echtes Claude, kein echtes Mikrofon. Bildschirmfotos hell und dunkel, nicht im Repository.
+- [x] Typecheck, `npm test` und Build grün; die Doku ist nachgeführt.
 
 ## Abnahme von Hand
 
@@ -71,3 +71,41 @@ Nicht Teil des Tickets: ein Tastenkürzel (die Leertaste gibt es schon), eine An
 - [ ] Während Claude arbeitet und bei mehrzeiliger Eingabe steht der Knopf ruhig neben der Eingabe und stört beim Tippen nicht. (T81)
 - [ ] Nach `/voice off` zeigt ein Klick den Hinweis, und in der Eingabe steht nichts Neues. (T81)
 - [ ] Den Schalter in den Einstellungen aus- und wieder einschalten: Der Knopf verschwindet und kommt sofort wieder. (T81)
+- [ ] Während der Aufnahme in ein anderes Programm wechseln und weitersprechen, auch mit minimiertem THub: Die Aufnahme läuft weiter. (T81)
+- [ ] Claude während einer Aufnahme etwas fragen lassen (etwa nach einer Berechtigung): Die Aufnahme endet, und in der Rückfrage ist nichts ausgewählt. (T81)
+
+## Hinweise aus der Umsetzung
+
+**Was über Claude Code belegt ist** (Version 2.1.352, Programmdatei nur gelesen, nie gestartet; dazu die Dokumentation):
+
+- Die Texte `keep holding…` und `listening…` stehen in der Programmdatei, direkt neben dem Text für `tap`. Laut Dokumentation stehen sie in der Fusszeile.
+- Der Protokolltext der Programmdatei nennt einen Zeitgeber fürs Loslassen, der auch ohne Tastenwiederholung anläuft. Laut Dokumentation tippt Claude beim Anlaufen nur die ersten paar Leerzeichen in die Eingabe und entfernt sie selbst, und die Aufnahme endet, wenn die Wiederholung ausbleibt.
+- `voice.enabled` und `voice.mode` in der `settings.json`, Standard `hold`: laut Dokumentation.
+
+**Was sich nicht belegen liess,** und wie THub damit umgeht:
+
+- Takt, Zahl der Leerzeichen bis zum Beginn und Pause bis zum Ende: Die Programmdatei enthält Bytecode, in dem die Zahlen ohne Namen liegen. THub nimmt den Takt der Tastenwiederholung von Windows, mit dem `/voice` in THub nachweislich funktioniert, und verlässt sich auf keine Schwelle.
+- Ob die Fusszeile mit THubs leerer Statuszeile `listening…` zeigt: Die Dokumentation schliesst mit eigener Statuszeile nur den Hinweis `hold space to speak` aus. Zeigte Claude es nicht, hörte THub nach einer Sekunde auf und meldete „Claude hat nicht zu hören begonnen“. Erster Punkt der Abnahme von Hand.
+- Ob der Cursor während der Aufnahme in der Eingabe bleibt: THub setzt es nicht voraus; die Fusszeile sucht es ohne den Cursor.
+
+**Wo der Takt läuft: im Kern** (`src/main/workspace/dictation.ts`). Gemessen im minimierten Testfenster: 234 bis 247 Leerzeichen in 8 Sekunden (im Mittel alle 32 bis 34 ms, grösste Lücke 94 ms), während ein Zeitgeber von 30 ms in der Seite nur alle 950 bis 990 ms lief. Zudem prüft der Kern vor jedem Leerzeichen selbst, ob der Tab noch taugt. Die Einzelheiten stehen in der Spezifikation unter „Sprach-Knopf neben Claudes Eingabe“.
+
+**Abweichungen vom Ticket:**
+
+- **Lage nicht auf `findInput`,** sondern auf einer eigenen, strengeren Regel (`findClaudePrompt`): eine Zeile mit `❯` zwischen zwei Linien. `findInput` liefert zu jedem Cursor im Bild eine Eingabe, auch in einer Auswahlliste; dort darf ein Klick nichts schicken. Und es hängt am Cursor, den Claude beim Zeichnen kurz versetzt.
+- **Eigene Leerzeichen bleiben stehen, wenn ihre Herkunft nicht belegt ist.** Steht nur ein kleiner Teil da und zeigte die Fusszeile nie etwas, kann Claude hängen und danach doch zu hören beginnen. Dann entfernt es seine Leerzeichen selbst, und eine Rücktaste von THub löschte Text des Nutzers. Ein zufälliger Test hat genau das gefunden. Bei ausgeschaltetem Diktat, dem Fall aus dem Ticket, sind immer alle weg.
+- **Zweiter Hinweis:** „Claude hat nicht zu hören begonnen. Prüfe das Diktat mit `/voice hold`.“, wenn das Diktat eingeschaltet ist, aber keine Aufnahme beginnt.
+- **Zusätzlich beendet die Aufnahme:** ein Menü ohne Meldung von Claude (aus dem Bild erkannt), die angekündigte Frage (`PreToolUse` von `AskUserQuestion` und `ExitPlanMode`), eine Lücke von über einer Sekunde, das Neuladen, Abstürzen oder Hängen der Oberfläche, das eingeklappte Claude-Fenster im Aufgaben-Tab und der Wechsel zu einem anderen Rechner.
+
+**Geprüft:**
+
+- Tests: Ablauf, Kern mit echten Hook-Ereignissen, Bild, Lage, Einstellung, Export. Oberfläche und Kern zusammen laufen gegen ein nachgemachtes Claude, das umbricht, verzögert und hängt; in 400 000 zufälligen Abläufen fehlte nie ein Zeichen des Nutzers (1500 davon laufen mit `npm test`). Wichtige Schutzregeln wurden probeweise ausgebaut; jedes Mal schlug ein Test an, ausser bei der Wartezeit vor dem Entfernen (`ERASE_SETTLE_MS`), die nur zusätzlich absichert.
+- In der App im Testmodus mit nachgemachtem `claude` über den echten Starter: 70 Prüfungen, alle bestanden, darunter Takt, jedes Ende, „wartet“, Diktat aus, `tap`, kaputte und fehlende `settings.json`, sieben Eingaben samt Umbruch, minimiertes Fenster, Neuladen, Aufgaben-Tab, beide Darstellungen und Schriftgrössen 8, 22 und 32. Bildschirmfotos hell und dunkel angesehen, nicht im Repository.
+- Dabei gefunden und behoben: ein Klick während des Aufräumens blieb bis zu sechs Sekunden stumm; 33 ms ergaben wegen der Zeitscheiben von Windows 47 ms, deshalb 30; der pulsierende Ring ragte bis ans `❯`; nach vielen schnellen Klicks blieben Leerzeichen stehen.
+
+**Bekannte Grenzen:**
+
+- Eine Berechtigungs-Rückfrage meldet Claude erst mit ihrem Erscheinen. Ein Leerzeichen, das in diesen Millisekunden schon unterwegs ist, kommt noch an, wie bei einer gehaltenen Taste.
+- Stürzt Claude ohne `SessionEnd` ab, können ein paar Leerzeichen am Prompt der Shell stehen.
+- Tippt der Nutzer, bevor Claude aufnimmt, bleiben die Leerzeichen davor stehen.
+- Nicht in der App geprüft, nur in Tests: ein steuernder Gast, die Tabs eines anderen Rechners, die Grenze von 10 Minuten, der Ruhezustand sowie Absturz und Hängen der Oberfläche (die beiden letzten nur am Code).

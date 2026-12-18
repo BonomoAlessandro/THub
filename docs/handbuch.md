@@ -333,6 +333,21 @@ Zeigt das Fenster einen Claude-Tab, steht unten in der [Seitenleiste](#tabs) ein
 - **Hinweise** unten rechts stehen rechts der Seitenleiste und verdecken den Fuss nie.
 - Woher die Angaben kommen und warum Claude in THub keine eigene Statuszeile zeigt: [Verbrauch und Statuszeile](#verbrauch-und-statuszeile).
 
+### Sprach-Knopf in Claude-Tabs
+
+Links neben Claudes Eingabe, auf der Höhe des `❯`, steht ein Mikrofon. Damit sprichst du deinen Prompt, statt ihn zu tippen. Das Diktat macht Claude Code selbst; THub hält für dich die Leertaste.
+
+1. Einmal einrichten: in Claude `/voice hold` eingeben. Das Diktat braucht die Anmeldung mit einem claude.ai-Konto.
+2. Auf das Mikrofon klicken und sprechen. Solange Claude zuhört, ist es rot.
+3. Noch einmal klicken. Der Text steht in der Eingabe, der Fokus ist im Terminal, und Enter schickt ihn ab. THub drückt nie selbst Enter; hast du in Claude `autoSubmit` eingeschaltet, schickt Claude den Text von sich aus.
+
+- **Wo er steht:** in jedem Claude-Tab dieses Rechners und beim Claude im [Aufgaben-Tab](#aufgaben-tab). Nicht in normalen Terminals, nicht bei den Tabs eines anderen Rechners ([Fernsteuerung](#fernsteuerung): Claude hörte dort auf dessen Mikrofon) und nicht, solange ein anderer Rechner diesen steuert. Dem Terminal nimmt er keinen Platz weg.
+- **Was die Aufnahme beendet:** der zweite Klick, jede Taste im Terminal, ein anderer Tab, eine Rückfrage von Claude, das Ende von Claude und das Schliessen des Tabs. Ein Wechsel in ein anderes Programm beendet sie nicht, auch nicht mit minimiertem Fenster. Nach 10 Minuten ist in jedem Fall Schluss.
+- **Blass und ohne Wirkung** ist er, solange Claude auf eine Antwort von dir wartet, ein Menü offen ist oder du im Verlauf nach oben gescrollt hast.
+- **„Das Diktat ist in Claude nicht bereit“:** Das Diktat ist aus oder auf `tap` gestellt. Gib `/voice hold` ein. THub liest das bei jedem Klick aus der `settings.json` des [Claude-Kontos](#claude-konten), mit dem der Tab läuft, und ändert sie nie.
+- **„Claude hat nicht zu hören begonnen“:** THub hat die Leertaste gehalten, aber in Claudes Fusszeile erschien keine Aufnahme, etwa weil die Anmeldung fehlt, das Mikrofon gesperrt ist oder du in Claude eine andere Taste fürs Diktat gewählt hast. THub hört dann sofort auf und nimmt seine Leerzeichen wieder aus der Eingabe; dein Text bleibt, wie er war. Ist THub nicht sicher, dass ein Leerzeichen von ihm stammt, lässt es das stehen.
+- **Ausschalten:** in den [Einstellungen](#einstellungen) unter „Allgemein“ → „Sprach-Knopf in Claude-Tabs“. Die Leertaste selbst funktioniert in Claude weiter.
+
 ### Rechner wach halten
 
 Rechts in der Titelleiste, links neben dem Knopf „Aufgaben“, sitzt ein Schalter mit einem Pfeil daneben. Eingeschaltet hält THub den Rechner wach, solange THub läuft: Windows geht nach der eingestellten Zeit ohne Eingabe nicht in den Energiesparmodus, und lange Claude-Sessions, Builds oder Testläufe laufen weiter, während du nicht am Rechner bist.
@@ -367,6 +382,7 @@ Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Links stehen di
 | Allgemein | **Standardordner:** „Ändern …“ öffnet den Ordner-Dialog, „Zurücksetzen“ stellt auf den Benutzerordner zurück | Benutzerordner |
 | Allgemein | **Standard-Shell** für `+` und `Ctrl+Shift+T`, unter den erkannten Shells; offene Tabs behalten ihre Shell | PowerShell 7, sonst Windows PowerShell |
 | Allgemein | **Mit Windows starten:** THub startet nach der Anmeldung bei Windows (siehe [Mit Windows starten](#mit-windows-starten)) | aus |
+| Allgemein | **Sprach-Knopf in Claude-Tabs:** das Mikrofon neben Claudes Eingabe (siehe [Sprach-Knopf in Claude-Tabs](#sprach-knopf-in-claude-tabs)); Ausschalten beendet eine laufende Aufnahme | an |
 | Allgemein | **Daten:** „Exportieren …“ und „Importieren …“ (siehe [Export und Import](#export-und-import)) | – |
 | Darstellung | **Design:** System, Hell oder Dunkel | System |
 | Darstellung | **Tabs:** „Tab-Leiste oben“ oder „Seitenleiste links“ (siehe [Tab-Leiste oben oder Seitenleiste links](#tab-leiste-oben-oder-seitenleiste-links)); wirkt sofort | Tab-Leiste oben |
@@ -394,7 +410,7 @@ Unter „Daten“ im Bereich „Allgemein“ der Einstellungen sicherst du deine
 
 | Bereich | Inhalt |
 |---|---|
-| Einstellungen | alles aus den Einstellungen ausser den Claude-Konten: Standardordner, Standard-Shell, Design, Tabs oben oder links, Schriftgrösse, Hinweise, offene Punkte, Wachhalten, „Erinnern ohne Uhrzeit um“, „Mit Windows starten“; dazu Breite und Symbolbreite der Seitenleiste und die zuletzt benutzten Ordner |
+| Einstellungen | alles aus den Einstellungen ausser den Claude-Konten: Standardordner, Standard-Shell, Design, Tabs oben oder links, Schriftgrösse, Hinweise, offene Punkte, Wachhalten, „Erinnern ohne Uhrzeit um“, „Mit Windows starten“, Sprach-Knopf; dazu Breite und Symbolbreite der Seitenleiste und die zuletzt benutzten Ordner |
 | Tabs und Gruppen | je Tab Name, Ordner, Shell und die Claude-Session (damit sie sich fortsetzen lässt, wenn ihre Daten auf dem Rechner sind); die Gruppen mit Namen, Reihenfolge und ob sie in der Seitenleiste zugeklappt sind; der angezeigte Tab; die Farben der Projekte; die Ansicht des Aufgaben-Tabs |
 | Aufgaben | alle Listen und Aufgaben mit Terminen, Fristen, Notizen und Erledigtem |
 
@@ -927,6 +943,7 @@ Ausführlich in der Spezifikation unter [„Shell-Integration“ → „Bekannte
 
 **Bekannte Grenzen**
 
+- Der [Sprach-Knopf](#sprach-knopf-in-claude-tabs) erkennt die Aufnahme am englischen Text in Claudes Fusszeile. Ändert Claude Code ihn, meldet der Knopf „Claude hat nicht zu hören begonnen“, bis THub angepasst ist. Stürzt Claude während einer Aufnahme ab, können ein paar Leerzeichen am Prompt der Shell stehen; abgeschickt wird nie etwas.
 - In cmd wird `claude` nur am Anfang einer getippten Zeile erfasst, nicht in `cd x && claude`.
 - Claude über den vollen Pfad oder per `npx` wird nicht erfasst.
 - Claude in WSL wird nicht erfasst; WSL-Tabs sind normale Terminals und zeigen nie „Prozesse laufen“.
