@@ -1,6 +1,10 @@
 // Der Ablauf einer Aufnahme über den Sprach-Knopf (Ticket 81), ohne Electron und ohne DOM. Das Diktat macht Claude Code:
 // Es nimmt auf, solange die Leertaste gehalten wird, und erkennt das an schnell aufeinanderfolgenden Leerzeichen. THub
-// hält die Taste für den Nutzer und schickt Leerzeichen im Takt der Tastenwiederholung von Windows.
+// hält die Taste für den Nutzer und schickt Leerzeichen im Muster der Tastenwiederholung von Windows: eines, eine kurze
+// Pause, dann schnell hintereinander.
+//
+// Eine Aufnahme endet nur, wenn jemand sie beendet oder etwas belegt, dass sie zu Ende ist. Im ersten Versuch mit dem
+// echten Claude brach sie nach einer Sekunde ab, weil in der Fusszeile nichts stand; dass etwas fehlt, beweist nichts.
 //
 // Warum im Kern und nicht in der Oberfläche:
 // - Chromium bremst Zeitgeber eines verdeckten oder minimierten Fensters auf rund eine Sekunde. Claude hielte die Taste
@@ -8,17 +12,13 @@
 // - Was die Aufnahme beenden muss (Rückfrage von Claude, Ende von Claude oder der Shell, anderer Tab, steuernder Gast,
 //   Einstellung), weiss der Kern zuerst. Er prüft es vor jedem Leerzeichen, im selben Schritt: Dazwischen kann sich
 //   nichts ändern, und ein Leerzeichen geht nie an eine Stelle, die nicht mehr stimmt.
-// - Die Oberfläche kann neu laden oder hängen; der Takt darf nicht von ihr abhängen. Sie meldet nur, was in Claudes
-//   Fusszeile steht: Das Bild des Terminals hat nur sie.
+// - Die Oberfläche kann neu laden oder hängen; der Takt darf nicht von ihr abhängen. Sie meldet nur, was im Bild belegt
+//   ist: Das Bild des Terminals hat nur sie.
 
-import { SPACE_INTERVAL_MS } from '../../shared/dictation';
-import type { DictationEnd, DictationFooter, DictationState } from '../../shared/types';
+import { REPEAT_DELAY_MS, SPACE_INTERVAL_MS } from '../../shared/dictation';
+import type { DictationEnd, DictationSign, DictationState } from '../../shared/types';
 import type { CancelTimer, Clock } from './ports';
 
-/** Steht so lange gar nichts vom Diktat in der Fusszeile, beginnt keine Aufnahme. Bis dahin sind es rund 30 Leerzeichen. */
-export const START_SILENT_MS = 1000;
-/** Steht dort „keep holding…“, bekommt Claude insgesamt so lange, bis es aufnimmt. */
-export const START_TIMEOUT_MS = 2500;
 /** Nach 10 Minuten ist in jedem Fall Schluss, etwa wenn der Nutzer die Aufnahme vergisst. */
 export const MAX_RECORDING_MS = 10 * 60_000;
 /**
@@ -56,8 +56,8 @@ interface Run {
   /** Wann das letzte Leerzeichen ging. */
   sentAt: number;
   sent: number;
-  /** Was die Oberfläche zuletzt in der Fusszeile sah; `gone`, solange noch nichts dort stand. */
-  footer: DictationFooter;
+  /** Es ist belegt, dass Claude zuhört oder zuhörte. */
+  heard: boolean;
   cancel: CancelTimer | null;
 }
 
@@ -85,7 +85,7 @@ export class Dictation {
     this.stop('stopped');
     this.close();
     const now = this.deps.clock.now();
-    const run: Run = { run: ++this.runs, tabId, startedAt: now, sentAt: now, sent: 0, footer: 'gone', cancel: null };
+    const run: Run = { run: ++this.runs, tabId, startedAt: now, sentAt: now, sent: 0, heard: false, cancel: null };
     this.current = run;
     this.deps.emit({ phase: 'starting', run: run.run, tabId });
     this.tick(run);
@@ -98,7 +98,7 @@ export class Dictation {
     this.current = null;
     run.cancel?.();
     run.cancel = null;
-    const recorded = run.footer === 'recording';
+    const recorded = run.heard;
     // Hat Claude aufgenommen, hat es die Leerzeichen selbst entfernt, ausser es hörte von sich aus auf.
     if (run.sent > 0 && ERASABLE_ENDS.has(reason) && (!recorded || reason === 'lost')) {
       const cancel = this.deps.clock.schedule(ERASE_WINDOW_MS, () => this.close());
@@ -131,21 +131,29 @@ export class Dictation {
     this.deps.emit({ phase: 'closed', run: ended.run });
   }
 
-  /** Was die Oberfläche zu dieser Aufnahme in Claudes Fusszeile sieht. */
-  seen(runId: number, footer: DictationFooter): void {
+  /** Was die Oberfläche zu dieser Aufnahme im Bild belegt sieht. */
+  seen(runId: number, sign: DictationSign): void {
     const run = this.current;
-    if (!run || run.run !== runId || run.footer === footer) return;
-    if (run.footer === 'recording') {
-      // Claude hat die Aufnahme selbst beendet (Fehler, Grenze, anderes Fenster). Auch „keep holding…“ heisst das: Die
-      // Leerzeichen, die danach noch kamen, sehen aus wie eine neu gehaltene Taste. Liefen sie weiter, begänne die
-      // nächste Aufnahme, ohne dass jemand geklickt hat.
-      this.stop('lost');
-      return;
+    if (!run || run.run !== runId) return;
+    switch (sign) {
+      case 'recording':
+        if (run.heard) return;
+        run.heard = true;
+        this.deps.emit({ phase: 'recording', run: run.run, tabId: run.tabId });
+        return;
+      // Die Leerzeichen sind Text: Claude hörte nie zu oder hörte von sich aus auf (Fehler, Grenze).
+      case 'typing':
+        this.stop(run.heard ? 'lost' : 'notStarted');
+        return;
+      // Claude hält die weiteren Leerzeichen für eine neu gehaltene Taste. Liefen sie weiter, begänne die nächste
+      // Aufnahme, ohne dass jemand geklickt hat.
+      case 'ended':
+        this.stop('lost');
+        return;
+      case 'menu':
+        this.stop('waiting');
+        return;
     }
-    // Vor dem Beginn zählt die Frist (`expired`); dass noch nichts dasteht, ändert nichts.
-    if (footer === 'gone') return;
-    run.footer = footer;
-    if (footer === 'recording') this.deps.emit({ phase: 'recording', run: run.run, tabId: run.tabId });
   }
 
   /**
@@ -181,15 +189,13 @@ export class Dictation {
     run.sent++;
     run.sentAt = now;
     // Zuerst den nächsten vormerken: Wirft das Schreiben, endet die Aufnahme trotzdem über die nächste Prüfung.
-    run.cancel = this.deps.clock.schedule(SPACE_INTERVAL_MS, () => this.tick(run));
+    const pause = run.sent === 1 ? REPEAT_DELAY_MS : SPACE_INTERVAL_MS;
+    run.cancel = this.deps.clock.schedule(pause, () => this.tick(run));
     this.deps.write(run.tabId, ' ');
   }
 
   private expired(run: Run, now: number): DictationEnd | null {
     if (now - run.sentAt > GAP_MS) return 'lost';
-    const age = now - run.startedAt;
-    if (age >= MAX_RECORDING_MS) return 'limit';
-    if (run.footer === 'recording') return null;
-    return age >= (run.footer === 'warming' ? START_TIMEOUT_MS : START_SILENT_MS) ? 'notStarted' : null;
+    return now - run.startedAt >= MAX_RECORDING_MS ? 'limit' : null;
   }
 }

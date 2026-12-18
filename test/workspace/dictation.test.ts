@@ -24,7 +24,7 @@ async function recording() {
   const { h, a } = scene;
   h.workspace.activateTab(a.id);
   h.workspace.dictationStart(a.id);
-  h.clock.advance(150);
+  h.clock.advance(400);
   const run = runOf(h);
   h.workspace.dictationSeen(run, 'recording');
   expect(last(h)).toEqual({ phase: 'recording', run, tabId: a.id });
@@ -275,7 +275,8 @@ describe('Bremse der Oberfläche während einer Aufnahme', () => {
     h.workspace.activateTab(a.id);
     h.workspace.dictationStart(a.id);
     h.workspace.windowVisible(false);
-    h.clock.advance(1200);
+    h.clock.advance(1000);
+    h.workspace.dictationSeen(runOf(h), 'typing');
     expect(last(h)).toMatchObject({ phase: 'ended', reason: 'notStarted' });
     expect(h.window.throttleReleased).toBe(true);
     h.clock.advance(ERASE_WINDOW_MS);
@@ -319,7 +320,8 @@ describe('Eigene Leerzeichen entfernen', () => {
     const { h, a } = scene;
     h.workspace.activateTab(a.id);
     h.workspace.dictationStart(a.id);
-    h.clock.advance(1200);
+    h.clock.advance(1000);
+    h.workspace.dictationSeen(runOf(h), 'typing');
     expect(last(h)).toMatchObject({ phase: 'ended', reason: 'notStarted', recorded: false });
     const sent = spaces(h);
     h.terminal.writes.length = 0;

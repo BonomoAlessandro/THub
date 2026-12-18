@@ -4,15 +4,13 @@ import {
   ERASE_WINDOW_MS,
   GAP_MS,
   MAX_RECORDING_MS,
-  START_SILENT_MS,
-  START_TIMEOUT_MS,
 } from '../../src/main/workspace/dictation';
-import { SPACE_INTERVAL_MS } from '../../src/shared/dictation';
+import { REPEAT_DELAY_MS, SPACE_INTERVAL_MS } from '../../src/shared/dictation';
 import type { DictationEnd, DictationState } from '../../src/shared/types';
 import { FakeClock } from '../support/fakes';
 
-// Der Ablauf einer Aufnahme (Ticket 81) als reine Logik: THub hält für den Nutzer die Leertaste, also ein Leerzeichen im
-// Takt der Tastenwiederholung, solange nichts dagegen spricht. Geprüft wird vor jedem Leerzeichen.
+// Der Ablauf einer Aufnahme (Ticket 81) als reine Logik: THub hält für den Nutzer die Leertaste, also Leerzeichen im Muster
+// der Tastenwiederholung, solange nichts dagegen spricht. Geprüft wird vor jedem Leerzeichen. Was fehlt, beendet nichts.
 
 function setup() {
   const clock = new FakeClock();
@@ -43,18 +41,18 @@ function setup() {
 function recording() {
   const s = setup();
   s.dictation.start('a');
-  s.clock.advance(150);
+  s.clock.advance(REPEAT_DELAY_MS + 150);
   s.dictation.seen(1, 'recording');
   return s;
 }
 
 describe('Takt der Aufnahme', () => {
-  it('das erste Leerzeichen kommt sofort, danach je eines im Takt', () => {
+  it('das erste Leerzeichen kommt sofort, nach einer Pause wie bei einer echten Taste folgen die übrigen im Takt', () => {
     const s = setup();
     s.dictation.start('a');
     expect(s.writes).toEqual([{ tabId: 'a', data: ' ' }]);
     expect(s.states).toEqual([{ phase: 'starting', run: 1, tabId: 'a' }]);
-    s.clock.advance(SPACE_INTERVAL_MS - 1);
+    s.clock.advance(REPEAT_DELAY_MS - 1);
     expect(s.spaces()).toBe(1);
     s.clock.advance(1);
     expect(s.spaces()).toBe(2);
@@ -109,48 +107,48 @@ describe('Takt der Aufnahme', () => {
   });
 });
 
-describe('Beginnt die Aufnahme?', () => {
-  it('ohne jede Meldung aus der Fusszeile hört THub bald auf', () => {
+describe('Was im Bild belegt ist', () => {
+  it('ohne jede Meldung läuft die Aufnahme weiter, bis jemand sie beendet, spätestens nach 10 Minuten', () => {
     const s = setup();
     s.dictation.start('a');
-    s.clock.advance(START_SILENT_MS - 1);
+    s.clock.advance(MAX_RECORDING_MS - 1000);
     expect(s.dictation.tabId).toBe('a');
-    s.clock.advance(SPACE_INTERVAL_MS + 1);
-    const sent = s.spaces();
-    expect(s.last()).toEqual({ phase: 'ended', run: 1, tabId: 'a', reason: 'notStarted', recorded: false, sent });
-    s.clock.advance(5000);
-    expect(s.spaces()).toBe(sent);
+    expect(s.states).toEqual([{ phase: 'starting', run: 1, tabId: 'a' }]);
+    s.clock.advance(1000 + SPACE_INTERVAL_MS);
+    expect(s.last()).toMatchObject({ phase: 'ended', reason: 'limit', recorded: false });
   });
 
-  it('„keep holding…“ gibt Claude mehr Zeit, aber nicht unbegrenzt', () => {
-    const s = setup();
-    s.dictation.start('a');
-    s.clock.advance(200);
-    s.dictation.seen(1, 'warming');
-    s.clock.advance(START_SILENT_MS);
-    expect(s.dictation.tabId).toBe('a');
-    expect(s.last()).toMatchObject({ phase: 'starting' });
-    s.clock.advance(START_TIMEOUT_MS);
-    expect(s.last()).toMatchObject({ phase: 'ended', reason: 'notStarted', recorded: false });
+  it('sammeln sich die Leerzeichen als Text, hört Claude nicht zu; hörte es schon zu, hat es aufgehört', () => {
+    const never = setup();
+    never.dictation.start('a');
+    never.clock.advance(600);
+    never.dictation.seen(1, 'typing');
+    const sent = never.spaces();
+    expect(never.last()).toEqual({ phase: 'ended', run: 1, tabId: 'a', reason: 'notStarted', recorded: false, sent });
+    never.clock.advance(5000);
+    expect(never.spaces()).toBe(sent);
+
+    const again = recording();
+    again.dictation.seen(1, 'typing');
+    expect(again.last()).toMatchObject({ phase: 'ended', reason: 'lost', recorded: true });
   });
 
-  it('verschwindet „listening…“, hört THub auf; vor dem Beginn zählt das nicht', () => {
-    const s = setup();
-    s.dictation.start('a');
-    s.dictation.seen(1, 'gone');
-    expect(s.dictation.tabId).toBe('a');
-    s.dictation.seen(1, 'recording');
-    s.dictation.seen(1, 'gone');
-    expect(s.last()).toMatchObject({ phase: 'ended', reason: 'lost', recorded: true });
-  });
-
-  it('auch „keep holding…“ nach „listening…“ ist ein Ende: Sonst begänne gleich die nächste Aufnahme', () => {
+  it('läuft Claude neu an, ist Schluss: Sonst begänne gleich die nächste Aufnahme', () => {
     const s = recording();
-    s.dictation.seen(1, 'warming');
+    s.dictation.seen(1, 'ended');
     expect(s.last()).toMatchObject({ phase: 'ended', reason: 'lost', recorded: true });
     const sent = s.spaces();
     s.clock.advance(60_000);
     expect(s.spaces()).toBe(sent);
+  });
+
+  it('eine Auswahlliste beendet sie wie eine Rückfrage, und danach wird nichts entfernt', () => {
+    const s = recording();
+    s.dictation.seen(1, 'menu');
+    expect(s.last()).toMatchObject({ phase: 'ended', reason: 'waiting' });
+    s.writes.length = 0;
+    s.dictation.erase(1, 3);
+    expect(s.writes).toEqual([]);
   });
 
   it('eine Meldung zu einer früheren Aufnahme zählt nicht', () => {
@@ -160,7 +158,9 @@ describe('Beginnt die Aufnahme?', () => {
     s.dictation.seen(1, 'recording');
     expect(s.last()).toEqual({ phase: 'starting', run: 2, tabId: 'a' });
     s.dictation.seen(2, 'recording');
-    s.dictation.seen(1, 'gone');
+    s.dictation.seen(1, 'ended');
+    s.dictation.seen(1, 'typing');
+    s.dictation.seen(1, 'menu');
     expect(s.dictation.tabId).toBe('a');
   });
 });
@@ -203,7 +203,7 @@ describe('Was die Aufnahme beendet', () => {
       expect.objectContaining({ phase: 'ended', run: 1, tabId: 'a' }),
       { phase: 'starting', run: 2, tabId: 'b' },
     ]);
-    s.clock.advance(SPACE_INTERVAL_MS);
+    s.clock.advance(REPEAT_DELAY_MS);
     expect(s.writes.slice(-2).every((w) => w.tabId === 'b')).toBe(true);
   });
 
@@ -230,7 +230,8 @@ describe('Eigene Leerzeichen entfernen', () => {
   function notStarted() {
     const s = setup();
     s.dictation.start('a');
-    s.clock.advance(START_SILENT_MS + SPACE_INTERVAL_MS);
+    s.clock.advance(1000);
+    s.dictation.seen(1, 'typing');
     const sent = s.spaces();
     s.writes.length = 0;
     return { ...s, sent };

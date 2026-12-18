@@ -1,11 +1,14 @@
 import { Terminal } from '@xterm/xterm';
 import { describe, expect, it } from 'vitest';
 import {
+  choiceList,
+  countLevels,
   cursorInPrompt,
   dictationFooter,
   findClaudePrompt,
+  findLevel,
   markCaret,
-  overflowRule,
+  overflowedPrompt,
   ownBlanks,
   sameCaret,
   type CaretMark,
@@ -41,7 +44,7 @@ function claude(input: string[], footer = '  ? for shortcuts', cols = COLS): Pro
   return screenOf(lines, { row: 2 + input.length, col: input.at(-1)!.length }, cols);
 }
 
-const footerOf = (screen: PromptScreen) => dictationFooter(screen, findClaudePrompt(screen)?.bottomRule ?? null);
+const footerOf = (screen: PromptScreen) => dictationFooter(screen, findClaudePrompt(screen));
 
 const mark = (screen: PromptScreen): CaretMark => markCaret(screen, findClaudePrompt(screen)!);
 
@@ -106,16 +109,17 @@ describe('Claudes Fusszeile', () => {
     expect(footer('  listening…')).toBe('recording');
     expect(footer(`${' '.repeat(40)}listening...`)).toBe('recording');
     expect(footer('  ⏵⏵ auto mode on · listening…')).toBe('recording');
-    expect(footer('  hold space to speak')).toBe('gone');
-    expect(footer('')).toBe('gone');
+    expect(footer('  Transcribing…')).toBe('processing');
+    expect(footer('  hold space to speak')).toBe('none');
+    expect(footer('')).toBe('none');
   });
 
   it('nicht in der Eingabe und nicht in einer Antwort', () => {
     const typed = claude(['❯ was heisst listening… und keep holding…']);
-    expect(footerOf(typed)).toBe('gone');
+    expect(footerOf(typed)).toBe('none');
     const answer = screenOf(['● listening…', RULE, '❯ ', RULE, '  Fuss'], { row: 2, col: 2 });
-    expect(footerOf(answer)).toBe('gone');
-    expect(dictationFooter(answer, null)).toBe('gone');
+    expect(footerOf(answer)).toBe('none');
+    expect(dictationFooter(answer, null)).toBe('none');
   });
 });
 
@@ -124,22 +128,73 @@ describe('Die Eingabe ist höher als das Terminal (laufende Aufnahme)', () => {
   const heard = (lines: string[]) => {
     const screen = screenOf(lines, at);
     expect(findClaudePrompt(screen)).toBeNull();
-    return dictationFooter(screen, overflowRule(screen));
+    return dictationFooter(screen, overflowedPrompt(screen));
   };
 
   it('die Fusszeile steht unter der untersten Linie, mit und ohne die obere im Bild', () => {
     expect(heard(['  Zeile 7', '  Zeile 8', '', '  Zeile 10', RULE, '  listening…'])).toBe('recording');
     expect(heard([RULE, '  Zeile 7', '  Zeile 8', RULE, '  keep holding…'])).toBe('warming');
-    expect(heard(['  Zeile 7', '  listening… sagte ich', RULE, '  ⏵⏵ auto mode on'])).toBe('gone');
+    expect(heard(['  Zeile 7', '  listening… sagte ich', RULE, '  ⏵⏵ auto mode on'])).toBe('none');
   });
 
   it('eine Antwort von Claude oder eine Rückfrage zählt nie', () => {
     // Eine Linie in der Antwort, darunter das Wort; darüber Text in der ersten Spalte.
-    expect(heard(['● Das Diktat zeigt', RULE, '  listening…'])).toBe('gone');
-    expect(heard(['● Bash(echo listening…)', '  ⎿ ok', RULE, ' Bash command', '   echo listening…', ' ❯ 1. Yes'])).toBe('gone');
-    expect(heard(['C:\\proj> type text.txt', RULE, '  listening…'])).toBe('gone');
-    expect(heard(['  listening…', '  ohne Linie'])).toBe('gone');
-    expect(heard([])).toBe('gone');
+    expect(heard(['● Das Diktat zeigt', RULE, '  listening…'])).toBe('none');
+    expect(heard(['● Bash(echo listening…)', '  ⎿ ok', RULE, ' Bash command', '   echo listening…', ' ❯ 1. Yes'])).toBe('none');
+    expect(heard(['C:\\proj> type text.txt', RULE, '  listening…'])).toBe('none');
+    expect(heard(['  listening…', '  ohne Linie'])).toBe('none');
+    expect(heard([])).toBe('none');
+  });
+});
+
+describe('Auswahlliste statt der Eingabe', () => {
+  const choice = (lines: string[]) => choiceList(screenOf(lines, { row: 0, col: 0 }));
+
+  it('erkennt Rückfragen und Menüs: ein Zeiger und eine zweite Auswahl oder der Hinweis, wie man wählt', () => {
+    expect(choice([RULE, ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No', ''])).toBe('❯ 1. Yes');
+    expect(choice(['Select model', '   1. Default', ' ❯ 2. Opus', '   3. Haiku', '', ' Enter to confirm · Esc to exit'])).toBe('❯ 2. Opus');
+    expect(choice(['Welche Teile?', '❯ [ ] Tests', '  [✔] Doku', 'Space to toggle'])).toBe('❯ [ ] Tests');
+    expect(choice(['Ablage', '❯ Default', '  Compact', 'Enter to select · ↑/↓ to navigate · Esc to cancel'])).toBe('❯ Default');
+  });
+
+  it('nicht die Eingabe, auch wenn Zeichen oder Linien anders aussehen', () => {
+    for (const lines of [
+      ['● Antwort', '❯ mach das', '  ⏵⏵ auto mode on (shift+tab to cycle)'],
+      ['● Antwort', '❯ mach das', '  ctrl+o to toggle verbose output · esc to cancel'],
+      ['● Antwort', '● mach das', '  listening…'],
+      ['● Antwort', '❯ ', ''],
+      ['● 1. Erstens', '  2. Zweitens', '', '❯ ', ''],
+      ['C:\\proj>', ''],
+      [],
+    ]) {
+      expect(choice(lines), lines.join('|')).toBeNull();
+    }
+  });
+
+  it('nicht weit oben im Gespräch, sondern nur unten im Bild', () => {
+    const old = ['❯ 1. eins', '  2. zwei', ...Array.from({ length: 12 }, (_, i) => `● Antwort ${i}`)];
+    expect(choice(old)).toBeNull();
+  });
+});
+
+describe('Pegelbalken an der Schreibmarke', () => {
+  it('findet ihn in der Eingabe, auch nach breiten Zeichen und in einer Folgezeile', async () => {
+    const term = new Terminal({ cols: 30, rows: 6, allowProposedApi: true });
+    const rule = '─'.repeat(30);
+    const text = `${rule}\r\n❯ 日本 schön\r\n  weiter ▅\r\n${rule}\r\n  ▂▃ Fuss`;
+    await new Promise<void>((resolve) => term.write(text, resolve));
+    const screen = bottomScreen(term);
+    const prompt = findClaudePrompt(screen)!;
+    expect(countLevels(screen, prompt)).toBe(1);
+    expect(findLevel(screen, prompt)).toEqual({ row: 2, col: 9 });
+    // Er gehört nicht zum Text des Nutzers, auch wenn der Cursor rechts davon steht.
+    expect(markCaret(screen, prompt, { row: 2, col: 10 }).text).toBe('日本schönweiter');
+  });
+
+  it('keiner, solange Claude nicht zuhört', () => {
+    const screen = claude(['❯ mach das']);
+    expect(countLevels(screen, findClaudePrompt(screen)!)).toBe(0);
+    expect(findLevel(screen, findClaudePrompt(screen)!)).toBeNull();
   });
 });
 
@@ -228,8 +283,8 @@ describe('auf dem Puffer eines echten xterm.js', () => {
     );
     const screen = bottomScreen(term);
     expect(screen.lineAt(5)?.text).toBe('');
-    expect(overflowRule(screen)).toBe(2);
-    expect(dictationFooter(screen, overflowRule(screen))).toBe('recording');
+    expect(overflowedPrompt(screen)).toEqual({ promptRow: 0, bottomRule: 2 });
+    expect(dictationFooter(screen, overflowedPrompt(screen))).toBe('recording');
   });
 
   it('liest das Ende des Puffers, auch wenn die Ansicht nach oben gescrollt ist', async () => {

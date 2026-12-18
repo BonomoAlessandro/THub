@@ -2,7 +2,6 @@
 // gerade aufnimmt und wie viele Leerzeichen von THub noch in der Eingabe stehen. Reine Rechnung ohne DOM wie
 // `findInput` (inputArea.ts), dessen Linie aus Rahmenzeichen sie benutzt.
 
-import type { DictationFooter } from '../../shared/types';
 import { isRuleLine, type TerminalScreen } from './inputArea';
 
 /** Der sichtbare Ausschnitt, dazu die Spalte des Cursors und der Text links davon. */
@@ -31,6 +30,13 @@ const PROMPT_START = /^[❯>!](?:\s|$)/;
 
 /** Text der Eingabe beginnt nach dem Zeichen und einem Leerzeichen, auch in den Folgezeilen. */
 const INPUT_COL = 2;
+
+/**
+ * Der Pegelbalken: Während einer Aufnahme zeichnet Claude statt der Schreibmarke eines dieser Zeichen, je nach Lautstärke;
+ * bei Stille ist das Feld leer. In der Programmdatei stehen sie als eine Folge, mit einem Leerzeichen am Anfang.
+ */
+const LEVEL = /[▁-█]/;
+const LEVELS = /[▁-█]/g;
 
 /** Rahmenzeichen („Box Drawing“) am Anfang einer Zeile. */
 const STARTS_WITH_RULE = /^[─-╿]/;
@@ -76,35 +82,97 @@ export function cursorInPrompt(screen: PromptScreen, prompt: ClaudePrompt): bool
  * darüber stehen bis zum Bildrand oder bis zur nächsten Linie nur eingerückte oder leere Zeilen. Steht dort etwas in der
  * ersten Spalte, gehört die Linie zu einer Antwort oder einer Rückfrage: `null`.
  *
- * Schwächer als `findClaudePrompt` und deshalb nur für eine Aufnahme, die schon läuft, nie für ihren Beginn.
+ * Schwächer als `findClaudePrompt` und deshalb nur für eine Aufnahme, die schon läuft, nie für ihren Beginn. `promptRow`
+ * ist dann die oberste Zeile der Eingabe, die noch zu sehen ist.
  */
-export function overflowRule(screen: TerminalScreen): number | null {
+export function overflowedPrompt(screen: TerminalScreen): ClaudePrompt | null {
   let rule: number | null = null;
   for (let row = screen.rows - 1; row >= 0; row--) {
     const line = blanks(screen.lineAt(row)?.text ?? '');
     if (isFrame(line, screen.cols)) {
-      if (rule !== null) return rule;
+      if (rule !== null) return row + 1 < rule ? { promptRow: row + 1, bottomRule: rule } : null;
       rule = row;
     } else if (rule !== null && line !== '' && !line.startsWith(' '.repeat(INPUT_COL))) {
       return null;
     }
   }
-  return rule;
+  return rule !== null && rule > 0 ? { promptRow: 0, bottomRule: rule } : null;
 }
 
 /**
- * Was in Claudes Fusszeile zum Diktat steht. Gesucht wird nur unter der Linie der Eingabe, nie in einer Antwort von Claude.
- * @param rule diese Linie (`ClaudePrompt.bottomRule`, während einer Aufnahme auch `overflowRule`)
+ * Was in Claudes Fusszeile zum Diktat steht: `recording` bei „listening…“, `warming` bei „keep holding…“, `processing` bei
+ * „Transcribing…“ nach dem Loslassen, sonst `none`. Verlassen kann man sich nur darauf, dass etwas dasteht, nie darauf,
+ * dass es fehlt: Im ersten Versuch mit dem echten Claude war in THub nichts davon zu sehen.
  */
-export function dictationFooter(screen: TerminalScreen, rule: number | null): DictationFooter {
-  if (rule === null) return 'gone';
-  let footer: DictationFooter = 'gone';
-  for (let row = rule + 1; row < screen.rows; row++) {
+export type FooterState = 'recording' | 'warming' | 'processing' | 'none';
+
+/** Gesucht wird nur unter der Linie der Eingabe, nie in einer Antwort von Claude. */
+export function dictationFooter(screen: TerminalScreen, prompt: ClaudePrompt | null): FooterState {
+  if (!prompt) return 'none';
+  let footer: FooterState = 'none';
+  for (let row = prompt.bottomRule + 1; row < screen.rows; row++) {
     const line = blanks(screen.lineAt(row)?.text ?? '');
     if (/\blistening(?:…|\.\.\.)/.test(line)) return 'recording';
     if (/\bkeep holding(?:…|\.\.\.)/.test(line)) footer = 'warming';
+    else if (footer === 'none' && /\bTranscribing(?:…|\.\.\.)/.test(line)) footer = 'processing';
   }
   return footer;
+}
+
+/** Wie viele Zeichen des Pegelbalkens in der Eingabe stehen; mehr als beim Klick heisst, dass Claude zuhört. */
+export function countLevels(screen: TerminalScreen, prompt: ClaudePrompt): number {
+  let count = 0;
+  for (let row = prompt.promptRow; row < prompt.bottomRule; row++) {
+    count += screen.lineAt(row)?.text.match(LEVELS)?.length ?? 0;
+  }
+  return count;
+}
+
+/** Wo der Pegelbalken in der Eingabe steht, also die Schreibmarke während einer Aufnahme; das unterste Zeichen gilt. */
+export function findLevel(screen: PromptScreen, prompt: ClaudePrompt): { row: number; col: number } | null {
+  for (let row = prompt.bottomRule - 1; row >= prompt.promptRow; row--) {
+    if (!LEVEL.test(screen.lineAt(row)?.text ?? '')) continue;
+    // Spalten statt Zeichen: Davor können breite Zeichen stehen.
+    for (let col = screen.cols - 1; col >= INPUT_COL; col--) {
+      if (LEVEL.test(screen.textBefore(row, col + 1).slice(screen.textBefore(row, col).length))) return { row, col };
+    }
+  }
+  return null;
+}
+
+/** Der Zeiger auf einer Auswahl: `❯ 1. Yes`, `❯ [ ] Tests`. */
+const CHOICE = /^\s{0,4}[❯›>]\s+(?:\d+[.)]|\[[ x✓✔]\]|[◯◉○●☐☑])\s/;
+/** Eine andere Auswahl darunter oder darüber. */
+const OPTION = /^\s+(?:\d+[.)]|\[[ x✓✔]\]|[◯◉○●☐☑])\s/;
+/** Eine Auswahl ohne Nummer, etwa `❯ Default`. */
+const POINTER = /^\s{0,4}[❯›]\s+\S/;
+/**
+ * Wie man in einer Auswahl etwas wählt, mit der Taste davor: „Enter to select · ↑/↓ to navigate“. „esc to cancel“ zählt
+ * nicht, denn Esc bricht auch ein Diktat ab, ebenso wenig Kürzel wie „ctrl+o to toggle …“ in der Fusszeile.
+ */
+const CHOICE_HINT = /(?:\b(?:enter|space|arrows?|arrow keys)|[↑↓])\s+to\s+(?:select|confirm|navigate|toggle|choose)\b/i;
+/** So viele Zeilen um den Zeiger herum gehören zur Auswahl. */
+const CHOICE_REACH = 8;
+
+/**
+ * Eine Auswahlliste unten im Bild (Rückfrage, Menü): ihre Zeile mit dem Zeiger, sonst `null`.
+ *
+ * Nur daran erkennt THub, dass die Eingabe wirklich weg ist. Dass `findClaudePrompt` sie nicht mehr findet, genügt nicht:
+ * Claude kann während einer Aufnahme das Zeichen am Anfang oder die Linien anders zeichnen. Eine Auswahl braucht einen
+ * Zeiger und dazu entweder eine zweite nummerierte (oder ankreuzbare) Zeile oder den Hinweis, wie man wählt. Der Aufrufer
+ * vergleicht mit dem Klick: Was da schon so aussah, ist der Text des Nutzers oder ein früherer Prompt.
+ */
+export function choiceList(screen: TerminalScreen): string | null {
+  const lines: string[] = [];
+  for (let row = screen.rows - 1; row >= 0 && lines.length < 2 * CHOICE_REACH; row--) {
+    const line = blanks(screen.lineAt(row)?.text ?? '');
+    if (line.trim() !== '') lines.push(line);
+  }
+  const at = lines.findIndex((line) => POINTER.test(line) || CHOICE.test(line));
+  if (at < 0 || at > CHOICE_REACH) return null;
+  const around = [...lines.slice(0, at), ...lines.slice(at + 1, at + 1 + CHOICE_REACH)];
+  const options = CHOICE.test(lines[at]) && around.some((line) => OPTION.test(line));
+  return options || around.some((line) => CHOICE_HINT.test(line)) ? lines[at].trim() : null;
 }
 
 /** Wo die Schreibmarke in der Eingabe steht und was links davon steht. */
@@ -113,7 +181,7 @@ export interface CaretMark {
   /** Zeile ab der Zeile mit dem `❯`. */
   row: number;
   col: number;
-  /** Alle sichtbaren Zeichen der Eingabe links der Schreibmarke, ohne Leerraum: der Text des Nutzers. */
+  /** Alle sichtbaren Zeichen der Eingabe links der Schreibmarke, ohne Leerraum und Pegelbalken: der Text des Nutzers. */
   text: string;
   /** Leerzeichen direkt links der Schreibmarke, in ihrer Zeile. */
   blanks: number;
@@ -121,17 +189,22 @@ export interface CaretMark {
   bounded: boolean;
 }
 
-export function markCaret(screen: PromptScreen, prompt: ClaudePrompt): CaretMark {
-  const { cursorRow, cursorCol, cols } = screen;
+/** @param at wo die Schreibmarke steht; ohne Angabe beim Cursor des Terminals */
+export function markCaret(
+  screen: PromptScreen,
+  prompt: ClaudePrompt,
+  at: { row: number; col: number } = { row: screen.cursorRow, col: screen.cursorCol },
+): CaretMark {
+  const { cols } = screen;
   let text = '';
-  for (let row = prompt.promptRow; row < cursorRow; row++) text += inputText(screen.textBefore(row, cols));
-  const before = inputText(screen.textBefore(cursorRow, cursorCol));
+  for (let row = prompt.promptRow; row < at.row; row++) text += inputText(screen.textBefore(row, cols));
+  const before = inputText(screen.textBefore(at.row, at.col));
   const visible = before.trimEnd();
   return {
     cols,
-    row: cursorRow - prompt.promptRow,
-    col: cursorCol,
-    text: (text + before).replace(/\s/g, ''),
+    row: at.row - prompt.promptRow,
+    col: at.col,
+    text: (text + before).replace(/[\s▁-█]/g, ''),
     blanks: before.length - visible.length,
     bounded: visible !== '',
   };

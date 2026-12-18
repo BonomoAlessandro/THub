@@ -506,7 +506,7 @@ function onBeforeQuit(event: Electron.Event): void {
 
 /**
  * Löst die Bremse der Oberfläche, damit sie trotz minimiertem Fenster sofort antwortet (Ticket 66, Stand für den
- * Spiegel; Ticket 81, Claudes Fusszeile während einer Aufnahme); wie lange, bestimmt der Kern (für den Spiegel höchstens 5
+ * Spiegel; Ticket 81, Claudes Eingabe während einer Aufnahme); wie lange, bestimmt der Kern (für den Spiegel höchstens 5
  * Sekunden). Brauchen sie beide, gilt sie erst wieder, wenn der Letzte fertig ist. Danach meldet die Oberfläche ihre
  * Sichtbarkeit neu: Gelöst meldete sie sich immer als sichtbar. Beim Beenden bleibt sie gelöst (`handleWindowEnd`).
  */
@@ -617,7 +617,7 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
       ws.dictationStop();
       return;
     case 'dictationSeen':
-      ws.dictationSeen(command.run, command.footer);
+      ws.dictationSeen(command.run, command.sign);
       return;
     case 'dictationErase':
       ws.dictationErase(command.run, command.count);
