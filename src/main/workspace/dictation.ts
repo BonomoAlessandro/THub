@@ -3,17 +3,14 @@
 // hält die Taste für den Nutzer und schickt Leerzeichen im Muster der Tastenwiederholung von Windows: eines, eine kurze
 // Pause, dann schnell hintereinander.
 //
-// Eine Aufnahme endet nur, wenn jemand sie beendet oder etwas belegt, dass sie zu Ende ist. Im ersten Versuch mit dem
-// echten Claude brach sie nach einer Sekunde ab, weil in der Fusszeile nichts stand; dass etwas fehlt, beweist nichts.
-//
 // Warum im Kern und nicht in der Oberfläche:
 // - Chromium bremst Zeitgeber eines verdeckten oder minimierten Fensters auf rund eine Sekunde. Claude hielte die Taste
 //   dann für losgelassen, und die Aufnahme bräche beim Wechsel in ein anderes Programm ab.
 // - Was die Aufnahme beenden muss (Rückfrage von Claude, Ende von Claude oder der Shell, anderer Tab, steuernder Gast,
 //   Einstellung), weiss der Kern zuerst. Er prüft es vor jedem Leerzeichen, im selben Schritt: Dazwischen kann sich
 //   nichts ändern, und ein Leerzeichen geht nie an eine Stelle, die nicht mehr stimmt.
-// - Die Oberfläche kann neu laden oder hängen; der Takt darf nicht von ihr abhängen. Sie meldet nur, was im Bild belegt
-//   ist: Das Bild des Terminals hat nur sie.
+// - Die Oberfläche kann neu laden oder hängen; der Takt darf nicht von ihr abhängen. Sie meldet nur, was sie
+//   sieht: Das Bild des Terminals hat nur sie.
 
 import { REPEAT_DELAY_MS, SPACE_INTERVAL_MS } from '../../shared/dictation';
 import type { DictationEnd, DictationSign, DictationState } from '../../shared/types';
@@ -56,7 +53,7 @@ interface Run {
   /** Wann das letzte Leerzeichen ging. */
   sentAt: number;
   sent: number;
-  /** Es ist belegt, dass Claude zuhört oder zuhörte. */
+  /** Claude hat gezeigt, dass es zuhört. */
   heard: boolean;
   cancel: CancelTimer | null;
 }
@@ -131,7 +128,7 @@ export class Dictation {
     this.deps.emit({ phase: 'closed', run: ended.run });
   }
 
-  /** Was die Oberfläche zu dieser Aufnahme im Bild belegt sieht. */
+  /** Was die Oberfläche zu dieser Aufnahme im Bild sieht. */
   seen(runId: number, sign: DictationSign): void {
     const run = this.current;
     if (!run || run.run !== runId) return;
@@ -145,12 +142,12 @@ export class Dictation {
       case 'typing':
         this.stop(run.heard ? 'lost' : 'notStarted');
         return;
-      // Claude hält die weiteren Leerzeichen für eine neu gehaltene Taste. Liefen sie weiter, begänne die nächste
-      // Aufnahme, ohne dass jemand geklickt hat.
+      // Liefen die Leerzeichen weiter, begänne die nächste Aufnahme, ohne dass jemand geklickt hat.
       case 'ended':
         this.stop('lost');
         return;
-      case 'menu':
+      // Dort wählte die Leertaste womöglich etwas aus.
+      case 'gone':
         this.stop('waiting');
         return;
     }

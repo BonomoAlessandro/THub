@@ -705,21 +705,21 @@ export interface WorkspaceSnapshot extends ComputerSnapshot {
 }
 
 /**
- * Was die Oberfläche im Bild zu einer Aufnahme belegt sieht (Ticket 81). Dass etwas fehlt, ist nie ein Zeichen: Wie Claude
- * während einer Aufnahme aussieht, ist nicht verlässlich bekannt.
- * - `recording`: Claude hört zu („listening…“, der Pegelbalken oder mitgeschriebener Text);
- * - `typing`: die Leerzeichen sammeln sich als Text, es hört also nicht (mehr) zu;
- * - `ended`: es hörte zu und läuft neu an („keep holding…“ nach „listening…“);
- * - `menu`: statt der Eingabe ist eine Auswahlliste aufgegangen.
+ * Was die Oberfläche während einer Aufnahme im Bild sieht (Ticket 81):
+ * - `recording`: Claude hört zu („listening…“);
+ * - `ended`: das ist wieder verschwunden, Claude hat von sich aus aufgehört;
+ * - `typing`: die Leerzeichen sammeln sich als Text, Claude hört nicht zu;
+ * - `gone`: Claudes Eingabe ist weg, statt ihr steht etwas anderes da, etwa eine Rückfrage.
  */
-export type DictationSign = 'recording' | 'typing' | 'ended' | 'menu';
+export type DictationSign = 'recording' | 'ended' | 'typing' | 'gone';
 
 /**
  * Warum eine Aufnahme über den Sprach-Knopf endete (Ticket 81):
  * - `stopped`: der zweite Klick, oder der Knopf ist verschwunden;
  * - `input`: eine Taste oder Einfügen im Terminal;
  * - `tab`: ein anderer Tab wird angezeigt;
- * - `waiting`: Claude wartet auf eine Antwort (Status oder eine Auswahlliste im Bild), die Leertaste wählte dort etwas aus;
+ * - `waiting`: Claude wartet auf eine Antwort (Status, oder seine Eingabe ist nicht mehr im Bild); die Leertaste wählte
+ *   dort etwas aus;
  * - `claude`: Claude ist beendet oder wird gerade neu gestartet;
  * - `closed`: der Tab oder seine Shell ist beendet, oder THub endet;
  * - `control`: ein anderer Rechner steuert;
@@ -960,7 +960,7 @@ export type WorkspaceCommand =
   | { type: 'dictationStart'; tabId: string }
   /** Die laufende Aufnahme beenden: der zweite Klick, oder der Knopf ist verschwunden. */
   | { type: 'dictationStop' }
-  /** Was im Bild zur Aufnahme `run` belegt ist; nur die Oberfläche hat das Bild des Terminals. */
+  /** Was im Bild zur Aufnahme `run` zu sehen ist; nur die Oberfläche hat das Bild des Terminals. */
   | { type: 'dictationSeen'; run: number; sign: DictationSign }
   /**
    * Nach der Aufnahme `run` stehen noch `count` Leerzeichen von THub links vom Cursor: Der Kern entfernt sie, höchstens so

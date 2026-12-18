@@ -5,7 +5,7 @@ import { cursorInPrompt, findClaudePrompt, type PromptScreen } from './claudePro
 
 /**
  * Der Bildschirm des Programms: die letzten Zeilen des Puffers, unabhängig davon, wie weit die Ansicht gescrollt ist.
- * Claudes Fusszeile steht auch dann dort, wenn der Nutzer gerade im Verlauf liest.
+ * Claudes Eingabe steht auch dann dort, wenn der Nutzer gerade im Verlauf liest.
  */
 export function bottomScreen(term: Terminal): PromptScreen {
   return screenAt(term, term.buffer.active.baseY);

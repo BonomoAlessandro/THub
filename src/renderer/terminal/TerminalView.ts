@@ -287,7 +287,7 @@ export class TerminalView {
     return terminalInputGeometry(this.term);
   }
 
-  /** Der Bildschirm des Programms für den Sprach-Knopf (Ticket 81): Claudes Eingabe, Schreibmarke und Fusszeile. */
+  /** Der Bildschirm des Programms für den Sprach-Knopf (Ticket 81): Claudes Eingabe, die Schreibmarke und was es anzeigt. */
   promptScreen(): PromptScreen {
     return bottomScreen(this.term);
   }

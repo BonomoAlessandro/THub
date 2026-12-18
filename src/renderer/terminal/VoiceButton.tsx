@@ -38,8 +38,8 @@ export function useVoice(computer: Computer): Voice {
     const stopChanges = onTerminalChange((computerId, tabId, output) => {
       if (computerId === computer.id) client.screenChanged(tabId, output);
     });
-    const stopInput = onTerminalInput((computerId, tabId, data) => {
-      if (computerId === computer.id) client.userInput(tabId, data);
+    const stopInput = onTerminalInput((computerId, tabId) => {
+      if (computerId === computer.id) client.userInput(tabId);
     });
     return () => {
       stopEvents();

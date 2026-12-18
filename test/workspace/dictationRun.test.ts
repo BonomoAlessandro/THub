@@ -133,7 +133,7 @@ describe('Was im Bild belegt ist', () => {
     expect(again.last()).toMatchObject({ phase: 'ended', reason: 'lost', recorded: true });
   });
 
-  it('läuft Claude neu an, ist Schluss: Sonst begänne gleich die nächste Aufnahme', () => {
+  it('zeigt Claude nicht mehr, dass es zuhört, ist Schluss: Sonst begänne vielleicht die nächste Aufnahme', () => {
     const s = recording();
     s.dictation.seen(1, 'ended');
     expect(s.last()).toMatchObject({ phase: 'ended', reason: 'lost', recorded: true });
@@ -142,9 +142,9 @@ describe('Was im Bild belegt ist', () => {
     expect(s.spaces()).toBe(sent);
   });
 
-  it('eine Auswahlliste beendet sie wie eine Rückfrage, und danach wird nichts entfernt', () => {
+  it('ist Claudes Eingabe weg, endet sie wie bei einer Rückfrage, und danach wird nichts entfernt', () => {
     const s = recording();
-    s.dictation.seen(1, 'menu');
+    s.dictation.seen(1, 'gone');
     expect(s.last()).toMatchObject({ phase: 'ended', reason: 'waiting' });
     s.writes.length = 0;
     s.dictation.erase(1, 3);
@@ -160,7 +160,7 @@ describe('Was im Bild belegt ist', () => {
     s.dictation.seen(2, 'recording');
     s.dictation.seen(1, 'ended');
     s.dictation.seen(1, 'typing');
-    s.dictation.seen(1, 'menu');
+    s.dictation.seen(1, 'gone');
     expect(s.dictation.tabId).toBe('a');
   });
 });
