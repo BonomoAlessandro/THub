@@ -746,6 +746,11 @@ export type DictationState =
   /** Zu Ende: ob Claude aufgenommen hat und wie viele Leerzeichen THub geschickt hat. */
   | { phase: 'ended'; run: number; tabId: string; reason: DictationEnd; recorded: boolean; sent: number }
   /**
+   * Zur beendeten Aufnahme `run` entfernt der Kern keine Leerzeichen (mehr): Der Nutzer hat etwas eingegeben, Claude fragt
+   * oder ist weg, oder die Zeit ist um. Antwort auf jedes `dictationErase`, das nichts bewirkt.
+   */
+  | { phase: 'closed'; run: number }
+  /**
    * Der Klick hat nichts geschickt: `notReady`, wenn das Diktat im Konto des Tabs nicht auf `hold` eingeschaltet ist,
    * `blocked`, wenn der Tab gerade nicht dafür taugt (etwa weil Claude inzwischen wartet).
    */
@@ -955,7 +960,7 @@ export type WorkspaceCommand =
   | { type: 'dictationSeen'; run: number; footer: DictationFooter }
   /**
    * Nach der Aufnahme `run` stehen noch `count` Leerzeichen von THub links vom Cursor: Der Kern entfernt sie, höchstens so
-   * viele, wie er geschickt hat, und nur, solange der Nutzer nichts eingegeben hat.
+   * viele, wie er geschickt hat, und nur, solange der Nutzer nichts eingegeben hat. Sonst meldet er `closed`.
    */
   | { type: 'dictationErase'; run: number; count: number }
   /** Beendete Shell neu starten (beliebige Taste im Terminal). */

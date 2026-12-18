@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   Dictation,
+  ERASE_WINDOW_MS,
   GAP_MS,
   MAX_RECORDING_MS,
   START_SILENT_MS,
@@ -143,6 +144,15 @@ describe('Beginnt die Aufnahme?', () => {
     expect(s.last()).toMatchObject({ phase: 'ended', reason: 'lost', recorded: true });
   });
 
+  it('auch „keep holding…“ nach „listening…“ ist ein Ende: Sonst begänne gleich die nächste Aufnahme', () => {
+    const s = recording();
+    s.dictation.seen(1, 'warming');
+    expect(s.last()).toMatchObject({ phase: 'ended', reason: 'lost', recorded: true });
+    const sent = s.spaces();
+    s.clock.advance(60_000);
+    expect(s.spaces()).toBe(sent);
+  });
+
   it('eine Meldung zu einer früheren Aufnahme zählt nicht', () => {
     const s = recording();
     s.dictation.stop('stopped');
@@ -175,6 +185,7 @@ describe('Was die Aufnahme beendet', () => {
     s.dictation.check();
     expect(s.last()).toMatchObject({ phase: 'ended', reason: 'waiting' });
     expect(s.clock.pendingTimers()).toBe(0);
+    expect(s.dictation.busy).toBe(false);
   });
 
   it('eine Eingabe im Tab beendet sie; eine in einem anderen Tab nicht', () => {
@@ -233,6 +244,35 @@ describe('Eigene Leerzeichen entfernen', () => {
     expect(s.writes.map((w) => w.data.length).reduce((a, b) => a + b, 0)).toBe(s.sent);
     s.dictation.erase(1, 1);
     expect(s.writes).toHaveLength(2);
+  });
+
+  it('entfernt er nichts (mehr), sagt er es: Die Oberfläche wartet sonst auf Rücktasten, die nie kommen', () => {
+    const closed = { phase: 'closed', run: 1 };
+    const typed = notStarted();
+    typed.dictation.input('a');
+    expect(typed.last()).toEqual(closed);
+    typed.states.length = 0;
+    typed.dictation.erase(1, 3);
+    expect(typed.states).toEqual([closed]);
+
+    const asked = notStarted();
+    asked.blockErase(true);
+    asked.dictation.erase(1, 3);
+    expect(asked.last()).toEqual(closed);
+
+    const done = notStarted();
+    done.dictation.erase(1, 10_000);
+    expect(done.last()).toMatchObject({ phase: 'ended' });
+    done.dictation.erase(1, 1);
+    expect(done.last()).toEqual(closed);
+    expect(done.writes).toHaveLength(1);
+
+    const late = notStarted();
+    expect(late.dictation.busy).toBe(true);
+    late.clock.advance(ERASE_WINDOW_MS);
+    expect(late.last()).toEqual(closed);
+    expect(late.dictation.busy).toBe(false);
+    expect(late.clock.pendingTimers()).toBe(0);
   });
 
   it('nicht nach einer Eingabe des Nutzers, nicht während einer Aufnahme und nicht zu einer anderen', () => {

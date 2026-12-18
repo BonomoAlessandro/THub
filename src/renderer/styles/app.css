@@ -696,7 +696,8 @@ svg.i {
 .voice {
   position: absolute;
   z-index: 1;
-  top: var(--voice-top);
+  /* Wird die Karte niedriger, während das `❯` aus dem Bild ist, bleibt der Knopf trotzdem in ihr. */
+  top: min(var(--voice-top), calc(100% - var(--voice-height)));
   left: 0;
   right: 0;
   height: var(--voice-height);

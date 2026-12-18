@@ -372,8 +372,9 @@ export interface AppWindow {
   bringToFront(): void;
   /**
    * Löst die Bremse der Oberfläche (`setBackgroundThrottling(false)`), damit sie trotz minimiertem Fenster sofort
-   * antwortet (Ticket 66, Stand für den Spiegel). Liefert, wie man sie wieder setzt; danach meldet die Oberfläche ihre
-   * Sichtbarkeit neu. Nie dauerhaft: Die Seite meldet sich gelöst immer als sichtbar.
+   * antwortet (Ticket 66, Stand für den Spiegel; Ticket 81, Fusszeile während einer Aufnahme). Liefert, wie man sie wieder
+   * setzt; danach meldet die Oberfläche ihre Sichtbarkeit neu. Mehrere Aufrufe gelten unabhängig: Sie ist gelöst, solange
+   * einer sie braucht. Nie dauerhaft: Die Seite meldet sich gelöst immer als sichtbar.
    */
   releaseThrottle?(): () => void;
 }

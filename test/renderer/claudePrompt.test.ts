@@ -5,6 +5,7 @@ import {
   dictationFooter,
   findClaudePrompt,
   markCaret,
+  overflowRule,
   ownBlanks,
   sameCaret,
   type CaretMark,
@@ -39,6 +40,8 @@ function claude(input: string[], footer = '  ? for shortcuts', cols = COLS): Pro
   const lines = ['● Antwort', '', rule, ...input, rule, footer, ''];
   return screenOf(lines, { row: 2 + input.length, col: input.at(-1)!.length }, cols);
 }
+
+const footerOf = (screen: PromptScreen) => dictationFooter(screen, findClaudePrompt(screen)?.bottomRule ?? null);
 
 const mark = (screen: PromptScreen): CaretMark => markCaret(screen, findClaudePrompt(screen)!);
 
@@ -97,7 +100,7 @@ describe('Claudes Fusszeile', () => {
   it('erkennt „keep holding…“ und „listening…“', () => {
     const footer = (text: string) => {
       const screen = claude(['❯ '], text);
-      return dictationFooter(screen, findClaudePrompt(screen));
+      return footerOf(screen);
     };
     expect(footer('  keep holding…')).toBe('warming');
     expect(footer('  listening…')).toBe('recording');
@@ -109,10 +112,34 @@ describe('Claudes Fusszeile', () => {
 
   it('nicht in der Eingabe und nicht in einer Antwort', () => {
     const typed = claude(['❯ was heisst listening… und keep holding…']);
-    expect(dictationFooter(typed, findClaudePrompt(typed))).toBe('gone');
+    expect(footerOf(typed)).toBe('gone');
     const answer = screenOf(['● listening…', RULE, '❯ ', RULE, '  Fuss'], { row: 2, col: 2 });
-    expect(dictationFooter(answer, findClaudePrompt(answer))).toBe('gone');
+    expect(footerOf(answer)).toBe('gone');
     expect(dictationFooter(answer, null)).toBe('gone');
+  });
+});
+
+describe('Die Eingabe ist höher als das Terminal (laufende Aufnahme)', () => {
+  const at = { row: 0, col: 2 };
+  const heard = (lines: string[]) => {
+    const screen = screenOf(lines, at);
+    expect(findClaudePrompt(screen)).toBeNull();
+    return dictationFooter(screen, overflowRule(screen));
+  };
+
+  it('die Fusszeile steht unter der untersten Linie, mit und ohne die obere im Bild', () => {
+    expect(heard(['  Zeile 7', '  Zeile 8', '', '  Zeile 10', RULE, '  listening…'])).toBe('recording');
+    expect(heard([RULE, '  Zeile 7', '  Zeile 8', RULE, '  keep holding…'])).toBe('warming');
+    expect(heard(['  Zeile 7', '  listening… sagte ich', RULE, '  ⏵⏵ auto mode on'])).toBe('gone');
+  });
+
+  it('eine Antwort von Claude oder eine Rückfrage zählt nie', () => {
+    // Eine Linie in der Antwort, darunter das Wort; darüber Text in der ersten Spalte.
+    expect(heard(['● Das Diktat zeigt', RULE, '  listening…'])).toBe('gone');
+    expect(heard(['● Bash(echo listening…)', '  ⎿ ok', RULE, ' Bash command', '   echo listening…', ' ❯ 1. Yes'])).toBe('gone');
+    expect(heard(['C:\\proj> type text.txt', RULE, '  listening…'])).toBe('gone');
+    expect(heard(['  listening…', '  ohne Linie'])).toBe('gone');
+    expect(heard([])).toBe('gone');
   });
 });
 
@@ -188,7 +215,21 @@ describe('auf dem Puffer eines echten xterm.js', () => {
     const screen = bottomScreen(term);
     expect(screen).toMatchObject({ cursorRow: 1, cursorCol: 15 });
     expect(mark(screen)).toMatchObject({ col: 15, text: '日本schön', blanks: 3, bounded: true });
-    expect(dictationFooter(screen, findClaudePrompt(screen))).toBe('recording');
+    expect(footerOf(screen)).toBe('recording');
+  });
+
+  it('zählt nur, was innerhalb der Spalten steht: Nach dem Verkleinern behält xterm.js rechts davon Reste', async () => {
+    // Im Vollbild, wie Claude zeichnet: eine breite Linie, dann ein schmaleres Fenster, neu gezeichnet ohne die Reste.
+    const term = await drawn(`\x1b[?1049h\x1b[6;1H${'─'.repeat(120)}`, 120, 8);
+    term.resize(50, 8);
+    const rule = '─'.repeat(50);
+    await new Promise<void>((resolve) =>
+      term.write(`\x1b[H  Zeile 8\r\n  Zeile 9\r\n${rule}\r\n  listening…\x1b[6;1H${' '.repeat(50)}`, resolve),
+    );
+    const screen = bottomScreen(term);
+    expect(screen.lineAt(5)?.text).toBe('');
+    expect(overflowRule(screen)).toBe(2);
+    expect(dictationFooter(screen, overflowRule(screen))).toBe('recording');
   });
 
   it('liest das Ende des Puffers, auch wenn die Ansicht nach oben gescrollt ist', async () => {
@@ -198,6 +239,6 @@ describe('auf dem Puffer eines echten xterm.js', () => {
     const screen = bottomScreen(term);
     expect(findClaudePrompt(screen)).toEqual({ promptRow: ROWS - 3, bottomRule: ROWS - 2 });
     expect(cursorInPrompt(screen, findClaudePrompt(screen)!)).toBe(true);
-    expect(dictationFooter(screen, findClaudePrompt(screen))).toBe('recording');
+    expect(footerOf(screen)).toBe('recording');
   });
 });

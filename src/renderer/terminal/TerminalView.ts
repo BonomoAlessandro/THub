@@ -4,6 +4,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import type { Computer } from '../../shared/types';
 import { suppressAnswers } from '../../shared/terminalAnswers';
+import { classifyInput } from '../../shared/terminalInput';
 import { serializeTerminal, type ImageTerminal } from '../../shared/terminalSerializer';
 import { TailTracker } from '../../shared/terminalTail';
 import { exitText, noticeText } from '../../shared/terminalText';
@@ -19,7 +20,7 @@ import { bottomScreen, promptGeometry } from './promptScreen';
 import { notifyDenied } from '../remote/controlText';
 import { fitScale, MIN_GUEST_FONT, scaledFontSize } from '../remote/guestScreen';
 import { clickBelongsToProgram, copySelection, linkToOpen, pasteClipboard, rightClick, type TerminalClipboard } from './mouse';
-import { notifyTerminalChange } from './terminalViews';
+import { notifyTerminalChange, notifyTerminalInput } from './terminalViews';
 
 /**
  * Die Zwischenablage des eigenen Rechners über den Hauptprozess (im Testmodus eine eigene im Speicher), auch im Terminal
@@ -117,6 +118,7 @@ export class TerminalView {
         this.computer.send({ type: 'restartTab', tabId: this.tabId });
         return;
       }
+      if (classifyInput(data) !== 'report') notifyTerminalInput(this.computer, this.tabId, data);
       this.computer.send({ type: 'writeToTab', tabId: this.tabId, data });
     });
     this.term.onResize(({ cols, rows }) => {
@@ -127,7 +129,7 @@ export class TerminalView {
     this.term.attachCustomKeyEventHandler(this.onKey);
     // Die Hinweise weichen der Eingabe aus (Ticket 32): Sie werten deren Lage nach verarbeiteter Ausgabe, nach
     // Bewegungen des Cursors und nach dem Scrollen neu aus.
-    this.term.onWriteParsed(this.changed);
+    this.term.onWriteParsed(() => notifyTerminalChange(this.computer, this.tabId, true));
     this.term.onCursorMove(this.changed);
     this.term.onScroll(this.changed);
 

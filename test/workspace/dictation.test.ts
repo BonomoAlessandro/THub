@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_RECORDING_MS } from '../../src/main/workspace/dictation';
+import { ERASE_WINDOW_MS, MAX_RECORDING_MS } from '../../src/main/workspace/dictation';
+import { MIRROR_STATE_WAIT_MS } from '../../src/main/workspace/workspace';
 import { SPACE_INTERVAL_MS } from '../../src/shared/dictation';
 import type { DictationState, WorkspaceEvent } from '../../src/shared/types';
 import { ClaudeTab, startScene } from '../support/claudeTab';
@@ -229,6 +230,85 @@ describe('Was die Aufnahme beendet', () => {
     expect(last(h)).toMatchObject({ phase: 'starting', tabId: tasksId });
     h.clock.advance(SPACE_INTERVAL_MS);
     expect(h.terminal.writes.filter((w) => w.data === ' ').every((w) => w.tabId === tasksId)).toBe(true);
+  });
+});
+
+describe('Bremse der Oberfläche während einer Aufnahme', () => {
+  it('gelöst nur im verdeckten Fenster, bis die Aufnahme vorbei ist; „verdeckt“ gilt so lange weiter', async () => {
+    const { h, b } = await recording();
+    expect(h.window.throttleReleased).toBe(false);
+    h.workspace.windowForeground(false);
+    h.workspace.windowVisible(false);
+    expect(h.window.throttleReleased).toBe(true);
+    // Mit gelöster Bremse meldet sich die Seite immer als sichtbar. Der Countdown von „fertig“ steht trotzdem.
+    h.workspace.windowVisible(true);
+    await b.answer('Fertig.');
+    const before = b.toast();
+    expect(before).toMatchObject({ kind: 'finished', countdown: { running: false } });
+    h.clock.advance(30_000);
+    expect(b.toast()).toEqual(before);
+
+    h.workspace.dictationStop();
+    expect(h.window.throttleReleased).toBe(false);
+    expect(h.window.throttleRestores).toBe(1);
+    // Danach meldet sich die Seite neu, und es gilt wieder, was sie sagt.
+    h.workspace.windowVisible(true);
+    expect(b.toast()).toMatchObject({ countdown: { running: true } });
+  });
+
+  it('kommt das Fenster nach vorne, gilt sie sofort wieder, und die Aufnahme läuft weiter', async () => {
+    const { h } = await recording();
+    h.workspace.windowForeground(false);
+    h.workspace.windowVisible(false);
+    h.workspace.windowForeground(true);
+    expect(h.window.throttleReleased).toBe(false);
+    expect(last(h)).toMatchObject({ phase: 'recording' });
+    // Und noch einmal verdeckt.
+    h.workspace.windowVisible(false);
+    expect(h.window.throttleReleased).toBe(true);
+    h.workspace.dictationStop();
+    expect(h.window.throttleReleased).toBe(false);
+  });
+
+  it('bleibt gelöst, solange Leerzeichen wegzuräumen sind, höchstens zehn Sekunden', async () => {
+    const { h, a } = await startScene();
+    h.workspace.activateTab(a.id);
+    h.workspace.dictationStart(a.id);
+    h.workspace.windowVisible(false);
+    h.clock.advance(1200);
+    expect(last(h)).toMatchObject({ phase: 'ended', reason: 'notStarted' });
+    expect(h.window.throttleReleased).toBe(true);
+    h.clock.advance(ERASE_WINDOW_MS);
+    expect(h.window.throttleReleased).toBe(false);
+  });
+
+  it('ohne Aufnahme bleibt sie, auch verdeckt', async () => {
+    const { h } = await startScene();
+    h.workspace.windowVisible(false);
+    h.clock.advance(60_000);
+    expect(h.window.throttleReleases).toBe(0);
+  });
+
+  it('Spiegel und Aufnahme ziehen sie sich nicht gegenseitig an', async () => {
+    const { h } = await recording();
+    h.workspace.windowVisible(false);
+    h.workspace.mirrorTerminals(true);
+    expect(h.window.throttleReleases).toBe(2);
+    // Der Spiegel gibt nach 5 Sekunden auf; die Aufnahme braucht sie noch.
+    h.clock.advance(MIRROR_STATE_WAIT_MS);
+    expect(h.window.throttleRestores).toBe(1);
+    expect(h.window.throttleReleased).toBe(true);
+    h.workspace.dictationStop();
+    expect(h.window.throttleReleased).toBe(false);
+
+    // Umgekehrt: Die Aufnahme endet zuerst.
+    const other = await recording();
+    other.h.workspace.windowVisible(false);
+    other.h.workspace.mirrorTerminals(true);
+    other.h.workspace.dictationStop();
+    expect(other.h.window.throttleReleased).toBe(true);
+    other.h.clock.advance(MIRROR_STATE_WAIT_MS);
+    expect(other.h.window.throttleReleased).toBe(false);
   });
 });
 

@@ -298,16 +298,23 @@ export class FakeWindow implements AppWindow {
   throttleReleased = false;
   throttleReleases = 0;
   throttleRestores = 0;
+  /** Wie viele sie gerade gelöst halten (Spiegel, Aufnahme): Gelöst ist sie, solange einer sie braucht (Ticket 81). */
+  private throttleHolders = 0;
 
   bringToFront(): void {
     this.fronts++;
   }
 
   releaseThrottle(): () => void {
+    this.throttleHolders++;
     this.throttleReleased = true;
     this.throttleReleases++;
+    let held = true;
     return () => {
-      this.throttleReleased = false;
+      if (!held) throw new Error('Die Bremse ist schon wieder gesetzt.');
+      held = false;
+      this.throttleHolders--;
+      this.throttleReleased = this.throttleHolders > 0;
       this.throttleRestores++;
     };
   }

@@ -9,6 +9,12 @@ export const VOICE_MIN_HEIGHT = 36;
 /** Eine neue Lage gilt erst, wenn sie so lange gleich blieb: Claude zeichnet laufend neu (wie bei den Hinweisen). */
 export const VOICE_SETTLE_MS = 100;
 
+/**
+ * Fehlt der Cursor so lange in der Eingabe, ist sie nicht bereit (etwa weil ein Menü offen ist, das sie stehen lässt), und
+ * der Knopf wird blass. Beim Zeichnen hat Claude ihn immer wieder kurz anderswo; dabei soll nichts flackern.
+ */
+export const CURSOR_AWAY_MS = 1000;
+
 /** Lage der Klickfläche in der Karte, in CSS-Pixeln ab ihrer Oberkante. */
 export interface VoicePlace {
   top: number;
@@ -38,30 +44,54 @@ export function voicePlace({ cardTop, cardHeight, terminalTop, rowHeight, prompt
 
 /**
  * Hält den Knopf ruhig: Er übernimmt eine neue Lage erst, wenn sie `VOICE_SETTLE_MS` lang gleich blieb, die erste sofort.
- * Steht keine Eingabe im Bild (Rückfrage, Menü, nach oben gescrollt), bleibt er, wo er ist, und gilt als nicht bedienbar.
- * Die Zeit kommt von aussen.
+ * Steht keine Eingabe im Bild (Rückfrage, Menü, nach oben gescrollt) oder fehlt ihr dauerhaft der Cursor, bleibt er, wo er
+ * ist, und gilt als nicht bedienbar. Die Zeit kommt von aussen.
  */
 export class SteadyVoice {
   private shownPlace: VoicePlace | null = null;
   private shownPresent = false;
   private pending: VoicePlace | null = null;
   private since: number | null = null;
+  /** Der Cursor steht in der Eingabe; ein Wechsel gilt erst nach einer Weile, seit `cursorSince`. */
+  private cursor = true;
+  private cursorSince: number | null = null;
 
   /** Wo der Knopf steht; `null`, solange in diesem Tab noch nie eine Eingabe zu sehen war. */
   get place(): VoicePlace | null {
     return this.shownPlace;
   }
 
-  /** Claudes Eingabe steht im Bild. */
+  /** Claudes Eingabe steht im Bild und nimmt Tasten an. */
   get present(): boolean {
-    return this.shownPresent;
+    return this.shownPresent && this.cursor;
   }
 
   /**
-   * Eine neue Messung; `null` ohne Eingabe im Bild.
+   * Eine neue Messung.
+   * @param place `null` ohne Eingabe im Bild
+   * @param cursor der Cursor steht in der Eingabe
    * @returns wann frühestens wieder zu messen ist, in ms ab jetzt; `null`, wenn nichts ansteht
    */
-  measured(place: VoicePlace | null, now: number): number | null {
+  measured(place: VoicePlace | null, cursor: boolean, now: number): number | null {
+    const next = [this.placeMeasured(place, now), place ? this.cursorMeasured(cursor, now) : null];
+    const due = next.filter((ms) => ms !== null);
+    return due.length > 0 ? Math.min(...due) : null;
+  }
+
+  private cursorMeasured(cursor: boolean, now: number): number | null {
+    if (cursor === this.cursor) {
+      this.cursorSince = null;
+      return null;
+    }
+    this.cursorSince ??= now;
+    const left = this.cursorSince + (cursor ? VOICE_SETTLE_MS : CURSOR_AWAY_MS) - now;
+    if (left > 0) return left;
+    this.cursor = cursor;
+    this.cursorSince = null;
+    return null;
+  }
+
+  private placeMeasured(place: VoicePlace | null, now: number): number | null {
     if (place && !this.shownPlace) return this.take(place);
     const same = place ? this.shownPresent && samePlace(place, this.shownPlace) : !this.shownPresent;
     if (same) {

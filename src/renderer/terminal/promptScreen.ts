@@ -1,7 +1,7 @@
 // Was der Sprach-Knopf aus einem Terminal liest (Ticket 81), alles über die öffentliche Schnittstelle von xterm.js.
 
 import type { Terminal } from '@xterm/xterm';
-import { findClaudePrompt, type PromptScreen } from './claudePrompt';
+import { cursorInPrompt, findClaudePrompt, type PromptScreen } from './claudePrompt';
 
 /**
  * Der Bildschirm des Programms: die letzten Zeilen des Puffers, unabhängig davon, wie weit die Ansicht gescrollt ist.
@@ -12,16 +12,21 @@ export function bottomScreen(term: Terminal): PromptScreen {
 }
 
 /**
- * Die Zeile mit dem `❯` im sichtbaren Ausschnitt und ihre Lage im Fenster, für den Platz des Knopfs. `promptRow` ist
- * `null`, wenn dort keine Eingabe steht (Rückfrage, Menü, nach oben gescrollt); alles `null` ohne Grösse.
+ * Die Zeile mit dem `❯` im sichtbaren Ausschnitt und ihre Lage im Fenster, für den Platz des Knopfs, dazu, ob der Cursor
+ * in der Eingabe steht. `promptRow` ist `null`, wenn dort keine Eingabe steht (Rückfrage, Menü, nach oben gescrollt);
+ * alles `null` ohne Grösse.
  */
-export function promptGeometry(term: Terminal): { top: number; rowHeight: number; promptRow: number | null } | null {
+export function promptGeometry(
+  term: Terminal,
+): { top: number; rowHeight: number; promptRow: number | null; cursor: boolean } | null {
   const { element, rows } = term;
   if (!element || rows <= 0) return null;
   const { top, height } = element.getBoundingClientRect();
   if (height <= 0) return null;
-  const prompt = findClaudePrompt(screenAt(term, term.buffer.active.viewportY));
-  return { top, rowHeight: height / rows, promptRow: prompt?.promptRow ?? null };
+  const screen = screenAt(term, term.buffer.active.viewportY);
+  const prompt = findClaudePrompt(screen);
+  const cursor = prompt !== null && cursorInPrompt(screen, prompt);
+  return { top, rowHeight: height / rows, promptRow: prompt?.promptRow ?? null, cursor };
 }
 
 function screenAt(term: Terminal, firstRow: number): PromptScreen {
@@ -33,7 +38,9 @@ function screenAt(term: Terminal, firstRow: number): PromptScreen {
     cursorCol: buffer.cursorX,
     lineAt: (row) => {
       const line = buffer.getLine(firstRow + row);
-      return line && { text: line.translateToString(true), isWrapped: line.isWrapped };
+      // Nur die Spalten im Bild: Wird das Terminal schmaler, behält xterm.js rechts davon die alten Zellen, etwa den Rest
+      // einer Linie.
+      return line && { text: line.translateToString(true, 0, term.cols).trimEnd(), isWrapped: line.isWrapped };
     },
     textBefore: (row, col) => buffer.getLine(firstRow + row)?.translateToString(false, 0, col) ?? '',
   };

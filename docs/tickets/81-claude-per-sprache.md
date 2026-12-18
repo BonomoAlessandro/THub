@@ -103,8 +103,23 @@ Nicht Teil des Tickets: ein Tastenkürzel (die Leertaste gibt es schon), eine An
 - In der App im Testmodus mit nachgemachtem `claude` über den echten Starter: 70 Prüfungen, alle bestanden, darunter Takt, jedes Ende, „wartet“, Diktat aus, `tap`, kaputte und fehlende `settings.json`, sieben Eingaben samt Umbruch, minimiertes Fenster, Neuladen, Aufgaben-Tab, beide Darstellungen und Schriftgrössen 8, 22 und 32. Bildschirmfotos hell und dunkel angesehen, nicht im Repository.
 - Dabei gefunden und behoben: ein Klick während des Aufräumens blieb bis zu sechs Sekunden stumm; 33 ms ergaben wegen der Zeitscheiben von Windows 47 ms, deshalb 30; der pulsierende Ring ragte bis ans `❯`; nach vielen schnellen Klicks blieben Leerzeichen stehen.
 
+**Nacharbeit nach dem Review (2026-12-18):** sechs Befunde, alle am Code bestätigt und behoben, jeder mit einem Test, der vorher scheiterte.
+
+1. **Knopf blieb tot,** wenn der Nutzer nach einer nicht begonnenen Aufnahme eine Taste drückte, die keinen Text ändert. Der Kern verwarf die Rücktasten still, die Oberfläche wartete endlos auf sie. Jetzt meldet er `closed`, und auf eine abgeschickte Rücktaste wartet sie höchstens 3 Sekunden. Derselbe Zustand entstand auch, wenn der Kern sie noch annahm und der Nutzer gleich danach ein Leerzeichen tippte.
+2. **Aufnahme im Kreis:** `keep holding…` nach `listening…` gilt als Ende. Vorher hielt THub weiter, und Claude begann ohne Klick die nächste Aufnahme.
+3. **Langes Diktat brach ab,** sobald das `❯` aus dem Bild war. Während einer laufenden Aufnahme genügt jetzt `listening…` unter der untersten Linie (`overflowRule`); für den Beginn bleibt die strenge Regel. Die Prüfung in der App zeigte dazu einen zweiten Fehler: Nach dem Verkleinern las THub in xterm.js Zellen rechts ausserhalb des Bildes mit.
+4. **Ende im minimierten Fenster zu spät bemerkt:** Die Bremse der Oberfläche ist während einer Aufnahme im verdeckten Fenster gelöst. Gemessen von Claudes Abbruch bis zum letzten Leerzeichen, je fünfmal: minimiert vorher 34 bis 61 Leerzeichen (1,1 bis 2,0 s), nachher 8 bis 10 (0,26 bis 0,30 s); sichtbar vorher wie nachher 8 bis 9 (rund 0,26 s). Nach der Aufnahme gilt die Bremse wieder (ein Zeitgeber von 30 ms in der Seite: währenddessen alle 32 ms, danach alle 867 ms).
+5. **Älteres `voiceEnabled`:** gilt, wenn `voice.enabled` fehlt. In der Dokumentation von Claude Code nachgelesen.
+6. **Klick ohne Wirkung:** Ein Klick, während Claude zeichnet, wartet bis zu 1,5 Sekunden; danach sagt ein dritter Hinweis „Claude nimmt gerade keine Eingabe an. Versuch es gleich noch einmal.“ Fehlt der Cursor über eine Sekunde, ist der Knopf blass.
+
+Die grösseren Zufallsläufe fanden zwei weitere Wege, auf denen ein Zeichen des Nutzers verschwinden konnte, beide nur, wenn Claude gerade hängt: eine Taste ohne sichtbaren Text kurz vor dem Klick, und ein Hänger gleich nach einem Abbruch durch Claude. Behoben mit einer einzigen Regel: Erst wenn Claude danach etwas ausgibt, gilt eine Eingabe als verarbeitet. Die Schwelle für „als Text genommen“ liegt dafür bei sechs statt zehn Leerzeichen, damit auch die 7 bis 9 nach einem Abbruch verschwinden. Danach liefen eine Million zufällige Abläufe ohne verlorenes Zeichen. Die oben genannten Regeln und Zahlen zum Aufräumen gelten in dieser Fassung; massgebend ist die Spezifikation.
+
+Geprüft in der App: 23 Prüfungen zu den Befunden 1, 2, 3 und 6, dazu die früheren mit einer neuen zur Bremse (71), alle bestanden. Dabei fiel eine Verschlechterung durch die Nacharbeit selbst auf und ist behoben: Mit der schwächeren Regel für lange Eingaben wurde ein Menü erst nach 250 statt 100 ms erkannt, wenn darüber nur leere Zeilen standen.
+
 **Bekannte Grenzen:**
 
+- Hängt Claude oder kommt alles stark verzögert an, kann es aus Leerzeichen, die beim Ende schon unterwegs waren, noch eine kurze Aufnahme machen. Sie endet von selbst, weil keine mehr folgen.
+- Wird ein minimiertes Fenster während einer Aufnahme sichtbar, ohne nach vorne zu kommen, steht der Countdown der Hinweise bis zu deren Ende still.
 - Eine Berechtigungs-Rückfrage meldet Claude erst mit ihrem Erscheinen. Ein Leerzeichen, das in diesen Millisekunden schon unterwegs ist, kommt noch an, wie bei einer gehaltenen Taste.
 - Stürzt Claude ohne `SessionEnd` ab, können ein paar Leerzeichen am Prompt der Shell stehen.
 - Tippt der Nutzer, bevor Claude aufnimmt, bleiben die Leerzeichen davor stehen.

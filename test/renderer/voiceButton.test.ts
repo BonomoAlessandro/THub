@@ -2,7 +2,15 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { TabSnapshot, THubApi } from '../../src/shared/types';
-import { SteadyVoice, VOICE_MIN_HEIGHT, VOICE_SETTLE_MS, voicePlace, voiceTab, type VoiceScope } from '../../src/renderer/terminal/voicePlacement';
+import {
+  CURSOR_AWAY_MS,
+  SteadyVoice,
+  VOICE_MIN_HEIGHT,
+  VOICE_SETTLE_MS,
+  voicePlace,
+  voiceTab,
+  type VoiceScope,
+} from '../../src/renderer/terminal/voicePlacement';
 import { fakeComputer } from '../support/fakeComputer';
 
 // Der Sprach-Knopf (Ticket 81) ohne Fenster: in welchem Tab es ihn gibt, wo er steht und dass er ruhig bleibt. Wie er
@@ -96,25 +104,25 @@ describe('Ruhig bleiben', () => {
 
   it('die erste Lage gilt sofort, eine neue erst, wenn sie bleibt', () => {
     const steady = new SteadyVoice();
-    expect(steady.measured(null, 0)).toBeNull();
+    expect(steady.measured(null, false, 0)).toBeNull();
     expect(steady.place).toBeNull();
-    expect(steady.measured(at(100), 10)).toBeNull();
+    expect(steady.measured(at(100), true, 10)).toBeNull();
     expect(steady.place).toEqual(at(100));
     expect(steady.present).toBe(true);
 
-    expect(steady.measured(at(84), 1000)).toBe(VOICE_SETTLE_MS);
-    expect(steady.measured(at(84), 1040)).toBe(VOICE_SETTLE_MS - 40);
+    expect(steady.measured(at(84), true, 1000)).toBe(VOICE_SETTLE_MS);
+    expect(steady.measured(at(84), true, 1040)).toBe(VOICE_SETTLE_MS - 40);
     expect(steady.place).toEqual(at(100));
-    expect(steady.measured(at(84), 1000 + VOICE_SETTLE_MS)).toBeNull();
+    expect(steady.measured(at(84), true, 1000 + VOICE_SETTLE_MS)).toBeNull();
     expect(steady.place).toEqual(at(84));
   });
 
   it('springt Claude beim Zeichnen kurz weg und zurück, bewegt sich nichts', () => {
     const steady = new SteadyVoice();
-    steady.measured(at(100), 0);
+    steady.measured(at(100), true, 0);
     for (let now = 10; now < 5000; now += 60) {
-      steady.measured(now % 120 === 10 ? at(40) : null, now);
-      steady.measured(at(100), now + 30);
+      steady.measured(now % 120 === 10 ? at(40) : null, false, now);
+      steady.measured(at(100), true, now + 30);
       expect(steady.place).toEqual(at(100));
       expect(steady.present).toBe(true);
     }
@@ -122,23 +130,61 @@ describe('Ruhig bleiben', () => {
 
   it('ohne Eingabe im Bild bleibt er stehen und ist nicht bedienbar, bis sie wieder da ist', () => {
     const steady = new SteadyVoice();
-    steady.measured(at(100), 0);
-    steady.measured(null, 1000);
+    steady.measured(at(100), true, 0);
+    steady.measured(null, false, 1000);
     expect(steady.present).toBe(true);
-    steady.measured(null, 1000 + VOICE_SETTLE_MS);
+    steady.measured(null, false, 1000 + VOICE_SETTLE_MS);
     expect([steady.place, steady.present]).toEqual([at(100), false]);
-    expect(steady.measured(null, 2000)).toBeNull();
-    steady.measured(at(100), 3000);
-    steady.measured(at(100), 3000 + VOICE_SETTLE_MS);
+    expect(steady.measured(null, false, 2100)).toBeNull();
+    steady.measured(at(100), true, 3000);
+    steady.measured(at(100), true, 3000 + VOICE_SETTLE_MS);
     expect(steady.present).toBe(true);
+  });
+
+  it('steht der Cursor dauerhaft nicht in der Eingabe, wird er blass; kurz beim Zeichnen nicht', () => {
+    const steady = new SteadyVoice();
+    steady.measured(at(100), true, 0);
+    // Claude zeichnet: Der Cursor ist immer wieder weg, nie länger als eine knappe Sekunde.
+    const seen: boolean[] = [];
+    for (let now = 1000; now < 20_000; now += 100) {
+      steady.measured(at(100), now % 1000 === 0, now);
+      seen.push(steady.present);
+    }
+    expect(seen.every(Boolean)).toBe(true);
+
+    // Dauerhaft weg, etwa in einem Menü, das die Eingabe stehen lässt.
+    steady.measured(at(100), true, 19_950);
+    expect(steady.measured(at(100), false, 20_000)).toBe(CURSOR_AWAY_MS);
+    expect(steady.measured(at(100), false, 20_000 + CURSOR_AWAY_MS - 1)).toBe(1);
+    expect(steady.present).toBe(true);
+    expect(steady.measured(at(100), false, 20_000 + CURSOR_AWAY_MS)).toBeNull();
+    expect([steady.place, steady.present]).toEqual([at(100), false]);
+
+    // Wieder da: nach kurzer Ruhe, nicht bei einem einzelnen Bild.
+    steady.measured(at(100), true, 25_000);
+    steady.measured(at(100), false, 25_040);
+    steady.measured(at(100), true, 25_080);
+    expect(steady.present).toBe(false);
+    steady.measured(at(100), true, 25_080 + VOICE_SETTLE_MS);
+    expect(steady.present).toBe(true);
+  });
+
+  it('ohne Cursor darin folgt er der Eingabe trotzdem an ihren Platz', () => {
+    const steady = new SteadyVoice();
+    steady.measured(at(100), false, 0);
+    expect([steady.place, steady.present]).toEqual([at(100), true]);
+    steady.measured(at(84), false, 100);
+    steady.measured(at(84), false, 100 + VOICE_SETTLE_MS);
+    expect(steady.place).toEqual(at(84));
   });
 });
 
 describe('Hinweis', () => {
   it('nennt den Befehl für Claude', () => {
-    const text = (kind: 'notReady' | 'notStarted') =>
+    const text = (kind: 'notReady' | 'notStarted' | 'notNow') =>
       renderToStaticMarkup(createElement(VoiceNotice, { kind, onClose: vi.fn() })).replace(/<[^>]+>/g, '');
     expect(text('notReady')).toBe('Das Diktat ist in Claude nicht bereit. Gib /voice hold ein.');
     expect(text('notStarted')).toBe('Claude hat nicht zu hören begonnen. Prüfe das Diktat mit /voice hold.');
+    expect(text('notNow')).toBe('Claude nimmt gerade keine Eingabe an. Versuch es gleich noch einmal.');
   });
 });

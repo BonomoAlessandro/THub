@@ -28,6 +28,11 @@ export const MAX_RECORDING_MS = 10 * 60_000;
 export const GAP_MS = 1000;
 /** So lange nach dem Ende darf die Oberfläche die eigenen Leerzeichen noch entfernen lassen. */
 export const ERASE_WINDOW_MS = 10_000;
+/**
+ * Nach diesen Enden können eigene Leerzeichen in der Eingabe stehen, die THub wegräumen darf. Nach einer Eingabe des
+ * Nutzers, in einer Rückfrage und ohne Claude rührt es nichts mehr an.
+ */
+const ERASABLE_ENDS: ReadonlySet<DictationEnd> = new Set(['notStarted', 'stopped', 'tab', 'setting', 'lost']);
 
 /** Die Rücktaste, wie xterm.js sie schickt. */
 const BACKSPACE = '\x7f';
@@ -61,7 +66,7 @@ export class Dictation {
   private current: Run | null = null;
   private runs = 0;
   /** Die letzte beendete Aufnahme, solange ihre Leerzeichen noch entfernt werden dürfen. */
-  private ended: { run: number; tabId: string; left: number; at: number } | null = null;
+  private ended: { run: number; tabId: string; left: number; cancel: CancelTimer } | null = null;
 
   constructor(private readonly deps: DictationDeps) {}
 
@@ -70,10 +75,15 @@ export class Dictation {
     return this.current?.tabId ?? null;
   }
 
+  /** Eine Aufnahme läuft, oder ihre Leerzeichen können noch entfernt werden: Solange wird Claudes Bild gebraucht. */
+  get busy(): boolean {
+    return this.current !== null || this.ended !== null;
+  }
+
   /** Beginnt eine Aufnahme; ob der Tab dafür taugt, prüft der Aufrufer. Das erste Leerzeichen geht sofort. */
   start(tabId: string): void {
     this.stop('stopped');
-    this.ended = null;
+    this.close();
     const now = this.deps.clock.now();
     const run: Run = { run: ++this.runs, tabId, startedAt: now, sentAt: now, sent: 0, footer: 'gone', cancel: null };
     this.current = run;
@@ -88,8 +98,12 @@ export class Dictation {
     this.current = null;
     run.cancel?.();
     run.cancel = null;
-    this.ended = { run: run.run, tabId: run.tabId, left: run.sent, at: this.deps.clock.now() };
     const recorded = run.footer === 'recording';
+    // Hat Claude aufgenommen, hat es die Leerzeichen selbst entfernt, ausser es hörte von sich aus auf.
+    if (run.sent > 0 && ERASABLE_ENDS.has(reason) && (!recorded || reason === 'lost')) {
+      const cancel = this.deps.clock.schedule(ERASE_WINDOW_MS, () => this.close());
+      this.ended = { run: run.run, tabId: run.tabId, left: run.sent, cancel };
+    }
     this.deps.emit({ phase: 'ended', run: run.run, tabId: run.tabId, reason, recorded, sent: run.sent });
   }
 
@@ -105,33 +119,51 @@ export class Dictation {
    */
   input(tabId: string): void {
     if (this.current?.tabId === tabId) this.stop('input');
-    if (this.ended?.tabId === tabId) this.ended = null;
+    if (this.ended?.tabId === tabId) this.close();
+  }
+
+  /** Ab jetzt entfernt der Kern zur letzten Aufnahme nichts mehr; die Oberfläche soll nicht darauf warten. */
+  private close(): void {
+    const { ended } = this;
+    if (!ended) return;
+    ended.cancel();
+    this.ended = null;
+    this.deps.emit({ phase: 'closed', run: ended.run });
   }
 
   /** Was die Oberfläche zu dieser Aufnahme in Claudes Fusszeile sieht. */
   seen(runId: number, footer: DictationFooter): void {
     const run = this.current;
-    if (!run || run.run !== runId) return;
-    if (footer === 'gone') {
-      // Vor dem Beginn zählt die Frist; danach hat Claude die Aufnahme selbst beendet (Fehler, Grenze, anderes Fenster).
-      if (run.footer === 'recording') this.stop('lost');
+    if (!run || run.run !== runId || run.footer === footer) return;
+    if (run.footer === 'recording') {
+      // Claude hat die Aufnahme selbst beendet (Fehler, Grenze, anderes Fenster). Auch „keep holding…“ heisst das: Die
+      // Leerzeichen, die danach noch kamen, sehen aus wie eine neu gehaltene Taste. Liefen sie weiter, begänne die
+      // nächste Aufnahme, ohne dass jemand geklickt hat.
+      this.stop('lost');
       return;
     }
-    if (run.footer === 'recording' || run.footer === footer) return;
+    // Vor dem Beginn zählt die Frist (`expired`); dass noch nichts dasteht, ändert nichts.
+    if (footer === 'gone') return;
     run.footer = footer;
     if (footer === 'recording') this.deps.emit({ phase: 'recording', run: run.run, tabId: run.tabId });
   }
 
   /**
    * Entfernt bis zu `count` eigene Leerzeichen der zuletzt beendeten Aufnahme. Wie viele noch links vom Cursor stehen, hat
-   * die Oberfläche im Bild abgelesen; der Kern lässt nie mehr zu, als er geschickt hat.
+   * die Oberfläche im Bild abgelesen; der Kern lässt nie mehr zu, als er geschickt hat. Entfernt er nichts, meldet er
+   * `closed`: Die Oberfläche wartete sonst auf Rücktasten, die nie kommen.
    */
   erase(runId: number, count: number): void {
     const ended = this.ended;
-    if (!ended || this.current || ended.run !== runId || !Number.isInteger(count) || count <= 0) return;
-    if (this.deps.clock.now() - ended.at > ERASE_WINDOW_MS || this.deps.eraseBlocked(ended.tabId)) return;
-    const erased = Math.min(count, ended.left);
-    if (erased === 0) return;
+    if (!ended || ended.run !== runId) {
+      this.deps.emit({ phase: 'closed', run: runId });
+      return;
+    }
+    const erased = Number.isInteger(count) && count > 0 ? Math.min(count, ended.left) : 0;
+    if (erased === 0 || this.deps.eraseBlocked(ended.tabId)) {
+      this.close();
+      return;
+    }
     ended.left -= erased;
     this.deps.write(ended.tabId, BACKSPACE.repeat(erased));
   }

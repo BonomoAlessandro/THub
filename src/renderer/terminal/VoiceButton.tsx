@@ -3,7 +3,7 @@ import type { Computer, TabSnapshot } from '../../shared/types';
 import { CloseIcon, MicIcon } from '../icons';
 import { keepTerminalFocus } from '../tabs/keepTerminalFocus';
 import { DictationClient, type VoiceNoticeKind, type VoiceView } from './dictationClient';
-import { focusTerminal, onTerminalChange, terminalViews } from './terminalViews';
+import { focusTerminal, onTerminalChange, onTerminalInput, terminalViews } from './terminalViews';
 import { SteadyVoice, voicePlace, type VoicePlace } from './voicePlacement';
 
 /** Eine Aufnahme über den Sprach-Knopf, wie die Terminal-Fläche sie hält: Sie überdauert den Knopf eines Tabs. */
@@ -35,12 +35,16 @@ export function useVoice(computer: Computer): Voice {
     const stopEvents = computer.onEvent((event) => {
       if (event.type === 'dictation') client.event(event.state);
     });
-    const stopChanges = onTerminalChange((computerId, tabId) => {
-      if (computerId === computer.id) client.screenChanged(tabId);
+    const stopChanges = onTerminalChange((computerId, tabId, output) => {
+      if (computerId === computer.id) client.screenChanged(tabId, output);
+    });
+    const stopInput = onTerminalInput((computerId, tabId, data) => {
+      if (computerId === computer.id) client.userInput(tabId, data);
     });
     return () => {
       stopEvents();
       stopChanges();
+      stopInput();
       client.dispose();
     };
   }, [computer, client]);
@@ -61,7 +65,9 @@ interface VoiceButtonProps {
  * Enter schickt den Text gleich ab. Er überdeckt keine Spalte und ändert die Breite des Terminals nicht.
  *
  * Nicht bedienbar ist er, solange Claude auf eine Antwort wartet (die Leertaste wählte dort etwas aus) oder keine Eingabe
- * im Bild steht. `aria-disabled` statt `disabled`: Ein Klick auf einen gesperrten Knopf nähme dem Terminal den Fokus.
+ * im Bild steht, die Tasten annimmt. `aria-disabled` statt `disabled`: Ein Klick auf einen gesperrten Knopf nähme dem
+ * Terminal den Fokus. Während einer Aufnahme bleibt er immer bedienbar, auch wenn ein langes Diktat das `❯` aus dem Bild
+ * schiebt: Er behält dann seinen letzten Platz, denn ohne ihn liesse sie sich nicht beenden.
  */
 export function VoiceButton({ computer, tab, voice, cardRef }: VoiceButtonProps) {
   const { client, view } = voice;
@@ -110,15 +116,17 @@ export function VoiceButton({ computer, tab, voice, cardRef }: VoiceButtonProps)
 export function VoiceNotice({ kind, onClose }: { kind: VoiceNoticeKind; onClose(): void }) {
   return (
     <div className="voice-notice" role="status" onMouseDown={keepTerminalFocus}>
-      {kind === 'notReady' ? (
+      {kind === 'notReady' && (
         <p>
           Das Diktat ist in Claude nicht bereit. Gib <kbd>/voice hold</kbd> ein.
         </p>
-      ) : (
+      )}
+      {kind === 'notStarted' && (
         <p>
           Claude hat nicht zu hören begonnen. Prüfe das Diktat mit <kbd>/voice hold</kbd>.
         </p>
       )}
+      {kind === 'notNow' && <p>Claude nimmt gerade keine Eingabe an. Versuch es gleich noch einmal.</p>}
       <button type="button" className="voice-notice-close" aria-label="Hinweis schliessen" onClick={onClose}>
         <CloseIcon />
       </button>
@@ -160,7 +168,7 @@ function useVoicePlace(
               promptRow: geometry.promptRow,
             })
           : null;
-      const again = own.measured(target, performance.now());
+      const again = own.measured(target, geometry?.cursor === true, performance.now());
       if (again !== null) settleTimer = setTimeout(schedule, again);
       setShown((now) => (now.place === own.place && now.present === own.present ? now : { place: own.place, present: own.present }));
     };

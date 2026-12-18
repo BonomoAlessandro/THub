@@ -1091,6 +1091,8 @@ class WorkspaceCore implements Workspace {
   private readonly dictation: Dictation;
   /** Die Shell, in der die Aufnahme begann; eine andere im selben Tab bekommt kein Leerzeichen. */
   private dictationShell: object | undefined;
+  /** Setzt die Bremse der Oberfläche wieder, solange sie für eine Aufnahme gelöst ist (`syncDictationThrottle`). */
+  private dictationRestore: (() => void) | null = null;
 
   constructor(
     private readonly ports: WorkspacePorts,
@@ -1118,7 +1120,10 @@ class WorkspaceCore implements Workspace {
       write: (tabId, data) => this.typeIntoTab(tabId, data),
       blocked: (tabId) => this.dictationBlocked(tabId),
       eraseBlocked: (tabId) => this.claudeInputBlocked(tabId) !== null,
-      emit: (state) => this.emit({ type: 'dictation', state }, LOCAL_SIDE),
+      emit: (state) => {
+        this.syncDictationThrottle();
+        this.emit({ type: 'dictation', state }, LOCAL_SIDE);
+      },
     });
     // Eine unlesbare Aufgaben-Datei liegt beiseite; THub beginnt mit leeren Aufgaben und sagt, wo sie liegt. Jede
     // Änderung, auch durch Claude, geht als ganzer Stand an die Oberfläche (Ticket 44).
@@ -2823,6 +2828,26 @@ class WorkspaceCore implements Workspace {
     this.dictation.erase(run, count);
   }
 
+  /**
+   * Löst die Bremse der Oberfläche, solange eine Aufnahme läuft und das Fenster verdeckt ist (Ticket 81): Den Takt führt
+   * der Kern, aber dass Claude von sich aus aufgehört hat, sieht nur die Oberfläche. Gebremst merkte sie es erst nach
+   * Sekunden, und so lange gingen Leerzeichen als Text in die Eingabe.
+   *
+   * Nur verdeckt: Gelöst meldet sich die Seite immer als sichtbar, und der Countdown der Hinweise (Ticket 33) liefe im
+   * minimierten Fenster ab. Der Kern merkt sich deshalb „verdeckt“ und übergeht ihre Meldung, bis die Bremse wieder gilt.
+   */
+  private syncDictationThrottle(): void {
+    const wanted = this.dictation.busy && !this.localVisible && !this.stopping;
+    if (wanted === (this.dictationRestore !== null)) return;
+    if (wanted) {
+      this.dictationRestore = this.ports.window.releaseThrottle?.() ?? (() => undefined);
+      return;
+    }
+    const restore = this.dictationRestore;
+    this.dictationRestore = null;
+    restore?.();
+  }
+
   /** Warum in diesem Tab jetzt nicht aufgenommen werden darf; gefragt beim Klick und vor jedem Leerzeichen. */
   private dictationBlocked(tabId: string): DictationEnd | null {
     if (!this.state.settings.voiceButton) return 'setting';
@@ -3654,7 +3679,14 @@ class WorkspaceCore implements Workspace {
   }
 
   windowForeground(foreground: boolean): void {
-    if (this.stopping || typeof foreground !== 'boolean' || foreground === this.foreground) return;
+    if (this.stopping || typeof foreground !== 'boolean') return;
+    if (foreground && this.dictationRestore) {
+      // Vorne ist das Fenster sicher sichtbar, auch wenn die Seite das mit gelöster Bremse nicht melden kann (Ticket 81).
+      this.localVisible = true;
+      this.toasts.refresh();
+      this.syncDictationThrottle();
+    }
+    if (foreground === this.foreground) return;
     this.foreground = foreground;
     if (this.markShownTabSeen()) this.emitTabs();
   }
@@ -3662,10 +3694,11 @@ class WorkspaceCore implements Workspace {
   windowVisible(visible: boolean): void {
     if (this.stopping || typeof visible !== 'boolean') return;
     // Solange der Hauptprozess die Bremse für den Stand des Spiegels gelöst hat, meldet sich die Seite immer als sichtbar
-    // (Ticket 66); danach meldet sie sich neu.
-    if (this.stateWindow || visible === this.localVisible) return;
+    // (Ticket 66); danach meldet sie sich neu. Ebenso während einer Aufnahme im verdeckten Fenster (Ticket 81).
+    if (this.stateWindow || this.dictationRestore || visible === this.localVisible) return;
     this.localVisible = visible;
     this.toasts.refresh();
+    this.syncDictationThrottle();
   }
 
   // ---------- Hinweise ----------

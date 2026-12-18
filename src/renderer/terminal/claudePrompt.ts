@@ -70,11 +70,36 @@ export function cursorInPrompt(screen: PromptScreen, prompt: ClaudePrompt): bool
   );
 }
 
-/** Was in Claudes Fusszeile zum Diktat steht. Gesucht wird nur unter der Eingabe, nie in einer Antwort von Claude. */
-export function dictationFooter(screen: TerminalScreen, prompt: ClaudePrompt | null): DictationFooter {
-  if (!prompt) return 'gone';
+/**
+ * Die Linie unter Claudes Eingabe, wenn deren Anfang nicht im Bild ist: Ein langes Diktat wächst über die Höhe des
+ * Terminals hinaus, am ehesten im schmalen Claude-Fenster des Aufgaben-Tabs. Es ist die unterste Linie im Bild, und
+ * darüber stehen bis zum Bildrand oder bis zur nächsten Linie nur eingerückte oder leere Zeilen. Steht dort etwas in der
+ * ersten Spalte, gehört die Linie zu einer Antwort oder einer Rückfrage: `null`.
+ *
+ * Schwächer als `findClaudePrompt` und deshalb nur für eine Aufnahme, die schon läuft, nie für ihren Beginn.
+ */
+export function overflowRule(screen: TerminalScreen): number | null {
+  let rule: number | null = null;
+  for (let row = screen.rows - 1; row >= 0; row--) {
+    const line = blanks(screen.lineAt(row)?.text ?? '');
+    if (isFrame(line, screen.cols)) {
+      if (rule !== null) return rule;
+      rule = row;
+    } else if (rule !== null && line !== '' && !line.startsWith(' '.repeat(INPUT_COL))) {
+      return null;
+    }
+  }
+  return rule;
+}
+
+/**
+ * Was in Claudes Fusszeile zum Diktat steht. Gesucht wird nur unter der Linie der Eingabe, nie in einer Antwort von Claude.
+ * @param rule diese Linie (`ClaudePrompt.bottomRule`, während einer Aufnahme auch `overflowRule`)
+ */
+export function dictationFooter(screen: TerminalScreen, rule: number | null): DictationFooter {
+  if (rule === null) return 'gone';
   let footer: DictationFooter = 'gone';
-  for (let row = prompt.bottomRule + 1; row < screen.rows; row++) {
+  for (let row = rule + 1; row < screen.rows; row++) {
     const line = blanks(screen.lineAt(row)?.text ?? '');
     if (/\blistening(?:…|\.\.\.)/.test(line)) return 'recording';
     if (/\bkeep holding(?:…|\.\.\.)/.test(line)) footer = 'warming';

@@ -211,8 +211,9 @@ export function readAuthStatus(stdout: string): AccountStatus | null {
 
 /**
  * Das Diktat aus dem Text einer settings.json (Ticket 81): `"voice": {"enabled": true, "mode": "hold"}`. Ohne `mode` gilt
- * `hold`, der Standard von Claude Code. Alles andere, auch unlesbares JSON und ein unbekannter Modus, heisst `off`: Dann
- * füllte die Leertaste nur die Eingabe.
+ * `hold`, der Standard von Claude Code. Ohne `voice.enabled` zählt das ältere `"voiceEnabled": true`, das Claude Code
+ * weiter liest; sind beide gesetzt, gilt `voice.enabled`. Alles andere, auch unlesbares JSON und ein unbekannter Modus,
+ * heisst `off`: Dann füllte die Leertaste nur die Eingabe.
  */
 export function readVoiceMode(text: string): VoiceMode {
   let settings: unknown;
@@ -222,8 +223,9 @@ export function readVoiceMode(text: string): VoiceMode {
   } catch {
     return 'off';
   }
-  const voice = isObject(settings) ? settings.voice : undefined;
-  if (!isObject(voice) || voice.enabled !== true) return 'off';
+  if (!isObject(settings)) return 'off';
+  const voice = isObject(settings.voice) ? settings.voice : {};
+  if ((voice.enabled ?? settings.voiceEnabled) !== true) return 'off';
   if (voice.mode === undefined) return 'hold';
   return voice.mode === 'hold' || voice.mode === 'tap' ? voice.mode : 'off';
 }
