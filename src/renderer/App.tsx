@@ -709,6 +709,7 @@ export function App({ importOutcome = null }: { importOutcome?: ImportOutcome | 
           activeTabId={ownView.activeTabId}
           fontSize={ownView.settings.fontSize}
           hidden={shownRemote !== null}
+          voiceButton={ownView.settings.voiceButton}
           watched={ownBar ? { bar: ownBar, onReclaim: () => ownComputer.send({ type: 'takeControl' }) } : null}
           tasks={
             tasksActive

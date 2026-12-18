@@ -159,7 +159,13 @@ describe('Einstellungsdialog mit Seitenleiste (Ticket 56)', () => {
 
   it('je Bereich genau seine Einstellungen; „Mit Windows starten“ und seit Ticket 82 „Export und Import“ unter „Allgemein“', () => {
     const [general, appearance, notices, tasks, accounts, shortcuts] = panels(dialog()).map((p) => p.body);
-    expect(labels(general)).toEqual(['Standardordner', 'Standard-Shell', 'Mit Windows starten', 'Export und Import']);
+    expect(labels(general)).toEqual([
+      'Standardordner',
+      'Standard-Shell',
+      'Mit Windows starten',
+      'Sprach-Knopf in Claude-Tabs',
+      'Export und Import',
+    ]);
     expect(labels(appearance)).toEqual(['Design', 'Tabs', 'Schriftgrösse im Terminal']);
     expect(labels(notices)).toEqual(['Hinweise im Fenster', 'Offene Punkte aus Claudes Antworten anzeigen']);
     expect(labels(tasks)).toEqual(['Erinnern ohne Uhrzeit um']);
@@ -169,6 +175,14 @@ describe('Einstellungsdialog mit Seitenleiste (Ticket 56)', () => {
     expect(accounts).toContain('Regeln (Ordner → Konto)');
     expect(shortcuts).toContain('<div class="keys-list">');
     expect(shortcuts).toContain('Alle anderen Tasten gehen ans Terminal');
+  });
+
+  it('„Sprach-Knopf in Claude-Tabs“ (Ticket 81) ist ein Schalter, standardmässig an', () => {
+    const html = (on?: boolean) => dialog('general', on === undefined ? {} : { voiceButton: on });
+    const control = (cls: string, on: boolean) =>
+      `<button type="button" role="switch" class="${cls}" aria-checked="${on}" aria-label="Sprach-Knopf in Claude-Tabs"></button>`;
+    expect(html()).toContain(control('switch on', true));
+    expect(html(false)).toContain(control('switch', false));
   });
 
   it('„Mit Windows starten“ ist ein Schalter, standardmässig aus', () => {

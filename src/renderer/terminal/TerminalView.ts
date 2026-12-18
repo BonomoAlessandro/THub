@@ -11,9 +11,11 @@ import { ownApi } from '../ownComputer';
 import { cssVar, terminalTheme } from '../theme';
 import { clipboardKeyAction, type ClipboardKeyAction } from './clipboardKeys';
 import { restoredHistory, serializeHistory, startArea } from './history';
+import type { PromptScreen } from './claudePrompt';
 import type { InputRows } from './inputArea';
 import { terminalInputGeometry } from './inputGeometry';
 import { removeLinkUnderline } from './linkUnderline';
+import { bottomScreen, promptGeometry } from './promptScreen';
 import { notifyDenied } from '../remote/controlText';
 import { fitScale, MIN_GUEST_FONT, scaledFontSize } from '../remote/guestScreen';
 import { clickBelongsToProgram, copySelection, linkToOpen, pasteClipboard, rightClick, type TerminalClipboard } from './mouse';
@@ -281,6 +283,16 @@ export class TerminalView {
   /** Wo die Eingabe steht, für die Hinweise (Ticket 32, `terminalInputGeometry`). */
   inputGeometry(): TerminalInputGeometry | null {
     return terminalInputGeometry(this.term);
+  }
+
+  /** Der Bildschirm des Programms für den Sprach-Knopf (Ticket 81): Claudes Eingabe, Schreibmarke und Fusszeile. */
+  promptScreen(): PromptScreen {
+    return bottomScreen(this.term);
+  }
+
+  /** Wo im sichtbaren Ausschnitt die Zeile mit Claudes `❯` steht, für den Platz des Sprach-Knopfs (Ticket 81). */
+  promptGeometry(): ReturnType<typeof promptGeometry> {
+    return promptGeometry(this.term);
   }
 
   fit(): void {

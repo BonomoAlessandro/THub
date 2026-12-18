@@ -79,6 +79,8 @@
   --shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
 
   --danger: #f2555a;
+  /* Sprach-Knopf während der Aufnahme (Ticket 81): Fläche hinter dem weissen Symbol. */
+  --voice-on: #dc2f36;
 
   /* Status am Tab (ab Ticket 13). Der Claude-Stern ist heller als das Violett im hellen Design, damit er
      sich auf der dunklen Tab-Leiste abhebt (Ticket 26: 6,7–8,2 : 1 statt 4,6–5,5 : 1). */
@@ -178,6 +180,7 @@
   --shadow-xl: 0 24px 64px rgba(20, 20, 50, 0.2), 0 4px 12px rgba(20, 20, 50, 0.08);
 
   --danger: #dc2626;
+  --voice-on: #d32229;
 
   --st-working: #7c3aed;
   --st-waiting: #ea580c;

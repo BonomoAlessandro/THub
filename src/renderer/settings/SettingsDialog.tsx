@@ -218,8 +218,8 @@ interface SectionProps {
 }
 
 /**
- * Bereich „Allgemein“: Standardordner, Standard-Shell und „Mit Windows starten“ (bis Ticket 56 unter „Aufgaben“), darunter
- * „Daten“ mit Export und Import (Ticket 82).
+ * Bereich „Allgemein“: Standardordner, Standard-Shell, „Mit Windows starten“ (bis Ticket 56 unter „Aufgaben“) und der
+ * Sprach-Knopf (Ticket 81), darunter „Daten“ mit Export und Import (Ticket 82).
  */
 function GeneralSection({
   settings,
@@ -238,7 +238,7 @@ function GeneralSection({
 }) {
   const changeRef = useRef<HTMLButtonElement>(null);
   const folder = settings.defaultCwd;
-  const { openAtLogin } = settings;
+  const { openAtLogin, voiceButton } = settings;
 
   const resetFolder = () => {
     update({ defaultCwd: '' });
@@ -305,6 +305,25 @@ function GeneralSection({
             aria-checked={openAtLogin}
             aria-label="Mit Windows starten"
             onClick={() => update({ openAtLogin: !openAtLogin })}
+          />
+        </div>
+      </div>
+      <div className="set-row">
+        <div>
+          <div className="set-label">Sprach-Knopf in Claude-Tabs</div>
+          <div className="set-desc">
+            Ein Mikrofon neben Claudes Eingabe startet sein Diktat. Dafür muss es in Claude mit <kbd>/voice hold</kbd>{' '}
+            eingeschaltet sein.
+          </div>
+        </div>
+        <div className="set-ctl">
+          <button
+            type="button"
+            role="switch"
+            className={voiceButton ? 'switch on' : 'switch'}
+            aria-checked={voiceButton}
+            aria-label="Sprach-Knopf in Claude-Tabs"
+            onClick={() => update({ voiceButton: !voiceButton })}
           />
         </div>
       </div>

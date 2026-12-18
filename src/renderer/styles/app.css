@@ -689,6 +689,122 @@ svg.i {
   display: none;
 }
 
+/* ---------- Sprach-Knopf (Ticket 81) ----------
+ * Ein Mikrofon im linken Innenabstand der Karte (16 px), auf der Höhe von Claudes `❯` (voicePlacement.ts). Die Klickfläche
+ * nimmt die ganze Breite des Rands ein und ist höher als das Symbol; sie reicht nie in den Stapel der Terminals. In Ruhe
+ * ist er zurückhaltend, während der Aufnahme steht das Symbol auf einer vollen roten Fläche. */
+.voice {
+  position: absolute;
+  z-index: 1;
+  top: var(--voice-top);
+  left: 0;
+  right: 0;
+  height: var(--voice-height);
+  /* Über die ganze Breite der Karte nur für den Hinweis; die Maus geht neben Knopf und Hinweis ans Terminal. */
+  pointer-events: none;
+  transition: top var(--dur) var(--ease);
+}
+.voice > * {
+  pointer-events: auto;
+}
+.voice-btn {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 100%;
+  color: var(--text-muted);
+}
+/* Ein Pixel schmaler als der Rand auf jeder Seite: Die Fläche berührt weder die Kante der Karte noch das `❯`. */
+.voice-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 22px;
+  border-radius: var(--r-xs);
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
+}
+.voice-btn svg.i {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+.voice-btn:hover .voice-mark {
+  background: var(--hover-strong);
+  color: var(--text);
+}
+.voice-btn[aria-disabled='true'] {
+  opacity: 0.35;
+}
+.voice-btn[aria-disabled='true']:hover .voice-mark {
+  background: none;
+  color: inherit;
+}
+.voice-btn[data-phase] .voice-mark {
+  background: var(--voice-on);
+  color: #ffffff;
+}
+/* Pulsiert, solange Claude zuhört, und bleibt dabei innerhalb der Fläche; bei reduzierter Bewegung steht sie still (Regel
+   am Ende der Datei). */
+.voice-btn[data-phase='recording'] .voice-mark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #ffffff;
+  opacity: 0;
+  animation: voice-pulse 1.6s ease-in-out infinite;
+}
+@keyframes voice-pulse {
+  50% {
+    opacity: 0.28;
+  }
+}
+/* Warum nichts aufgenommen wird: gleich über dem Knopf, rechts des Rands. */
+.voice-notice {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(420px, calc(100% - 16px));
+  padding: 9px 8px 9px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--menu-bg);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+}
+.voice-notice p {
+  margin: 0;
+}
+.voice-notice kbd {
+  color: var(--text);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+.voice-notice-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-xs);
+  color: var(--text-faint);
+}
+.voice-notice-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.voice-notice-close svg.i {
+  width: 13px;
+  height: 13px;
+}
+
 /* ---------- Aufgaben-Tab (Ticket 44) ----------
  * Links die Übersicht als eigene Karte, rechts die Terminal-Karte mit Claude, schmaler (Anteil `--claude-width` aus
  * TerminalArea.tsx); dazwischen die ziehbare Trennlinie in der Lücke zwischen den Karten. Eingeklappt bleibt von der
