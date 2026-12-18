@@ -703,10 +703,11 @@ Mit dem Installer, auf dem alten Rechner mit eingerichteten Einstellungen, einig
 
 ## Sprach-Knopf neben Claudes Eingabe (Ticket 81)
 
-**[Claude]**, angemeldet mit einem claude.ai-Konto, mit Mikrofon und eingeschaltetem Diktat (`/voice hold`). Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#sprach-knopf-in-claude-tabs). Geprüft ist alles mit einem nachgemachten `claude`; ob das echte auf den Takt anspricht und `listening…` in THub zeigt, zeigt erst der erste Punkt.
+**[Claude]**, angemeldet mit einem claude.ai-Konto, mit Mikrofon und eingeschaltetem Diktat (`/voice hold`). Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#sprach-knopf-in-claude-tabs). Geprüft ist alles mit einem nachgemachten `claude`. Beim ersten Versuch am echten (2026-12-18, Installer 0.14.0) brach die Aufnahme nach rund einer Sekunde ab; seither liest THub `listening…` dort, wo das Bild vom echten Claude es zeigt. Ob sie jetzt durchläuft, zeigt erst der erste Punkt.
 
-- [ ] In einem Claude-Tab auf das Mikrofon klicken, einen Satz sprechen, nochmals klicken: Der Text steht in der Eingabe, Enter schickt ihn ab. (T81)
-- [ ] Ein längeres Diktat mit Sprechpausen bricht nicht von selbst ab. (T81)
+- [ ] In einem Claude-Tab auf das Mikrofon klicken, einen Satz sprechen, nochmals klicken: Die Aufnahme bricht nicht ab, der Text steht in der Eingabe ohne überzählige Leerzeichen, Enter schickt ihn ab. (T81)
+- [ ] Der runde Knopf ist gut zu sehen und einfach zu treffen, in Ruhe und während der Aufnahme, hell und dunkel. Rechts im Terminal ist nichts abgeschnitten. (T81)
+- [ ] Ein längeres Diktat mit Sprechpausen bricht nicht von selbst ab, und der Knopf pulsiert, solange rechts über der Eingabe `listening…` steht. (T81)
 - [ ] Während der Aufnahme in ein anderes Programm wechseln und weitersprechen, auch mit minimiertem THub: Die Aufnahme läuft weiter. (T81)
 - [ ] Während Claude arbeitet und bei mehrzeiliger Eingabe steht der Knopf ruhig neben der Eingabe und stört beim Tippen nicht. (T81)
 - [ ] Claude während einer Aufnahme etwas fragen lassen (etwa nach einer Berechtigung): Die Aufnahme endet, und in der Rückfrage ist nichts ausgewählt. (T81)

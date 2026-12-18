@@ -23,6 +23,8 @@
   /* Abstand der Hinweise zum rechten und unteren Fensterrand und zur Eingabe im Terminal (Ticket 35): ein Wert für alle
      drei, app.css (.toasts) und useStackPlacement.ts lesen ihn. */
   --toast-edge: 18px;
+  /* So weit rückt die Ansicht in Claude-Tabs nach rechts, damit links der Sprach-Knopf Platz hat (Ticket 81). */
+  --voice-shift: 16px;
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur-fast: 120ms;
@@ -79,8 +81,11 @@
   --shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
 
   --danger: #f2555a;
-  /* Sprach-Knopf während der Aufnahme (Ticket 81): Fläche hinter dem weissen Symbol. */
+  /* Sprach-Knopf (Ticket 81): in Ruhe auf dem Hintergrund des Terminals, während der Aufnahme hinter dem weissen Symbol. */
+  --voice-bg: rgba(255, 255, 255, 0.09);
+  --voice-bg-hover: rgba(255, 255, 255, 0.18);
   --voice-on: #dc2f36;
+  --voice-on-hover: #c4262d;
 
   /* Status am Tab (ab Ticket 13). Der Claude-Stern ist heller als das Violett im hellen Design, damit er
      sich auf der dunklen Tab-Leiste abhebt (Ticket 26: 6,7–8,2 : 1 statt 4,6–5,5 : 1). */
@@ -180,7 +185,10 @@
   --shadow-xl: 0 24px 64px rgba(20, 20, 50, 0.2), 0 4px 12px rgba(20, 20, 50, 0.08);
 
   --danger: #dc2626;
+  --voice-bg: #f3f3f6;
+  --voice-bg-hover: #e4e4ea;
   --voice-on: #d32229;
+  --voice-on-hover: #b91c22;
 
   --st-working: #7c3aed;
   --st-waiting: #ea580c;

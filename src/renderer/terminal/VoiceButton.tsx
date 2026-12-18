@@ -38,8 +38,8 @@ export function useVoice(computer: Computer): Voice {
     const stopChanges = onTerminalChange((computerId, tabId, output) => {
       if (computerId === computer.id) client.screenChanged(tabId, output);
     });
-    const stopInput = onTerminalInput((computerId, tabId, data) => {
-      if (computerId === computer.id) client.userInput(tabId, data);
+    const stopInput = onTerminalInput((computerId, tabId) => {
+      if (computerId === computer.id) client.userInput(tabId);
     });
     return () => {
       stopEvents();
@@ -60,7 +60,7 @@ interface VoiceButtonProps {
 }
 
 /**
- * Der Sprach-Knopf (Ticket 81): ein Mikrofon im freien Rand der Karte, links neben dem `❯` von Claudes Eingabe. Ein Klick
+ * Der Sprach-Knopf (Ticket 81): ein runder Knopf mit Mikrofon links neben dem `❯` von Claudes Eingabe. Ein Klick
  * startet das Diktat von Claude Code, als hielte man die Leertaste, der zweite beendet es. Der Fokus bleibt im Terminal:
  * Enter schickt den Text gleich ab. Er überdeckt keine Spalte und ändert die Breite des Terminals nicht.
  *

@@ -1,8 +1,7 @@
-// Claudes Eingabefeld und Fusszeile im Bild eines Terminals (Ticket 81), für den Sprach-Knopf: wo das `❯` steht, ob Claude
-// gerade aufnimmt und wie viele Leerzeichen von THub noch in der Eingabe stehen. Reine Rechnung ohne DOM wie
+// Claudes Eingabefeld im Bild eines Terminals (Ticket 81), für den Sprach-Knopf: wo das `❯` steht, ob Claude gerade
+// aufnimmt und wie viele Leerzeichen von THub noch in der Eingabe stehen. Reine Rechnung ohne DOM wie
 // `findInput` (inputArea.ts), dessen Linie aus Rahmenzeichen sie benutzt.
 
-import type { DictationFooter } from '../../shared/types';
 import { isRuleLine, type TerminalScreen } from './inputArea';
 
 /** Der sichtbare Ausschnitt, dazu die Spalte des Cursors und der Text links davon. */
@@ -35,12 +34,18 @@ const INPUT_COL = 2;
 /** Rahmenzeichen („Box Drawing“) am Anfang einer Zeile. */
 const STARTS_WITH_RULE = /^[─-╿]/;
 
+/** Der Zeiger einer Auswahl, am Anfang einer Zeile oder eingerückt. */
+const POINTER = /^\s*[❯›>]\s/;
+
 /**
  * Claudes Eingabefeld: eine Zeile mit `❯` direkt unter einer Linie, darunter eingerückte Folgezeilen und wieder eine
  * Linie. Das unterste im Bild gilt. `null` ohne ein solches Feld: in Rückfragen und Menüs, in einer Shell, beim Start.
  *
- * Anders als `findInput` hängt es nicht am Cursor: Claude setzt ihn beim Zeichnen kurz an andere Stellen, und ob er
- * während einer Aufnahme in der Eingabe steht, ist nicht belegt. Und es ist strenger: Ein Cursor allein macht noch keine
+ * Auch während einer Aufnahme sieht sie so aus; nur an der Schreibmarke steht dann der Pegelbalken (Bild vom echten
+ * Claude, 2026-12-18).
+ *
+ * Anders als `findInput` hängt es nicht am Cursor: Claude setzt ihn beim Zeichnen kurz an andere Stellen. Und es ist
+ * strenger: Ein Cursor allein macht noch keine
  * Eingabe, denn auch eine Auswahlliste hat einen.
  */
 export function findClaudePrompt(screen: TerminalScreen): ClaudePrompt | null {
@@ -71,40 +76,68 @@ export function cursorInPrompt(screen: PromptScreen, prompt: ClaudePrompt): bool
 }
 
 /**
- * Die Linie unter Claudes Eingabe, wenn deren Anfang nicht im Bild ist: Ein langes Diktat wächst über die Höhe des
- * Terminals hinaus, am ehesten im schmalen Claude-Fenster des Aufgaben-Tabs. Es ist die unterste Linie im Bild, und
- * darüber stehen bis zum Bildrand oder bis zur nächsten Linie nur eingerückte oder leere Zeilen. Steht dort etwas in der
- * ersten Spalte, gehört die Linie zu einer Antwort oder einer Rückfrage: `null`.
+ * Claudes Eingabe, wenn ihr Anfang nicht im Bild ist, für eine laufende Aufnahme. Ein langes Diktat wächst, am ehesten im
+ * schmalen Claude-Fenster des Aufgaben-Tabs:
  *
- * Schwächer als `findClaudePrompt` und deshalb nur für eine Aufnahme, die schon läuft, nie für ihren Beginn.
+ * - Scrollt die Eingabe in ihrem Rahmen, stehen zwischen den beiden Linien nur eingerückte oder leere Zeilen.
+ * - Wächst sie über die Höhe des Terminals hinaus, stehen sie über der untersten Linie bis zum Bildrand. So sieht auch
+ *   eine Rückfrage unter einer langen Antwort aus; das gilt deshalb nur, wenn die Eingabe schon vorher hoch war (`tall`).
+ *
+ * Eine Auswahl hat einen Zeiger und ist es in keinem Fall.
  */
-export function overflowRule(screen: TerminalScreen): number | null {
-  let rule: number | null = null;
+export function overflowedPrompt(screen: TerminalScreen, tall: boolean): ClaudePrompt | null {
+  let bottomRule: number | null = null;
   for (let row = screen.rows - 1; row >= 0; row--) {
     const line = blanks(screen.lineAt(row)?.text ?? '');
-    if (isFrame(line, screen.cols)) {
-      if (rule !== null) return rule;
-      rule = row;
-    } else if (rule !== null && line !== '' && !line.startsWith(' '.repeat(INPUT_COL))) {
+    if (bottomRule === null) {
+      if (isFrame(line, screen.cols)) bottomRule = row;
+      else if (POINTER.test(line)) return null;
+    } else if (isFrame(line, screen.cols)) {
+      return row + 1 < bottomRule ? { promptRow: row + 1, bottomRule } : null;
+    } else if (row > 0 && POINTER.test(line)) {
+      return null;
+    } else if (line !== '' && !line.startsWith(' '.repeat(INPUT_COL)) && !(row === 0 && PROMPT_START.test(line))) {
       return null;
     }
   }
-  return rule;
+  return bottomRule && tall ? { promptRow: 0, bottomRule } : null;
 }
 
 /**
- * Was in Claudes Fusszeile zum Diktat steht. Gesucht wird nur unter der Linie der Eingabe, nie in einer Antwort von Claude.
- * @param rule diese Linie (`ClaudePrompt.bottomRule`, während einer Aufnahme auch `overflowRule`)
+ * Was Claude zum Diktat anzeigt: `recording` bei „listening…“, `warming` bei „keep holding…“, `processing` bei
+ * „Transcribing…“ nach dem Loslassen, sonst `none`.
  */
-export function dictationFooter(screen: TerminalScreen, rule: number | null): DictationFooter {
-  if (rule === null) return 'gone';
-  let footer: DictationFooter = 'gone';
-  for (let row = rule + 1; row < screen.rows; row++) {
-    const line = blanks(screen.lineAt(row)?.text ?? '');
-    if (/\blistening(?:…|\.\.\.)/.test(line)) return 'recording';
-    if (/\bkeep holding(?:…|\.\.\.)/.test(line)) footer = 'warming';
+export type DictationShown = 'recording' | 'warming' | 'processing' | 'none';
+
+const SHOWN: [RegExp, DictationShown][] = [
+  [/listening(?:…|\.\.\.)/, 'recording'],
+  [/keep holding(?:…|\.\.\.)/, 'warming'],
+  [/Transcribing(?:…|\.\.\.)/, 'processing'],
+];
+
+/** So viele Spalten darf die Anzeige vor dem rechten Rand enden. */
+const EDGE_SLACK = 4;
+/** So viel Abstand trennt sie von etwas anderem, das links in derselben Zeile steht. */
+const APART = /\s{3,}/;
+
+/**
+ * Was Claude zum Diktat anzeigt. Beim echten Claude steht es rechtsbündig in der Zeile über der oberen Linie (Bild vom
+ * 2026-12-18). Es zählt dort nur am rechten Rand und für sich allein oder mit deutlichem Abstand, denn in derselben Zeile
+ * kann auch eine Antwort von Claude enden. Andere Versionen zeigen es in der ersten Zeile unter der Eingabe. Weiter unten zählt nichts mehr, dort kann eine Liste
+ * laufender Agenten stehen. `null`, wenn die Zeile darüber nicht im Bild ist.
+ */
+export function dictationShown(screen: TerminalScreen, prompt: ClaudePrompt): DictationShown | null {
+  const hidden = prompt.promptRow < 2;
+  const above = hidden ? '' : blanks(screen.lineAt(prompt.promptRow - 2)?.text ?? '').trimEnd();
+  let below = '';
+  for (let row = prompt.bottomRule + 1; row < screen.rows && below === ''; row++) {
+    below = blanks(screen.lineAt(row)?.text ?? '').trim();
   }
-  return footer;
+  const atEdge = above.length >= screen.cols - EDGE_SLACK ? (above.split(APART).at(-1) ?? '') : '';
+  for (const [pattern, shown] of SHOWN) {
+    if (pattern.test(below) || (pattern.test(atEdge) && atEdge.replace(pattern, '') === '')) return shown;
+  }
+  return hidden ? null : 'none';
 }
 
 /** Wo die Schreibmarke in der Eingabe steht und was links davon steht. */
@@ -121,8 +154,9 @@ export interface CaretMark {
   bounded: boolean;
 }
 
+/** Claude setzt den Cursor des Terminals an die Schreibmarke (Ticket 32). */
 export function markCaret(screen: PromptScreen, prompt: ClaudePrompt): CaretMark {
-  const { cursorRow, cursorCol, cols } = screen;
+  const { cols, cursorRow, cursorCol } = screen;
   let text = '';
   for (let row = prompt.promptRow; row < cursorRow; row++) text += inputText(screen.textBefore(row, cols));
   const before = inputText(screen.textBefore(cursorRow, cursorCol));
@@ -137,36 +171,49 @@ export function markCaret(screen: PromptScreen, prompt: ClaudePrompt): CaretMark
   };
 }
 
-/**
- * Wie viele der Leerzeichen direkt links der Schreibmarke sicher von THub sind, also seit `before` dazukamen. Gezählt
- * wird nur, was in der Zeile der Schreibmarke zu sehen ist; bei einem Umbruch braucht es mehrere Schritte, nach jedem
- * wird neu gemessen. Im Zweifel 0: Lieber bleibt ein Leerzeichen stehen, als dass ein Zeichen des Nutzers verschwindet.
- * @param left wie viele Leerzeichen von THub noch in der Eingabe stehen können
- */
-export function ownBlanks(before: CaretMark, now: CaretMark, left: number): number {
-  // Andere Breite: Die Eingabe ist neu umbrochen. Anderer Text: Der Nutzer oder Claude hat sie geändert.
-  if (now.cols !== before.cols || now.text !== before.text) return 0;
-  let own: number;
-  if (now.row === before.row) {
-    own = now.col - before.col;
-    if (own > now.blanks) own = 0;
-  } else if (now.row > before.row && !now.bounded) {
-    // Die Leerzeichen sind in eine neue Zeile umbrochen, und bis an ihren Anfang steht nichts anderes. Steht die
-    // Schreibmarke genau am Anfang, ist das Zeichen davor das letzte der Zeile darüber, ebenfalls eines von THub.
-    own = now.col > INPUT_COL ? now.blanks : 1;
-  } else {
-    // Das Wort links der Schreibmarke ist in eine andere Zeile gerückt; die Leerzeichen hängen an ihm.
-    own = now.bounded && before.bounded ? now.blanks - before.blanks : 0;
-  }
-  return Math.max(0, Math.min(own, left));
+/** Davor steht derselbe Text in derselben Breite: Dazwischen kamen höchstens Leerzeichen dazu oder weg. */
+export function sameText(a: CaretMark, b: CaretMark): boolean {
+  return a.cols === b.cols && a.text === b.text;
 }
 
 /**
- * Wie viele Leerzeichen seit `before` insgesamt in der Eingabe dazukamen, über alle Zeilen. Nur eine Schätzung, denn wie
- * breit Claude umbricht, ist nicht genau bekannt: ein Beleg, dass Claude sie als Text nimmt, nie eine Zahl zum Löschen.
+ * So viele Spalten vor dem rechten Rand kann Claude umbrechen; wie breit genau, ist nicht bekannt. Um so viele ist
+ * `addedBlanks` je Umbruch höchstens zu gross.
  */
+const WRAP_SLACK = 6;
+/** So viele nimmt Claude beim Anlaufen nie als Text, auch wenn die Zahl nur geschätzt ist. */
+const SURE_BLANKS = 12;
+
+/**
+ * Ob seit `before` genau `sent` Leerzeichen dazukamen: Dann hat Claude alle als Text genommen. Über einen Umbruch ist
+ * die Zahl nur geschätzt, deshalb zählt sie dort erst ab `SURE_BLANKS`.
+ */
+export function allArrived(before: CaretMark, now: CaretMark, sent: number): boolean {
+  if (!sameText(before, now)) return false;
+  if (now.row === before.row) return now.col - before.col === sent && now.blanks >= sent;
+  // Das Wort links der Schreibmarke ist in eine andere Zeile gerückt; die Leerzeichen hängen an ihm.
+  if (now.bounded && before.bounded) return now.blanks - before.blanks === sent;
+  const over = addedBlanks(before, now) - sent;
+  return now.row > before.row && sent >= SURE_BLANKS && over >= 0 && over <= WRAP_SLACK * (now.row - before.row);
+}
+
+/**
+ * Wie viele Leerzeichen seit `before` direkt links der Schreibmarke dazukamen, nur in ihrer Zeile. Im Zweifel 0: Lieber
+ * bleibt ein Leerzeichen stehen, als dass ein Zeichen des Nutzers verschwindet.
+ */
+export function ownBlanks(before: CaretMark, now: CaretMark): number {
+  if (!sameText(before, now)) return 0;
+  if (now.row === before.row) {
+    const own = now.col - before.col;
+    return own > 0 && own <= now.blanks ? own : 0;
+  }
+  if (now.bounded && before.bounded) return Math.max(0, now.blanks - before.blanks);
+  return now.row > before.row && !now.bounded ? now.blanks : 0;
+}
+
+/** Wie viele Leerzeichen seit `before` etwa dazukamen, über alle Zeilen; nie eine Zahl zum Löschen. */
 export function addedBlanks(before: CaretMark, now: CaretMark): number {
-  if (now.cols !== before.cols || now.text !== before.text) return 0;
+  if (!sameText(before, now)) return 0;
   const along = (now.row - before.row) * (now.cols - INPUT_COL) + now.col - before.col;
   const atWord = now.bounded && before.bounded ? now.blanks - before.blanks : 0;
   return Math.max(0, along, atWord);
@@ -174,7 +221,7 @@ export function addedBlanks(before: CaretMark, now: CaretMark): number {
 
 /** Die Schreibmarke steht wieder genau dort, wo sie vorher stand, vor demselben Text. */
 export function sameCaret(a: CaretMark, b: CaretMark): boolean {
-  return a.cols === b.cols && a.row === b.row && a.col === b.col && a.text === b.text;
+  return sameText(a, b) && a.row === b.row && a.col === b.col;
 }
 
 /** Der Teil einer Zeile der Eingabe nach dem `❯` bzw. der Einrückung. */

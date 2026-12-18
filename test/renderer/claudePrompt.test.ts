@@ -1,11 +1,12 @@
 import { Terminal } from '@xterm/xterm';
 import { describe, expect, it } from 'vitest';
 import {
+  allArrived,
   cursorInPrompt,
-  dictationFooter,
+  dictationShown,
   findClaudePrompt,
   markCaret,
-  overflowRule,
+  overflowedPrompt,
   ownBlanks,
   sameCaret,
   type CaretMark,
@@ -14,7 +15,7 @@ import {
 import { bottomScreen } from '../../src/renderer/terminal/promptScreen';
 import { fullscreenClaude, inlineClaude } from '../support/claudeScreens';
 
-// Claudes Eingabe und Fusszeile im Bild (Ticket 81). Die Bildschirme sind der Aufzeichnung aus Ticket 35 nachgebaut
+// Claudes Eingabe und seine Anzeige zum Diktat im Bild (Ticket 81). Die Bildschirme sind der Aufzeichnung aus Ticket 35 nachgebaut
 // (claudeScreens.ts); für Spalten, Umbruch und breite Zeichen zeichnet ein echtes xterm.js.
 
 const COLS = 60;
@@ -40,8 +41,6 @@ function claude(input: string[], footer = '  ? for shortcuts', cols = COLS): Pro
   const lines = ['● Antwort', '', rule, ...input, rule, footer, ''];
   return screenOf(lines, { row: 2 + input.length, col: input.at(-1)!.length }, cols);
 }
-
-const footerOf = (screen: PromptScreen) => dictationFooter(screen, findClaudePrompt(screen)?.bottomRule ?? null);
 
 const mark = (screen: PromptScreen): CaretMark => markCaret(screen, findClaudePrompt(screen)!);
 
@@ -96,50 +95,90 @@ describe('Claudes Eingabe finden', () => {
   });
 });
 
-describe('Claudes Fusszeile', () => {
-  it('erkennt „keep holding…“ und „listening…“', () => {
-    const footer = (text: string) => {
-      const screen = claude(['❯ '], text);
-      return footerOf(screen);
-    };
-    expect(footer('  keep holding…')).toBe('warming');
-    expect(footer('  listening…')).toBe('recording');
-    expect(footer(`${' '.repeat(40)}listening...`)).toBe('recording');
-    expect(footer('  ⏵⏵ auto mode on · listening…')).toBe('recording');
-    expect(footer('  hold space to speak')).toBe('gone');
-    expect(footer('')).toBe('gone');
+describe('Claudes Anzeige zum Diktat', () => {
+  /** Wie auf dem Bild vom echten Claude (2026-12-18): die Anzeige über der Linie, darunter Modus und Agenten. */
+  function real(above: string, below = '  ⏵⏵ auto mode on (shift+tab to cycle) · ↓ to manage'): PromptScreen {
+    const named = `${'─'.repeat(COLS - 7)} THub ─`;
+    return screenOf(
+      ['● Antwort', above, named, '> ▄', RULE, '', below, '● main', '( ) code-review  wartet auf listening…'],
+      { row: 3, col: 2 },
+    );
+  }
+  const shown = (screen: PromptScreen) => dictationShown(screen, findClaudePrompt(screen)!);
+
+  it('steht rechtsbündig über der oberen Linie', () => {
+    expect(shown(real('listening…'.padStart(COLS - 2)))).toBe('recording');
+    expect(shown(real('listening...'.padStart(COLS)))).toBe('recording');
+    expect(shown(real('keep holding…'.padStart(COLS - 2)))).toBe('warming');
+    expect(shown(real('Transcribing…'.padStart(COLS - 2)))).toBe('processing');
+    expect(shown(real(''))).toBe('none');
   });
 
-  it('nicht in der Eingabe und nicht in einer Antwort', () => {
-    const typed = claude(['❯ was heisst listening… und keep holding…']);
-    expect(footerOf(typed)).toBe('gone');
-    const answer = screenOf(['● listening…', RULE, '❯ ', RULE, '  Fuss'], { row: 2, col: 2 });
-    expect(footerOf(answer)).toBe('gone');
-    expect(dictationFooter(answer, null)).toBe('gone');
+  it('auch wenn links davon in derselben Zeile noch etwas steht, mit deutlichem Abstand', () => {
+    const left = '  Ein Hinweis von Claude';
+    expect(shown(real(left + 'listening…'.padStart(COLS - 2 - left.length)))).toBe('recording');
+  });
+
+  it('eine Antwort, die dort endet, zählt nie', () => {
+    for (const line of [
+      'listening…',
+      '  listening…',
+      '● listening…',
+      'Der Server ist listening…'.padStart(COLS - 2),
+      'listening… und wartet'.padStart(COLS - 2),
+      'listening'.padStart(COLS - 2),
+      `${' '.repeat(30)}listening…`,
+    ]) {
+      expect(shown(real(line)), line).toBe('none');
+    }
+  });
+
+  it('oder in der ersten Zeile unter der Eingabe, nicht weiter unten und nicht in der Eingabe selbst', () => {
+    expect(shown(real('', '  listening…'))).toBe('recording');
+    expect(shown(real('', '  ⏵⏵ auto mode on · keep holding…'))).toBe('warming');
+    expect(shown(claude(['❯ was heisst listening… und keep holding…']))).toBe('none');
+  });
+
+  it('ist die Zeile darüber nicht im Bild, ist sie unbekannt', () => {
+    expect(shown(screenOf([RULE, '❯ ', RULE, '  Fuss'], { row: 1, col: 2 }))).toBeNull();
   });
 });
 
 describe('Die Eingabe ist höher als das Terminal (laufende Aufnahme)', () => {
-  const at = { row: 0, col: 2 };
-  const heard = (lines: string[]) => {
-    const screen = screenOf(lines, at);
+  const overflowed = (lines: string[]) => {
+    const screen = screenOf(lines, { row: 0, col: 2 });
     expect(findClaudePrompt(screen)).toBeNull();
-    return dictationFooter(screen, overflowRule(screen));
+    return overflowedPrompt(screen, true);
   };
 
-  it('die Fusszeile steht unter der untersten Linie, mit und ohne die obere im Bild', () => {
-    expect(heard(['  Zeile 7', '  Zeile 8', '', '  Zeile 10', RULE, '  listening…'])).toBe('recording');
-    expect(heard([RULE, '  Zeile 7', '  Zeile 8', RULE, '  keep holding…'])).toBe('warming');
-    expect(heard(['  Zeile 7', '  listening… sagte ich', RULE, '  ⏵⏵ auto mode on'])).toBe('gone');
+  it('über der untersten Linie stehen nur eingerückte Zeilen, zuoberst vielleicht noch das Zeichen', () => {
+    const footer = ['', '  ⏵⏵ auto mode on', '● main'];
+    expect(overflowed(['  Zeile 7', '', '  Zeile 9', RULE, ...footer])).toEqual({ promptRow: 0, bottomRule: 3 });
+    expect(overflowed(['❯ Zeile 1', '  Zeile 2', RULE, ...footer])).toEqual({ promptRow: 0, bottomRule: 2 });
   });
 
-  it('eine Antwort von Claude oder eine Rückfrage zählt nie', () => {
-    // Eine Linie in der Antwort, darunter das Wort; darüber Text in der ersten Spalte.
-    expect(heard(['● Das Diktat zeigt', RULE, '  listening…'])).toBe('gone');
-    expect(heard(['● Bash(echo listening…)', '  ⎿ ok', RULE, ' Bash command', '   echo listening…', ' ❯ 1. Yes'])).toBe('gone');
-    expect(heard(['C:\\proj> type text.txt', RULE, '  listening…'])).toBe('gone');
-    expect(heard(['  listening…', '  ohne Linie'])).toBe('gone');
-    expect(heard([])).toBe('gone');
+  it('scrollt die Eingabe in ihrem Rahmen, beginnt sie unter der oberen Linie, auch wenn sie nie hoch war', () => {
+    const screen = screenOf(['● Antwort', '', RULE, '  Zeile 7', '  Zeile 8', RULE, '  Fuss'], { row: 4, col: 5 });
+    expect(findClaudePrompt(screen)).toBeNull();
+    for (const tall of [true, false]) expect(overflowedPrompt(screen, tall)).toEqual({ promptRow: 3, bottomRule: 5 });
+    // Ohne obere Linie im Bild zählt das nur, wenn die Eingabe schon vorher hoch war.
+    expect(overflowedPrompt(screenOf(['  Zeile 7', RULE], { row: 0, col: 5 }), false)).toBeNull();
+  });
+
+  it('eine Antwort, eine Shell oder eine Rückfrage ist es nicht', () => {
+    for (const lines of [
+      ['● Antwort', '  weiter', RULE, '  Fuss'],
+      ['C:\\proj> type text.txt', RULE, '  Fuss'],
+      ['  lange Antwort', '  noch mehr', RULE, ' Bash command', ' ❯ 1. Yes', '   2. No'],
+      ['  eingerückt', '❯ Zitat', '  eingerückt', RULE, ''],
+      [RULE, '  Welche Datei?', '  ❯ eins.ts', '    zwei.ts', RULE, ''],
+      [RULE, RULE, '  Fuss'],
+      ['  ohne Linie'],
+      [RULE, '  Fuss'],
+      [],
+    ]) {
+      expect(overflowed(lines), lines.join('|')).toBeNull();
+    }
   });
 });
 
@@ -148,24 +187,20 @@ describe('Leerzeichen von THub in der Eingabe', () => {
     const empty = claude(['❯ ']);
     const before = mark({ ...claude(['❯ Try "fix the tests"']), cursorCol: 2 });
     expect(sameCaret(before, mark(empty))).toBe(true);
-    expect(ownBlanks(before, mark(claude(['❯ ' + ' '.repeat(7)])), 30)).toBe(7);
+    expect(ownBlanks(before, mark(claude(['❯ ' + ' '.repeat(7)])))).toBe(7);
   });
 
   it('nach Text, auch wenn dieser selbst mit Leerzeichen endet', () => {
     const before = mark(claude(['❯ mach das  ']));
     expect(before).toMatchObject({ row: 0, col: 12, text: 'machdas', blanks: 2, bounded: true });
-    expect(ownBlanks(before, mark(claude(['❯ mach das  ' + ' '.repeat(5)])), 30)).toBe(5);
-    expect(ownBlanks(before, before, 30)).toBe(0);
+    expect(ownBlanks(before, mark(claude(['❯ mach das  ' + ' '.repeat(5)])))).toBe(5);
+    expect(ownBlanks(before, before)).toBe(0);
   });
 
   it('mitten im Text: nur links der Schreibmarke', () => {
     const before = mark({ ...claude(['❯ vor nach']), cursorCol: 6 });
     const after = mark({ ...claude(['❯ vor    nach']), cursorCol: 9 });
-    expect(ownBlanks(before, after, 30)).toBe(3);
-  });
-
-  it('nie mehr, als THub geschickt hat', () => {
-    expect(ownBlanks(mark(claude(['❯ a'])), mark(claude(['❯ a' + ' '.repeat(9)])), 4)).toBe(4);
+    expect(ownBlanks(before, after)).toBe(3);
   });
 
   it('nichts, sobald etwas anderes nicht stimmt', () => {
@@ -177,29 +212,43 @@ describe('Leerzeichen von THub in der Eingabe', () => {
       ['Schreibmarke weiter links', { ...claude(['❯ mach das']), cursorCol: 6 }],
       ['andere Breite', claude(['❯ mach das    '], '', COLS - 10)],
     ] as const) {
-      expect(ownBlanks(before, mark(now), 30), why).toBe(0);
+      expect(ownBlanks(before, mark(now)), why).toBe(0);
     }
     // Die Schreibmarke ist weiter rechts, aber dazwischen steht nicht nur Leerraum.
     const inside = mark({ ...claude(['❯ ab cd']), cursorCol: 4 });
-    expect(ownBlanks(inside, { ...inside, col: 7, blanks: 1 }, 30)).toBe(0);
+    expect(ownBlanks(inside, { ...inside, col: 7, blanks: 1 })).toBe(0);
   });
 
-  it('über einen Umbruch Zeile für Zeile zurück', () => {
+  it('nach einem Umbruch nur die in der Zeile der Schreibmarke', () => {
     const before = mark(claude(['❯ ' + 'x'.repeat(50)]));
     // Die Leerzeichen füllen die Zeile und laufen in der nächsten weiter.
     const wrapped = mark(claude(['❯ ' + 'x'.repeat(50) + ' '.repeat(8), '  ' + ' '.repeat(12)]));
     expect(wrapped).toMatchObject({ row: 1, blanks: 12, bounded: false });
-    expect(ownBlanks(before, wrapped, 20)).toBe(12);
-    // Am Anfang der neuen Zeile: eines, danach steht die Schreibmarke wieder in der ersten.
-    const edge = mark(claude(['❯ ' + 'x'.repeat(50) + ' '.repeat(8), '  ']));
-    expect(ownBlanks(before, edge, 8)).toBe(1);
-    expect(ownBlanks(before, mark(claude(['❯ ' + 'x'.repeat(50) + ' '.repeat(7)])), 7)).toBe(7);
+    expect(ownBlanks(before, wrapped)).toBe(12);
+  });
+
+  it('stehen genau so viele da, wie THub schickte, sind es alle', () => {
+    const before = mark(claude(['❯ mach das']));
+    const after = mark(claude(['❯ mach das' + ' '.repeat(5)]));
+    expect([4, 5, 6].map((sent) => allArrived(before, after, sent))).toEqual([false, true, false]);
+    expect(allArrived(before, mark(claude(['❯ mach dazu    '])), 5)).toBe(false);
+  });
+
+  it('über einen Umbruch zählt das mit etwas Spielraum, aber erst ab zwölf', () => {
+    const text = 'x'.repeat(50);
+    const before = mark(claude([`❯ ${text}`]));
+    // Claude bricht hier drei Spalten früher um als am Rand: 5 Leerzeichen in der ersten Zeile, 10 in der zweiten.
+    const wrapped = mark(claude([`❯ ${text}     `, ' '.repeat(12)]));
+    expect(allArrived(before, wrapped, 15)).toBe(true);
+    expect(allArrived(before, wrapped, 30)).toBe(false);
+    // Hat es nur wenige genommen und den Rest verschluckt, sieht das bei wenigen gleich aus.
+    expect(allArrived(before, mark(claude([`❯ ${text}     `, '  '])), 8)).toBe(false);
   });
 
   it('rückt das Wort davor in eine andere Zeile, zählt der Zuwachs', () => {
     const before = mark({ ...claude(['❯ eins zwei', '  dreivier']), cursorCol: 6, cursorRow: 4 });
     const after = mark({ ...claude(['❯ eins zwei drei   ', '  vier']), cursorCol: 19, cursorRow: 3 });
-    expect(ownBlanks(before, after, 30)).toBe(3);
+    expect(ownBlanks(before, after)).toBe(3);
   });
 });
 
@@ -211,11 +260,12 @@ describe('auf dem Puffer eines echten xterm.js', () => {
   }
 
   it('Spalten stimmen auch mit breiten Zeichen und Umlauten', async () => {
-    const term = await drawn(`${RULE}\r\n❯ 日本 schön   \r\n${RULE}\r\n  listening…\x1b[2;16H`);
+    const sign = 'listening…'.padStart(COLS - 2);
+    const term = await drawn(`● Antwort\r\n${sign}\r\n${RULE}\r\n❯ 日本 schön   \r\n${RULE}\x1b[4;16H`);
     const screen = bottomScreen(term);
-    expect(screen).toMatchObject({ cursorRow: 1, cursorCol: 15 });
+    expect(screen).toMatchObject({ cursorRow: 3, cursorCol: 15 });
     expect(mark(screen)).toMatchObject({ col: 15, text: '日本schön', blanks: 3, bounded: true });
-    expect(footerOf(screen)).toBe('recording');
+    expect(dictationShown(screen, findClaudePrompt(screen)!)).toBe('recording');
   });
 
   it('zählt nur, was innerhalb der Spalten steht: Nach dem Verkleinern behält xterm.js rechts davon Reste', async () => {
@@ -228,8 +278,8 @@ describe('auf dem Puffer eines echten xterm.js', () => {
     );
     const screen = bottomScreen(term);
     expect(screen.lineAt(5)?.text).toBe('');
-    expect(overflowRule(screen)).toBe(2);
-    expect(dictationFooter(screen, overflowRule(screen))).toBe('recording');
+    expect(overflowedPrompt(screen, true)).toEqual({ promptRow: 0, bottomRule: 2 });
+    expect(dictationShown(screen, overflowedPrompt(screen, true)!)).toBe('recording');
   });
 
   it('liest das Ende des Puffers, auch wenn die Ansicht nach oben gescrollt ist', async () => {
@@ -239,6 +289,6 @@ describe('auf dem Puffer eines echten xterm.js', () => {
     const screen = bottomScreen(term);
     expect(findClaudePrompt(screen)).toEqual({ promptRow: ROWS - 3, bottomRule: ROWS - 2 });
     expect(cursorInPrompt(screen, findClaudePrompt(screen)!)).toBe(true);
-    expect(footerOf(screen)).toBe('recording');
+    expect(dictationShown(screen, findClaudePrompt(screen)!)).toBe('recording');
   });
 });

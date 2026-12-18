@@ -2,63 +2,61 @@
 // Leerzeichen führt der Kern (src/main/workspace/dictation.ts). Nur hier gibt es das Bild des Terminals; deshalb
 //
 // - prüft sie beim Klick, ob Claudes Eingabe im Bild steht und den Cursor hat,
-// - liest sie Claudes Fusszeile und meldet dem Kern, ob die Aufnahme läuft oder verschwunden ist,
-// - misst sie nach einer Aufnahme, die nie begann, welche Leerzeichen von THub noch in der Eingabe stehen, und lässt
-//   genau diese entfernen.
+// - sagt sie dem Kern, was sie während der Aufnahme sieht: Claude zeigt „listening…“, das verschwindet wieder, die
+//   Eingabe ist weg, oder die Leerzeichen sammeln sich als Text,
+// - lässt sie danach die Leerzeichen von THub entfernen, die in der Eingabe stehen geblieben sind.
+//
+// Wie Claude während einer Aufnahme aussieht, zeigt ein Bild vom 2026-12-18 (claudePrompt.ts). Zeigt eine andere Version
+// nichts davon, läuft die Aufnahme trotzdem, bis der Nutzer sie beendet oder die Leerzeichen sich sammeln.
 
 import { SPACE_INTERVAL_MS } from '../../shared/dictation';
-import type { DictationFooter, DictationState, WorkspaceCommand } from '../../shared/types';
+import type { DictationSign, DictationState, WorkspaceCommand } from '../../shared/types';
 import {
   addedBlanks,
+  allArrived,
   cursorInPrompt,
-  dictationFooter,
+  dictationShown,
   findClaudePrompt,
   markCaret,
-  overflowRule,
+  overflowedPrompt,
   ownBlanks,
   sameCaret,
+  sameText,
   type CaretMark,
   type PromptScreen,
 } from './claudePrompt';
 
 /** Nach einer Änderung im Terminal wertet sie höchstens so oft aus. */
 export const EVALUATE_MS = 30;
-/**
- * „listening…“ muss so lange fehlen, bis die Aufnahme als verschwunden gilt: Claude zeichnet laufend neu. Steht auch
- * keine Eingabe mehr da, ist wohl eine Rückfrage oder ein Menü aufgegangen, und es eilt.
- */
-export const FOOTER_GONE_MS = 250;
+/** Claude zeichnet laufend neu: So lange muss „listening…“ bzw. die Eingabe fehlen, bis es gilt. */
+export const SIGN_GONE_MS = 250;
 export const PROMPT_GONE_MS = 100;
 /**
- * Entfernt wird erst, wenn das Bild so lange gleich blieb: kurz, wenn die Leerzeichen als Text dastehen, länger, wenn
- * Claude die Taste für gehalten hielt und die Aufnahme wieder aufgab.
+ * Gibt Claude nach dem Klick so lange gar nichts aus und hat nie „listening…“ gezeigt, hängt es. Ohne diese Frist stauten
+ * sich bis zu zehn Minuten lang Leerzeichen, die es danach alle auf einmal verarbeitet.
  */
-export const ERASE_SETTLE_MS = 300;
-export const ERASE_UNSURE_MS = 1500;
+export const SILENT_MS = 5000;
 /**
- * Stehen so viele Leerzeichen am Stück in der Eingabe und in der Fusszeile nichts vom Diktat, nimmt Claude sie als Text:
- * Beim Beginn einer Aufnahme tippt es laut Dokumentation nur die ersten paar und zeigt dazu „keep holding…“. Weniger
- * beweisen nichts, denn Claude kann hängen und die übrigen noch vor sich haben. Begänne es danach doch eine Aufnahme,
- * entfernte es seine Leerzeichen selbst, und die Rücktaste träfe den Text des Nutzers.
- *
- * Nach einem Abbruch durch Claude gehen bis zur Meldung 7 bis 9 (`FOOTER_GONE_MS`); die Schwelle liegt darunter.
+ * So viele Leerzeichen müssen sich gesammelt haben, bis feststeht, dass Claude nicht zuhört, und in so vielen Schritten.
+ * Beim Anlaufen erscheinen laut Dokumentation nur die ersten paar als Text und verschwinden wieder. Die Schritte
+ * schliessen einen Cursor aus, der neben den Text springt: Der leere Platz dazwischen sieht aus wie Leerzeichen.
  */
-export const TEXT_PROOF_BLANKS = 6;
+export const TYPING_BLANKS = 12;
+export const TYPING_STEPS = 8;
+/** Entfernt wird erst, wenn die Eingabe so lange gleich blieb: Dann ist nichts mehr unterwegs. */
+export const ERASE_SETTLE_MS = 500;
 /** Danach bleibt stehen, was noch dasteht. */
-export const ERASE_GIVE_UP_MS = 6000;
-/**
- * So lange wartet das Aufräumen höchstens auf eine Rücktaste, die im Bild nicht ankommt; dann gibt es auf, und der Knopf
- * geht wieder. Gefährlich ist das nicht: Claude verarbeitet alles der Reihe nach, die alte Rücktaste trifft also die
- * alten Leerzeichen, bevor die einer neuen Aufnahme kommen.
- */
-export const ERASE_FLIGHT_MAX_MS = 3000;
-/**
- * Gibt Claude so lange nach einer Eingabe etwas aus, hat es sie verarbeitet: Wer zeichnet, hat auch die Tasten davor
- * gelesen. Gilt für Tasten des Nutzers wie für die Leerzeichen von THub.
- */
-export const INPUT_ECHO_MS = 250;
+export const ERASE_GIVE_UP_MS = 3000;
+/** So lange wartet ein neuer Klick höchstens darauf, dass die Rücktasten im Bild ankommen. */
+export const ERASE_LAND_MS = 1000;
+/** So lange nach einer Taste des Nutzers kann das Bild noch ohne sie sein; ein Klick wartet das ab. */
+export const KEY_ECHO_MS = 250;
+/** Ist nicht zu sehen, dass eine Taste die Schreibmarke bewegt hat, gilt sie erst nach dieser Zeit als verarbeitet. */
+export const KEY_QUIET_MS = 2000;
 /** So lange wartet ein Klick, bis Claudes Eingabe bereit ist: Beim Zeichnen steht der Cursor kurz anderswo. */
 export const CLICK_WAIT_MS = 1500;
+/** So oft sieht ein wartender Klick auch ohne Änderung im Terminal nach. */
+const CLICK_RETRY_MS = 100;
 /** So lange steht der Hinweis über dem Knopf. */
 export const NOTICE_MS = 10_000;
 
@@ -85,68 +83,51 @@ export interface DictationClientDeps {
   changed(): void;
 }
 
+/** Wie viele Leerzeichen seit `from` dazukamen, in wie vielen Schritten. */
+interface Growth {
+  from: CaretMark;
+  added: number;
+  steps: number;
+}
+
 interface Active {
   tabId: string;
   /** `null`, bis der Kern geantwortet hat. */
   run: number | null;
   phase: 'starting' | 'recording';
-  /** Die Schreibmarke beim Klick, also bevor ein Leerzeichen ging. */
-  before: CaretMark | null;
-  /** Wie viele Zeichen des Nutzers beim Klick womöglich noch nicht im Bild waren. */
-  doubt: number;
-  /** Was dem Kern zuletzt gemeldet wurde. */
-  reported: DictationFooter;
-  /** Seit wann „listening…“ fehlt. */
-  goneSince: number | null;
-  /** Als die Fusszeile zuletzt etwas vom Diktat zeigte, war das `❯` schon aus dem Bild (lange Eingabe). */
-  overflowed: boolean;
-  /** Die Schreibmarke, als „listening…“ zuletzt dastand, und wann. */
-  heard: { mark: CaretMark; at: number } | null;
+  /** Gemessen seit dem Klick, also bevor ein Leerzeichen ging. */
+  sinceClick: Growth | null;
+  /** Gemessen, seit der Text links der Schreibmarke zum letzten Mal ein anderer wurde. */
+  sinceText: Growth | null;
+  /** Claude hat etwas zum Diktat angezeigt; `heard`: „listening…“. */
+  shown: boolean;
+  heard: boolean;
+  /** Wann Claude zuletzt etwas ausgegeben hat, frühestens der Beginn. */
+  outputAt: number;
+  /** Was im Bild fehlt, und seit wann. */
+  missing: { what: 'prompt' | 'sign'; at: number } | null;
+  /** Die Eingabe füllte zuletzt mindestens das halbe Bild: Ihr Anfang kann hinausgeschoben werden. */
+  tall: boolean;
 }
 
-/** Zu Beginn: Von der Aufnahme ist noch nichts in der Fusszeile zu sehen. */
-const UNHEARD = { reported: 'gone', goneSince: null, overflowed: false, heard: null } as const;
-
+/** Was nach einer Aufnahme wegzuräumen ist. */
 interface Cleanup {
-  tabId: string;
-  run: number;
-  before: CaretMark;
-  /** Wie viele Leerzeichen von THub höchstens noch dastehen. */
-  left: number;
+  /** Die beendete Aufnahme. */
+  of: Active;
+  /** Wie viele Leerzeichen THub geschickt hat, und wie viele davon mindestens nach dem Ende von „listening…“. */
+  sent: number;
+  atLeast: number;
+  /** Danach gibt sie auf. */
   until: number;
   /** Das zuletzt gemessene Bild und seit wann es gleich ist. */
   mark: CaretMark | null;
   since: number;
-  /** Nach einer Rücktaste: Bis die Schreibmarke so weit zurück ist, geht keine weitere. */
-  awaiting: Erasing | null;
-  /** Der Kern entfernt nichts mehr (`closed`); gewartet wird nur noch auf die Rücktaste, die schon unterwegs ist. */
-  closed: boolean;
-  /** Wann die Aufnahme endete, also spätestens das letzte Leerzeichen ging. */
-  endedAt: number;
-  /**
-   * Claude hat alle Leerzeichen gelesen: Es hat danach noch etwas ausgegeben (`INPUT_ECHO_MS`), oder die Fusszeile zeigte
-   * das Diktat noch nach dem Ende, und Claude nahm es weg. Dass „listening…“ schon vorher verschwand, belegt das nicht:
-   * Danach gingen noch Leerzeichen, und Claude kann mit ihnen im Puffer hängen.
-   */
-  released: boolean;
-  /**
-   * Wie viele Zeichen des Nutzers `before` noch nicht zeigt. Ein Leerzeichen oder ein Pfeil darunter verschiebt die
-   * Schreibmarke, ohne dass der Text sich ändert, und sähe aus wie ein Leerzeichen von THub.
-   */
-  doubt: number;
-  /** Es ist belegt, dass die Leerzeichen in der Eingabe von THub sind und keines mehr aussteht. */
-  proven: boolean;
+  /** Die Rücktasten sind unterwegs. */
+  erased: boolean;
 }
 
-/** Eine Rücktaste, die unterwegs ist. */
-interface Erasing {
-  /** Wo die Schreibmarke danach steht. */
-  row: number;
-  col: number;
-  /** Das Bild, als sie ging, und wann. */
-  from: CaretMark;
-  at: number;
-}
+/** Nach diesen Enden darf THub eigene Leerzeichen entfernen; wie im Kern (`ERASABLE_ENDS`). */
+const ERASABLE = new Set(['notStarted', 'stopped', 'tab', 'setting', 'lost']);
 
 const IDLE: VoiceView = { active: null, notice: null };
 
@@ -156,8 +137,8 @@ export class DictationClient {
   private cleanup: Cleanup | null = null;
   /** Ein Klick, der auf Claudes Eingabe wartet, und bis wann. */
   private click: { tabId: string; until: number } | null = null;
-  /** Eingaben des Nutzers je Tab, deren Wirkung noch nicht im Bild belegt ist: wie viele Zeichen, und wann die letzte. */
-  private readonly unseen = new Map<string, { length: number; at: number }>();
+  /** Die letzte Taste des Nutzers je Tab: wann, wo die Schreibmarke stand, und ob Claude seither etwas ausgegeben hat. */
+  private readonly typed = new Map<string, { at: number; mark: CaretMark | null; output: boolean }>();
   private cancelEvaluate: (() => void) | null = null;
   private evaluateAt = 0;
   private cancelNotice: (() => void) | null = null;
@@ -184,28 +165,32 @@ export class DictationClient {
   }
 
   /**
-   * Beginnt eine Aufnahme, wenn Claudes Eingabe dafür bereit ist.
+   * Beginnt eine Aufnahme, wenn Claudes Eingabe dafür bereit ist. Solange noch eine Taste des Nutzers oder Leerzeichen der
+   * vorigen Aufnahme unterwegs sein können, wartet der Klick. Zeigt das Bild die letzte Taste danach immer noch nicht,
+   * hängt Claude vielleicht: Dann ist der Anfang nicht zu messen, und THub entfernt nachher nichts.
    * @returns `false`, wenn der Klick noch warten muss
    */
   private begin(tabId: string): boolean {
-    const before = this.inputAt(tabId);
-    if (!before) return false;
-    // Solange Leerzeichen der vorigen Aufnahme oder ihre Rücktasten noch unterwegs sein können oder eines dasteht, ist
-    // der Anfang nicht zu messen; gleich sind sie weg.
-    if (this.cleanup?.tabId === tabId && !this.settled(this.cleanup, before)) return false;
+    if (this.cleanup?.of.tabId === tabId) return false;
+    const typed = this.typed.get(tabId);
+    const since = typed ? this.deps.now() - typed.at : Infinity;
+    if (since < KEY_ECHO_MS) return false;
+    const mark = this.inputAt(tabId);
+    if (!mark) return false;
+    const moved = !!typed?.mark && !sameCaret(typed.mark, mark);
+    const settled = !typed || (typed.output && (moved || since >= KEY_QUIET_MS));
     this.cleanup = null;
-    const doubt = this.unseen.get(tabId)?.length ?? 0;
-    this.active = { tabId, run: null, phase: 'starting', before, doubt, ...UNHEARD };
+    this.active = fresh(tabId, settled ? mark : null);
     this.deps.send({ type: 'dictationStart', tabId });
     return true;
   }
 
   /**
    * Der Nutzer hat in diesem Tab etwas eingegeben: Ein Klick, der noch wartet, verfällt. Eine laufende Aufnahme und das
-   * Aufräumen beendet der Kern, der dieselbe Eingabe bekommt. Bis Claude sie verarbeitet hat, stimmt das Bild nicht.
+   * Aufräumen beendet der Kern, der dieselbe Eingabe bekommt.
    */
-  userInput(tabId: string, data: string): void {
-    this.unseen.set(tabId, { length: (this.unseen.get(tabId)?.length ?? 0) + data.length, at: this.deps.now() });
+  userInput(tabId: string): void {
+    this.typed.set(tabId, { at: this.deps.now(), mark: this.inputAt(tabId), output: false });
     if (this.click?.tabId === tabId) this.dropClick();
   }
 
@@ -224,11 +209,9 @@ export class DictationClient {
   event(state: DictationState): void {
     switch (state.phase) {
       case 'starting':
-        if (this.active?.tabId === state.tabId && this.active.run === null) this.active.run = state.run;
-        else {
-          const { tabId, run } = state;
-          this.active = { tabId, run, phase: 'starting', before: null, doubt: 0, ...UNHEARD };
-        }
+        if (this.active?.tabId !== state.tabId || this.active.run !== null) this.active = fresh(state.tabId, null);
+        this.active.run = state.run;
+        this.active.outputAt = this.deps.now();
         this.evaluateIn(0);
         break;
       case 'recording':
@@ -239,18 +222,16 @@ export class DictationClient {
         this.setNotice({ tabId: state.tabId, kind: state.reason === 'notReady' ? 'notReady' : 'notNow' });
         break;
       case 'closed':
-        if (this.cleanup?.run !== state.run) break;
-        // Ist keine Rücktaste unterwegs, gibt es nichts mehr abzuwarten.
-        if (this.cleanup.awaiting) this.cleanup.closed = true;
-        else this.cleanup = null;
+        // Sind Rücktasten unterwegs, wartet ein neuer Klick trotzdem noch auf sie.
+        if (this.cleanup?.of.run === state.run && !this.cleanup.erased) this.cleanup = null;
         break;
       case 'ended': {
-        const ended = this.active?.run === state.run ? this.active : null;
-        if (!ended) break;
+        const ended = this.active;
+        if (ended?.run !== state.run) break;
         this.active = null;
         if (state.reason === 'notStarted') this.setNotice({ tabId: state.tabId, kind: 'notStarted' });
-        this.cleanup = this.cleanupAfter(ended, state);
-        if (this.cleanup) this.evaluateIn(0);
+        // Hörte Claude bis zum Schluss zu, hat es die Leerzeichen selbst geschluckt.
+        if (ERASABLE.has(state.reason) && (!ended.heard || state.reason === 'lost')) this.cleanAfter(ended, state.sent);
         break;
       }
     }
@@ -259,14 +240,13 @@ export class DictationClient {
 
   /**
    * Im Terminal dieses Tabs hat sich etwas geändert.
-   * @param output Claude hat etwas ausgegeben; Scrollen oder eine neue Grösse belegen nicht, dass es weiterläuft
+   * @param output Claude hat etwas ausgegeben; Scrollen oder eine neue Grösse belegen nicht, dass es läuft
    */
   screenChanged(tabId: string, output: boolean): void {
-    const typed = this.unseen.get(tabId);
-    if (output && typed && this.deps.now() - typed.at >= INPUT_ECHO_MS) this.unseen.delete(tabId);
-    const { cleanup } = this;
-    if (output && cleanup?.tabId === tabId && this.deps.now() - cleanup.endedAt >= INPUT_ECHO_MS) cleanup.released = true;
-    const watched = [this.active?.tabId, this.cleanup?.tabId, this.click?.tabId];
+    const typed = this.typed.get(tabId);
+    if (output && typed) typed.output = true;
+    if (output && this.active?.tabId === tabId) this.active.outputAt = this.deps.now();
+    const watched = [this.active?.tabId, this.cleanup?.of.tabId, this.click?.tabId];
     if (watched.includes(tabId)) this.evaluateIn(EVALUATE_MS);
   }
 
@@ -293,8 +273,7 @@ export class DictationClient {
     if (this.begin(click.tabId)) {
       this.click = null;
     } else if (left > 0) {
-      // Meist meldet sich das Terminal vorher mit einer Änderung.
-      this.evaluateIn(left);
+      this.evaluateIn(Math.min(left, CLICK_RETRY_MS));
     } else {
       this.click = null;
       this.setNotice({ tabId: click.tabId, kind: 'notNow' });
@@ -302,7 +281,7 @@ export class DictationClient {
     this.show();
   }
 
-  // ---------- Fusszeile ----------
+  // ---------- Während der Aufnahme ----------
 
   /** Wertet spätestens in `ms` Millisekunden aus; eine frühere Anmeldung gilt. */
   private evaluateIn(ms: number): void {
@@ -315,7 +294,7 @@ export class DictationClient {
     this.cancelEvaluate = this.deps.schedule(ms, () => {
       this.cancelEvaluate = null;
       if (this.active) {
-        this.readFooter(this.active);
+        this.watch(this.active);
         return;
       }
       if (this.cleanup) this.cleanStep(this.cleanup);
@@ -323,148 +302,113 @@ export class DictationClient {
     });
   }
 
-  private readFooter(active: Active): void {
-    if (active.run === null) return;
-    const now = this.deps.now();
+  private watch(active: Active): void {
     const screen = this.deps.screen(active.tabId);
-    const prompt = screen && findClaudePrompt(screen);
-    // Ein langes Diktat schiebt den Anfang der Eingabe aus dem Bild; die Fusszeile steht weiter unter der untersten Linie.
-    const rule = prompt ? prompt.bottomRule : screen && overflowRule(screen);
-    const footer = screen ? dictationFooter(screen, rule) : 'gone';
-    if (footer !== 'gone') {
-      active.goneSince = null;
-      active.overflowed = prompt === null;
-      if (footer === 'recording' && screen && prompt && cursorInPrompt(screen, prompt)) {
-        active.heard = { mark: markCaret(screen, prompt), at: now };
-      }
-      // „keep holding…“ nach „listening…“ meldet sie sofort: Der Kern beendet die Aufnahme damit.
-      if (active.reported !== footer) this.report(active, footer);
-      return;
+    if (active.run === null || !screen) return;
+    const found = findClaudePrompt(screen);
+    if (found) active.tall = (found.bottomRule - found.promptRow) * 2 >= screen.rows;
+    const prompt = found ?? overflowedPrompt(screen, active.tall);
+    const shown = prompt && dictationShown(screen, prompt);
+    if (shown === 'recording' && !active.heard) {
+      active.heard = true;
+      this.report(active, 'recording');
     }
-    if (active.reported !== 'recording') return;
-    active.goneSince ??= now;
-    // Eben stand die Eingabe noch da und jetzt nicht mehr: Eine Rückfrage oder ein Menü ist aufgegangen. Die Linie darüber
-    // sieht bei leeren Zeilen aus wie die einer langen Eingabe, deshalb zählt sie nur, wenn es vorher schon eine war.
-    const typing = prompt !== null || (rule !== null && active.overflowed);
-    const left = active.goneSince + (typing ? FOOTER_GONE_MS : PROMPT_GONE_MS) - now;
-    if (left > 0) this.evaluateIn(left);
-    else this.report(active, 'gone');
+    if (!active.heard) {
+      const left = active.outputAt + SILENT_MS - this.deps.now();
+      if (left <= 0) {
+        this.report(active, 'silent');
+        return;
+      }
+      this.evaluateIn(left);
+    }
+    if (shown !== null && shown !== 'none') active.shown = true;
+    // Ist die Zeile mit der Anzeige nicht im Bild (`null`), sagt das nichts.
+    const lost = active.heard && shown !== null && shown !== 'recording';
+    if (this.isMissing(active, prompt === null ? 'prompt' : lost ? 'sign' : null, shown === 'warming')) return;
+    if (!prompt || !cursorInPrompt(screen, prompt)) return;
+
+    const mark = markCaret(screen, prompt);
+    const { sinceClick, sinceText } = active;
+    if (sinceClick) grow(sinceClick, mark);
+    if (!sinceText || !sameText(sinceText.from, mark)) active.sinceText = { from: mark, added: 0, steps: 0 };
+    // Solange Claude zuhört, kommt kein Leerzeichen dazu: Steht die Marke weiter rechts, stand sie vorher falsch.
+    else if (shown === 'recording' && addedBlanks(sinceText.from, mark) > 0) sinceText.from = mark;
+    else grow(sinceText, mark);
+    if (collected(active.sinceClick) || collected(active.sinceText)) this.report(active, 'typing');
   }
 
-  private report(active: Active, footer: DictationFooter): void {
-    active.reported = footer;
-    if (active.run !== null) this.deps.send({ type: 'dictationSeen', run: active.run, footer });
+  /**
+   * Fehlt die Eingabe, ist statt ihr etwas anderes aufgegangen, etwa eine Rückfrage. Fehlt „listening…“, hat Claude
+   * aufgehört. Steht dann schon „keep holding…“ da (`again`), hält es die weiteren Leerzeichen für eine neue gehaltene
+   * Taste; ohne sofortiges Ende begänne die nächste Aufnahme ohne Klick.
+   * @returns ob die Aufnahme damit zu Ende ist
+   */
+  private isMissing(active: Active, what: 'prompt' | 'sign' | null, again: boolean): boolean {
+    const now = this.deps.now();
+    if (what !== (active.missing?.what ?? null)) active.missing = what && { what, at: now };
+    if (!active.missing) return false;
+    const wait = what === 'prompt' ? PROMPT_GONE_MS : again ? 0 : SIGN_GONE_MS;
+    const left = active.missing.at + wait - now;
+    if (left > 0) this.evaluateIn(left);
+    else this.report(active, what === 'prompt' ? 'gone' : 'ended');
+    return left <= 0;
+  }
+
+  private report(active: Active, sign: DictationSign): void {
+    if (active.run !== null) this.deps.send({ type: 'dictationSeen', run: active.run, sign });
   }
 
   // ---------- Eigene Leerzeichen entfernen ----------
 
-  /**
-   * Was nach dieser Aufnahme wegzuräumen ist. Hat Claude sie angenommen, hat es die Leerzeichen selbst entfernt. Endete
-   * sie aber von Claude aus, gingen bis zur Meldung noch welche, und die landen als Text in der Eingabe.
-   */
-  private cleanupAfter(ended: Active, state: Extract<DictationState, { phase: 'ended' }>): Cleanup | null {
+  private cleanAfter(ended: Active, sent: number): void {
+    if (sent === 0) return;
     const now = this.deps.now();
-    let { before, doubt } = ended;
-    let left = state.sent;
-    if (state.recorded) {
-      if (state.reason !== 'lost' || !ended.heard) return null;
-      // Als Claude zu hören begann, hatte es alles davor verarbeitet.
-      before = ended.heard.mark;
-      doubt = 0;
-      left = Math.min(left, Math.ceil((now - ended.heard.at) / SPACE_INTERVAL_MS) + 1);
-    } else if (!['notStarted', 'stopped', 'tab', 'setting', 'lost'].includes(state.reason)) {
-      // Nach einer Eingabe des Nutzers, in einer Rückfrage und ohne Claude rührt THub nichts mehr an.
-      return null;
-    }
-    if (!before || left === 0) return null;
-    const { tabId, run } = state;
-    const until = now + ERASE_GIVE_UP_MS;
-    const start = { mark: null, since: now, awaiting: null, closed: false, released: false, proven: false };
-    return { tabId, run, before, doubt, left, until, endedAt: now, ...start };
+    const gone = ended.missing?.what === 'sign' ? now - ended.missing.at : 0;
+    // Zwei weniger: Eines kann noch von der Aufnahme geschluckt worden sein, und der Takt ist nicht auf die ms genau.
+    const atLeast = Math.floor(gone / SPACE_INTERVAL_MS) - 2;
+    this.cleanup = { of: ended, sent, atLeast, until: now + ERASE_GIVE_UP_MS, mark: null, since: now, erased: false };
+    this.evaluateIn(0);
   }
 
   private cleanStep(cleanup: Cleanup): void {
     const now = this.deps.now();
-    // `null` auch, solange die Fusszeile noch etwas vom Diktat zeigt: Dann entfernt Claude die Leerzeichen selbst.
-    const mark = this.inputAt(cleanup.tabId);
-    const flying = cleanup.awaiting !== null && (!mark || eraseInFlight(cleanup, cleanup.awaiting, mark));
-    const deadline = flying && cleanup.awaiting ? cleanup.awaiting.at + ERASE_FLIGHT_MAX_MS : cleanup.until;
-    // Solange eine Rücktaste unterwegs ist, beginnt auch keine neue Aufnahme; hängt Claude, hat das Warten ein Ende.
-    if (now >= deadline || (cleanup.closed && !flying)) {
+    const { of: ended, erased } = cleanup;
+    const mark = this.inputAt(ended.tabId);
+    const back = erased && mark && ended.sinceText && sameCaret(ended.sinceText.from, mark);
+    if (now >= cleanup.until || back) {
       this.cleanup = null;
       return;
     }
-    // Die Rücktaste ist angekommen, und die Schreibmarke steht wieder am Anfang: fertig, ein neuer Klick geht sofort.
-    if (cleanup.awaiting && mark && sameCaret(cleanup.before, mark)) {
-      this.cleanup = null;
-      return;
-    }
-    const wait = (ms: number): void => this.evaluateIn(Math.max(EVALUATE_MS, Math.min(ms, deadline - now)));
-    if (!mark && this.footerAt(cleanup.tabId) !== 'gone') cleanup.released = true;
-    if (!mark || !cleanup.mark || !sameMark(mark, cleanup.mark)) {
+    if (!mark || !cleanup.mark || !sameCaret(mark, cleanup.mark)) {
       cleanup.mark = mark;
       cleanup.since = now;
-      wait(ERASE_SETTLE_MS);
+      // Was beim Ende noch unterwegs war, kommt jetzt noch dazu.
+      if (mark && ended.sinceClick) grow(ended.sinceClick, mark);
+      if (mark && ended.sinceText) grow(ended.sinceText, mark);
+    }
+    const left = cleanup.since + ERASE_SETTLE_MS - now;
+    if (erased || !mark || left > 0) {
+      this.evaluateIn(Math.max(EVALUATE_MS, Math.min(mark && !erased ? left : ERASE_SETTLE_MS, cleanup.until - now)));
       return;
     }
-    if (flying) {
-      wait(ERASE_SETTLE_MS);
-      return;
-    }
-    const own = ownBlanks(cleanup.before, mark, cleanup.left);
-    const { doubt } = cleanup;
-    const added = addedBlanks(cleanup.before, mark) - doubt;
-    if (added >= (doubt > 0 ? TEXT_PROOF_BLANKS : Math.min(cleanup.left, TEXT_PROOF_BLANKS))) cleanup.proven = true;
-    const settle = own > 0 && cleanup.proven ? ERASE_SETTLE_MS : ERASE_UNSURE_MS;
-    const steady = now - cleanup.since;
-    // Steht keines mehr da und kann keines mehr kommen, ist nichts abzuwarten.
-    const done = own === 0 && cleanup.left === 0;
-    if (!done && steady < settle) {
-      wait(settle - steady);
-      return;
-    }
-    // Ohne Beleg bleiben sie stehen: Ein Leerzeichen zu viel stört weniger als ein Zeichen zu wenig.
-    if (own === 0 || !(cleanup.proven || (cleanup.released && doubt === 0))) {
+    const count = blanksToErase(cleanup, mark);
+    if (count === 0) {
       this.cleanup = null;
       return;
     }
-    // Nach dem ersten Schritt ist belegt, woher sie kommen; über einen Umbruch braucht es mehrere.
-    cleanup.proven = true;
-    cleanup.left -= own;
-    cleanup.mark = null;
-    cleanup.awaiting = { row: mark.row, col: mark.col - own, from: mark, at: now };
-    // Über einen Umbruch folgt noch ein Schritt; die Grenze des Kerns (`ERASE_WINDOW_MS`) gilt weiter.
-    cleanup.until = Math.max(cleanup.until, now + ERASE_FLIGHT_MAX_MS);
-    // Lehnt der Kern ab, meldet er `closed`, womöglich noch in diesem Aufruf.
-    this.deps.send({ type: 'dictationErase', run: cleanup.run, count: own });
-    wait(EVALUATE_MS);
+    cleanup.erased = true;
+    cleanup.until = now + ERASE_LAND_MS;
+    this.deps.send({ type: 'dictationErase', run: ended.run ?? 0, count });
+    this.evaluateIn(EVALUATE_MS);
   }
 
-  /**
-   * Ob nach kurzer Ruhe kein eigenes Leerzeichen dasteht und keine Rücktaste unterwegs ist: Dann wartet das Aufräumen
-   * nur noch zur Sicherheit, und ein neuer Klick geht vor.
-   */
-  private settled(cleanup: Cleanup, mark: CaretMark): boolean {
-    return (
-      cleanup.awaiting === null &&
-      cleanup.mark !== null &&
-      sameMark(cleanup.mark, mark) &&
-      this.deps.now() - cleanup.since >= ERASE_SETTLE_MS &&
-      ownBlanks(cleanup.before, mark, cleanup.left) === 0
-    );
-  }
-
-  /** Die Schreibmarke in Claudes Eingabe; `null`, wenn sie dort nicht steht oder Claude gerade aufnimmt. */
+  /** Die Schreibmarke in Claudes Eingabe; `null`, wenn der Cursor dort nicht steht oder Claude etwas zum Diktat anzeigt. */
   private inputAt(tabId: string): CaretMark | null {
     const screen = this.deps.screen(tabId);
     const prompt = screen && findClaudePrompt(screen);
     if (!screen || !prompt || !cursorInPrompt(screen, prompt)) return null;
-    return dictationFooter(screen, prompt.bottomRule) === 'gone' ? markCaret(screen, prompt) : null;
-  }
-
-  private footerAt(tabId: string): DictationFooter {
-    const screen = this.deps.screen(tabId);
-    return screen ? dictationFooter(screen, findClaudePrompt(screen)?.bottomRule ?? null) : 'gone';
+    const shown = dictationShown(screen, prompt);
+    return shown === null || shown === 'none' ? markCaret(screen, prompt) : null;
   }
 
   // ---------- Anzeige ----------
@@ -486,17 +430,53 @@ export class DictationClient {
   }
 }
 
-/**
- * Ob eine Rücktaste noch nicht im Bild angekommen ist. Hat der Nutzer inzwischen etwas eingegeben (`closed`), sagt die
- * Stelle der Schreibmarke nichts mehr: Seine Pfeiltaste oder sein Leerzeichen verschiebt sie auch. Dann genügt, dass sich
- * das Bild überhaupt geändert hat. Ein anderer Text heisst in jedem Fall, dass Claude weiterläuft.
- */
-function eraseInFlight({ before, closed }: Cleanup, awaiting: Erasing, mark: CaretMark): boolean {
-  if (mark.text !== before.text || mark.cols !== before.cols) return false;
-  if (closed) return sameMark(mark, awaiting.from);
-  return mark.row > awaiting.row || (mark.row === awaiting.row && mark.col > awaiting.col);
+/** Eine Aufnahme, von der noch nichts zu sehen ist. */
+function fresh(tabId: string, mark: CaretMark | null): Active {
+  const growth = (): Growth | null => mark && { from: mark, added: 0, steps: 0 };
+  return {
+    tabId,
+    run: null,
+    phase: 'starting',
+    sinceClick: growth(),
+    sinceText: growth(),
+    shown: false,
+    heard: false,
+    outputAt: 0,
+    missing: null,
+    tall: false,
+  };
 }
 
-function sameMark(a: CaretMark, b: CaretMark): boolean {
-  return sameCaret(a, b) && a.blanks === b.blanks && a.bounded === b.bounded;
+/**
+ * Zählt mit, wenn links der Schreibmarke mehr Leerzeichen stehen als je zuvor. Steht dort anderer Text oder weniger, hat
+ * Claude den Cursor vielleicht nur kurz versetzt: Das ändert nichts.
+ */
+function grow(growth: Growth, mark: CaretMark): void {
+  const added = addedBlanks(growth.from, mark);
+  if (added <= growth.added) return;
+  growth.added = added;
+  growth.steps++;
+}
+
+/** So viele Leerzeichen sammeln sich nur, wenn Claude nicht zuhört. */
+function collected(growth: Growth | null): boolean {
+  return growth !== null && growth.added >= TYPING_BLANKS && growth.steps >= TYPING_STEPS;
+}
+
+/**
+ * Wie viele Rücktasten nur Leerzeichen von THub treffen; die Eingabe ist inzwischen ruhig.
+ *
+ * - Stehen genau so viele da, wie THub schickte, und sind sie nach und nach erschienen, sind es alle.
+ * - Hat Claude etwas zum Diktat angezeigt und damit aufgehört, hat es die Leerzeichen davor verarbeitet. Dann zählt, was
+ *   seit dem letzten Text dazukam. Fehlen noch welche, die danach gingen (`atLeast`), hängt Claude: nichts entfernen.
+ *   Stand nie „listening…“ da, muss jedes einzeln erschienen sein: Der Cursor kann beim Klick falsch gestanden haben.
+ *   Und war der Anfang nicht zu messen (`sinceClick` fehlt), kann eine Taste des Nutzers dabei sein: nichts entfernen.
+ */
+function blanksToErase({ of: ended, sent, atLeast }: Cleanup, mark: CaretMark): number {
+  const { sinceClick, sinceText, shown, heard } = ended;
+  const grown = sinceClick !== null && (sinceClick.steps > 1 || sent <= 2);
+  if (grown && allArrived(sinceClick.from, mark, sent)) return sent;
+  if (!shown || !sinceText || (!sinceClick && !heard)) return 0;
+  const own = Math.min(ownBlanks(sinceText.from, mark), sent);
+  return own >= atLeast && (heard || own <= sinceText.steps) ? own : 0;
 }

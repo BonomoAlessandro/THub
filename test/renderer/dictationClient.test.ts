@@ -1,27 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { Dictation, START_SILENT_MS, START_TIMEOUT_MS } from '../../src/main/workspace/dictation';
+import { Dictation } from '../../src/main/workspace/dictation';
 import {
   CLICK_WAIT_MS,
   DictationClient,
-  ERASE_FLIGHT_MAX_MS,
   ERASE_GIVE_UP_MS,
+  ERASE_LAND_MS,
   ERASE_SETTLE_MS,
-  ERASE_UNSURE_MS,
   EVALUATE_MS,
-  FOOTER_GONE_MS,
+  KEY_ECHO_MS,
+  KEY_QUIET_MS,
   NOTICE_MS,
   PROMPT_GONE_MS,
+  SIGN_GONE_MS,
+  SILENT_MS,
+  TYPING_BLANKS,
 } from '../../src/renderer/terminal/dictationClient';
 import { findClaudePrompt, type PromptScreen } from '../../src/renderer/terminal/claudePrompt';
-import { SPACE_INTERVAL_MS } from '../../src/shared/dictation';
+import { REPEAT_DELAY_MS, SPACE_INTERVAL_MS } from '../../src/shared/dictation';
 import type { DictationEnd, WorkspaceCommand } from '../../src/shared/types';
 import { FakeClock } from '../support/fakes';
 
 // Der Sprach-Knopf von Anfang bis Ende (Ticket 81): die Oberfläche (DictationClient) zusammen mit dem echten Ablauf des
 // Kerns (Dictation) und einem nachgemachten Claude, das Leerzeichen und Rücktasten verarbeitet, die Eingabe umbricht und
-// die Fusszeile zeichnet. Geprüft wird vor allem, dass vom Text des Nutzers nie ein Zeichen fehlt.
+// die Aufnahme anzeigt wie das echte. Geprüft wird vor allem, dass vom Text des Nutzers nie ein Zeichen fehlt.
 
 const INDENT = 2;
+
+/** So lange dauert es, bis feststeht, dass die Leerzeichen Text sind, mit etwas Luft für die Auswertung. */
+const TYPED_MS = REPEAT_DELAY_MS + TYPING_BLANKS * SPACE_INTERVAL_MS + 2 * EVALUATE_MS;
+/** Und so lange, bis sie danach wieder weg sind. */
+const CLEAN_MS = ERASE_SETTLE_MS + ERASE_LAND_MS;
 
 /** Wie das nachgemachte Claude mit gehaltener Leertaste umgeht. */
 type Mode =
@@ -33,21 +41,69 @@ type Mode =
   | 'swallows'
   /** Nimmt die ersten zwei als Text, zeigt „keep holding…“ und verschluckt den Rest, ohne je aufzunehmen. */
   | 'keepsTwo'
-  /** Ebenso, aber ohne etwas in der Fusszeile. */
+  /** Ebenso, aber ohne etwas anzuzeigen. */
   | 'keepsTwoSilently';
+
+/**
+ * Wie Claude während einer Aufnahme aussieht. `REAL` ist einem Bild des echten Claude vom 2026-12-18 nachgestellt: Die
+ * Anzeige steht rechtsbündig über der oberen Linie, an der Schreibmarke steht der Pegelbalken. Alles andere sind
+ * Spielarten, denn andere Versionen können anders aussehen.
+ */
+interface Look {
+  /** Wo „keep holding…“ und „listening…“ stehen: über der Linie, in der Zeile unter der Eingabe oder gar nicht. */
+  sign: 'above' | 'below' | 'none';
+  /** Das Zeichen am Anfang der Eingabe. */
+  start: '>' | '❯';
+  /** An der Schreibmarke steht der Pegelbalken, bei Stille ein leeres Feld. */
+  bar: boolean;
+  /**
+   * Wo der Cursor des Terminals so lange steht: an der Schreibmarke, ausserhalb, fest am rechten Rand der Zeile oder eine
+   * Spalte hinter der Schreibmarke (nach dem Balken).
+   */
+  cursor: 'caret' | 'away' | 'edge' | 'next';
+  /** Der erkannte Text wächst laufend mit; sonst steht er erst am Ende da. */
+  live: boolean;
+  /** Wie viele Leerzeichen beim Anlaufen als Text erscheinen und wieder verschwinden, und ab wie vielen es zuhört. */
+  warmup: number;
+  startsAt: number;
+  /** So viele Spalten früher als üblich bricht es die Eingabe um. */
+  narrower: number;
+}
+
+const REAL: Look = {
+  sign: 'above',
+  start: '>',
+  bar: true,
+  cursor: 'caret',
+  live: true,
+  warmup: 2,
+  startsAt: 6,
+  narrower: 0,
+};
+/** Dasselbe, aber der Text steht erst am Ende da: So sind Zeichen einfacher zu vergleichen. */
+const PLAIN: Look = { ...REAL, live: false };
+/** Claude nimmt auf, aber nirgends steht etwas davon. */
+const SILENT: Look = { ...PLAIN, sign: 'none' };
+
+const LEVELS = ' ▁▂▃▄▅▆▇█';
 
 class FakeClaude {
   text: string;
   caret: number;
-  footer = '';
-  dialog = false;
+  /** Was vom Diktat dasteht, etwa „listening…“; wo, sagt `look.sign`. */
+  sign = '';
+  /** Was statt der Eingabe dasteht: eine Rückfrage oder ein Menü. */
+  dialog: string[] | null = null;
   recording = false;
   /** Wie oft es zu hören begann. */
   recordings = 0;
-  /** Es zeichnet gerade und hat den Cursor anderswo. */
+  /** Es zeichnet gerade und hat den Cursor anderswo: ausserhalb der Eingabe oder an deren Anfang. */
   cursorAway = false;
+  cursorAtStart = false;
   /** Zeilen des Terminals; ist die Eingabe höher, fehlt ihr Anfang samt `❯`. */
   height = 1000;
+  /** So viele Zeilen zeigt der Rahmen der Eingabe höchstens; eine längere scrollt darin. */
+  boxHeight = 1000;
   /** Was in Claudes Antwort steht. */
   answer = '● Antwort';
   /** Verarbeitet nichts, bis `resume`. */
@@ -55,6 +111,9 @@ class FakeClaude {
   private held = 0;
   private typedByHold = 0;
   private release: (() => void) | null = null;
+  private speaking: (() => void) | null = null;
+  /** Es hat gezeichnet, ohne dass eine Taste kam. */
+  drawn: () => void = () => undefined;
 
   constructor(
     private readonly clock: FakeClock,
@@ -62,6 +121,7 @@ class FakeClaude {
     text = '',
     private readonly cols = 60,
     caret = text.length,
+    public look: Look = PLAIN,
   ) {
     this.text = text;
     this.caret = caret;
@@ -100,7 +160,7 @@ class FakeClaude {
       // Eine andere Taste unterbricht das Halten; die Leerzeichen davor sind Text.
       this.held = 0;
       this.typedByHold = 0;
-      this.footer = '';
+      this.sign = '';
     }
     if (char === '\x1b[C' || char === '\x1b[D') {
       this.caret = Math.max(0, Math.min(this.caret + (char === '\x1b[C' ? 1 : -1), this.text.length));
@@ -119,18 +179,20 @@ class FakeClaude {
     if (this.mode === 'swallows') return;
     this.held++;
     this.release?.();
-    this.release = this.clock.schedule(200, () => this.released());
+    // Nach dem ersten Druck wartet eine echte Taste bis zu einer halben Sekunde, bevor sie sich wiederholt.
+    this.release = this.clock.schedule(this.held === 1 ? 600 : 200, () => this.released());
     if (this.recording) return;
-    if (this.held <= 2) {
+    if (this.held <= (this.mode === 'records' ? this.look.warmup : 2)) {
       this.insert(' ');
       this.typedByHold++;
     }
     if (this.mode === 'keepsTwoSilently') return;
-    if (this.held >= 2) this.footer = 'keep holding…';
-    if (this.held >= 6 && this.mode === 'records') {
+    if (this.held >= 2) this.sign = 'keep holding…';
+    if (this.held >= this.look.startsAt && this.mode === 'records') {
       this.recording = true;
       this.recordings++;
-      this.footer = 'listening…';
+      this.sign = 'listening…';
+      this.speak();
       // Wie Claude: Die Leerzeichen vom Anfang verschwinden wieder.
       this.text = this.text.slice(0, this.caret - this.typedByHold) + this.text.slice(this.caret);
       this.caret -= this.typedByHold;
@@ -141,21 +203,49 @@ class FakeClaude {
   private released(): void {
     // Ein Claude, das hängt, bemerkt auch das Loslassen nicht; die wartenden Leerzeichen kommen zuerst.
     if (this.stalled) return;
-    if (this.recording) this.insert('diktiert');
+    if (this.recording && !this.look.live) this.insert('diktiert');
+    this.silence();
     this.recording = false;
-    this.footer = '';
+    this.sign = '';
     this.held = 0;
     this.typedByHold = 0;
   }
 
   /** Claude beendet die Aufnahme von sich aus; weitere Leerzeichen sind Text (oder was `mode` sagt). */
   fail(mode: Mode = 'types'): void {
+    this.silence();
     this.recording = false;
-    this.footer = '';
+    this.sign = '';
     this.held = 0;
     this.typedByHold = 0;
     this.mode = mode;
     this.release?.();
+  }
+
+  /** Solange es zuhört, zeichnet es: den Pegel und, wenn es live mitschreibt, jedes erkannte Wort. */
+  private speak(): void {
+    let beat = 0;
+    const next = (): void => {
+      this.speaking = this.clock.schedule(130, () => {
+        next();
+        if (this.stalled) return;
+        beat++;
+        if (this.look.live && beat % 4 === 0) this.insert('diktiert');
+        if (this.look.live || this.look.bar) this.drawn();
+      });
+    };
+    next();
+  }
+
+  /** Es wertet nach dem Loslassen noch aus und sieht so lange aus wie beim Zuhören. */
+  stayListening(): void {
+    this.release?.();
+    this.release = null;
+  }
+
+  private silence(): void {
+    this.speaking?.();
+    this.speaking = null;
   }
 
   private insert(text: string): void {
@@ -164,22 +254,46 @@ class FakeClaude {
   }
 
   screen(): PromptScreen {
-    const rule = '─'.repeat(this.cols);
-    const width = this.cols - INDENT;
-    const rows: string[] = [];
+    const { look, cols } = this;
+    const recording = this.recording && !this.dialog;
+    const width = cols - INDENT - look.narrower;
+    // Der Balken steht auf dem Feld der Schreibmarke; darunter ist sonst ein Leerzeichen oder das nächste Zeichen.
+    const level = LEVELS[Math.floor(this.clock.now() / 70) % LEVELS.length];
+    const shown =
+      recording && look.bar ? this.text.slice(0, this.caret) + level + this.text.slice(this.caret + 1) : this.text;
+    const input: string[] = [];
     for (let at = 0; at === 0 || at <= this.text.length; at += width) {
-      rows.push((at === 0 ? '❯ ' : '  ') + this.text.slice(at, at + width));
+      input.push((at === 0 ? `${look.start} ` : '  ') + shown.slice(at, at + width));
     }
-    const all = this.dialog
-      ? [this.answer, rule, ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No']
-      : [this.answer, rule, ...rows, rule, `  ${this.footer}`];
+    const scrolled = Math.max(0, input.length - this.boxHeight);
+    input.splice(0, scrolled);
+    const name = cols > 40 ? ' THub ─' : '';
+    const all = [
+      ...this.answer.split('\n'),
+      ...(this.dialog ?? [
+        look.sign === 'above' ? this.sign.padStart(cols - 2) : '',
+        '─'.repeat(cols - name.length) + name,
+        ...input,
+        '─'.repeat(cols),
+        '',
+        `  ${look.sign === 'below' && this.sign ? this.sign : '⏵⏵ auto mode on (shift+tab to cycle) · ↓ to manage'}`,
+        '● main',
+        '( ) code-review  Wartet auf listening…',
+      ]),
+    ];
     const cut = Math.max(0, all.length - this.height);
     const lines = all.slice(cut);
-    const cursorRow = this.cursorAway ? 0 : this.dialog ? 3 : 2 + Math.floor(this.caret / width) - cut;
-    const cursorCol = this.cursorAway ? 0 : this.dialog ? 1 : INDENT + (this.caret % width);
+    const first = this.answer.split('\n').length + 2 - cut;
+    const at = this.cursorAtStart ? 0 : this.caret;
+    let cursorRow = first + Math.floor(at / width) - scrolled;
+    let cursorCol = INDENT + (at % width);
+    if (this.dialog) [cursorRow, cursorCol] = [lines.findIndex((line) => /^\W*❯/.test(line)), 1];
+    else if (this.cursorAway || (recording && look.cursor === 'away')) [cursorRow, cursorCol] = [0, 0];
+    else if (recording && look.cursor === 'edge') cursorCol = cols - 1;
+    else if (recording && look.cursor === 'next') cursorCol++;
     return {
       rows: lines.length,
-      cols: this.cols,
+      cols,
       cursorRow,
       cursorCol,
       lineAt: (row) => (lines[row] === undefined ? undefined : { text: lines[row].trimEnd(), isWrapped: false }),
@@ -189,9 +303,13 @@ class FakeClaude {
 }
 
 /** @param options.latency so lange braucht ein Zeichen vom Kern bis ins Bild */
-function setup(mode: Mode, options: { text?: string; cols?: number; caret?: number; latency?: number } = {}) {
+function setup(
+  mode: Mode,
+  options: { text?: string; cols?: number; caret?: number; latency?: number; look?: Partial<Look> } = {},
+) {
   const clock = new FakeClock();
-  const claude = new FakeClaude(clock, mode, options.text, options.cols, options.caret);
+  const look = { ...PLAIN, ...options.look };
+  const claude = new FakeClaude(clock, mode, options.text, options.cols, options.caret, look);
   const sent: WorkspaceCommand[] = [];
   const written: string[] = [];
   /** Zeichen kommen mit Verzögerung bei Claude an; es zeichnet danach, ausser es hängt. */
@@ -204,8 +322,12 @@ function setup(mode: Mode, options: { text?: string; cols?: number; caret?: numb
     else process();
   };
   const draw = (): void => client.screenChanged('a', true);
+  claude.drawn = draw;
   let blocked: DictationEnd | null = null;
   let refusal: 'notReady' | 'blocked' | null = null;
+  /** Enden, die THub von sich aus meldete, während Claude noch zuhörte (nicht, wenn es hing). */
+  const aborted: string[] = [];
+  const ended: { reason: DictationEnd; sent: number }[] = [];
   const core = new Dictation({
     clock,
     write: (_tabId, data) => {
@@ -213,8 +335,13 @@ function setup(mode: Mode, options: { text?: string; cols?: number; caret?: numb
       arrive(data);
     },
     blocked: () => blocked,
-    eraseBlocked: () => claude.dialog,
-    emit: (state) => client.event(state),
+    eraseBlocked: () => claude.dialog !== null,
+    emit: (state) => {
+      const own = state.phase === 'ended' && ['notStarted', 'lost', 'waiting'].includes(state.reason);
+      if (state.phase === 'ended') ended.push({ reason: state.reason, sent: state.sent });
+      if (own && claude.recording && !claude.dialog && !claude.hangs) aborted.push(state.reason);
+      client.event(state);
+    },
   });
   const client: DictationClient = new DictationClient({
     send: (command) => {
@@ -223,7 +350,7 @@ function setup(mode: Mode, options: { text?: string; cols?: number; caret?: numb
         if (refusal === null) core.start(command.tabId);
         else client.event({ phase: 'refused', tabId: command.tabId, reason: refusal });
       } else if (command.type === 'dictationStop') core.stop('stopped');
-      else if (command.type === 'dictationSeen') core.seen(command.run, command.footer);
+      else if (command.type === 'dictationSeen') core.seen(command.run, command.sign);
       else if (command.type === 'dictationErase') core.erase(command.run, command.count);
     },
     screen: () => claude.screen(),
@@ -238,11 +365,14 @@ function setup(mode: Mode, options: { text?: string; cols?: number; caret?: numb
     core,
     sent,
     written,
+    aborted,
+    ended,
+    draw,
     block: (reason: DictationEnd | null) => (blocked = reason),
     refuse: (reason: 'notReady' | 'blocked') => (refusal = reason),
     type: (text: string) => {
       // Wie in der Ansicht: Zuerst erfährt es die Oberfläche, dann schickt sie es dem Kern.
-      client.userInput('a', text);
+      client.userInput('a');
       core.input('a');
       arrive(text);
     },
@@ -250,24 +380,58 @@ function setup(mode: Mode, options: { text?: string; cols?: number; caret?: numb
   };
 }
 
-describe('Aufnahme', () => {
-  it('Klick, sprechen, Klick: Der Text steht in der Eingabe, ohne Leerzeichen von THub', () => {
-    const s = setup('records', { text: 'bitte ' });
+/** Was die Oberfläche dem Kern geschickt hat, in kurzer Form. */
+const steps = (s: { sent: WorkspaceCommand[] }): string[] =>
+  s.sent.map((c) => (c.type === 'dictationSeen' ? c.sign : c.type));
+
+const starts = (s: { sent: WorkspaceCommand[] }): number => steps(s).filter((step) => step === 'dictationStart').length;
+
+const onlyBlanks = (s: { written: string[] }): boolean => s.written.every((d) => d === ' ');
+
+const QUESTION = ['─'.repeat(60), ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'];
+const LONG_MENU = [
+  '─'.repeat(60),
+  ' Select model',
+  ' ❯ 1. Default',
+  ...Array.from({ length: 14 }, (_, i) => `   ${i + 2}. Modell ${i}`),
+];
+const FRAMED = [
+  `╭${'─'.repeat(58)}╮`,
+  `${'│ ❯ Ja'.padEnd(59)}│`,
+  `${'│   Nein'.padEnd(59)}│`,
+  `╰${'─'.repeat(58)}╯`,
+];
+const FREE = [' Welche Datei?', ' ❯ eins.ts', '   zwei.ts', ' Enter to select'];
+
+describe('Aufnahme, wie sie beim echten Claude aussieht', () => {
+  it.each(['>', '❯'] as const)('Klick, sprechen, Klick: Der Text steht in der Eingabe, ohne Leerzeichen (%s)', (start) => {
+    const s = setup('records', { text: 'bitte ', look: { live: true, start } });
     s.client.toggle('a');
     expect(s.client.view.active).toEqual({ tabId: 'a', phase: 'starting' });
-    s.clock.advance(400);
+    s.clock.advance(500);
     expect(s.client.view.active).toEqual({ tabId: 'a', phase: 'recording' });
-    expect(s.sent.map((c) => (c.type === 'dictationSeen' ? c.footer : c.type))).toEqual(['dictationStart', 'warming', 'recording']);
+    expect(steps(s)).toEqual(['dictationStart', 'recording']);
 
-    s.clock.advance(20_000);
-    expect(s.claude.recording).toBe(true);
+    s.clock.advance(60_000);
+    expect(s.claude.recordings).toBe(1);
+    expect(s.core.tabId).toBe('a');
     s.client.toggle('a');
     expect(s.client.view).toEqual({ active: null, notice: null });
     const sent = s.spaces();
     s.clock.advance(10_000);
-    expect(s.claude.text).toBe('bitte diktiert');
+    expect(s.claude.text).toMatch(/^bitte (diktiert)+$/);
     expect(s.spaces()).toBe(sent);
-    expect(s.sent.some((c) => c.type === 'dictationErase')).toBe(false);
+    expect(steps(s)).toEqual(['dictationStart', 'recording', 'dictationStop']);
+  });
+
+  it('ein Satz mit „listening…“ in Claudes Antwort gilt nie als Anzeige, auch nicht direkt über der Linie', () => {
+    const s = setup('types', { text: 'mach das', look: { sign: 'none' } });
+    s.claude.answer = `● Der Server ist\n  listening…\n${'Er ist listening…'.padStart(58)}`;
+    s.client.toggle('a');
+    s.clock.advance(5000);
+    expect(s.client.view.notice).toEqual({ tabId: 'a', kind: 'notStarted' });
+    expect(steps(s)).not.toContain('recording');
+    expect(s.claude.text).toBe('mach das');
   });
 
   it('ein zweiter Klick vor der Antwort des Kerns bricht sofort wieder ab', () => {
@@ -286,14 +450,28 @@ describe('Aufnahme', () => {
   });
 
   it('ohne Eingabe im Bild, ohne Cursor darin und während schon aufgenommen wird, schickt ein Klick nichts', () => {
+    const blocks: ((claude: FakeClaude) => void)[] = [
+      (claude) => (claude.dialog = QUESTION),
+      (claude) => (claude.cursorAway = true),
+      (claude) => (claude.sign = 'listening…'),
+    ];
+    for (const block of blocks) {
+      const s = setup('records');
+      block(s.claude);
+      s.client.toggle('a');
+      s.clock.advance(10_000);
+      expect(s.sent).toEqual([]);
+      expect(s.client.view.notice).toEqual({ tabId: 'a', kind: 'notNow' });
+    }
+  });
+
+  it('das erste Leerzeichen kommt wie bei einer echten Taste mit einer Pause vor den übrigen', () => {
     const s = setup('records');
-    s.claude.dialog = true;
     s.client.toggle('a');
-    s.claude.dialog = false;
-    s.claude.footer = 'listening…';
-    s.client.toggle('a');
-    expect(s.sent).toEqual([]);
-    expect(s.client.view).toEqual({ active: null, notice: null });
+    s.clock.advance(REPEAT_DELAY_MS - 1);
+    expect(s.spaces()).toBe(1);
+    s.clock.advance(1 + 4 * SPACE_INTERVAL_MS);
+    expect(s.spaces()).toBe(6);
   });
 
   it('verschwindet der Knopf, endet die Aufnahme; der eines anderen Tabs ändert nichts', () => {
@@ -304,6 +482,49 @@ describe('Aufnahme', () => {
     expect(s.core.tabId).toBe('a');
     s.client.buttonGone('a');
     expect(s.core.tabId).toBeNull();
+  });
+});
+
+describe('Andere Versionen: Die Anzeige steht anderswo oder fehlt', () => {
+  const looks: [string, Partial<Look>][] = [
+    ['unter der Eingabe', { sign: 'below' }],
+    ['gar keine Anzeige', { sign: 'none' }],
+    ['weder Anzeige noch Balken', { sign: 'none', bar: false }],
+    ['Cursor ausserhalb der Eingabe', { sign: 'none', cursor: 'away' }],
+    ['Cursor fest am Rand der Zeile', { sign: 'none', cursor: 'edge' }],
+    ['Cursor eine Spalte hinter der Schreibmarke', { sign: 'none', cursor: 'next' }],
+    ['live mitwachsender Text', { sign: 'none', live: true }],
+    ['lange angelaufen', { sign: 'none', warmup: 5, startsAt: 8 }],
+    ['ohne sichtbares Anlaufen', { sign: 'none', warmup: 0, startsAt: 3 }],
+    ['Cursor am Rand, live, lange angelaufen', { sign: 'none', cursor: 'edge', live: true, warmup: 5, startsAt: 8 }],
+  ];
+  it.each(looks)('die Aufnahme läuft, bis der Nutzer sie beendet: %s', (_name, look) => {
+    for (const text of ['', 'bitte ', 'wort '.repeat(25)]) {
+      const s = setup('records', { text, look });
+      s.client.toggle('a');
+      s.clock.advance(30_000);
+      expect(s.claude.recordings).toBe(1);
+      expect(s.core.tabId).toBe('a');
+      s.client.toggle('a');
+      s.clock.advance(10_000);
+      expect(s.claude.recording).toBe(false);
+      expect(s.client.view.notice).toBeNull();
+      expect(s.claude.text.replaceAll('diktiert', '')).toBe(text);
+      expect(onlyBlanks(s)).toBe(true);
+    }
+  });
+
+  it('hört Claude dort von sich aus auf, sammeln sich die Leerzeichen: Daran merkt es THub auch', () => {
+    for (const look of [{}, { live: true }, { bar: false }, { cursor: 'next' as const }]) {
+      const s = setup('records', { text: 'bitte ', look: { sign: 'none', ...look } });
+      s.client.toggle('a');
+      s.clock.advance(5000);
+      s.claude.fail();
+      s.draw();
+      s.clock.advance(1000);
+      expect(s.core.tabId).toBeNull();
+      expect(s.claude.text).toMatch(/^bitte (diktiert)* *$/);
+    }
   });
 });
 
@@ -319,14 +540,14 @@ describe('Ein Klick, während Claude zeichnet', () => {
   }
   const back = (s: ReturnType<typeof pending>): void => {
     s.claude.cursorAway = false;
-    s.client.screenChanged('a', true);
+    s.draw();
   };
 
   it('beginnt, sobald der Cursor wieder in der Eingabe steht', () => {
     const s = pending();
     s.clock.advance(200);
     back(s);
-    s.clock.advance(500);
+    s.clock.advance(600);
     expect(s.client.view.active?.phase).toBe('recording');
     expect(s.client.view.notice).toBeNull();
   });
@@ -363,10 +584,19 @@ describe('Ein Klick, während Claude zeichnet', () => {
 
   it('eine Taste in einem anderen Tab ändert nichts', () => {
     const s = pending();
-    s.client.userInput('b', 'x');
+    s.client.userInput('b');
     back(s);
-    s.clock.advance(500);
+    s.clock.advance(600);
     expect(s.client.view.active?.phase).toBe('recording');
+  });
+
+  it('gleich nach einer Taste wartet er, bis Claude sie verarbeitet haben kann', () => {
+    const s = setup('records', { text: 'mach das' });
+    s.type('x');
+    s.client.toggle('a');
+    expect(s.sent).toEqual([]);
+    s.clock.advance(KEY_ECHO_MS + 150);
+    expect(starts(s)).toBe(1);
   });
 
   it('lehnt der Kern ab, weil Claude inzwischen wartet, sagt er es ebenfalls', () => {
@@ -378,147 +608,165 @@ describe('Ein Klick, während Claude zeichnet', () => {
   });
 });
 
+/** Claude hört zu, schon eine Weile. */
+function listening(text: string, look: Partial<Look> = {}) {
+  const s = setup('records', { text, look });
+  s.client.toggle('a');
+  s.clock.advance(5000);
+  expect(s.claude.recording).toBe(true);
+  return s;
+}
+
 describe('Claude beendet die Aufnahme selbst', () => {
-  it('„listening…“ verschwindet: THub hört auf und entfernt, was bis dahin noch ankam', () => {
-    const s = setup('records', { text: 'bitte ' });
-    s.client.toggle('a');
-    s.clock.advance(5000);
-    s.claude.fail();
-    s.clock.advance(FOOTER_GONE_MS + 100);
-    expect(s.core.tabId).toBeNull();
-    expect(s.claude.text).toMatch(/^bitte {2,}$/);
-    s.clock.advance(ERASE_GIVE_UP_MS);
-    expect(s.claude.text).toBe('bitte ');
-  });
+  it.each(['above', 'below'] as const)(
+    '„listening…“ verschwindet: THub hört auf und entfernt, was bis dahin noch ankam (%s)',
+    (sign) => {
+      for (const mode of ['types', 'swallows', 'records'] as const) {
+        const s = listening('bitte ', { sign });
+        s.claude.fail(mode);
+        s.draw();
+        s.clock.advance(SIGN_GONE_MS + 2 * EVALUATE_MS);
+        expect(s.core.tabId, mode).toBeNull();
+        s.clock.advance(60_000);
+        // Auch nach „keep holding…“ bleibt keines stehen, und es beginnt keine zweite Aufnahme ohne Klick.
+        expect(s.claude.text, mode).toBe('bitte ');
+        expect(s.claude.recordings, mode).toBe(1);
+        expect(s.client.view).toEqual({ active: null, notice: null });
+      }
+    },
+  );
 
-  it('die, die bis zur Meldung noch kamen, verschwinden auch, wenn Claude danach nichts mehr ausgibt', () => {
-    const s = setup('records', { text: 'bitte ' });
-    s.client.toggle('a');
-    s.clock.advance(5000);
-    s.claude.fail('types');
-    s.client.screenChanged('a', true);
-    s.clock.advance(FOOTER_GONE_MS + EVALUATE_MS);
-    expect(s.core.tabId).toBeNull();
-    const left = s.claude.text.length - 'bitte '.length;
-    expect(left).toBeGreaterThanOrEqual(6);
-    expect(left).toBeLessThanOrEqual(10);
-    s.clock.advance(1000);
-    expect(s.claude.text).toBe('bitte ');
-  });
-
-  it('stehen davon nur wenige da, entfernt THub sie erst, wenn Claude danach noch etwas ausgibt', () => {
-    for (const draws of [true, false]) {
-      const s = setup('records', { text: 'bitte ' });
-      s.client.toggle('a');
-      s.clock.advance(5000);
-      s.claude.fail('swallows');
-      s.clock.advance(180);
-      s.claude.fail('types');
-      s.clock.advance(FOOTER_GONE_MS - 180 + 60);
-      expect(s.core.tabId).toBeNull();
-      expect(s.claude.text).toMatch(/^bitte {2,5}$/);
-      s.clock.advance(500);
-      if (draws) s.client.screenChanged('a', true);
-      s.clock.advance(ERASE_GIVE_UP_MS);
-      expect(s.claude.text).toMatch(draws ? /^bitte $/ : /^bitte {2,5}$/);
+  it('fehlt die Anzeige nur kurz, weil Claude gerade zeichnet, läuft sie weiter', () => {
+    const s = listening('bitte ');
+    for (let i = 0; i < 20; i++) {
+      s.claude.sign = '';
+      s.draw();
+      s.clock.advance(SIGN_GONE_MS - 100);
+      s.claude.sign = 'listening…';
+      s.draw();
+      s.clock.advance(100);
     }
+    expect(s.core.tabId).toBe('a');
+    s.claude.sign = 'Transcribing…';
+    s.draw();
+    s.clock.advance(SIGN_GONE_MS + 2 * EVALUATE_MS);
+    expect(s.core.tabId).toBeNull();
   });
 
   it('hängt Claude gleich nach dem Abbruch mit Leerzeichen im Puffer, geht keine Rücktaste', () => {
-    const s = setup('records', { text: 'bitte' });
-    s.client.toggle('a');
-    s.clock.advance(1000);
-    s.claude.fail('records');
-    s.client.screenChanged('a', true);
-    s.clock.advance(SPACE_INTERVAL_MS);
-    s.claude.stall();
-    s.clock.advance(FOOTER_GONE_MS + 4000);
-    expect(s.core.tabId).toBeNull();
-    expect(s.claude.text).toBe('bitte ');
-    // Claude liest jetzt den Puffer, beginnt noch einmal zu hören und entfernt seine Leerzeichen selbst.
-    s.claude.resume();
-    s.client.screenChanged('a', true);
-    s.clock.advance(20_000);
-    expect(s.written.every((d) => d === ' ')).toBe(true);
-    expect(s.claude.text).toBe('bittediktiert');
+    for (const before of [10, SPACE_INTERVAL_MS, 2 * SPACE_INTERVAL_MS]) {
+      const s = listening('bitte');
+      s.claude.fail('records');
+      s.draw();
+      s.clock.advance(before);
+      s.claude.stall();
+      s.clock.advance(4000);
+      // Claude liest jetzt den Puffer, beginnt noch einmal zu hören und entfernt seine Leerzeichen selbst.
+      s.claude.resume();
+      s.draw();
+      s.clock.advance(20_000);
+      expect(onlyBlanks(s)).toBe(true);
+      expect(s.claude.text.replaceAll('diktiert', '').trimEnd()).toBe('bitte');
+    }
   });
 
-  it('beginnt Claude gleich wieder anzulaufen, ist trotzdem Schluss: keine zweite Aufnahme ohne Klick', () => {
-    const s = setup('records', { text: 'bitte ' });
+  /** Der erkannte Text wächst, bis er mehr Zeilen füllt, als das Terminal hat. */
+  function overflowing(look: Partial<Look> = {}) {
+    const s = setup('records', { text: 'wort '.repeat(5), cols: 24, look });
+    s.claude.height = 14;
     s.client.toggle('a');
-    s.clock.advance(3000);
-    expect(s.claude.recordings).toBe(1);
-    // Die Aufnahme bricht ab, und die weiteren Leerzeichen von THub sehen für Claude wie eine gehaltene Taste aus.
-    s.claude.fail('records');
-    s.client.screenChanged('a', true);
-    s.clock.advance(150);
-    expect(s.core.tabId).toBeNull();
-    s.clock.advance(60_000);
-    expect(s.claude.recordings).toBe(1);
-    expect(s.claude.text.replace(/ /g, '')).toBe('bitte');
-  });
+    s.clock.advance(1500);
+    for (let i = 0; i < 30; i++) {
+      s.claude.text += 'noch mehr Text ';
+      s.claude.caret = s.claude.text.length;
+      s.draw();
+      s.clock.advance(200);
+    }
+    expect(findClaudePrompt(s.claude.screen())).toBeNull();
+    return s;
+  }
 
   it('ein langes Diktat läuft weiter, auch wenn der Anfang der Eingabe aus dem Bild ist', () => {
-    const s = setup('records', { text: 'wort '.repeat(20), cols: 24 });
-    s.claude.height = 12;
+    for (const sign of ['above', 'below', 'none'] as const) {
+      const s = overflowing({ sign });
+      s.clock.advance(20_000);
+      expect(s.core.tabId, sign).toBe('a');
+      // Hört Claude dann auf, merkt THub es auch dort.
+      s.claude.fail();
+      s.draw();
+      s.clock.advance(1500);
+      expect(s.core.tabId, sign).toBeNull();
+      expect(s.claude.text.trimEnd()).toMatch(/noch mehr Text$/);
+    }
+  });
+
+  it('auch wenn Claude die Eingabe in ihrem Rahmen scrollt, also schon bei einer niedrigen', () => {
+    const s = setup('records', { look: { live: true }, cols: 40 });
+    s.claude.boxHeight = 4;
+    s.claude.answer = Array.from({ length: 20 }, () => '● Antwort').join('\n');
     s.client.toggle('a');
-    s.clock.advance(1000);
-    expect(s.client.view.active?.phase).toBe('recording');
-    // Der erkannte Text füllt mehr Zeilen, als das Terminal hat; unter der untersten Linie steht weiter „listening…“.
-    s.claude.text += 'noch mehr Text '.repeat(20);
-    s.claude.caret = s.claude.text.length;
-    s.client.screenChanged('a', true);
+    s.clock.advance(60_000);
     expect(findClaudePrompt(s.claude.screen())).toBeNull();
-    s.clock.advance(20_000);
     expect(s.core.tabId).toBe('a');
-    expect(s.client.view.active?.phase).toBe('recording');
-    // Und sie lässt sich mit dem Knopf beenden.
-    s.client.toggle('a');
+    s.claude.fail();
+    s.draw();
+    s.clock.advance(1500);
     expect(s.core.tabId).toBeNull();
   });
 
-  it('eine kurze Lücke beim Neuzeichnen beendet sie nicht', () => {
-    const s = setup('records');
-    s.client.toggle('a');
-    s.clock.advance(1000);
-    s.claude.footer = '';
-    s.client.screenChanged('a', true);
-    s.clock.advance(FOOTER_GONE_MS - 60);
-    s.claude.footer = 'listening…';
-    s.client.screenChanged('a', true);
-    s.clock.advance(5000);
-    expect(s.core.tabId).toBe('a');
+  it('auch dann beendet sie eine Rückfrage', () => {
+    for (const dialog of [QUESTION, LONG_MENU, FRAMED, FREE]) {
+      const s = overflowing();
+      s.claude.answer = Array.from({ length: 30 }, () => '  eingerückt').join('\n');
+      s.claude.dialog = dialog.map((row) => row.slice(0, 24));
+      s.draw();
+      s.clock.advance(PROMPT_GONE_MS + 2 * EVALUATE_MS);
+      expect(s.core.tabId, dialog[1]).toBeNull();
+    }
   });
+});
 
-  it.each([['● Antwort'], [''], ['  eingerückte Ausgabe']])(
-    'geht stattdessen eine Rückfrage auf, ist nach einem Zehntel Schluss, auch ohne Meldung von Claude (darüber: %j)',
-    (answer) => {
-      const s = setup('records');
-      s.claude.answer = answer;
-      s.client.toggle('a');
-      s.clock.advance(1000);
-      s.claude.dialog = true;
-      s.client.screenChanged('a', true);
-      s.clock.advance(PROMPT_GONE_MS + 2 * SPACE_INTERVAL_MS);
-      expect(s.core.tabId).toBeNull();
-      s.clock.advance(10_000);
-      expect(s.written.every((d) => d === ' ')).toBe(true);
-    },
-  );
+describe('Statt der Eingabe geht etwas anderes auf', () => {
+  const dialogs: [string, string[]][] = [
+    ['Rückfrage', QUESTION],
+    ['langes Menü, der Zeiger weit oben', LONG_MENU],
+    ['Auswahl in einem Rahmen', FRAMED],
+    ['Auswahl ohne Linie', FREE],
+  ];
+  it.each(dialogs)('nach einem Zehntel ist Schluss, auch ohne Meldung von Claude: %s', (_name, dialog) => {
+    for (const sign of ['above', 'none'] as const) {
+      for (const answer of ['● Antwort', '', Array.from({ length: 40 }, () => '  eingerückt').join('\n')]) {
+        const s = listening('bitte ', { sign });
+        s.claude.answer = answer;
+        s.claude.height = 30;
+        s.claude.dialog = dialog;
+        s.draw();
+        const sent = s.spaces();
+        s.clock.advance(PROMPT_GONE_MS + EVALUATE_MS);
+        expect(s.core.tabId).toBeNull();
+        expect(s.spaces() - sent).toBeLessThanOrEqual(5);
+        s.clock.advance(10_000);
+        expect(onlyBlanks(s)).toBe(true);
+        expect(s.client.view).toEqual({ active: null, notice: null });
+      }
+    }
+  });
 });
 
 describe('Es beginnt keine Aufnahme', () => {
   const TEXTS = ['', 'mach das', 'mach das  ', ' ', 'x'.repeat(57), 'x'.repeat(58), 'x'.repeat(59), `${'x'.repeat(50)}  `, 'wort '.repeat(30)];
 
   it.each(TEXTS.map((text) => [text]))('die Leerzeichen sind wieder weg, der Text steht unverändert da: %j', (text) => {
-    const s = setup('types', { text });
-    s.client.toggle('a');
-    s.clock.advance(START_SILENT_MS + 50);
-    expect(s.client.view).toEqual({ active: null, notice: { tabId: 'a', kind: 'notStarted' } });
-    expect(s.claude.text.length).toBeGreaterThan(text.length + 10);
-    s.clock.advance(ERASE_GIVE_UP_MS + 1000);
-    expect(s.claude.text).toBe(text);
-    expect(s.claude.caret).toBe(text.length);
+    for (const narrower of [0, 1, 4]) {
+      const s = setup('types', { text, look: { narrower } });
+      s.client.toggle('a');
+      s.clock.advance(TYPED_MS);
+      expect(s.client.view).toEqual({ active: null, notice: { tabId: 'a', kind: 'notStarted' } });
+      expect(s.claude.text.length).toBeGreaterThan(text.length + 10);
+      s.clock.advance(CLEAN_MS);
+      expect(s.claude.text, `${narrower} Spalten schmaler`).toBe(text);
+      expect(s.claude.caret).toBe(text.length);
+    }
   });
 
   it('auch mit der Schreibmarke mitten im Text und über einen Umbruch hinweg', () => {
@@ -526,85 +774,159 @@ describe('Es beginnt keine Aufnahme', () => {
     for (const caret of [0, 3, 7, 40, 56, 57, 58, 59, 80]) {
       const s = setup('types', { text, caret });
       s.client.toggle('a');
-      s.clock.advance(START_SILENT_MS + ERASE_GIVE_UP_MS + 1000);
+      s.clock.advance(TYPED_MS + CLEAN_MS);
       expect(s.claude.text, `Schreibmarke ${caret}`).toBe(text);
       expect(s.claude.caret).toBe(caret);
     }
+  });
+
+  it('auch wenn der Nutzer den Text gerade getippt hat', () => {
+    for (const wait of [0, 100, 300, 10_000]) {
+      const s = setup('types', { latency: 30 });
+      for (const key of 'bitte ') {
+        s.type(key);
+        s.clock.advance(90);
+      }
+      s.clock.advance(wait);
+      s.client.toggle('a');
+      s.clock.advance(KEY_ECHO_MS + TYPED_MS + CLEAN_MS);
+      expect(s.client.view.notice, `${wait} ms`).toEqual({ tabId: 'a', kind: 'notStarted' });
+      expect(s.claude.text, `${wait} ms`).toBe('bitte ');
+    }
+  });
+
+  it('auch wenn Claude dazwischen kurz hängt', () => {
+    for (const at of [100, 300, 450]) {
+      for (const hang of [150, 600, 1200]) {
+        const s = setup('types', { text: 'mach das' });
+        s.client.toggle('a');
+        s.clock.advance(at);
+        s.claude.stall();
+        s.clock.advance(hang);
+        s.claude.resume();
+        s.draw();
+        s.clock.advance(TYPED_MS + CLEAN_MS);
+        expect(s.client.view.notice).toEqual({ tabId: 'a', kind: 'notStarted' });
+        expect(s.claude.text, `Hänger ${hang} nach ${at}`).toBe('mach das');
+      }
+    }
+  });
+
+  it('auch wenn Claude den Cursor beim Zeichnen immer wieder kurz versetzt', () => {
+    const s = setup('types', { text: 'mach das' });
+    s.client.toggle('a');
+    for (let i = 0; i < 30; i++) {
+      s.claude.cursorAtStart = i % 3 === 0;
+      s.draw();
+      s.clock.advance(25);
+    }
+    s.claude.cursorAtStart = false;
+    s.draw();
+    expect(steps(s)).not.toContain('recording');
+    s.clock.advance(CLEAN_MS);
+    expect(s.client.view.notice).toEqual({ tabId: 'a', kind: 'notStarted' });
+    expect(s.claude.text).toBe('mach das');
+  });
+
+  it('auch wenn der Nutzer selbst gleich wieder abbricht', () => {
+    for (const at of [0, 120, 260, 320, 400, 500]) {
+      const s = setup('types', { text: 'mach das' });
+      s.client.toggle('a');
+      s.clock.advance(at);
+      s.client.toggle('a');
+      s.clock.advance(CLEAN_MS);
+      expect(s.claude.text, `nach ${at} ms`).toBe('mach das');
+      expect(s.client.view.notice).toBeNull();
+    }
+  });
+
+  it('auch wenn Claude erst anläuft und dann doch nicht aufnimmt', () => {
+    const s = setup('keepsTwo', { text: 'mach das' });
+    s.client.toggle('a');
+    s.clock.advance(3000);
+    s.client.toggle('a');
+    s.clock.advance(CLEAN_MS + 1000);
+    expect(s.claude.text).toBe('mach das');
   });
 
   it('verschluckt Claude die Leerzeichen, geht keine einzige Rücktaste', () => {
     const s = setup('swallows', { text: 'mach das' });
     s.client.toggle('a');
     s.clock.advance(20_000);
-    expect(s.claude.text).toBe('mach das');
-    expect(s.written.every((d) => d === ' ')).toBe(true);
-  });
-
-  it('nimmt Claude nur die ersten als Text, verschwinden nur diese', () => {
-    const s = setup('keepsTwo', { text: 'mach das' });
+    expect(s.core.tabId).toBe('a');
+    expect(s.client.view.active?.phase).toBe('starting');
     s.client.toggle('a');
-    s.clock.advance(START_TIMEOUT_MS + ERASE_UNSURE_MS + 1000);
+    s.clock.advance(20_000);
     expect(s.claude.text).toBe('mach das');
-    expect(s.written.filter((d) => d !== ' ')).toEqual(['\x7f\x7f']);
+    expect(onlyBlanks(s)).toBe(true);
   });
 
-  it('ohne Beleg bleiben sie stehen: Claude könnte hängen und die übrigen noch vor sich haben', () => {
+  it('gibt Claude gar nichts mehr aus, hängt es: Nach ein paar Sekunden hört THub auf', () => {
+    const s = setup('records', { text: 'mach das' });
+    s.client.toggle('a');
+    s.claude.stall();
+    s.clock.advance(SILENT_MS + 2 * EVALUATE_MS);
+    expect(s.core.tabId).toBeNull();
+    expect(s.ended.at(-1)?.reason).toBe('notStarted');
+    expect(s.client.view.notice?.kind).toBe('notStarted');
+    s.clock.advance(60_000);
+    expect(s.spaces()).toBeLessThan(200);
+  });
+
+  it('hört es schon zu, darf es beliebig lange still sein', () => {
+    const s = setup('records', { text: 'mach das' });
+    s.client.toggle('a');
+    s.clock.advance(1000);
+    s.claude.stall();
+    s.clock.advance(4 * SILENT_MS);
+    expect(s.core.tabId).toBe('a');
+  });
+
+  it('stehen weniger da, als THub schickte, bleiben sie: Claude könnte die übrigen noch vor sich haben', () => {
     const s = setup('keepsTwoSilently', { text: 'mach das' });
+    s.client.toggle('a');
+    s.clock.advance(3000);
     s.client.toggle('a');
     s.clock.advance(20_000);
     expect(s.claude.text).toBe('mach das  ');
-    expect(s.written.every((d) => d === ' ')).toBe(true);
+    expect(onlyBlanks(s)).toBe(true);
   });
 
   it('hängt Claude nach dem ersten Leerzeichen beliebig lange und nimmt dann doch auf, fehlt nichts', () => {
-    for (const hang of [500, ERASE_UNSURE_MS + 500, ERASE_GIVE_UP_MS + 500]) {
+    for (const hang of [300, 500, 1500, ERASE_GIVE_UP_MS + 500]) {
       const s = setup('records', { text: 'mach das  ' });
       s.client.toggle('a');
       s.claude.stall();
-      s.clock.advance(START_SILENT_MS + hang);
+      s.clock.advance(3000);
+      // Hängt Claude, ist nichts belegt: THub hält weiter, bis der Nutzer aufgibt.
+      expect(s.core.tabId).toBe('a');
+      s.client.toggle('a');
+      s.clock.advance(hang);
       s.claude.resume();
-      s.client.screenChanged('a', true);
+      s.draw();
       s.clock.advance(20_000);
       expect(s.claude.text, `Hänger ${hang}`).toBe('mach das  diktiert');
+      expect(onlyBlanks(s)).toBe(true);
     }
-  });
-
-  it('ein schneller Doppelklick räumt ebenso auf', () => {
-    const s = setup('types', { text: 'mach das' });
-    s.client.toggle('a');
-    s.clock.advance(120);
-    s.client.toggle('a');
-    s.clock.advance(3000);
-    expect(s.claude.text).toBe('mach das');
-    expect(s.client.view.notice).toBeNull();
   });
 
   it('ein Klick während des Aufräumens wartet, bis keines mehr dasteht, und beginnt dann von selbst', () => {
     const s = setup('types', { text: 'mach das' });
     s.client.toggle('a');
-    s.clock.advance(START_SILENT_MS + 50);
+    s.clock.advance(TYPED_MS);
     s.sent.length = 0;
     s.client.toggle('a');
     expect(s.sent).toEqual([]);
     expect(s.client.view).toEqual({ active: { tabId: 'a', phase: 'starting' }, notice: null });
-    s.clock.advance(500);
-    expect(s.sent.map((c) => c.type)).toEqual(['dictationErase', 'dictationStart']);
+    s.clock.advance(800);
+    expect(steps(s)).toEqual(['dictationErase', 'dictationStart']);
     s.clock.advance(20_000);
     expect(s.claude.text).toBe('mach das');
-
-    // Verschluckt Claude alles, wartet das Aufräumen nur zur Sicherheit: Der Klick geht vor.
-    const swallowed = setup('swallows', { text: 'mach das' });
-    swallowed.client.toggle('a');
-    swallowed.clock.advance(START_SILENT_MS + SPACE_INTERVAL_MS + ERASE_SETTLE_MS + 20);
-    swallowed.client.toggle('a');
-    expect(swallowed.sent.filter((c) => c.type === 'dictationStart')).toHaveLength(2);
-    swallowed.clock.advance(20_000);
-    expect(swallowed.claude.text).toBe('mach das');
   });
 
   it('viele schnelle Klicks, während Leerzeichen noch unterwegs sind: Am Ende stimmt der Text', () => {
     for (const latency of [0, 15, 60, 150]) {
-      for (const pause of [20, 45, 90, 170, 330]) {
+      for (const pause of [20, 45, 90, 170, 190]) {
         const s = setup('types', { text: 'mach das', latency });
         for (let i = 0; i < 9; i++) {
           s.client.toggle('a');
@@ -618,54 +940,20 @@ describe('Es beginnt keine Aufnahme', () => {
     }
   });
 
-  it('beginnt Claude verspätet doch aufzunehmen, entfernt THub nichts: Das tut Claude selbst', () => {
-    const s = setup('records', { text: 'mach das' });
-    s.claude.stall();
-    s.client.toggle('a');
-    s.clock.advance(START_SILENT_MS + 400);
-    expect(s.client.view.notice).toMatchObject({ kind: 'notStarted' });
-    s.claude.resume();
-    s.client.screenChanged('a', true);
-    s.clock.advance(20_000);
-    expect(s.claude.text).toBe('mach dasdiktiert');
-    expect(s.written.every((d) => d === ' ')).toBe(true);
-  });
-
-  it('steht erst ein Teil der Leerzeichen da, wartet THub länger: Claude kann noch zu hören beginnen', () => {
-    const s = setup('records', { text: 'mach das' });
-    s.client.toggle('a');
-    // Claude hat das erste Leerzeichen als Text genommen und hängt dann bis kurz nach dem Ende.
-    s.claude.stall();
-    s.clock.advance(START_SILENT_MS + ERASE_UNSURE_MS - 200);
-    expect(s.claude.text).toBe('mach das ');
-    s.claude.resume();
-    s.client.screenChanged('a', true);
-    s.clock.advance(20_000);
-    expect(s.claude.text).toBe('mach dasdiktiert');
-    expect(s.written.every((d) => d === ' ')).toBe(true);
-  });
-
   it('hängt Claude mit einer Rücktaste, wartet der Knopf nicht ewig; der Text bleibt dabei ganz', () => {
-    const starts = (s: ReturnType<typeof setup>) => s.sent.filter((c) => c.type === 'dictationStart').length;
     for (const resumeAfter of [100, 700, 5000]) {
       const s = setup('records', { text: 'mach das  ' });
       s.client.toggle('a');
       s.client.toggle('a');
       s.claude.stall();
-      s.clock.advance(400);
+      s.clock.advance(ERASE_SETTLE_MS + EVALUATE_MS);
       expect(s.written).toEqual([' ', '\x7f']);
-      // Noch unterwegs: Der Klick wartet und sagt, wenn es nicht geht.
       s.client.toggle('a');
-      s.clock.advance(CLICK_WAIT_MS + 50);
-      expect(starts(s)).toBe(1);
-      expect(s.client.view.notice).toMatchObject({ kind: 'notNow' });
-
-      s.clock.advance(ERASE_FLIGHT_MAX_MS);
-      s.client.toggle('a');
+      s.clock.advance(CLICK_WAIT_MS);
       expect(starts(s)).toBe(2);
       s.clock.advance(resumeAfter);
       s.claude.resume();
-      s.client.screenChanged('a', true);
+      s.draw();
       s.clock.advance(1500);
       if (s.client.view.active) s.client.toggle('a');
       s.clock.advance(20_000);
@@ -673,18 +961,8 @@ describe('Es beginnt keine Aufnahme', () => {
     }
   });
 
-  it('steht Claude nach der Rücktaste still, geht keine zweite', () => {
-    const s = setup('keepsTwo', { text: 'mach das' });
-    s.client.toggle('a');
-    s.clock.advance(START_TIMEOUT_MS + 400);
-    s.claude.stall();
-    s.clock.advance(20_000);
-    s.claude.resume();
-    expect(s.claude.text).toBe('mach das');
-  });
-
   it('tippt der Nutzer inzwischen, bleibt alles stehen, wie es ist', () => {
-    for (const at of [60, START_SILENT_MS + 100, START_SILENT_MS + 250]) {
+    for (const at of [60, 400, TYPED_MS + 60, TYPED_MS + 350]) {
       const s = setup('types', { text: 'mach das' });
       s.client.toggle('a');
       s.clock.advance(at);
@@ -698,7 +976,7 @@ describe('Es beginnt keine Aufnahme', () => {
 
   it('eine Taste, die den Text nicht ändert, lässt den Knopf nicht tot zurück', () => {
     for (const key of [' ', '\x1b[C', '\x1b[D']) {
-      for (const at of [60, START_SILENT_MS + 60, START_SILENT_MS + 250, START_SILENT_MS + 420]) {
+      for (const at of [60, 400, TYPED_MS + 60, TYPED_MS + 450, TYPED_MS + 620]) {
         for (const latency of [0, 60]) {
           const s = setup('types', { text: 'mach das', caret: 4, latency });
           s.client.toggle('a');
@@ -707,10 +985,9 @@ describe('Es beginnt keine Aufnahme', () => {
           s.clock.advance(5000);
           const name = `${JSON.stringify(key)} nach ${at} ms, Verzögerung ${latency}`;
           expect(s.claude.text.replace(/ /g, ''), name).toBe('machdas');
-          const starts = () => s.sent.filter((c) => c.type === 'dictationStart').length;
-          expect(starts(), name).toBe(1);
+          expect(starts(s), name).toBe(1);
           s.client.toggle('a');
-          expect(starts(), name).toBe(2);
+          expect(starts(s), name).toBe(2);
           // Und nichts läuft im Hintergrund endlos weiter.
           s.client.toggle('a');
           s.clock.advance(60_000);
@@ -720,87 +997,78 @@ describe('Es beginnt keine Aufnahme', () => {
     }
   });
 
-  it('eine Taste kurz vor dem Klick, die Claude noch nicht verarbeitet hat, zählt nie als Leerzeichen von THub', () => {
-    // Das Leerzeichen des Nutzers bzw. sein Pfeil über eines ist beim Klick noch nicht im Bild.
-    for (const mode of ['keepsTwo', 'keepsTwoSilently', 'types'] as const) {
-      for (const clicks of [1, 2]) {
-        const typed = setup(mode, { text: 'mach das' });
-        typed.claude.stall();
-        typed.type(' ');
-        typed.client.toggle('a');
-        if (clicks === 2) {
-          typed.clock.advance(70);
-          typed.client.toggle('a');
-        }
-        typed.clock.advance(200);
-        typed.claude.resume();
-        typed.client.screenChanged('a', true);
-        typed.clock.advance(20_000);
-        expect(typed.claude.text, `${mode}, ${clicks} Klicks`).toMatch(/^mach das +$/);
-
-        const moved = setup(mode, { text: 'mach das  ', caret: 8 });
-        moved.claude.stall();
-        moved.type('\x1b[C');
-        moved.client.toggle('a');
-        if (clicks === 2) {
-          moved.clock.advance(70);
-          moved.client.toggle('a');
-        }
-        moved.clock.advance(200);
-        moved.claude.resume();
-        moved.client.screenChanged('a', true);
-        moved.clock.advance(20_000);
-        expect(moved.claude.text, `Pfeil, ${mode}, ${clicks} Klicks`).toMatch(/^mach das {2,}$/);
+  it('hängt Claude mit einer Taste des Nutzers, zählt sie nie als Leerzeichen von THub', () => {
+    for (const mode of ['swallows', 'types', 'keepsTwo', 'keepsTwoSilently'] as const) {
+      for (const [key, caret] of [['\x1b[C', 8], [' ', 10]] as const) {
+        const s = setup(mode, { text: 'mach das  ', caret });
+        s.claude.stall();
+        s.type(key);
+        s.clock.advance(1000);
+        // Scrollen belegt nicht, dass Claude läuft.
+        s.client.screenChanged('a', false);
+        s.client.toggle('a');
+        s.client.toggle('a');
+        s.claude.resume();
+        s.draw();
+        s.clock.advance(20_000);
+        expect(onlyBlanks(s), mode).toBe(true);
       }
     }
   });
 
-  it('hat Claude die Taste vor dem Klick verarbeitet, räumt THub auf wie sonst', () => {
-    const s = setup('keepsTwo', { text: 'mach das' });
-    s.type(' ');
-    s.clock.advance(400);
-    s.client.screenChanged('a', true);
-    s.client.toggle('a');
-    s.clock.advance(START_TIMEOUT_MS + ERASE_UNSURE_MS + 1000);
-    expect(s.claude.text).toBe('mach das ');
+  it('kommt eine Taste des Nutzers erst nach dem Klick an, bleibt auch sein Leerzeichen', () => {
+    for (const mode of ['keepsTwo', 'keepsTwoSilently', 'types'] as const) {
+      for (const latency of [300, 350, 400, 450]) {
+        for (const hold of [300, 500, 700, 900, 1200, 2000]) {
+          const s = setup(mode, { text: 'hello', latency });
+          s.type(' ');
+          s.clock.advance(KEY_ECHO_MS);
+          s.client.toggle('a');
+          s.clock.advance(hold);
+          if (s.core.tabId) s.client.toggle('a');
+          s.clock.advance(20_000);
+          expect(s.claude.text.startsWith('hello '), `${mode} ${latency} ${hold}`).toBe(true);
+        }
+      }
+    }
   });
 
-  it('Scrollen oder eine neue Schriftgrösse belegen nicht, dass Claude die Taste verarbeitet hat', () => {
-    const s = setup('keepsTwo', { text: 'mach das' });
-    s.claude.stall();
-    s.type(' ');
-    s.clock.advance(1000);
-    s.client.screenChanged('a', false);
-    s.client.toggle('a');
-    s.clock.advance(200);
-    s.claude.resume();
-    s.client.screenChanged('a', true);
-    s.clock.advance(20_000);
-    expect(s.claude.text).toMatch(/^mach das +$/);
+  it('eine Ausgabe gleich nach der Taste kann noch zu einer früheren gehören', () => {
+    for (const away of [false, true]) {
+      const s = setup('swallows', { text: 'mach das  ', caret: 8 });
+      s.claude.stall();
+      s.claude.cursorAway = away;
+      s.type('\x1b[C');
+      s.claude.cursorAway = false;
+      s.client.screenChanged('a', true);
+      s.clock.advance(400);
+      s.client.toggle('a');
+      s.client.toggle('a');
+      s.claude.resume();
+      s.draw();
+      s.clock.advance(20_000);
+      expect(s.claude.text).toBe('mach das  ');
+    }
   });
 
-  it('tippt der Nutzer ein Leerzeichen, während die Rücktaste unterwegs ist, sieht das Bild danach gleich aus', () => {
-    // Ein Leerzeichen von THub weg, eines vom Nutzer dazu: Am Bild allein ist nicht zu erkennen, dass beides ankam.
-    const s = setup('types', { text: 'mach das', latency: 100 });
+  it('eine Taste ohne sichtbare Wirkung hindert THub später nicht am Aufräumen', () => {
+    const s = setup('types', { text: 'mach das' });
+    s.type('\x1b[C');
+    s.draw();
+    s.clock.advance(KEY_QUIET_MS);
     s.client.toggle('a');
-    s.client.toggle('a');
-    s.clock.advance(520);
-    expect(s.written).toEqual([' ', '\x7f']);
-    s.type(' ');
-    s.clock.advance(5000);
-    expect(s.claude.text).toBe('mach das ');
-    s.client.toggle('a');
-    expect(s.sent.at(-1)).toMatchObject({ type: 'dictationStart' });
+    s.clock.advance(TYPED_MS + CLEAN_MS);
+    expect(s.claude.text).toBe('mach das');
   });
 
   it('erscheint inzwischen eine Rückfrage, geht keine Rücktaste', () => {
     const s = setup('types', { text: 'mach das' });
     s.client.toggle('a');
-    s.clock.advance(START_SILENT_MS + 50);
-    s.claude.dialog = true;
-    s.client.screenChanged('a', true);
+    s.clock.advance(TYPED_MS);
+    s.claude.dialog = QUESTION;
+    s.draw();
     s.clock.advance(20_000);
-    expect(s.written.every((d) => d === ' ')).toBe(true);
+    expect(onlyBlanks(s)).toBe(true);
   });
 
   it('auch nach einem Tabwechsel oder Ausschalten ganz am Anfang', () => {
@@ -836,12 +1104,29 @@ describe('Zufällige Abläufe', () => {
       const mode = pick(['records', 'types', 'swallows', 'keepsTwo', 'keepsTwoSilently'] as const);
       const caret = next() < 0.6 ? text.length : Math.floor(next() * (text.length + 1));
       const latency = pick([0, 0, 15, 60, 200]);
-      const s = setup(mode, { text, caret, latency, cols: pick([24, 60, 120]) });
-      if (next() < 0.2) s.claude.height = pick([6, 8, 10]);
+      // Die Hälfte sieht aus wie das echte Claude, die andere mischt die Spielarten.
+      const warmup = pick([0, 1, 2, 2, 5]);
+      const look: Look =
+        next() < 0.5
+          ? { ...REAL, start: pick(['>', '❯']) }
+          : {
+              sign: pick(['above', 'below', 'none', 'none']),
+              start: pick(['>', '❯']),
+              bar: next() < 0.5,
+              cursor: pick(['caret', 'caret', 'away', 'edge', 'next']),
+              live: next() < 0.5,
+              warmup,
+              // Eine gehaltene Taste erkennt Claude laut Dokumentation erst an mehreren schnellen Leerzeichen.
+              startsAt: Math.max(3, warmup + pick([1, 2, 4])),
+              narrower: pick([0, 0, 1, 3]),
+            };
+      const s = setup(mode, { text, caret, latency, cols: pick([24, 60, 120]), look });
+      if (next() < 0.2) s.claude.height = pick([12, 14, 18]);
       let typed = '';
       let moved = false;
       let stalled = false;
       let away = false;
+      let asked = false;
       let early = false;
       for (let step = 0; step < 16; step++) {
         const action = next();
@@ -861,22 +1146,39 @@ describe('Zufällige Abläufe', () => {
           s.type(pick(['\x1b[C', '\x1b[D']));
         } else if (action < 0.78 && s.claude.recording && !s.claude.hangs) {
           // Claude hört von sich aus auf: danach Text, verschluckt, oder die Leerzeichen sehen wieder gehalten aus. Hat
-          // THub die Aufnahme noch gar nicht gesehen, gehört ein neuer Anlauf zum selben Klick.
-          if (s.client.view.active?.phase !== 'recording') early = true;
+          // THub „listening…“ noch gar nicht gesehen, gehört ein neuer Anlauf zum selben Klick.
+          const run = steps(s);
+          if (!run.slice(run.lastIndexOf('dictationStart')).includes('recording')) early = true;
           s.claude.fail(pick(['types', 'swallows', 'records'] as const));
-          s.client.screenChanged('a', true);
-        } else if (action < 0.84 && !s.claude.hangs) {
+          s.draw();
+        } else if (action < 0.81 && !s.claude.hangs) {
           away = true;
           s.claude.cursorAway = !s.claude.cursorAway;
-          s.client.screenChanged('a', true);
+          s.draw();
+        } else if (action < 0.84 && !s.claude.hangs) {
+          // Beim Zeichnen steht der Cursor für einen Augenblick am Anfang der Eingabe.
+          s.claude.cursorAtStart = true;
+          s.draw();
+          s.clock.advance(Math.floor(next() * 50));
+          s.claude.cursorAtStart = false;
+          if (!s.claude.hangs) s.draw();
+        } else if (action < 0.87 && !s.claude.hangs) {
+          // Eine Rückfrage geht auf oder wird beantwortet.
+          asked = true;
+          s.claude.dialog = s.claude.dialog ? null : pick([QUESTION, LONG_MENU, FRAMED, FREE]);
+          s.draw();
         }
         s.clock.advance(Math.floor(next() * pick([40, 300, 2500])));
       }
       if (s.client.view.active) s.client.toggle('a');
       s.claude.resume();
       s.claude.cursorAway = false;
-      s.client.screenChanged('a', true);
+      s.claude.dialog = null;
+      s.draw();
       s.clock.advance(30_000);
+      const name = `Startwert ${seed} (${mode}), ${JSON.stringify(look)}`;
+      // Solange Claude zuhört, hat THub sie nie von sich aus beendet.
+      expect(s.aborted, name).toEqual([]);
 
       const bare = (value: string): string => {
         // Nach einer Pfeiltaste kann etwas mitten im diktierten Wort landen, auch ein zweites.
@@ -884,7 +1186,6 @@ describe('Zufällige Abläufe', () => {
         while (rest.includes('diktiert')) rest = rest.replace('diktiert', '');
         return rest;
       };
-      const name = `Startwert ${seed} (${mode})`;
       expect(bare(s.claude.text), name).toBe(bare(text));
       const count = (value: string) => value.split(' ').length;
       expect(count(s.claude.text), name).toBeGreaterThanOrEqual(count(text));
@@ -892,25 +1193,30 @@ describe('Zufällige Abläufe', () => {
       const own = typed.replace(/Q/g, '').length;
       if (mode === 'types') expect(count(s.claude.text), name).toBeGreaterThanOrEqual(count(text) + own);
       // Nie eine Aufnahme ohne Klick. Hängt Claude oder kommt alles stark verzögert an, kann es aus Leerzeichen, die beim
-      // Ende schon unterwegs waren, noch eine kurze machen; verhindern kann THub das nicht.
-      if (!stalled && !early && latency <= 15) {
-        const clicks = s.sent.filter((c) => c.type === 'dictationStart').length;
-        expect(s.claude.recordings, name).toBeLessThanOrEqual(clicks);
+      // Ende schon unterwegs waren, noch eine kurze machen; verhindern kann THub das nicht. Ebenso wenig, wenn es die
+      // Anzeige nicht sieht oder Claude schon nach wenigen Leerzeichen neu beginnt. Hinter einer Rückfrage nimmt nur das
+      // nachgemachte Claude noch Leerzeichen an.
+      const tells = look.sign !== 'none' && look.startsAt >= 6 && s.claude.height === 1000;
+      if (!stalled && !early && !asked && latency <= 15 && tells) {
+        expect(s.claude.recordings, name).toBeLessThanOrEqual(starts(s));
       }
       // Und danach ist Ruhe: kein Zeitgeber, der endlos weiterläuft.
       expect(s.core.tabId, name).toBeNull();
       expect(s.clock.pendingTimers(), name).toBe(0);
       // Der Knopf geht danach wieder.
-      const starts = s.sent.filter((c) => c.type === 'dictationStart').length;
+      const before = starts(s);
       if (findClaudePrompt(s.claude.screen())) {
         s.client.toggle('a');
-        expect(s.sent.filter((c) => c.type === 'dictationStart').length, name).toBe(starts + 1);
+        expect(starts(s), name).toBe(before + 1);
         s.client.toggle('a');
       }
-      // Ohne Eingabe des Nutzers dazwischen ist auch jedes Leerzeichen von THub wieder weg. Hängt Claude oder fehlt der
-      // Cursor länger, als THub aufs Aufräumen wartet (`ERASE_GIVE_UP_MS`), bleiben welche stehen: lieber das als ein
-      // Zeichen des Nutzers weniger.
-      if (typed === '' && !moved && !stalled && !away && mode === 'types' && s.claude.height === 1000) {
+      // Ohne Eingabe des Nutzers dazwischen ist auch jedes Leerzeichen von THub wieder weg. Hängt Claude, versetzt es den
+      // Cursor oder geht eine Rückfrage auf, bleiben welche stehen: lieber das als ein Zeichen des Nutzers weniger.
+      // Ebenso nach einem frühen Abbruch gleich vor einem Umbruch, wo sie nicht genau zu zählen sind.
+      const width = s.claude.screen().cols - INDENT - look.narrower;
+      const wraps = (caret % width) + TYPING_BLANKS >= width && s.ended.some((end) => end.sent < TYPING_BLANKS);
+      const plain = typed === '' && !moved && !stalled && !away && !asked && !wraps;
+      if (plain && mode === 'types' && s.claude.height === 1000) {
         s.clock.advance(10_000);
         expect(s.claude.text, name).toBe(text);
       }

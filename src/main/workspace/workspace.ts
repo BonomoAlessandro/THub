@@ -30,7 +30,7 @@ import type {
   ClosedTabInfo,
   Controller,
   DictationEnd,
-  DictationFooter,
+  DictationSign,
   GroupSnapshot,
   RecentDir,
   ReminderAction,
@@ -621,8 +621,8 @@ export interface Workspace extends ClaudeReceiver {
   dictationStart(tabId: string): void;
   /** Beendet die laufende Aufnahme, ohne Angabe wie der zweite Klick; `reload`, wenn die Oberfläche neu lädt. */
   dictationStop(reason?: 'stopped' | 'reload'): void;
-  /** Was in Claudes Fusszeile zur Aufnahme `run` steht, von der Oberfläche abgelesen. */
-  dictationSeen(run: number, footer: DictationFooter): void;
+  /** Was im Bild zur Aufnahme `run` belegt ist, von der Oberfläche abgelesen. */
+  dictationSeen(run: number, sign: DictationSign): void;
   /** Entfernt bis zu `count` eigene Leerzeichen der beendeten Aufnahme `run`, nie mehr, als der Kern geschickt hat. */
   dictationErase(run: number, count: number): void;
   /** Startet eine beendete Shell neu. */
@@ -2820,8 +2820,8 @@ class WorkspaceCore implements Workspace {
     this.dictation.stop(reason);
   }
 
-  dictationSeen(run: number, footer: DictationFooter): void {
-    this.dictation.seen(run, footer);
+  dictationSeen(run: number, sign: DictationSign): void {
+    this.dictation.seen(run, sign);
   }
 
   dictationErase(run: number, count: number): void {

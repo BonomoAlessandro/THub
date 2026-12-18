@@ -705,24 +705,29 @@ export interface WorkspaceSnapshot extends ComputerSnapshot {
 }
 
 /**
- * Was die Oberfläche in Claudes Fusszeile zum Diktat sieht (Ticket 81): `warming` bei „keep holding…“, `recording` bei
- * „listening…“, `gone`, wenn nichts (mehr) davon dort steht.
+ * Was die Oberfläche während einer Aufnahme im Bild sieht (Ticket 81):
+ * - `recording`: Claude hört zu („listening…“);
+ * - `ended`: das ist wieder verschwunden, Claude hat von sich aus aufgehört;
+ * - `typing`: die Leerzeichen sammeln sich als Text, Claude hört nicht zu;
+ * - `silent`: Claude hat seit dem Klick sekundenlang nichts ausgegeben, es hängt;
+ * - `gone`: Claudes Eingabe ist weg, statt ihr steht etwas anderes da, etwa eine Rückfrage.
  */
-export type DictationFooter = 'warming' | 'recording' | 'gone';
+export type DictationSign = 'recording' | 'ended' | 'typing' | 'silent' | 'gone';
 
 /**
  * Warum eine Aufnahme über den Sprach-Knopf endete (Ticket 81):
  * - `stopped`: der zweite Klick, oder der Knopf ist verschwunden;
  * - `input`: eine Taste oder Einfügen im Terminal;
  * - `tab`: ein anderer Tab wird angezeigt;
- * - `waiting`: Claude wartet auf eine Antwort, die Leertaste wählte dort etwas aus;
+ * - `waiting`: Claude wartet auf eine Antwort (Status, oder seine Eingabe ist nicht mehr im Bild); die Leertaste wählte
+ *   dort etwas aus;
  * - `claude`: Claude ist beendet oder wird gerade neu gestartet;
  * - `closed`: der Tab oder seine Shell ist beendet, oder THub endet;
  * - `control`: ein anderer Rechner steuert;
  * - `setting`: der Sprach-Knopf ist ausgeschaltet;
  * - `limit`: 10 Minuten sind um;
- * - `notStarted`: in Claudes Fusszeile erschien keine Aufnahme;
- * - `lost`: die Aufnahme ist aus der Fusszeile verschwunden, oder der Takt war unterbrochen (Ruhezustand);
+ * - `notStarted`: Claude hört nicht zu, die Leerzeichen sammeln sich als Text in der Eingabe;
+ * - `lost`: Claude hörte von sich aus auf, oder der Takt war unterbrochen (Ruhezustand);
  * - `reload`: die Oberfläche lädt neu oder antwortet nicht mehr.
  */
 export type DictationEnd =
@@ -956,8 +961,8 @@ export type WorkspaceCommand =
   | { type: 'dictationStart'; tabId: string }
   /** Die laufende Aufnahme beenden: der zweite Klick, oder der Knopf ist verschwunden. */
   | { type: 'dictationStop' }
-  /** Was in Claudes Fusszeile zur Aufnahme `run` steht; nur die Oberfläche hat das Bild des Terminals. */
-  | { type: 'dictationSeen'; run: number; footer: DictationFooter }
+  /** Was im Bild zur Aufnahme `run` zu sehen ist; nur die Oberfläche hat das Bild des Terminals. */
+  | { type: 'dictationSeen'; run: number; sign: DictationSign }
   /**
    * Nach der Aufnahme `run` stehen noch `count` Leerzeichen von THub links vom Cursor: Der Kern entfernt sie, höchstens so
    * viele, wie er geschickt hat, und nur, solange der Nutzer nichts eingegeben hat. Sonst meldet er `closed`.

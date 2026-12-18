@@ -1,9 +1,9 @@
-// Wo der Sprach-Knopf steht (Ticket 81): im freien Rand der Terminal-Karte links von Claudes Eingabe, auf der Höhe ihrer
-// ersten Zeile mit dem `❯`. Reine Rechnung ohne DOM; die Masse liefert VoiceButton.tsx.
+// Wo der Sprach-Knopf steht (Ticket 81): im Rand der Terminal-Karte links von Claudes Eingabe, auf der Höhe ihrer ersten
+// Zeile mit dem `❯`. Reine Rechnung ohne DOM; die Masse liefert VoiceButton.tsx.
 
 import type { TabSnapshot } from '../../shared/types';
 
-/** Mindesthöhe der Klickfläche: mehr als das Symbol, damit man im schmalen Rand gut trifft. */
+/** Mindesthöhe der Klickfläche: etwas mehr als der Kreis von 28 px, damit man ihn auch knapp daneben trifft. */
 export const VOICE_MIN_HEIGHT = 36;
 
 /** Eine neue Lage gilt erst, wenn sie so lange gleich blieb: Claude zeichnet laufend neu (wie bei den Hinweisen). */
@@ -33,7 +33,7 @@ export interface VoiceMeasures {
 }
 
 /**
- * Die Klickfläche, mittig auf der Zeile mit dem `❯` und mindestens so hoch wie sie; das Symbol steht in ihrer Mitte.
+ * Die Klickfläche, mittig auf der Zeile mit dem `❯` und mindestens so hoch wie sie; der Kreis steht in ihrer Mitte.
  * Ragte sie oben oder unten aus der Karte (sehr niedriges Fenster), rückt sie hinein.
  */
 export function voicePlace({ cardTop, cardHeight, terminalTop, rowHeight, promptRow }: VoiceMeasures): VoicePlace {

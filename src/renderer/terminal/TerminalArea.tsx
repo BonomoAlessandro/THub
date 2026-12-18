@@ -77,8 +77,9 @@ interface TerminalAreaProps {
  * einem eigenen Teilbaum baute React die Ansicht neu auf, und ihr Inhalt ginge verloren. Ändert sich so die Breite der
  * Karte, passt sich die Ansicht über den Grössenbeobachter des Stapels an.
  *
- * Im linken Rand der Karte steht in Claude-Tabs der Sprach-Knopf (Ticket 81). Er liegt über dem Innenabstand, ausserhalb
- * des Stapels; die Ansichten behalten ihre Breite.
+ * Links neben Claudes Eingabe steht in Claude-Tabs der Sprach-Knopf (Ticket 81). Für ihn rückt die Ansicht des Tabs nach
+ * rechts (Klasse `voiced`), in den Platz, den der FitAddon dort für den ausgeblendeten Scrollbalken frei lässt; Breite und
+ * Spalten bleiben gleich.
  */
 export function TerminalArea({
   computer,
@@ -141,10 +142,9 @@ export function TerminalArea({
     .filter(Boolean)
     .join(' ');
   const areaStyle = tasks ? ({ '--claude-width': `${claudeWidth * 100}%` } as CSSProperties) : undefined;
-  const voiceAt = voiceTab(
-    tabs.find((t) => t.id === activeTabId),
-    { enabled: voiceButton, remote: computer.remote, hidden: hidden || collapsed, watched: watched !== null },
-  );
+  const voiceScope = { enabled: voiceButton, remote: computer.remote, watched: watched !== null };
+  const activeTab = tabs.find((t) => t.id === activeTabId);
+  const voiceAt = voiceTab(activeTab, { ...voiceScope, hidden: hidden || collapsed });
 
   return (
     <main ref={areaRef} className={areaClass} style={areaStyle}>
@@ -180,6 +180,7 @@ export function TerminalArea({
                 tabId={tab.id}
                 active={tab.id === activeTabId}
                 claude={tab.kind === 'claude'}
+                voiced={voiceTab(tab, { ...voiceScope, hidden: false }) !== null}
                 exited={tab.process === 'exited'}
                 fontSize={fontSize}
                 pinned={tab.special !== undefined}
@@ -222,6 +223,11 @@ interface TerminalPaneProps {
    * ausblendet. Sie folgt der Art des Tabs; die Ansicht bleibt dabei dieselbe.
    */
   claude: boolean;
+  /**
+   * Der Tab hat einen Sprach-Knopf (Ticket 81), auch wenn gerade keiner zu sehen ist: Beim Wechsel des Tabs und solange
+   * Claude noch startet, springt so nichts.
+   */
+  voiced: boolean;
   exited: boolean;
   fontSize: number;
   /** Die Ansicht gehört immer dem eigenen Rechner (der Aufgaben-Tab). */
@@ -230,7 +236,17 @@ interface TerminalPaneProps {
   following: boolean;
 }
 
-function TerminalPane({ computer, tabId, active, claude, exited, fontSize, pinned, following }: TerminalPaneProps) {
+function TerminalPane({
+  computer,
+  tabId,
+  active,
+  claude,
+  voiced,
+  exited,
+  fontSize,
+  pinned,
+  following,
+}: TerminalPaneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<TerminalView | null>(null);
   const fontSizeRef = useRef(fontSize);
@@ -271,10 +287,13 @@ function TerminalPane({ computer, tabId, active, claude, exited, fontSize, pinne
     viewRef.current?.setFontSize(fontSize);
   }, [fontSize]);
 
-  return <div ref={hostRef} className={terminalHostClass(active, claude)} />;
+  return <div ref={hostRef} className={terminalHostClass(active, claude, voiced)} />;
 }
 
-/** Die Klassen am Host einer Ansicht: `active` für den angezeigten Tab, `claude` für einen Claude-Tab (Ticket 58). */
-export function terminalHostClass(active: boolean, claude: boolean): string {
-  return ['terminal-host', active && 'active', claude && 'claude'].filter(Boolean).join(' ');
+/**
+ * Die Klassen am Host einer Ansicht: `active` für den angezeigten Tab, `claude` für einen Claude-Tab (Ticket 58), `voiced`
+ * für einen mit Sprach-Knopf (Ticket 81).
+ */
+export function terminalHostClass(active: boolean, claude: boolean, voiced = false): string {
+  return ['terminal-host', active && 'active', claude && 'claude', voiced && 'voiced'].filter(Boolean).join(' ');
 }

@@ -335,18 +335,19 @@ Zeigt das Fenster einen Claude-Tab, steht unten in der [Seitenleiste](#tabs) ein
 
 ### Sprach-Knopf in Claude-Tabs
 
-Links neben Claudes Eingabe, auf der Höhe des `❯`, steht ein Mikrofon. Damit sprichst du deinen Prompt, statt ihn zu tippen. Das Diktat macht Claude Code selbst; THub hält für dich die Leertaste.
+Links neben Claudes Eingabe, auf der Höhe des `❯`, steht ein runder Knopf mit einem Mikrofon. Damit sprichst du deinen Prompt, statt ihn zu tippen. Das Diktat macht Claude Code selbst; THub hält für dich die Leertaste.
 
 1. Einmal einrichten: in Claude `/voice hold` eingeben. Das Diktat braucht die Anmeldung mit einem claude.ai-Konto.
-2. Auf das Mikrofon klicken und sprechen. Solange Claude zuhört, ist es rot.
+2. Auf das Mikrofon klicken und sprechen. Solange die Aufnahme läuft, ist der Knopf rot; er pulsiert, sobald Claude zuhört und rechts über der Eingabe `listening…` zeigt.
 3. Noch einmal klicken. Der Text steht in der Eingabe, der Fokus ist im Terminal, und Enter schickt ihn ab. THub drückt nie selbst Enter; hast du in Claude `autoSubmit` eingeschaltet, schickt Claude den Text von sich aus.
 
-- **Wo er steht:** in jedem Claude-Tab dieses Rechners und beim Claude im [Aufgaben-Tab](#aufgaben-tab). Nicht in normalen Terminals, nicht bei den Tabs eines anderen Rechners ([Fernsteuerung](#fernsteuerung): Claude hörte dort auf dessen Mikrofon) und nicht, solange ein anderer Rechner diesen steuert. Dem Terminal nimmt er keinen Platz weg.
+- **Wo er steht:** in jedem Claude-Tab dieses Rechners und beim Claude im [Aufgaben-Tab](#aufgaben-tab). Nicht in normalen Terminals, nicht bei den Tabs eines anderen Rechners ([Fernsteuerung](#fernsteuerung): Claude hörte dort auf dessen Mikrofon) und nicht, solange ein anderer Rechner diesen steuert. Der Inhalt des Tabs steht dafür ein wenig weiter rechts; es passt gleich viel Text in eine Zeile wie ohne den Knopf.
 - **Was die Aufnahme beendet:** der zweite Klick, jede Taste im Terminal, ein anderer Tab, eine Rückfrage von Claude, das Ende von Claude und das Schliessen des Tabs. Hört Claude von sich aus auf, etwa weil die Verbindung abbricht, hört auch THub auf; für die nächste Aufnahme klickst du neu. Ein Wechsel in ein anderes Programm beendet sie nicht, auch nicht mit minimiertem Fenster. Nach 10 Minuten ist in jedem Fall Schluss.
 - **Blass und ohne Wirkung** ist er, solange Claude auf eine Antwort von dir wartet, ein Menü offen ist oder du im Verlauf nach oben gescrollt hast.
 - **„Das Diktat ist in Claude nicht bereit“:** Das Diktat ist aus oder auf `tap` gestellt. Gib `/voice hold` ein. THub liest das bei jedem Klick aus der `settings.json` des [Claude-Kontos](#claude-konten), mit dem der Tab läuft, und ändert sie nie.
 - **„Claude nimmt gerade keine Eingabe an“:** Der Klick kam, während Claudes Eingabe nicht bereit war, und THub hat kurz gewartet. Klick einfach noch einmal.
-- **„Claude hat nicht zu hören begonnen“:** THub hat die Leertaste gehalten, aber in Claudes Fusszeile erschien keine Aufnahme, etwa weil die Anmeldung fehlt, das Mikrofon gesperrt ist oder du in Claude eine andere Taste fürs Diktat gewählt hast. THub hört dann sofort auf und nimmt seine Leerzeichen wieder aus der Eingabe; dein Text bleibt, wie er war. Ist THub nicht sicher, dass ein Leerzeichen von ihm stammt, lässt es das stehen.
+- **„Claude hat nicht zu hören begonnen“:** THub hat die Leertaste gehalten, aber Claude hat die Leerzeichen als Text in die Eingabe geschrieben, etwa weil die Anmeldung fehlt, das Mikrofon gesperrt ist oder du in Claude eine andere Taste fürs Diktat gewählt hast. THub hört dann nach gut einer halben Sekunde auf und nimmt seine Leerzeichen wieder aus der Eingabe; dein Text bleibt, wie er war. Ist THub nicht sicher, dass ein Leerzeichen von ihm stammt, lässt es das stehen. Derselbe Hinweis kommt, wenn Claude hängt und fünf Sekunden lang gar nichts ausgibt.
+- **Rot, aber er pulsiert nicht und es kommt kein Text:** Claude hört nicht zu, schreibt die Leerzeichen aber auch nicht in die Eingabe. Klick noch einmal und prüfe in Claude mit gehaltener Leertaste, ob das Diktat geht.
 - **Ausschalten:** in den [Einstellungen](#einstellungen) unter „Allgemein“ → „Sprach-Knopf in Claude-Tabs“. Die Leertaste selbst funktioniert in Claude weiter.
 
 ### Rechner wach halten
@@ -944,7 +945,7 @@ Ausführlich in der Spezifikation unter [„Shell-Integration“ → „Bekannte
 
 **Bekannte Grenzen**
 
-- Der [Sprach-Knopf](#sprach-knopf-in-claude-tabs) erkennt die Aufnahme am englischen Text in Claudes Fusszeile. Ändert Claude Code ihn, meldet der Knopf „Claude hat nicht zu hören begonnen“, bis THub angepasst ist. Stürzt Claude während einer Aufnahme ab, können ein paar Leerzeichen am Prompt der Shell stehen; abgeschickt wird nie etwas.
+- Der [Sprach-Knopf](#sprach-knopf-in-claude-tabs) liest Claudes Anzeige `listening…`. Ändert Claude Code sie, geht das Diktat weiter, aber der Knopf pulsiert nicht mehr, und hört Claude von sich aus auf, merkt es THub später oder gar nicht: Dann klickst du noch einmal. In jedem Fall können dann kurz ein paar Leerzeichen in der Eingabe erscheinen, bevor THub sie wegnimmt. Stürzt Claude während einer Aufnahme ab, können ein paar Leerzeichen am Prompt der Shell stehen; abgeschickt wird nie etwas.
 - In cmd wird `claude` nur am Anfang einer getippten Zeile erfasst, nicht in `cd x && claude`.
 - Claude über den vollen Pfad oder per `npx` wird nicht erfasst.
 - Claude in WSL wird nicht erfasst; WSL-Tabs sind normale Terminals und zeigen nie „Prozesse laufen“.
