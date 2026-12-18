@@ -66,8 +66,10 @@ Nicht Teil des Tickets: ein Tastenkürzel (die Leertaste gibt es schon), eine An
 
 ## Abnahme von Hand
 
-- [ ] In einem Claude-Tab auf das Mikrofon klicken, einen Satz sprechen, nochmals klicken: Die Aufnahme bricht nicht ab, der Text steht in der Eingabe ohne überzählige Leerzeichen, Enter schickt ihn ab. (T81)
-- [ ] Der runde Knopf ist gut zu sehen und einfach zu treffen, in Ruhe und während der Aufnahme, hell und dunkel. Rechts im Terminal ist nichts abgeschnitten. (T81)
+Abgenommen vom Nutzer am 2026-12-18 (Version 0.14.0): Die Aufnahme mit dem Knopf funktioniert, und das Aussehen passt. Die nicht abgehakten Punkte sind nicht einzeln geprüft.
+
+- [x] In einem Claude-Tab auf das Mikrofon klicken, einen Satz sprechen, nochmals klicken: Die Aufnahme bricht nicht ab, der Text steht in der Eingabe ohne überzählige Leerzeichen, Enter schickt ihn ab. (T81)
+- [x] Der runde Knopf ist gut zu sehen und einfach zu treffen, in Ruhe und während der Aufnahme, hell und dunkel. Rechts im Terminal ist nichts abgeschnitten. (T81)
 - [ ] Ein längeres Diktat mit Sprechpausen bricht nicht von selbst ab, und der Knopf pulsiert, solange rechts über der Eingabe `listening…` steht. (T81)
 - [ ] Während Claude arbeitet und bei mehrzeiliger Eingabe steht der Knopf ruhig neben der Eingabe und stört beim Tippen nicht. (T81)
 - [ ] Nach `/voice off` zeigt ein Klick den Hinweis, und in der Eingabe steht nichts Neues. (T81)
