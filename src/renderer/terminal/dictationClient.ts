@@ -115,6 +115,13 @@ interface Active {
   /** Claude hat etwas zum Diktat angezeigt; `heard`: „listening…“. */
   shown: boolean;
   heard: boolean;
+  /**
+   * Der Text links der Schreibmarke, als „listening…“ zum ersten Mal dastand. War der Anfang beim Klick nicht zu messen,
+   * zeigt der Vergleich damit, ob etwas gesprochen wurde: Bis dahin hat Claude alle Tasten davor verarbeitet.
+   */
+  heardAt: string | null;
+  /** Gesprochener Text stand schon in der Eingabe. */
+  spoke: boolean;
   /** Wann Claude zuletzt etwas ausgegeben hat, frühestens der Beginn. */
   outputAt: number;
   /** Was im Bild fehlt, und seit wann. */
@@ -382,6 +389,9 @@ export class DictationClient {
 
     const mark = markCaret(screen, prompt);
     const { sinceClick, sinceText } = active;
+    if (active.heard) active.heardAt ??= mark.text;
+    // Zweimal gesehen: Beim Zeichnen kann der Cursor kurz neben anderem Text stehen.
+    if (sinceText && sameText(sinceText.from, mark) && hasSpoken(active, mark)) active.spoke = true;
     if (sinceClick) grow(sinceClick, mark);
     if (!sinceText || !sameText(sinceText.from, mark)) active.sinceText = { from: mark, added: 0, steps: 0 };
     // Solange Claude zuhört, kommt kein Leerzeichen dazu: Steht die Marke weiter rechts, stand sie vorher falsch.
@@ -434,7 +444,9 @@ export class DictationClient {
     const shown = dictationShown(screen, prompt);
     if (shown === 'processing') sending.transcribed = true;
     const input = inputLines(screen, prompt);
-    const ready = (shown === null || shown === 'none') && !provisionalText(screen, prompt) && cursorInPrompt(screen, prompt);
+    const inside = cursorInPrompt(screen, prompt);
+    if (inside && hasSpoken(ended, markCaret(screen, prompt))) ended.spoke = true;
+    const ready = (shown === null || shown === 'none') && !provisionalText(screen, prompt) && inside;
     if (!ready || input !== sending.input || this.cleanup) {
       sending.input = input;
       sending.since = now;
@@ -532,6 +544,8 @@ function fresh(tabId: string, mark: CaretMark | null): Active {
     sinceText: growth(),
     shown: false,
     heard: false,
+    heardAt: null,
+    spoke: false,
     outputAt: 0,
     missing: null,
     tall: false,
@@ -554,15 +568,22 @@ function collected(growth: Growth | null): boolean {
   return growth !== null && growth.added >= TYPING_BLANKS && growth.steps >= TYPING_STEPS;
 }
 
+/** Ob links der Schreibmarke seit dem Beginn Text dazugekommen ist. Ist der Anfang nicht bekannt, gilt: nein. */
+function hasSpoken({ sinceClick, heardAt }: Active, mark: CaretMark): boolean {
+  const before = sinceClick ? sinceClick.from.text : heardAt;
+  return mark.text !== '' && before !== null && mark.text !== before;
+}
+
 /**
  * Ob in der ruhigen Eingabe gesprochener Text zum Abschicken steht, links der Schreibmarke: Rechts davon kann Claudes
- * Vorschlag stehen, und Enter nähme ihn an. Ist seit dem Klick nichts dazugekommen, bleibt auch ein früherer Entwurf
- * stehen; aus einem anderen Programm sähe der Nutzer gar nicht, was da abginge.
+ * Vorschlag stehen, und Enter nähme ihn an. Ist seit dem Beginn nichts dazugekommen, bleibt auch ein früherer Entwurf
+ * stehen; aus einem anderen Programm sähe der Nutzer gar nicht, was da abginge. Stand gesprochener Text da und ist die
+ * Eingabe jetzt leer, hat Claude ihn selbst abgeschickt.
  */
-function textToSend({ heard, sinceClick }: Active, mark: CaretMark): DictationText {
-  if (mark.text === '') return 'empty';
-  const spoken = sinceClick ? mark.text !== sinceClick.from.text : heard;
-  return spoken ? 'ready' : heard ? 'empty' : 'notHeard';
+function textToSend(ended: Active, mark: CaretMark): DictationText {
+  if (mark.text === '' && ended.spoke) return 'taken';
+  if (hasSpoken(ended, mark)) return 'ready';
+  return mark.text === '' || ended.heard ? 'empty' : 'notHeard';
 }
 
 /**

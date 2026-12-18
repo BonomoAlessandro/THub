@@ -116,7 +116,10 @@ export function VoiceKeySettings({ settings, update, loadStatus }: VoiceKeySetti
       <div className={voiceButton ? 'set-row voice-key' : 'set-row voice-key off'}>
         <div>
           <div className="set-label">Auch in anderen Programmen</div>
-          <div className="set-desc">Solange THub läuft, bekommt dann kein anderes Programm diese Taste.</div>
+          <div className="set-desc">
+            Solange THub läuft, bekommt dann kein anderes Programm diese Taste, und während einer Aufnahme auch{' '}
+            <kbd>Enter</kbd> nicht.
+          </div>
           {limit && <div className="set-problem">{limit}</div>}
         </div>
         <div className="set-ctl">

@@ -355,7 +355,12 @@ describe('Enter während der Aufnahme (Ticket 83)', () => {
   });
 
   it('kein Text, nicht zugehört, Eingabe weg: Es geht keines ab', () => {
-    const cases: [DictationText, SubmitResult][] = [['empty', 'empty'], ['notHeard', 'notHeard'], ['gone', 'waiting']];
+    const cases: [DictationText, SubmitResult][] = [
+      ['empty', 'empty'],
+      ['taken', 'taken'],
+      ['notHeard', 'notHeard'],
+      ['gone', 'waiting'],
+    ];
     for (const [text, expected] of cases) {
       const s = waiting();
       s.dictation.text(1, text);
@@ -363,6 +368,22 @@ describe('Enter während der Aufnahme (Ticket 83)', () => {
       s.dictation.text(1, 'ready');
       expect(s.enters()).toBe(0);
     }
+  });
+
+  it('hat Claude inzwischen einen Prompt angenommen, heisst eine leere Eingabe: schon abgeschickt', () => {
+    const s = waiting();
+    s.dictation.prompted('a');
+    s.dictation.text(1, 'empty');
+    expect(result(s)).toBe('taken');
+    // Es kann auch ein früherer aus der Warteschlange sein: Steht Text da, geht er ab.
+    const queued = waiting();
+    queued.dictation.prompted('a');
+    queued.dictation.text(1, 'ready');
+    expect(queued.enters()).toBe(1);
+    const other = waiting();
+    other.dictation.prompted('b');
+    other.dictation.text(1, 'empty');
+    expect(result(other)).toBe('empty');
   });
 
   it('geprüft wird im selben Schritt nochmals: Wartet Claude inzwischen oder taugt der Tab nicht mehr, geht keines ab', () => {

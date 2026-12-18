@@ -5,8 +5,8 @@
 //
 // Eine angemeldete Taste nimmt Windows allen anderen Programmen weg. Deshalb gilt:
 // - Im Vordergrund ist nichts angemeldet; dort wirkt die Taste als gewöhnlicher Tastendruck im Fenster.
-// - Enter ist nur während einer Aufnahme angemeldet und wird mit dem ersten Druck sofort frei, bevor etwas anderes
-//   geschieht. Dazu gibt es eine harte Grenze, falls das Ende einer Aufnahme je nicht ankommt.
+// - Enter ist nur während einer Aufnahme angemeldet, und nur, wenn auch die Taste in anderen Programmen wirken soll. Es
+//   wird mit dem ersten Druck sofort frei, bevor etwas anderes geschieht. Dazu gibt es eine harte Grenze, falls das Ende einer Aufnahme je nicht ankommt.
 
 import { voiceKeyAccelerator } from '../shared/voiceKey';
 import type { DictationMiss, DictationState, Settings, VoiceKeyStatus } from '../shared/types';
@@ -172,7 +172,7 @@ export class VoiceKeys {
       background && settings?.voiceButton && settings.voiceKeyGlobal ? voiceKeyAccelerator(settings.voiceKey) : null;
     if (wanted !== this.wanted) this.setKey(wanted);
     const listening = this.run !== null && this.run.kind !== 'sending';
-    this.setEnter(background && listening && !this.enterDone);
+    this.setEnter(wanted !== null && listening && !this.enterDone);
     this.show(background);
   }
 

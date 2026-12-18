@@ -33,12 +33,14 @@ export function voiceKeyOf(e: KeyPress): VoiceKey {
 const FUNCTION_KEY = /^F([1-9]|1\d|2[0-4])$/;
 const WRITES = /^([A-Z]|\d|Space)$/;
 /** Einzelne Tasten, mit denen man nichts schreibt und die im Terminal entbehrlich sind. */
-const SPECIAL = /^(Pause|Insert|ScrollLock|ContextMenu|(Media|Audio|Launch|Browser)\w+)$/;
+const SPECIAL = /^(Pause|Insert|ScrollLock|(Media|Audio|Launch|Browser)\w+)$/;
 const EDITS = /^(Enter|NumpadEnter|Escape|Tab|Backspace|Delete|Home|End|Page(Up|Down)|Arrow\w+)$/;
 const SWITCHES = /^(CapsLock|NumLock)$/;
 
 /** Warum eine Taste nicht geht, als Satz für die Einstellungen; `null`, wenn sie erlaubt ist. */
 export function voiceKeyProblem({ key, ctrl, alt, shift }: VoiceKey): string | null {
+  // Dazu schickt Windows einen Rechtsklick, und der fügt im Terminal die Zwischenablage ein.
+  if (key === 'ContextMenu' || (key === 'F10' && shift && !ctrl && !alt)) return 'Diese Taste öffnet ein Menü.';
   if (FUNCTION_KEY.test(key)) return alt && key === 'F4' ? 'Diese Kombination gehört Windows.' : null;
   if (SPECIAL.test(key)) return ctrl || alt || shift ? 'Diese Taste geht nur ohne Ctrl, Alt und Shift.' : null;
   if (EDITS.test(key)) return 'Diese Taste brauchst du beim Tippen.';
@@ -73,7 +75,6 @@ const LABELS: Record<string, string> = {
   Insert: 'Einfügen',
   ScrollLock: 'Rollen',
   Space: 'Leertaste',
-  ContextMenu: 'Menü',
   MediaPlayPause: 'Wiedergabe',
 };
 

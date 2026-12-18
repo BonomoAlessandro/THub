@@ -43,9 +43,9 @@ function screenAt(term: Terminal, firstRow: number): PromptScreen {
       return line && { text: line.translateToString(true, 0, term.cols).trimEnd(), isWrapped: line.isWrapped };
     },
     textBefore: (row, col) => buffer.getLine(firstRow + row)?.translateToString(false, 0, col) ?? '',
-    dimBefore: (row, col) => {
+    dimBetween: (row, from, to) => {
       const line = buffer.getLine(firstRow + row);
-      for (let i = 0; line && i < col; i++) {
+      for (let i = from; line && i < to; i++) {
         const cell = line.getCell(i);
         if (cell?.isDim() && cell.getChars().trim() !== '') return true;
       }

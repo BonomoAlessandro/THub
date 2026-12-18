@@ -13,8 +13,11 @@ import { SteadyVoice, voicePlace, type VoicePlace } from './voicePlacement';
 export interface Voice {
   client: DictationClient;
   view: VoiceView;
-  /** Drückt den Sprach-Knopf, der gerade dasteht, und liefert, warum es nicht ging; `null`, solange es keinen gibt. */
-  button: RefObject<(() => DictationMiss | null) | null>;
+  /**
+   * Beginnt die Aufnahme im angezeigten Claude-Tab für einen Druck aus einem anderen Programm und liefert, warum es nicht
+   * ging; `null`, solange es dort keinen Sprach-Knopf gibt.
+   */
+  away: RefObject<(() => DictationMiss | null) | null>;
 }
 
 /**
@@ -23,7 +26,7 @@ export interface Voice {
  */
 export function useVoice(computer: Computer): Voice {
   const [, redraw] = useState(0);
-  const button = useRef<(() => DictationMiss | null) | null>(null);
+  const away = useRef<(() => DictationMiss | null) | null>(null);
   const [client] = useState(
     () =>
       new DictationClient({
@@ -42,7 +45,7 @@ export function useVoice(computer: Computer): Voice {
       if (event.type === 'dictation') client.event(event.state);
       // Die Taste für die Aufnahme, in einem anderen Programm gedrückt (Ticket 83).
       if (event.type === 'voiceKey') {
-        const missed = button.current ? button.current() : 'noTab';
+        const missed = away.current ? away.current() : 'noTab';
         if (missed) computer.send({ type: 'dictationMissed', reason: missed });
       }
     });
@@ -59,7 +62,7 @@ export function useVoice(computer: Computer): Voice {
       client.dispose();
     };
   }, [computer, client]);
-  return { client, view: client.view, button };
+  return { client, view: client.view, away };
 }
 
 interface VoiceButtonProps {
@@ -93,11 +96,18 @@ export function VoiceButton({ computer, tab, voice, voiceKey, cardRef }: VoiceBu
   const phase = view.active?.tabId === tab.id ? view.active.phase : null;
   const missed = phase !== null ? null : tab.status === 'waiting' ? 'waiting' : present ? null : 'notNow';
   const usable = missed === null;
-  const press = (): DictationMiss | null => {
+  const press = (): void => {
     if (usable) client.toggle(tab.id);
-    return missed;
   };
-  useVoiceKeys(voice, tab.id, voiceKey, place ? press : null);
+  // Auch ohne Platz für den Knopf, solange eine Aufnahme läuft: Sonst ginge Enter an Claude, bevor der Text dasteht.
+  useVoiceKeys(voice, tab.id, voiceKey, place || phase !== null ? press : null);
+  // Aus einem anderen Programm sieht niemand, ob hier gescrollt ist. Ob Claudes Eingabe bereit ist, prüft der Client am
+  // Ende des Verlaufs.
+  useAwayPress(voice, () => {
+    if (missed === 'waiting') return missed;
+    client.toggle(tab.id);
+    return null;
+  });
   if (!place) return null;
 
   const label = phase === 'sending' ? 'Wird abgeschickt, Klick bricht ab' : phase ? 'Diktat beenden' : 'Diktat starten';
@@ -167,21 +177,19 @@ export function VoiceNotice({ kind, onClose }: { kind: VoiceNoticeKind; onClose(
  * xterm.js sie sieht. In Dialogen, Menüs und Eingabefeldern gehören sie diesen, und ohne Knopf (`press` ist `null`) dem
  * Programm im Terminal.
  */
-function useVoiceKeys(voice: Voice, tabId: string, voiceKey: string, press: (() => DictationMiss | null) | null): void {
+function useVoiceKeys(voice: Voice, tabId: string, voiceKey: string, press: (() => void) | null): void {
   const pressRef = useRef(press);
   pressRef.current = press;
   const shown = press !== null;
   useEffect(() => {
     if (!shown) return;
-    const button = (): DictationMiss | null => pressRef.current?.() ?? null;
-    voice.button.current = button;
     /** Das gedrückte Enter hat THub genommen: Auch seine Wiederholungen gehen nie ans Programm. */
     let ownEnter = false;
     const onKeyDown = (e: KeyboardEvent): void => {
       if (isTextField(e.target) || isPopupOpen()) return;
       if (isVoiceKey(voiceKey, e)) {
         // Gehalten zählt sie einmal.
-        if (!e.repeat) button();
+        if (!e.repeat) pressRef.current?.();
       } else if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !e.isComposing) {
         if (!e.repeat) ownEnter = voice.client.submit(tabId);
         if (!ownEnter) return;
@@ -190,11 +198,21 @@ function useVoiceKeys(voice: Voice, tabId: string, voiceKey: string, press: (() 
       e.stopPropagation();
     };
     window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [voice.client, tabId, voiceKey, shown]);
+}
+
+/** Nimmt einen Druck aus einem anderen Programm an, solange es den Sprach-Knopf in diesem Tab gibt. */
+function useAwayPress({ away }: Voice, press: () => DictationMiss | null): void {
+  const pressRef = useRef(press);
+  pressRef.current = press;
+  useEffect(() => {
+    const own = (): DictationMiss | null => pressRef.current();
+    away.current = own;
     return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-      if (voice.button.current === button) voice.button.current = null;
+      if (away.current === own) away.current = null;
     };
-  }, [voice.client, voice.button, tabId, voiceKey, shown]);
+  }, [away]);
 }
 
 /**

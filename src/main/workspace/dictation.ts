@@ -84,7 +84,7 @@ export class Dictation {
   /** Die letzte beendete Aufnahme, solange ihre Leerzeichen noch entfernt werden dürfen. */
   private ended: { run: number; tabId: string; left: number; cancel: CancelTimer } | null = null;
   /** Das Enter nach einer Aufnahme, das auf Claudes Text wartet. */
-  private enter: { run: number; tabId: string; cancel: CancelTimer } | null = null;
+  private enter: { run: number; tabId: string; prompted: boolean; cancel: CancelTimer } | null = null;
 
   constructor(private readonly deps: DictationDeps) {}
 
@@ -125,7 +125,7 @@ export class Dictation {
     this.current = null;
     if (reason === 'enter') {
       const cancel = this.deps.clock.schedule(SUBMIT_LIMIT_MS, () => this.finish('late'));
-      this.enter = { run: run.run, tabId: run.tabId, cancel };
+      this.enter = { run: run.run, tabId: run.tabId, prompted: false, cancel };
     }
     run.cancel?.();
     run.cancel = null;
@@ -162,12 +162,20 @@ export class Dictation {
     } else if (text === 'gone') {
       this.finish('waiting');
     } else if (text !== 'ready') {
-      this.finish(text);
+      this.finish(text === 'empty' && enter.prompted ? 'taken' : text);
     } else if (!this.deps.justChanged(enter.tabId)) {
       // Erst aufheben, dann schreiben: Was das Schreiben auch auslöst, ein zweites geht nie ab.
       this.finish('sent');
       this.deps.write(enter.tabId, ENTER);
     }
+  }
+
+  /**
+   * Claude hat in diesem Tab einen Prompt angenommen. Ist die Eingabe danach leer, war es der gesprochene Text
+   * (`autoSubmit`). Das Enter hebt es nicht auf: Es kann auch ein früherer Prompt aus der Warteschlange sein.
+   */
+  prompted(tabId: string): void {
+    if (this.enter?.tabId === tabId) this.enter.prompted = true;
   }
 
   private finish(result: SubmitResult): void {

@@ -92,14 +92,24 @@ Beim Schreiben des Tickets festgelegt; eine Abweichung in den Hinweisen aus der 
 - **`Transcribing…` ist nicht Bedingung, sondern Abkürzung** (500 ms statt 2,5 Sekunden). Dazu kommt ein Zeichen, das das Ticket nicht nennt: abgedunkelter Text links der Schreibmarke ist noch nicht endgültig.
 - **Ohne gesprochenen Text geht auch ein früherer Entwurf nicht ab,** obwohl die Eingabe nicht leer ist: Aus einem anderen Programm sähe der Nutzer nicht, was THub da abschickt. Hat Claude gar nicht zugehört, entfernt THub seine Leerzeichen und sagt es.
 - **Nicht jede Kombination mit `Ctrl` oder `Alt` ist erlaubt:** nur mit Buchstaben, Ziffern, Leertaste und Funktionstasten. Satzzeichen liegen je nach Tastatur auf anderen Tasten, und Pfeile, Löschtasten, Enter, Escape und Tab braucht das Terminal auch mit Zusatztaste.
-- **Pause geht nur im Fenster von THub:** `globalShortcut` von Electron kennt sie nicht, ebenso wenig die Menütaste und Tasten wie „Rechner“ oder „Mail“. Die Einstellungen sagen es.
+- **Pause geht nur im Fenster von THub:** `globalShortcut` von Electron kennt sie nicht, ebenso wenig Tasten wie „Rechner“ oder „Mail“. Die Einstellungen sagen es.
 - **Ein zweiter Druck aus einem anderen Programm zählt erst nach gut einer Sekunde.** Windows meldet eine gehaltene Taste dort wie viele einzelne; nur so zählt sie einmal.
-- **Enter gehört THub im Hintergrund auch bei einer Aufnahme, die mit dem Klick begann,** und das Anzeigefenster erscheint dann ebenso.
+- **Enter gehört THub im Hintergrund auch bei einer Aufnahme, die mit dem Klick begann,** aber nur, wenn eine Taste gewählt ist, die in anderen Programmen wirkt. Sonst bleibt es ihnen. Das Anzeigefenster erscheint in beiden Fällen.
+- **Die Menütaste und `Shift+F10` sind nicht erlaubt:** Windows schickt dazu einen Rechtsklick, und der fügt im Terminal die Zwischenablage ein.
+
+**Nach dem Review behoben:**
+
+- Arbeitet Claude noch am vorigen Prompt, kann das Zeichen vor seiner Eingabe abgedunkelt sein. THub hielt das für vorläufigen Text, und das Enter ging nie ab.
+- Hat Claude den Text mit `autoSubmit` selbst abgeschickt, sagte das Anzeigefenster „Kein Text, nichts abgeschickt“. Jetzt unterscheidet THub die Fälle am gesehenen Text und am Hook `UserPromptSubmit`.
+- War der Anfang beim Klick nicht zu messen (eine Taste ohne sichtbare Wirkung kurz davor), konnte ein früherer Entwurf abgehen, ohne dass jemand gesprochen hatte. Jetzt zählt der Text, der beim ersten „listening…“ dastand.
+- Enter gehörte THub auch mit ausgeschaltetem „Auch in anderen Programmen“ und ohne gewählte Taste.
+- Aus einem anderen Programm ging die Taste nicht, wenn der Claude-Tab nach oben gescrollt war.
+- Die Menütaste hätte beim Loslassen die Zwischenablage in Claudes Eingabe eingefügt.
 
 **Geprüft:**
 
 - Tests: erlaubte Tasten, An- und Abmelden mit jedem Ausgang, Riegel für den Testmodus, das wartende Enter im Kern (auch mit echten Hook-Ereignissen) und in der Oberfläche. Eine Million zufällige Abläufe mit Enter: nie eines in eine Rückfrage oder eine leere Eingabe, nie mehr als eines je Druck, nie vor dem Text, solange etwas zu sehen ist.
-- In der App im Testmodus mit nachgemachtem `claude`: 59 Prüfungen, darunter Wählen und Ablehnen, Enter mit einem Text, der erst nach zwei Sekunden kommt (mit `Transcribing…`, nur abgedunkelt und ganz ohne Zeichen), gehaltenes Enter, `autoSubmit`, jeder Grund zum Aufheben, aus dem Hintergrund und minimiert, Neuladen, belegte Taste und das Beenden. Dazu die 131 früheren zum Sprach-Knopf. Bildschirmfotos der Einstellungen und des Anzeigefensters hell und dunkel angesehen, nicht im Repository.
+- In der App im Testmodus mit nachgemachtem `claude`: 59 Prüfungen, darunter Wählen und Ablehnen, Enter mit einem Text, der erst nach zwei Sekunden kommt (mit `Transcribing…`, nur abgedunkelt und ganz ohne Zeichen), gehaltenes Enter, `autoSubmit`, jeder Grund zum Aufheben, aus dem Hintergrund und minimiert, Neuladen, belegte Taste und das Beenden. Dazu die 131 früheren zum Sprach-Knopf und nach dem Review zehn zu den behobenen Punkten. Bildschirmfotos der Einstellungen und des Anzeigefensters hell und dunkel angesehen, nicht im Repository.
 - **Nie geprüft,** weil im Testmodus gesperrt: eine echte Anmeldung bei Windows und das Anzeigefenster auf einem echten Bildschirm (Lage, Taskleiste, Alt+Tab, Klicks durchlassen). Das zeigt die Abnahme von Hand.
 
 **Bekannte Grenzen:**

@@ -775,16 +775,17 @@ export type DictationState =
 /**
  * Was aus dem zurückgehaltenen Enter wurde (Ticket 83):
  * - `sent`: Es ging ab, genau einmal;
- * - `empty`: Es ist kein gesprochener Text dazugekommen, oder Claude hat ihn mit `autoSubmit` schon selbst abgeschickt;
+ * - `empty`: Es ist kein gesprochener Text dazugekommen;
+ * - `taken`: Claude hat ihn mit `autoSubmit` schon selbst abgeschickt;
  * - `notHeard`: Claude hat nicht zugehört;
  * - `late`: Claude wurde nicht rechtzeitig fertig;
  * - `waiting`: Claude wartet auf eine Antwort, dort bestätigte Enter etwas;
  * - `canceled`: Der Nutzer hat es aufgehoben, oder der Tab taugt nicht mehr.
  */
-export type SubmitResult = 'sent' | 'empty' | 'notHeard' | 'late' | 'waiting' | 'canceled';
+export type SubmitResult = 'sent' | 'empty' | 'taken' | 'notHeard' | 'late' | 'waiting' | 'canceled';
 
 /** Was die Oberfläche nach einer Aufnahme in der Eingabe sieht, bevor das Enter abgeht (Ticket 83). */
-export type DictationText = 'ready' | 'empty' | 'notHeard' | 'gone';
+export type DictationText = 'ready' | 'empty' | 'taken' | 'notHeard' | 'gone';
 
 /** Warum die Taste für die Aufnahme nichts auslöste (Ticket 83): kein Sprach-Knopf da, Rückfrage, Eingabe nicht bereit. */
 export type DictationMiss = 'noTab' | 'waiting' | 'notNow';

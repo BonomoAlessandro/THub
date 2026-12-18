@@ -12,8 +12,8 @@ export interface PromptScreen extends TerminalScreen {
    * Text lässt sich deshalb nicht nach Spalten zerschneiden.
    */
   textBefore(row: number, col: number): string;
-  /** Ob in den Spalten 0 bis `col` (ohne `col`) ein abgedunkeltes Zeichen steht. */
-  dimBefore(row: number, col: number): boolean;
+  /** Ob in den Spalten `from` bis `to` (ohne `to`) ein abgedunkeltes Zeichen steht. */
+  dimBetween(row: number, from: number, to: number): boolean;
 }
 
 /** Claudes Eingabefeld im Bild. */
@@ -144,11 +144,12 @@ export function dictationShown(screen: TerminalScreen, prompt: ClaudePrompt): Di
 
 /**
  * Ob links der Schreibmarke noch vorläufiger Text steht (Ticket 83): Laut Dokumentation zeigt Claude Gesprochenes
- * abgedunkelt, bis es endgültig ist. Rechts der Schreibmarke steht abgedunkelt auch sein Vorschlag.
+ * abgedunkelt, bis es endgültig ist. Rechts der Schreibmarke steht abgedunkelt auch sein Vorschlag, und das `❯` davor
+ * kann abgedunkelt sein, solange Claude noch arbeitet: Beides zählt nicht.
  */
 export function provisionalText(screen: PromptScreen, prompt: ClaudePrompt): boolean {
   for (let row = prompt.promptRow; row <= screen.cursorRow && row < prompt.bottomRule; row++) {
-    if (screen.dimBefore(row, row < screen.cursorRow ? screen.cols : screen.cursorCol)) return true;
+    if (screen.dimBetween(row, INPUT_COL, row < screen.cursorRow ? screen.cols : screen.cursorCol)) return true;
   }
   return false;
 }

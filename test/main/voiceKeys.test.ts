@@ -170,12 +170,18 @@ describe('Enter gehört nur während einer Aufnahme THub', () => {
     expect(s.registered()).not.toContain('Enter');
   });
 
-  it('auch ohne gewählte Taste: Eine Aufnahme über den Knopf läuft im Hintergrund weiter', () => {
-    const s = setup({ voiceKey: '' });
-    s.start();
-    expect(s.registered()).toEqual(['Enter']);
-    s.end('stopped');
-    expect(s.registered()).toEqual([]);
+  it('wirkt die Taste nicht in anderen Programmen, bleibt ihnen auch Enter; zu sehen ist die Aufnahme trotzdem', () => {
+    for (const off of [{ voiceKey: '' }, { voiceKeyGlobal: false }, { voiceKey: 'Pause' }]) {
+      const s = setup(off);
+      s.start();
+      expect(s.registered(), JSON.stringify(off)).toEqual([]);
+      expect(s.overlay()).toMatchObject({ kind: 'starting' });
+      // Schaltet der Nutzer es während der Aufnahme ein oder aus, gilt es sofort.
+      s.voice.settingsChanged(SETTINGS);
+      expect(s.registered().sort()).toEqual(['Enter', 'F9']);
+      s.voice.settingsChanged({ ...SETTINGS, ...off });
+      expect(s.registered()).toEqual([]);
+    }
   });
 });
 
@@ -228,6 +234,14 @@ describe('Anzeigefenster', () => {
       expect(s.overlay()).toBeNull();
       expect(s.clock.pendingTimers()).toBe(0);
     }
+  });
+
+  it('hat Claude den Text mit `autoSubmit` selbst abgeschickt, steht kein Grund da', () => {
+    const s = setup();
+    s.start();
+    s.end('enter');
+    s.submitted('taken');
+    expect(s.overlay()).toBeNull();
   });
 
   it('eine neue Aufnahme löst den Grund ab', () => {

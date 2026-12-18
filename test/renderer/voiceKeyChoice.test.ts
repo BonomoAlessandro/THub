@@ -74,6 +74,7 @@ describe('Taste für die Aufnahme wählen', () => {
       expect(problem(code), code).toMatch(/braucht das Terminal/);
     }
     expect(problem('CapsLock')).toMatch(/schaltet etwas um/);
+    for (const code of ['ContextMenu', 'Shift+F10']) expect(problem(code), code).toMatch(/öffnet ein Menü/);
     for (const code of ['Ctrl+Pause', 'Shift+Insert', 'Ctrl+Insert']) expect(problem(code), code).toMatch(/nur ohne Ctrl/);
     for (const code of ['Alt+F4', 'Meta+KeyM', 'Alt+Space']) expect(problem(code), code).toMatch(/Windows/);
     expect(problem('Ctrl+Alt+Comma', ',')).toBeDefined();

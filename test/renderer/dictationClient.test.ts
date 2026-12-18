@@ -77,6 +77,8 @@ interface Look {
   dims: boolean;
   /** Es schickt den fertigen Text selbst ab. */
   autoSubmit: boolean;
+  /** Es arbeitet noch am vorigen Prompt: Das Zeichen vor der Eingabe ist abgedunkelt. */
+  busy: boolean;
 }
 
 const REAL: Look = {
@@ -92,6 +94,7 @@ const REAL: Look = {
   transcribing: true,
   dims: true,
   autoSubmit: false,
+  busy: false,
 };
 /** Dasselbe, aber der Text steht erst am Ende da: So sind Zeichen einfacher zu vergleichen. */
 const PLAIN: Look = { ...REAL, live: false };
@@ -367,7 +370,11 @@ class FakeClaude {
       cursorCol,
       lineAt: (row) => (lines[row] === undefined ? undefined : { text: lines[row].trimEnd(), isWrapped: false }),
       textBefore: (row, col) => (lines[row] ?? '').padEnd(col).slice(0, col),
-      dimBefore: (row, col) => look.dims && this.provisional && !this.dialog && row === cursorRow && col > INDENT,
+      dimBetween: (row, from, to) => {
+        if (this.dialog) return false;
+        if (look.busy && row === first - scrolled && from === 0 && to > 0) return true;
+        return look.dims && this.provisional && row === cursorRow && to > INDENT;
+      },
     };
   }
 }
@@ -400,6 +407,8 @@ function setup(
   /** Enden, die THub von sich aus meldete, während Claude noch zuhörte (nicht, wenn es hing). */
   const aborted: string[] = [];
   const ended: { reason: DictationEnd; sent: number }[] = [];
+  /** Was aus jedem Enter wurde. */
+  const results: string[] = [];
   const core = new Dictation({
     clock,
     write: (_tabId, data) => {
@@ -416,6 +425,7 @@ function setup(
     emit: (state) => {
       const own = state.phase === 'ended' && ['notStarted', 'lost', 'waiting'].includes(state.reason);
       if (state.phase === 'ended') ended.push({ reason: state.reason, sent: state.sent });
+      if (state.phase === 'submitted') results.push(state.result);
       if (own && claude.recording && !claude.dialog && !claude.hangs) aborted.push(state.reason);
       client.event(state);
     },
@@ -458,6 +468,7 @@ function setup(
     },
     aborted,
     ended,
+    results,
     draw,
     block: (reason: DictationEnd | null) => (blocked = reason),
     refuse: (reason: 'notReady' | 'blocked') => (refusal = reason),
@@ -1215,6 +1226,24 @@ describe('Enter während der Aufnahme (Ticket 83)', () => {
     expect(s.entered).toEqual([{ dialog: false, early: false, empty: false }]);
   });
 
+  it('arbeitet Claude noch am vorigen Prompt, ist das Zeichen davor abgedunkelt; der Text geht trotzdem ab', () => {
+    for (const text of ['', 'und dann: ']) {
+      const s = listening(text, { live: true, finishMs: 500, busy: true });
+      s.enter();
+      s.clock.advance(5000);
+      expect(s.results).toEqual(['sent']);
+      expect(s.claude.submitted).toEqual([expect.stringMatching(/(diktiert)+$/)]);
+      expect(s.entered).toEqual([{ dialog: false, early: false, empty: false }]);
+    }
+    const nothing = setup('records', { look: { busy: true } });
+    nothing.claude.silent = true;
+    nothing.client.toggle('a');
+    nothing.clock.advance(3000);
+    nothing.enter();
+    nothing.clock.advance(20_000);
+    expect(nothing.results).toEqual(['empty']);
+  });
+
   it('eine leere Eingabe schickt nichts ab: Enter nähme dort Claudes Vorschlag an', () => {
     const s = setup('swallows');
     s.client.toggle('a');
@@ -1240,13 +1269,35 @@ describe('Enter während der Aufnahme (Ticket 83)', () => {
     }
   });
 
-  it('hat Claude mit `autoSubmit` schon selbst abgeschickt, kommt keines dazu', () => {
-    for (const finishMs of [300, 2000]) {
-      const s = listening('', { live: true, finishMs, autoSubmit: true });
+  it('auch dann nicht, wenn eine Taste ohne sichtbare Wirkung den Anfang unklar macht', () => {
+    for (const silent of [true, false]) {
+      const s = setup('records', { text: 'halber Entwurf ' });
+      s.claude.silent = silent;
+      // „Ende“ am Ende der Zeile: Die Schreibmarke bleibt, wo sie ist.
+      s.type('\x1b[C');
+      s.clock.advance(KEY_ECHO_MS + 50);
+      s.client.toggle('a');
+      s.clock.advance(3000);
       s.enter();
       s.clock.advance(20_000);
-      expect(s.claude.submitted).toHaveLength(1);
-      expect(enters(s)).toBe(0);
+      expect(s.results).toEqual([silent ? 'empty' : 'sent']);
+      expect(enters(s)).toBe(silent ? 0 : 1);
+      if (silent) expect(s.claude.text).toBe('halber Entwurf ');
+      else expect(s.claude.submitted).toEqual(['halber Entwurf diktiert']);
+    }
+  });
+
+  it('hat Claude mit `autoSubmit` schon selbst abgeschickt, kommt keines dazu, und es gilt nicht als „kein Text“', () => {
+    for (const text of ['', 'Entwurf ']) {
+      for (const finishMs of [300, 2000]) {
+        const s = listening(text, { live: true, finishMs, autoSubmit: true });
+        s.enter();
+        s.clock.advance(20_000);
+        expect(s.claude.submitted).toHaveLength(1);
+        expect(enters(s)).toBe(0);
+        expect(s.results).toEqual(['taken']);
+        expect(s.client.view).toEqual({ active: null, notice: null });
+      }
     }
   });
 
@@ -1370,6 +1421,7 @@ describe('Zufällige Abläufe', () => {
               transcribing: next() < 0.5,
               dims: next() < 0.5,
               autoSubmit: next() < 0.2,
+              busy: next() < 0.3,
             };
       // Wie lange Claude nach dem Loslassen noch rechnet.
       look.finishMs = pick([0, 0, 50, 400, 1200, 2000]);

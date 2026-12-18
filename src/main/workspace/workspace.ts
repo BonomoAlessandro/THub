@@ -4119,6 +4119,7 @@ class WorkspaceCore implements Workspace {
     const runtime = this.runtimes.get(tabId);
     // Gleich erscheint eine Rückfrage: Die Aufnahme endet vorher (Ticket 81), denn Claude wartet auf diese Antwort.
     if (announcesQuestion(hook) && this.dictation.tabId === tabId) this.dictation.stop('waiting');
+    if (hook.event === 'UserPromptSubmit' && hook.agentId === undefined) this.dictation.prompted(tabId);
     if (runtime?.resuming !== undefined) {
       // Nach einem von THub gestarteten Fortsetzen entscheidet erst die Ende-Meldung des Starters, bis Claude sich
       // meldet: Ein fehlgeschlagenes Fortsetzen schickt SessionEnd (other) etwa 1,5 s vor seinem Ende.

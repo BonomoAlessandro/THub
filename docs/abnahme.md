@@ -727,7 +727,8 @@ Mit dem Installer, auf dem alten Rechner mit eingerichteten Einstellungen, einig
 - [ ] Im Browser arbeiten, Taste drücken, sprechen, Enter drücken: Der Browser bleibt vorne, die Anzeige erscheint unten, und Claude bekommt den Satz. Danach funktioniert Enter im Browser wieder normal. (T83)
 - [ ] Dasselbe mit minimiertem THub. (T83)
 - [ ] Die Anzeige steht nicht in der Taskleiste und nicht in Alt+Tab, und ein Klick auf sie trifft das Programm darunter. (T83)
-- [ ] „Auch in anderen Programmen“ ausschalten: Die Taste gehört im Browser wieder dem Browser. (T83)
+- [ ] „Auch in anderen Programmen“ ausschalten: Die Taste gehört im Browser wieder dem Browser, und Enter auch während einer Aufnahme. (T83)
+- [ ] Während Claude noch arbeitet, eine Aufnahme machen und Enter drücken: Der Text geht in Claudes Warteschlange. (T83)
 
 ## Gefundene Abweichungen
 
