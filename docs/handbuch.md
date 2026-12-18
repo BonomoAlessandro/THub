@@ -339,9 +339,10 @@ Links neben Claudes Eingabe, auf der Höhe des `❯`, steht ein runder Knopf mit
 
 1. Einmal einrichten: in Claude `/voice hold` eingeben. Das Diktat braucht die Anmeldung mit einem claude.ai-Konto.
 2. Auf das Mikrofon klicken und sprechen. Solange die Aufnahme läuft, ist der Knopf rot; er pulsiert, sobald Claude zuhört und rechts über der Eingabe `listening…` zeigt.
-3. Noch einmal klicken. Der Text steht in der Eingabe, der Fokus ist im Terminal, und Enter schickt ihn ab. THub drückt nie selbst Enter; hast du in Claude `autoSubmit` eingeschaltet, schickt Claude den Text von sich aus.
+3. Noch einmal klicken. Der Text steht in der Eingabe, der Fokus ist im Terminal, und Enter schickt ihn ab. Oder du drückst gleich `Enter`, statt noch einmal zu klicken: Dann endet die Aufnahme, und THub schickt den Text ab, sobald Claude ihn fertig eingesetzt hat.
 
 - **Wo er steht:** in jedem Claude-Tab dieses Rechners und beim Claude im [Aufgaben-Tab](#aufgaben-tab). Nicht in normalen Terminals, nicht bei den Tabs eines anderen Rechners ([Fernsteuerung](#fernsteuerung): Claude hörte dort auf dessen Mikrofon) und nicht, solange ein anderer Rechner diesen steuert. Der Inhalt des Tabs steht dafür ein wenig weiter rechts; es passt gleich viel Text in eine Zeile wie ohne den Knopf.
+- **Enter während der Aufnahme:** Solange THub auf den Text wartet, dreht sich am Knopf ein offener roter Ring. Je nach Verbindung dauert das eine halbe bis einige Sekunden; es geht genau ein Enter ab. Eine andere Taste, ein Klick auf den Knopf, ein anderer Tab und eine Rückfrage von Claude heben es auf, der Text bleibt dann stehen. Ist kein gesprochener Text dazugekommen, geht nichts ab, auch kein früherer Entwurf; ebenso, wenn Claude den Text mit `autoSubmit` schon selbst abgeschickt hat. Wird Claude in 15 Sekunden nicht fertig, sagt es ein Hinweis, und du drückst Enter selbst. `Shift+Enter` und andere Kombinationen verhalten sich wie sonst.
 - **Was die Aufnahme beendet:** der zweite Klick, jede Taste im Terminal, ein anderer Tab, eine Rückfrage von Claude, das Ende von Claude und das Schliessen des Tabs. Hört Claude von sich aus auf, etwa weil die Verbindung abbricht, hört auch THub auf; für die nächste Aufnahme klickst du neu. Ein Wechsel in ein anderes Programm beendet sie nicht, auch nicht mit minimiertem Fenster. Nach 10 Minuten ist in jedem Fall Schluss.
 - **Blass und ohne Wirkung** ist er, solange Claude auf eine Antwort von dir wartet, ein Menü offen ist oder du im Verlauf nach oben gescrollt hast.
 - **„Das Diktat ist in Claude nicht bereit“:** Das Diktat ist aus oder auf `tap` gestellt. Gib `/voice hold` ein. THub liest das bei jedem Klick aus der `settings.json` des [Claude-Kontos](#claude-konten), mit dem der Tab läuft, und ändert sie nie.
@@ -349,6 +350,16 @@ Links neben Claudes Eingabe, auf der Höhe des `❯`, steht ein runder Knopf mit
 - **„Claude hat nicht zu hören begonnen“:** THub hat die Leertaste gehalten, aber Claude hat die Leerzeichen als Text in die Eingabe geschrieben, etwa weil die Anmeldung fehlt, das Mikrofon gesperrt ist oder du in Claude eine andere Taste fürs Diktat gewählt hast. THub hört dann nach gut einer halben Sekunde auf und nimmt seine Leerzeichen wieder aus der Eingabe; dein Text bleibt, wie er war. Ist THub nicht sicher, dass ein Leerzeichen von ihm stammt, lässt es das stehen. Derselbe Hinweis kommt, wenn Claude hängt und fünf Sekunden lang gar nichts ausgibt.
 - **Rot, aber er pulsiert nicht und es kommt kein Text:** Claude hört nicht zu, schreibt die Leerzeichen aber auch nicht in die Eingabe. Klick noch einmal und prüfe in Claude mit gehaltener Leertaste, ob das Diktat geht.
 - **Ausschalten:** in den [Einstellungen](#einstellungen) unter „Allgemein“ → „Sprach-Knopf in Claude-Tabs“. Die Leertaste selbst funktioniert in Claude weiter.
+
+#### Taste für die Aufnahme
+
+Statt zu klicken, drückst du eine Taste. Du wählst sie in den [Einstellungen](#einstellungen) unter „Allgemein“ → „Taste für die Aufnahme“: auf „Keine“ klicken und die gewünschte Taste drücken. Escape bricht ab, `×` entfernt sie wieder.
+
+- **Erlaubt** sind Tasten, mit denen du keinen Text schreibst (`F1` bis `F24` ausser `F2`, Pause, Einfügen, Rollen und Sondertasten der Tastatur), und Buchstaben, Ziffern und Leertaste mit `Ctrl+Alt`, `Ctrl+Shift` oder `Alt`. Geht eine Taste nicht, steht darunter, warum.
+- **Sie wirkt wie ein Klick:** einmal drücken startet, noch einmal drücken beendet, der Text bleibt stehen. `Enter` beendet und schickt ab. In normalen Terminals, in Dialogen und in Eingabefeldern gehört die Taste weiter dem Programm bzw. dem Feld.
+- **Auch in anderen Programmen** (Schalter darunter, Standard an): Die Aufnahme läuft in dem Claude-Tab, den THub zuletzt gezeigt hat, auch mit minimiertem Fenster; THub kommt nicht nach vorne. Unten in der Mitte des Bildschirms mit der Maus zeigt ein kleines Fenster, dass Claude zuhört, und in welchem Tab. Geht es nicht, sagt es für ein paar Sekunden, warum. Es nimmt nie den Fokus und lässt Klicks durch.
+- **Solange THub läuft, bekommt kein anderes Programm diese Taste.** Während einer Aufnahme gehört auch `Enter` THub, gleich wo du bist: Es beendet sie und schickt den Text ab; danach gehört es sofort wieder dem anderen Programm.
+- **„Diese Taste belegt schon ein anderes Programm“:** Dann wirkt sie nur in THub. Ebenso Tasten, die Windows nicht für ein Programm reservieren kann, etwa Pause.
 
 ### Rechner wach halten
 
@@ -385,6 +396,8 @@ Das Zahnrad rechts in der Titelleiste öffnet die Einstellungen. Links stehen di
 | Allgemein | **Standard-Shell** für `+` und `Ctrl+Shift+T`, unter den erkannten Shells; offene Tabs behalten ihre Shell | PowerShell 7, sonst Windows PowerShell |
 | Allgemein | **Mit Windows starten:** THub startet nach der Anmeldung bei Windows (siehe [Mit Windows starten](#mit-windows-starten)) | aus |
 | Allgemein | **Sprach-Knopf in Claude-Tabs:** das Mikrofon neben Claudes Eingabe (siehe [Sprach-Knopf in Claude-Tabs](#sprach-knopf-in-claude-tabs)); Ausschalten beendet eine laufende Aufnahme | an |
+| Allgemein | **Taste für die Aufnahme:** startet und beendet die Aufnahme statt eines Klicks (siehe [Taste für die Aufnahme](#taste-für-die-aufnahme)) | keine |
+| Allgemein | **Auch in anderen Programmen:** Die Taste wirkt auch, wenn THub im Hintergrund oder minimiert ist | an |
 | Allgemein | **Daten:** „Exportieren …“ und „Importieren …“ (siehe [Export und Import](#export-und-import)) | – |
 | Darstellung | **Design:** System, Hell oder Dunkel | System |
 | Darstellung | **Tabs:** „Tab-Leiste oben“ oder „Seitenleiste links“ (siehe [Tab-Leiste oben oder Seitenleiste links](#tab-leiste-oben-oder-seitenleiste-links)); wirkt sofort | Tab-Leiste oben |
@@ -463,6 +476,7 @@ Die Tabelle entspricht `SHORTCUTS` in [src/renderer/shortcuts.ts](../src/rendere
 | Darstellung | Schriftgrösse ändern | `Ctrl` + Mausrad |
 | Fenster | Befehlspalette | `Ctrl+Shift+P` |
 | Fenster | Aufgaben öffnen | `Ctrl+Shift+A` |
+| Fenster | Sprachaufnahme starten und beenden | selbst gewählt, siehe [Taste für die Aufnahme](#taste-für-die-aufnahme) |
 | Fenster | Rechner wechseln ([Fernsteuerung](#umschalten)) | `Ctrl+Shift+R` |
 
 - `+`, `-` und `0` zählen nach dem erzeugten Zeichen, nicht nach der Tastenposition: Die Schweizer Tastatur (`+` auf Shift+1) und der Ziffernblock funktionieren, `Ctrl` `=` zählt wie `Ctrl` `+`.
@@ -946,6 +960,7 @@ Ausführlich in der Spezifikation unter [„Shell-Integration“ → „Bekannte
 **Bekannte Grenzen**
 
 - Der [Sprach-Knopf](#sprach-knopf-in-claude-tabs) liest Claudes Anzeige `listening…`. Ändert Claude Code sie, geht das Diktat weiter, aber der Knopf pulsiert nicht mehr, und hört Claude von sich aus auf, merkt es THub später oder gar nicht: Dann klickst du noch einmal. In jedem Fall können dann kurz ein paar Leerzeichen in der Eingabe erscheinen, bevor THub sie wegnimmt. Stürzt Claude während einer Aufnahme ab, können ein paar Leerzeichen am Prompt der Shell stehen; abgeschickt wird nie etwas.
+- Aus einem anderen Programm zählt ein zweiter Druck auf die [Taste für die Aufnahme](#taste-für-die-aufnahme) erst nach gut einer Sekunde: Windows meldet eine gehaltene Taste wie viele einzelne.
 - In cmd wird `claude` nur am Anfang einer getippten Zeile erfasst, nicht in `cd x && claude`.
 - Claude über den vollen Pfad oder per `npx` wird nicht erfasst.
 - Claude in WSL wird nicht erfasst; WSL-Tabs sind normale Terminals und zeigen nie „Prozesse laufen“.

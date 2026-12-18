@@ -1,6 +1,6 @@
 # 83 – Taste für die Sprachaufnahme, Enter beendet und schickt ab
 
-Status: `in Arbeit` (seit 2026-12-18) · Typ: AFK
+Status: `erledigt` (2026-12-18, Abnahme von Hand siehe [docs/abnahme.md](../abnahme.md)) · Typ: AFK
 Blockiert durch: 81
 Herkunft: Wunsch des Nutzers vom 2026-12-18, nach dem Ausprobieren des Sprach-Knopfs: In den Einstellungen eine Taste wählen, die die Aufnahme startet, „damit ich nicht jedes Mal auf das Symbol klicken muss“. Und: Drückt er Enter, soll die Aufnahme enden und der Text gleich abgeschickt werden. Gleich darauf ergänzt: Die Taste soll auch wirken, wenn ein anderes Programm im Vordergrund ist.
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), „Einstellungen und Aussehen“ und „Oberfläche (Renderer)“, Abschnitt zum Sprach-Knopf (Ticket 81)
@@ -53,23 +53,23 @@ Beim Schreiben des Tickets festgelegt; eine Abweichung in den Hinweisen aus der 
 4. Auslösen der Aufnahme über die Taste, auf demselben Weg wie der Klick.
 5. Das zurückgehaltene Enter, als reine Logik in Oberfläche und Kern, mit allen Gründen, aus denen es verfällt.
 6. Port für die Tasten in ganz Windows (an- und abmelden, belegt oder nicht) und das kleine Anzeigefenster. Im Testmodus meldet THub **nie** eine echte Taste an und zeigt das Fenster nie auf dem Bildschirm: nur eine Zeile in der Ausgabe, ausgelöst wird über die Testschnittstelle.
-7. Doku: Handbuch, `docs/entwicklung.md`, Spezifikation mit neuen User Stories, Changelog unter „Unveröffentlicht“, `docs/abnahme.md`.
+7. Doku: Handbuch, `docs/entwicklung.md`, Spezifikation mit neuen User Stories, Changelog unter 0.14.0 (Entscheidung des Nutzers vom 2026-12-18: Die Taste kommt mit dieser Version, die noch nicht veröffentlicht ist), `docs/abnahme.md`.
 
 ## Akzeptanzkriterien
 
-- [ ] Eine erlaubte Taste lässt sich wählen, ändern und entfernen. Sie wirkt sofort, übersteht einen Neustart und ist im Export enthalten; eine ältere Exportdatei ohne das Feld lässt sich weiter importieren.
-- [ ] Jede abgelehnte Taste nennt den Grund. Beim Wählen löst keine Taste etwas anderes aus, und nichts davon kommt im Terminal an.
-- [ ] Die Taste startet und beendet die Aufnahme wie der Klick, auch im Aufgaben-Tab und in beiden Darstellungen. Gehalten zählt sie einmal.
-- [ ] In normalen Terminals, bei Tabs anderer Rechner, in Dialogen und Eingabefeldern und bei ausgeschaltetem Knopf geht sie unverändert durch.
-- [ ] Aus einem anderen Programm startet und beendet die Taste die Aufnahme im zuletzt gezeigten Claude-Tab, auch mit minimiertem THub. THub kommt nicht nach vorne, und das andere Programm behält den Fokus.
-- [ ] Enter ist nur während einer Aufnahme angemeldet und danach in jedem Fall wieder frei, auch nach Fehler, Absturz der Oberfläche, Tabwechsel und Beenden. Je ein Test.
-- [ ] Das Anzeigefenster nimmt nie den Fokus, steht in keiner Taskleiste und verschwindet am Ende. Es nennt den Grund, wenn keine Aufnahme beginnt.
-- [ ] Im Testmodus wird nachweislich keine Taste bei Windows angemeldet.
-- [ ] Enter während der Aufnahme: Der ganze gesprochene Text wird genau einmal abgeschickt, auch wenn Claude ihn erst nach zwei Sekunden einsetzt.
-- [ ] Leere Eingabe, `autoSubmit`, andere Taste, Klick, Tabwechsel, Rückfrage, Ende von Claude und Zeitgrenze: kein Enter zu viel. Je ein Test.
-- [ ] Die Regeln aus Ticket 81 gelten weiter: nie ein Leerzeichen am falschen Ort, nie ein verlorenes Zeichen des Nutzers. Die zufälligen Abläufe enthalten das zurückgehaltene Enter.
-- [ ] In der App im Testmodus mit nachgemachtem `claude` geprüft, Bildschirmfotos der Einstellungen hell und dunkel angesehen, nicht im Repository.
-- [ ] Typecheck, `npm test` und Build grün; die Doku ist nachgeführt.
+- [x] Eine erlaubte Taste lässt sich wählen, ändern und entfernen. Sie wirkt sofort, übersteht einen Neustart und ist im Export enthalten; eine ältere Exportdatei ohne das Feld lässt sich weiter importieren.
+- [x] Jede abgelehnte Taste nennt den Grund. Beim Wählen löst keine Taste etwas anderes aus, und nichts davon kommt im Terminal an.
+- [x] Die Taste startet und beendet die Aufnahme wie der Klick, auch im Aufgaben-Tab und in beiden Darstellungen. Gehalten zählt sie einmal.
+- [x] In normalen Terminals, bei Tabs anderer Rechner, in Dialogen und Eingabefeldern und bei ausgeschaltetem Knopf geht sie unverändert durch.
+- [x] Aus einem anderen Programm startet und beendet die Taste die Aufnahme im zuletzt gezeigten Claude-Tab, auch mit minimiertem THub. THub kommt nicht nach vorne, und das andere Programm behält den Fokus.
+- [x] Enter ist nur während einer Aufnahme angemeldet und danach in jedem Fall wieder frei, auch nach Fehler, Absturz der Oberfläche, Tabwechsel und Beenden. Je ein Test.
+- [x] Das Anzeigefenster nimmt nie den Fokus, steht in keiner Taskleiste und verschwindet am Ende. Es nennt den Grund, wenn keine Aufnahme beginnt.
+- [x] Im Testmodus wird nachweislich keine Taste bei Windows angemeldet.
+- [x] Enter während der Aufnahme: Der ganze gesprochene Text wird genau einmal abgeschickt, auch wenn Claude ihn erst nach zwei Sekunden einsetzt.
+- [x] Leere Eingabe, `autoSubmit`, andere Taste, Klick, Tabwechsel, Rückfrage, Ende von Claude und Zeitgrenze: kein Enter zu viel. Je ein Test.
+- [x] Die Regeln aus Ticket 81 gelten weiter: nie ein Leerzeichen am falschen Ort, nie ein verlorenes Zeichen des Nutzers. Die zufälligen Abläufe enthalten das zurückgehaltene Enter.
+- [x] In der App im Testmodus mit nachgemachtem `claude` geprüft, Bildschirmfotos der Einstellungen hell und dunkel angesehen, nicht im Repository.
+- [x] Typecheck, `npm test` und Build grün; die Doku ist nachgeführt.
 
 ## Abnahme von Hand
 
@@ -80,3 +80,31 @@ Beim Schreiben des Tickets festgelegt; eine Abweichung in den Hinweisen aus der 
 - [ ] Im Browser arbeiten, Taste drücken, sprechen, Enter drücken: Der Browser bleibt vorne, die Anzeige erscheint unten, und Claude bekommt den Satz. Danach funktioniert Enter im Browser wieder normal. (T83)
 - [ ] Dasselbe mit minimiertem THub. (T83)
 - [ ] „Auch in anderen Programmen“ ausschalten: Die Taste gehört im Browser wieder dem Browser. (T83)
+
+## Hinweise aus der Umsetzung
+
+**Was über Claude Code belegt ist** ([Dokumentation](https://code.claude.com/docs/en/voice-dictation.md), nachgelesen am 2026-12-18): Gesprochenes erscheint live in der Eingabe und ist abgedunkelt, bis es endgültig ist. `autoSubmit` schickt erst ab drei Wörtern ab. Schickt man den Prompt während des Auswertens ab, bleibt er so, wie er gerade ist, also womöglich halb. Escape bricht auch das Auswerten ab.
+
+**Was sich nicht belegen liess:** wo `Transcribing…` steht und wie lange das Auswerten dauert. THub verlässt sich auf keines davon: Ohne `Transcribing…` wartet es, bis die Eingabe 2,5 Sekunden ruhig ist.
+
+**Abweichungen vom Ticket:**
+
+- **`Transcribing…` ist nicht Bedingung, sondern Abkürzung** (500 ms statt 2,5 Sekunden). Dazu kommt ein Zeichen, das das Ticket nicht nennt: abgedunkelter Text links der Schreibmarke ist noch nicht endgültig.
+- **Ohne gesprochenen Text geht auch ein früherer Entwurf nicht ab,** obwohl die Eingabe nicht leer ist: Aus einem anderen Programm sähe der Nutzer nicht, was THub da abschickt. Hat Claude gar nicht zugehört, entfernt THub seine Leerzeichen und sagt es.
+- **Nicht jede Kombination mit `Ctrl` oder `Alt` ist erlaubt:** nur mit Buchstaben, Ziffern, Leertaste und Funktionstasten. Satzzeichen liegen je nach Tastatur auf anderen Tasten, und Pfeile, Löschtasten, Enter, Escape und Tab braucht das Terminal auch mit Zusatztaste.
+- **Pause geht nur im Fenster von THub:** `globalShortcut` von Electron kennt sie nicht, ebenso wenig die Menütaste und Tasten wie „Rechner“ oder „Mail“. Die Einstellungen sagen es.
+- **Ein zweiter Druck aus einem anderen Programm zählt erst nach gut einer Sekunde.** Windows meldet eine gehaltene Taste dort wie viele einzelne; nur so zählt sie einmal.
+- **Enter gehört THub im Hintergrund auch bei einer Aufnahme, die mit dem Klick begann,** und das Anzeigefenster erscheint dann ebenso.
+
+**Geprüft:**
+
+- Tests: erlaubte Tasten, An- und Abmelden mit jedem Ausgang, Riegel für den Testmodus, das wartende Enter im Kern (auch mit echten Hook-Ereignissen) und in der Oberfläche. Eine Million zufällige Abläufe mit Enter: nie eines in eine Rückfrage oder eine leere Eingabe, nie mehr als eines je Druck, nie vor dem Text, solange etwas zu sehen ist.
+- In der App im Testmodus mit nachgemachtem `claude`: 59 Prüfungen, darunter Wählen und Ablehnen, Enter mit einem Text, der erst nach zwei Sekunden kommt (mit `Transcribing…`, nur abgedunkelt und ganz ohne Zeichen), gehaltenes Enter, `autoSubmit`, jeder Grund zum Aufheben, aus dem Hintergrund und minimiert, Neuladen, belegte Taste und das Beenden. Dazu die 131 früheren zum Sprach-Knopf. Bildschirmfotos der Einstellungen und des Anzeigefensters hell und dunkel angesehen, nicht im Repository.
+- **Nie geprüft,** weil im Testmodus gesperrt: eine echte Anmeldung bei Windows und das Anzeigefenster auf einem echten Bildschirm (Lage, Taskleiste, Alt+Tab, Klicks durchlassen). Das zeigt die Abnahme von Hand.
+
+**Bekannte Grenzen:**
+
+- Zeigt Claude weder `Transcribing…` noch abgedunkelten Text und kommt das letzte Wort später als 2,5 Sekunden nach allem anderen, geht der Satz ohne es ab.
+- Geht ohne Meldung von Claude genau in den Millisekunden eine Auswahl auf, in denen das Enter unterwegs ist, kann es dort ankommen. Rückfragen nach einer Berechtigung und Fragen von Claude melden sich vorher.
+- Hält man in einem anderen Programm Enter lange gedrückt, bekommt dieses die Wiederholungen: Für THub ist Enter nach dem ersten Druck schon frei.
+- Setzt Claude den Text ohne jede Anzeige genau in dem Augenblick ein, in dem THub eigene Leerzeichen entfernt, kann ein Zeichen des diktierten Texts fehlen.

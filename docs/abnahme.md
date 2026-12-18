@@ -714,6 +714,19 @@ Mit dem Installer, auf dem alten Rechner mit eingerichteten Einstellungen, einig
 - [ ] Nach `/voice off` zeigt ein Klick den Hinweis, und in der Eingabe steht nichts Neues. (T81)
 - [ ] Den Schalter in den Einstellungen aus- und wieder einschalten: Der Knopf verschwindet und kommt sofort wieder. (T81)
 
+## Taste für die Sprachaufnahme und Enter (Ticket 83)
+
+**[Claude]**, wie beim Sprach-Knopf: claude.ai-Konto, Mikrofon, `/voice hold`. Wie es sich verhalten soll, steht im [Handbuch](handbuch.md#taste-für-die-aufnahme). Geprüft ist alles mit einem nachgemachten `claude` und ohne je eine echte Taste bei Windows anzumelden; beides zeigt erst dieser Durchgang.
+
+- [ ] In den Einstellungen eine Taste wählen. In einem Claude-Tab drücken, sprechen, Enter drücken: Claude bekommt den ganzen Satz, auch das letzte Wort. Darauf achten, wie lange es nach Enter dauert: rund eine Sekunde heisst, THub sieht `Transcribing…`; rund drei Sekunden, es sieht es nicht. (T83)
+- [ ] Taste drücken, sprechen, Taste nochmals drücken: Der Text steht in der Eingabe und ist nicht abgeschickt. (T83)
+- [ ] Taste drücken, nichts sagen, Enter drücken: Es wird nichts abgeschickt. (T83)
+- [ ] Dieselbe Taste in THub in einer PowerShell drücken: Sie verhält sich dort wie immer. (T83)
+- [ ] Im Browser arbeiten, Taste drücken, sprechen, Enter drücken: Der Browser bleibt vorne, die Anzeige erscheint unten, und Claude bekommt den Satz. Danach funktioniert Enter im Browser wieder normal. (T83)
+- [ ] Dasselbe mit minimiertem THub. (T83)
+- [ ] Die Anzeige steht nicht in der Taskleiste und nicht in Alt+Tab, und ein Klick auf sie trifft das Programm darunter. (T83)
+- [ ] „Auch in anderen Programmen“ ausschalten: Die Taste gehört im Browser wieder dem Browser. (T83)
+
 ## Gefundene Abweichungen
 
 Pro Abweichung einen Eintrag; daraus wird später ein Ticket in [docs/tickets](tickets/README.md).
