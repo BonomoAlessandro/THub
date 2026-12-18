@@ -25,7 +25,7 @@ Vom Nutzer: Es geht nur ums Zuhören, THub liest nichts vor (2026-12-16). Gebaut
 
 Beim Schreiben des Tickets festgelegt; eine Abweichung in den Hinweisen aus der Umsetzung begründen:
 
-- **Ort:** links von Claudes Eingabezeile (Vorgabe des Nutzers), im freien Rand der Karte. Er verdeckt weder das `❯` noch Text, und die Spaltenzahl des Terminals ändert sich nicht. Die Klickfläche nutzt den ganzen Rand und ist höher als das Symbol, damit man sie gut trifft. Bei mehreren Zeilen steht der Knopf bei der ersten, neben dem `❯`. Er folgt der Eingabe ruhig, wie die Hinweise, und zuckt nicht, während Claude zeichnet.
+- **Ort:** links von Claudes Eingabezeile (Vorgabe des Nutzers). Er verdeckt weder das `❯` noch Text, und die Spaltenzahl des Terminals ändert sich nicht. Damit der grössere Knopf Platz hat (Wunsch des Nutzers vom 2026-12-18), rückt der Inhalt in Tabs mit Sprach-Knopf um 16 px nach rechts, in den Platz, der dort für den ausgeblendeten Scrollbalken frei bleibt. Die Klickfläche nutzt den ganzen Rand von 32 px und ist höher als der Kreis. Bei mehreren Zeilen steht der Knopf bei der ersten, neben dem `❯`. Er folgt der Eingabe ruhig, wie die Hinweise, und zuckt nicht, während Claude zeichnet.
 - **Wo er steht:** in jedem Claude-Tab des eigenen Rechners und beim Claude im Aufgaben-Tab, in beiden Darstellungen (Tab-Leiste und Seitenleiste). Nicht in normalen Terminals und nicht bei Tabs eines anderen Rechners, denn dort hörte Claude auf dessen Mikrofon. Steuert ein anderer Rechner den Tab, ist er nicht da.
 - **Bedienung:**
   - Klick startet, zweiter Klick beendet. Gedrückt halten muss man nichts.
@@ -34,9 +34,9 @@ Beim Schreiben des Tickets festgelegt; eine Abweichung in den Hinweisen aus der 
 - **Wie es geht:** Solange die Aufnahme läuft, schickt THub Leerzeichen im Takt der Tastenwiederholung von Windows an den Tab, auf demselben Weg wie getippte Tasten.
 - **Nie Leerzeichen am falschen Ort:** In einer Rückfrage oder einem Menü von Claude wählt die Leertaste etwas aus, und ohne eingeschaltetes Diktat füllt sie die Eingabe.
   - Wartet der Tab auf eine Antwort (Status `waiting`) oder steht keine Eingabe im Bild, ist der Knopf nicht bedienbar.
-  - Erscheint kurz nach dem Klick keine Aufnahme in Claudes Fusszeile, hört THub sofort auf, entfernt die eigenen Leerzeichen wieder und zeigt einen Hinweis.
+  - Sammeln sich die Leerzeichen als Text in der Eingabe, nimmt Claude nicht auf: THub hört sofort auf, entfernt sie wieder und zeigt einen Hinweis. Fehlt nur ein Zeichen der Aufnahme im Bild, läuft sie weiter (geändert am 2026-12-18 nach dem ersten Versuch).
 - **Diktat aus oder auf `tap`:** Der Klick schickt nichts, sondern zeigt den Hinweis „Das Diktat ist in Claude nicht bereit. Gib `/voice hold` ein.“ THub liest dafür die `settings.json` des Kontos, ändert sie aber nie.
-- **Aussehen:** ein Mikrofon-Symbol wie die übrigen Symbole, in Ruhe zurückhaltend. Während der Aufnahme deutlich hervorgehoben, ohne Animation bei reduzierter Bewegung. Tooltip und Name für Vorleseprogramme: „Diktat starten“ bzw. „Diktat beenden“.
+- **Aussehen** (Wunsch des Nutzers vom 2026-12-18 nach dem ersten Versuch: grösser und rund, einfach anzuklicken): ein runder Knopf von 28 px mit einem Mikrofon von 16 px. In Ruhe eine dezente Fläche mit feinem Rand wie die übrigen Knöpfe, beim Überfahren deutlicher, während der Aufnahme rot mit weissem Symbol und ruhigem Pulsieren, gesperrt blass. Keine Animation bei reduzierter Bewegung. Tooltip und Name für Vorleseprogramme: „Diktat starten“ bzw. „Diktat beenden“.
 - **Einstellung:** im Bereich „Allgemein“ der Schalter **„Sprach-Knopf in Claude-Tabs“**, Standard an. Er wirkt sofort; Ausschalten beendet eine laufende Aufnahme. Gespeichert pro Rechner in den Einstellungen des Kerns, damit auch im Export (Ticket 82).
 
 Nicht Teil des Tickets: ein Tastenkürzel (die Leertaste gibt es schon), eine Anzeige am Tab, das Einschalten von `/voice` durch THub.
@@ -66,7 +66,8 @@ Nicht Teil des Tickets: ein Tastenkürzel (die Leertaste gibt es schon), eine An
 
 ## Abnahme von Hand
 
-- [ ] In einem Claude-Tab auf das Mikrofon klicken, einen Satz sprechen, nochmals klicken: Der Text steht in der Eingabe, Enter schickt ihn ab. (T81)
+- [ ] In einem Claude-Tab auf das Mikrofon klicken, einen Satz sprechen, nochmals klicken: Die Aufnahme bricht nicht ab, der Text steht in der Eingabe ohne überzählige Leerzeichen, Enter schickt ihn ab. (T81)
+- [ ] Der runde Knopf ist gut zu sehen und einfach zu treffen, in Ruhe und während der Aufnahme, hell und dunkel. Rechts im Terminal ist nichts abgeschnitten. (T81)
 - [ ] Ein längeres Diktat mit Sprechpausen bricht nicht von selbst ab. (T81)
 - [ ] Während Claude arbeitet und bei mehrzeiliger Eingabe steht der Knopf ruhig neben der Eingabe und stört beim Tippen nicht. (T81)
 - [ ] Nach `/voice off` zeigt ein Klick den Hinweis, und in der Eingabe steht nichts Neues. (T81)
@@ -85,7 +86,7 @@ Nicht Teil des Tickets: ein Tastenkürzel (die Leertaste gibt es schon), eine An
 **Was sich nicht belegen liess,** und wie THub damit umgeht:
 
 - Takt, Zahl der Leerzeichen bis zum Beginn und Pause bis zum Ende: Die Programmdatei enthält Bytecode, in dem die Zahlen ohne Namen liegen. THub nimmt den Takt der Tastenwiederholung von Windows, mit dem `/voice` in THub nachweislich funktioniert, und verlässt sich auf keine Schwelle.
-- Ob die Fusszeile mit THubs leerer Statuszeile `listening…` zeigt: Die Dokumentation schliesst mit eigener Statuszeile nur den Hinweis `hold space to speak` aus. Zeigte Claude es nicht, hörte THub nach einer Sekunde auf und meldete „Claude hat nicht zu hören begonnen“. Erster Punkt der Abnahme von Hand.
+- Ob die Fusszeile mit THubs leerer Statuszeile `listening…` zeigt: Die Dokumentation schliesst mit eigener Statuszeile nur den Hinweis `hold space to speak` aus. Genau daran scheiterte der erste Versuch des Nutzers (siehe „Nacharbeit nach dem ersten Versuch“); seither setzt THub es nicht mehr voraus.
 - Ob der Cursor während der Aufnahme in der Eingabe bleibt: THub setzt es nicht voraus; die Fusszeile sucht es ohne den Cursor.
 
 **Wo der Takt läuft: im Kern** (`src/main/workspace/dictation.ts`). Gemessen im minimierten Testfenster: 234 bis 247 Leerzeichen in 8 Sekunden (im Mittel alle 32 bis 34 ms, grösste Lücke 94 ms), während ein Zeitgeber von 30 ms in der Seite nur alle 950 bis 990 ms lief. Zudem prüft der Kern vor jedem Leerzeichen selbst, ob der Tab noch taugt. Die Einzelheiten stehen in der Spezifikation unter „Sprach-Knopf neben Claudes Eingabe“.
@@ -107,16 +108,34 @@ Nicht Teil des Tickets: ein Tastenkürzel (die Leertaste gibt es schon), eine An
 
 1. **Knopf blieb tot,** wenn der Nutzer nach einer nicht begonnenen Aufnahme eine Taste drückte, die keinen Text ändert. Der Kern verwarf die Rücktasten still, die Oberfläche wartete endlos auf sie. Jetzt meldet er `closed`, und auf eine abgeschickte Rücktaste wartet sie höchstens 3 Sekunden. Derselbe Zustand entstand auch, wenn der Kern sie noch annahm und der Nutzer gleich danach ein Leerzeichen tippte.
 2. **Aufnahme im Kreis:** `keep holding…` nach `listening…` gilt als Ende. Vorher hielt THub weiter, und Claude begann ohne Klick die nächste Aufnahme.
-3. **Langes Diktat brach ab,** sobald das `❯` aus dem Bild war. Während einer laufenden Aufnahme genügt jetzt `listening…` unter der untersten Linie (`overflowRule`); für den Beginn bleibt die strenge Regel. Die Prüfung in der App zeigte dazu einen zweiten Fehler: Nach dem Verkleinern las THub in xterm.js Zellen rechts ausserhalb des Bildes mit.
+3. **Langes Diktat brach ab,** sobald das `❯` aus dem Bild war. Während einer laufenden Aufnahme genügt jetzt die unterste Linie (heute `overflowedPrompt`); für den Beginn bleibt die strenge Regel. Die Prüfung in der App zeigte dazu einen zweiten Fehler: Nach dem Verkleinern las THub in xterm.js Zellen rechts ausserhalb des Bildes mit.
 4. **Ende im minimierten Fenster zu spät bemerkt:** Die Bremse der Oberfläche ist während einer Aufnahme im verdeckten Fenster gelöst. Gemessen von Claudes Abbruch bis zum letzten Leerzeichen, je fünfmal: minimiert vorher 34 bis 61 Leerzeichen (1,1 bis 2,0 s), nachher 8 bis 10 (0,26 bis 0,30 s); sichtbar vorher wie nachher 8 bis 9 (rund 0,26 s). Nach der Aufnahme gilt die Bremse wieder (ein Zeitgeber von 30 ms in der Seite: währenddessen alle 32 ms, danach alle 867 ms).
 5. **Älteres `voiceEnabled`:** gilt, wenn `voice.enabled` fehlt. In der Dokumentation von Claude Code nachgelesen.
 6. **Klick ohne Wirkung:** Ein Klick, während Claude zeichnet, wartet bis zu 1,5 Sekunden; danach sagt ein dritter Hinweis „Claude nimmt gerade keine Eingabe an. Versuch es gleich noch einmal.“ Fehlt der Cursor über eine Sekunde, ist der Knopf blass.
 
-Die grösseren Zufallsläufe fanden zwei weitere Wege, auf denen ein Zeichen des Nutzers verschwinden konnte, beide nur, wenn Claude gerade hängt: eine Taste ohne sichtbaren Text kurz vor dem Klick, und ein Hänger gleich nach einem Abbruch durch Claude. Behoben mit einer einzigen Regel: Erst wenn Claude danach etwas ausgibt, gilt eine Eingabe als verarbeitet. Die Schwelle für „als Text genommen“ liegt dafür bei sechs statt zehn Leerzeichen, damit auch die 7 bis 9 nach einem Abbruch verschwinden. Danach liefen eine Million zufällige Abläufe ohne verlorenes Zeichen. Die oben genannten Regeln und Zahlen zum Aufräumen gelten in dieser Fassung; massgebend ist die Spezifikation.
+Die grösseren Zufallsläufe fanden zwei weitere Wege, auf denen ein Zeichen des Nutzers verschwinden konnte, beide nur, wenn Claude gerade hängt: eine Taste ohne sichtbaren Text kurz vor dem Klick, und ein Hänger gleich nach einem Abbruch durch Claude. Behoben mit einer einzigen Regel: Erst wenn Claude danach etwas ausgibt, gilt eine Eingabe als verarbeitet. Die Schwelle für „als Text genommen“ liegt dafür bei sechs statt zehn Leerzeichen, damit auch die 7 bis 9 nach einem Abbruch verschwinden. Danach liefen eine Million zufällige Abläufe ohne verlorenes Zeichen. Die Regeln und Zahlen zum Aufräumen hat die nächste Nacharbeit noch einmal geändert; massgebend ist die Spezifikation.
 
 Geprüft in der App: 23 Prüfungen zu den Befunden 1, 2, 3 und 6, dazu die früheren mit einer neuen zur Bremse (71), alle bestanden. Dabei fiel eine Verschlechterung durch die Nacharbeit selbst auf und ist behoben: Mit der schwächeren Regel für lange Eingaben wurde ein Menü erst nach 250 statt 100 ms erkannt, wenn darüber nur leere Zeilen standen.
 
+**Nacharbeit nach dem ersten Versuch (2026-12-18):** Der Nutzer hat den Knopf mit dem Installer 0.14.0 am echten Claude ausprobiert. Die Aufnahme begann und brach nach rund einer Sekunde ab, mit „Claude hat nicht zu hören begonnen“; mit von Hand gehaltener Leertaste funktionierte das Diktat. Und der Knopf war ihm zu klein.
+
+- **Ursache des Abbruchs:** THub verlangte innert einer Sekunde `keep holding…` oder `listening…` in Claudes Fusszeile. Das echte Claude nahm auf, aber THub sah diesen Text nicht. Warum nicht, ist offen: Ein Bild des echten Claude während der Aufnahme lag nicht vor. Nachgestellt mit einem nachgemachten Claude ohne Fusszeile; zwölf neue Tests scheiterten am alten Stand.
+- **Neu zählt, was mit den Leerzeichen geschieht.** Nimmt Claude auf, verschluckt es sie; nimmt es nicht auf, sammeln sie sich als Text. „Nicht begonnen“ gilt erst, wenn THub zwölf eigene Leerzeichen in mindestens drei Schritten hat dazukommen sehen. Sonst läuft die Aufnahme weiter, bis zum zweiten Klick oder zur Grenze von 10 Minuten. Die Fristen von 1 und 2,5 Sekunden sind weg.
+- **Ende von Claude aus:** Nach einer belegten Aufnahme genügen sechs neu gesammelte Leerzeichen; gezählt wird ab dem zuletzt gesehenen Text. Fusszeile, Pegelbalken an der Schreibmarke und live mitgeschriebener Text belegen eine Aufnahme nur zusätzlich; fehlen sie, beweist das nichts.
+- **Schreibmarke:** Sie darf während der Aufnahme fehlen, anderswo stehen oder ein Pegelbalken sein, und der Rahmen der Eingabe darf anders aussehen. Nur eine Auswahlliste im Bild beendet die Aufnahme weiterhin.
+- **Takt wie eine echte Taste:** nach dem ersten Leerzeichen 250 ms Pause, dann alle 30 ms.
+- **Strengeres Aufräumen:** Weil der Cursor neben dem Text stehen kann, sah ein leerer Platz aus wie eigene Leerzeichen. Entfernt wird nur noch, was THub schrittweise hat wachsen sehen und was genau zur Zahl der geschickten passt. Der Preis: Bricht man in der ersten halben Sekunde selbst ab und Claude hört nicht zu, bleiben drei bis elf Leerzeichen stehen.
+- **Runder Knopf, 28 px, ohne weniger Spalten:** Der FitAddon hält rechts 14 px für den in Claude-Tabs ausgeblendeten Scrollbalken frei (Ticket 58). Die Ansicht rückt bei gleicher Breite um 16 px nach rechts (Klasse `voiced`): diese 14 px und 2 der 6 px Innenabstand der Karte. Das Pulsieren bleibt im Kreis und macht ihn dunkler statt heller, damit das weisse Symbol gut zu sehen bleibt.
+
+Geprüft:
+
+- Tests: 4073 grün. Der Zufallstest kennt jetzt fehlende Fusszeile, Pegelbalken, Cursor anderswo, veränderten Rahmen, live wachsenden Text und langsames Anlaufen, auch gemischt, und verlangt zusätzlich, dass THub nie selbst aufhört, solange Claude zuhört. Er fand dabei mehrere Wege, auf denen ein Zeichen des Nutzers verschwinden konnte; danach lief eine Million Abläufe ohne verlorenes Zeichen.
+- In der App mit nachgemachtem `claude`: 30 Prüfungen zur Erkennung (neun Spielarten der Anzeige, Leerzeichen als Text, Ende durch Claude sichtbar und minimiert, Rückfragen) und 114 zum Knopf bei 100, 150 und 200 % Skalierung (je zwei Fensterbreiten, Schriftgrössen 8 bis 26, Aufgaben-Tab): gleich viele Spalten mit und ohne Knopf, rechts nichts abgeschnitten, Doppelklick, Ziehen und Ctrl+Klick auf einen Link treffen die richtige Zelle. Die früheren 96 an die neuen Regeln angepasst und wiederholt, alle bestanden. Bildschirmfotos in beiden Designs, beiden Darstellungen und im Aufgaben-Tab angesehen, nicht im Repository.
+
 **Bekannte Grenzen:**
+
+- Hört Claude zu, ohne dass THub es sieht, und hört dann von selbst auf, fallen bis zu zwölf Leerzeichen an, bevor THub aufhört; es nimmt sie wieder weg.
+- Verschluckt Claude die Leerzeichen, ohne aufzunehmen, merkt THub das nicht: Der Knopf bleibt rot, bis man ihn noch einmal klickt.
 
 - Hängt Claude oder kommt alles stark verzögert an, kann es aus Leerzeichen, die beim Ende schon unterwegs waren, noch eine kurze Aufnahme machen. Sie endet von selbst, weil keine mehr folgen.
 - Wird ein minimiertes Fenster während einer Aufnahme sichtbar, ohne nach vorne zu kommen, steht der Countdown der Hinweise bis zu deren Ende still.

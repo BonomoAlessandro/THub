@@ -47,6 +47,22 @@ describe('Klasse am Host der Ansicht', () => {
     expect(terminalHostClass(false, false)).toBe('terminal-host');
   });
 
+  it('`voiced` nur mit Sprach-Knopf (Ticket 81): Claude-Tabs, aktiv wie verdeckt, nicht ausgeschaltet oder beim Zuschauen', () => {
+    const tabs = [tab('a', { kind: 'claude' }), tab('shell'), tab('b', { kind: 'claude' }), tab('t', { kind: 'claude', special: 'tasks' })];
+    const voiced = (props: Partial<Parameters<typeof TerminalArea>[0]>) =>
+      [
+        ...renderToStaticMarkup(
+          createElement(TerminalArea, { computer: fakeComputer('own'), tabs, activeTabId: 'a', fontSize: 14, tasks: null, ...props }),
+        ).matchAll(/<div class="(terminal-host[^"]*)"/g),
+      ].map((match) => match[1].includes('voiced'));
+    const watched = { bar: { text: '', button: '' }, onReclaim: vi.fn() } as unknown as Parameters<typeof TerminalArea>[0]['watched'];
+    expect(voiced({ voiceButton: true })).toEqual([true, false, true, true]);
+    expect(voiced({ voiceButton: false })).toEqual([false, false, false, false]);
+    expect(voiced({})).toEqual([false, false, false, false]);
+    // Steuert ein Gast, gehört nur noch der Aufgaben-Tab dem eigenen Rechner.
+    expect(voiced({ voiceButton: true, watched })).toEqual([false, false, false, true]);
+  });
+
   it('Terminal-Fläche: die Klasse folgt der Art jedes Tabs', () => {
     const tabs = [tab('claude-aktiv', { kind: 'claude' }), tab('shell'), tab('claude-verdeckt', { kind: 'claude' })];
     expect(hostClasses(tabs, 'claude-aktiv')).toEqual(['terminal-host active claude', 'terminal-host', 'terminal-host claude']);
