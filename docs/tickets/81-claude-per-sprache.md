@@ -1,49 +1,73 @@
-# 81 – Claude per Sprache bedienen
+# 81 – Sprach-Knopf neben Claudes Eingabe
 
-Status: `ready-for-human` · Typ: HITL
+Status: `ready-for-agent` · Typ: AFK
 Blockiert durch: –
-Herkunft: Wunsch des Nutzers vom 2026-12-16: „Ich will einbauen, dass Claude per Sprache verwendet werden kann.“
-Spezifikation: noch keine. Je nach Umfang Präzisierungen in [termhub-v2.md](../specs/termhub-v2.md) oder eine eigene Spezifikation wie bei den Aufgaben.
+Herkunft: Wunsch des Nutzers vom 2026-12-16: „Ich will einbauen, dass Claude per Sprache verwendet werden kann.“ Den Umfang hat er am 2026-12-18 festgelegt: ein Knopf neben der Textleiste, der das Diktat startet, als hielte man die Leertaste gedrückt, ein- und ausschaltbar in den Einstellungen.
+Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), „Einstellungen und Aussehen“ und „Oberfläche (Renderer)“
 
 ## Ziel
 
-In einem Claude-Tab sprichst du mit Claude, statt zu tippen, ohne weitere Software zu installieren. Claude hört nur zu; THub liest nichts vor.
+In einem Claude-Tab klickst du auf ein Mikrofon neben Claudes Eingabe und sprichst. Ein zweiter Klick beendet die Aufnahme, und der Text steht in der Eingabe. Das Diktat selbst macht Claude Code; THub drückt nur die Taste. Wer den Knopf nicht will, schaltet ihn in den Einstellungen aus.
 
-## Bekannt (Stand 2026-12-16)
+## Heute
 
-Aus der Dokumentation von Claude Code: [Voice dictation](https://code.claude.com/docs/en/voice-dictation.md).
+- **Claude Code kann diktieren** ([Voice dictation](https://code.claude.com/docs/en/voice-dictation.md)). Eingeschaltet wird es mit `/voice`, gespeichert in der `settings.json` des Kontos (`"voice": {"enabled": true, "mode": "hold"}`). Nötig ist die Anmeldung mit einem claude.ai-Konto.
+  - `hold` (Standard): Leertaste halten, sprechen, loslassen. Der Text steht danach in der Eingabe und geht erst mit Enter ab, ausser `autoSubmit` ist an.
+  - `tap`: einmal tippen startet, noch einmal tippen sendet.
+- **Das Halten erkennt Claude Code an der Tastenwiederholung:** schnell aufeinanderfolgende Leerzeichen. In der Fusszeile steht zuerst `keep holding…`, dann `listening…`. Die ersten Leerzeichen landen in der Eingabe und werden beim Start der Aufnahme wieder entfernt. Bleiben die Leerzeichen aus, endet die Aufnahme.
+- **In THub funktioniert `/voice` mit gehaltener Leertaste** (vom Nutzer am 2026-12-18 ausprobiert).
+- **THub weiss, wo Claudes Eingabe steht:** `findInput` (`src/renderer/terminal/inputArea.ts`) und `terminalInputGeometry` (`inputGeometry.ts`), heute für die Hinweise (Tickets 32 und 35).
+- **Rechts im Terminal sind 14 px frei,** weil Claude-Tabs keinen Scrollbalken zeigen (Ticket 58).
 
-- **Claude Code kann diktieren.** Eingeschaltet wird es mit `/voice` oder dauerhaft in `settings.json` (`"voice": {"enabled": true, "mode": "hold"}`). Es gibt zwei Arten:
-  - `hold` (Standard): Leertaste halten, sprechen, loslassen.
-  - `tap`: einmal tippen zum Starten, noch einmal zum Senden.
+## Entscheidung
 
-  Die Taste lässt sich in `keybindings.json` ändern (Aktion `voice:pushToTalk`).
-- **Windows** wird unterstützt. Die Aufnahme läuft in Claude Code selbst über ein eingebautes Modul, nicht im Terminal. Unter Windows braucht es kein SoX und keine andere Software.
-- **Voraussetzung:** Anmeldung mit einem claude.ai-Konto (`/login`). Mit API-Schlüssel, Bedrock oder Vertex geht es nicht. Die Umwandlung in Text läuft über Anthropic und zählt nicht gegen die Limits.
-- **Sprache:** Es gilt die Einstellung `language` von Claude Code; leer heisst Englisch. Deutsch (`de`) wird unterstützt.
-- **Terminal:** `hold` erkennt das Halten an der Tastenwiederholung, die das Terminal schickt. Ob das in THub (xterm.js über node-pty) zuverlässig klappt, ist ungeprüft; sonst bleibt `tap`.
-- **Vorlesen:** Claude Code liest Antworten nicht vor. Windows hat eine eingebaute Sprachausgabe (SAPI bzw. `Windows.Media.SpeechSynthesis`), die THub ohne weitere Software nutzen könnte, auch auf Deutsch, sofern die Stimme installiert ist.
-- **THub-spezifisch:**
-  - Jedes Claude-Konto in THub hat seinen eigenen Konfigurationsordner. `voice` und `language` gelten deshalb pro Konto, auch für den Claude im Aufgaben-Tab.
-  - Agenten können das nicht echt prüfen: kein echtes Claude, kein echtes Mikrofon, keine echte Anmeldung (Spielregeln). Der erste Versuch ist deshalb Sache des Nutzers.
+Vom Nutzer: Es geht nur ums Zuhören, THub liest nichts vor (2026-12-16). Gebaut wird der Knopf; eine eigene Spracherkennung in THub kommt nicht (2026-12-18).
 
-## Vorschläge
+Beim Schreiben des Tickets festgelegt; eine Abweichung in den Hinweisen aus der Umsetzung begründen:
 
-| | Vorschlag | Aufwand |
-|---|---|---|
-| A | **Nur ausprobieren:** In einem Claude-Tab in THub `/voice` einschalten und mit `hold` und `tap` sprechen. Klappt es, braucht THub vielleicht gar nichts. | keiner |
-| B | **Einstellung in THub:** In den Einstellungen „Diktat in Claude“ an/aus, Art (`hold`/`tap`) und Sprache (Deutsch). THub schreibt das in die `settings.json` aller Konten, auch neuer, statt dass du es pro Konto mit `/voice` und `/config` einstellst. | klein |
-| C | **Sichtbar machen:** Ein Mikrofon-Knopf im Fuss der Seitenleiste bzw. im Verbrauchsbalken startet das Diktat im angezeigten Claude-Tab (wie `tap`). Am Tab steht, solange Claude zuhört. | mittel; wie THub das Zuhören erkennt, ist offen |
-| D | ~~**Vorlesen:** THub liest Claudes Antwort mit der Sprachausgabe von Windows vor, wenn Claude fertig ist, abschaltbar pro Tab oder ganz, mit einem Knopf zum Anhalten. Mit „Offene Punkte“ etwa nur die Zusammenfassung und die Fragen.~~ Entfällt (Entscheidung vom 2026-12-16). | – |
-| E | **Eigenes Diktat in THub,** unabhängig von Claude Code, etwa für normale Terminals oder ohne claude.ai-Konto, über die Spracherkennung von Windows. | gross; Qualität und Deutsch ungewiss |
+- **Ort:** rechts aussen auf der Höhe von Claudes Eingabezeile, in den freien 14 px und höchstens einer Spalte daneben. Die Spaltenzahl des Terminals ändert sich nicht. Bei mehreren Zeilen steht der Knopf bei der letzten. Er folgt der Eingabe ruhig, wie die Hinweise, und zuckt nicht, während Claude zeichnet.
+- **Wo er steht:** in jedem Claude-Tab des eigenen Rechners und beim Claude im Aufgaben-Tab, in beiden Darstellungen (Tab-Leiste und Seitenleiste). Nicht in normalen Terminals und nicht bei Tabs eines anderen Rechners, denn dort hörte Claude auf dessen Mikrofon. Steuert ein anderer Rechner den Tab, ist er nicht da.
+- **Bedienung:**
+  - Klick startet, zweiter Klick beendet. Gedrückt halten muss man nichts.
+  - THub sendet nie selbst Enter. Der Fokus bleibt im Terminal, sodass Enter den Text gleich abschickt.
+  - Auch jede Taste im Terminal, ein Tabwechsel, das Ende von Claude und das Schliessen des Tabs beenden die Aufnahme. Ein Wechsel in ein anderes Programm beendet sie nicht. Nach 10 Minuten ist in jedem Fall Schluss.
+- **Wie es geht:** Solange die Aufnahme läuft, schickt THub Leerzeichen im Takt der Tastenwiederholung von Windows an den Tab, auf demselben Weg wie getippte Tasten.
+- **Nie Leerzeichen am falschen Ort:** In einer Rückfrage oder einem Menü von Claude wählt die Leertaste etwas aus, und ohne eingeschaltetes Diktat füllt sie die Eingabe.
+  - Wartet der Tab auf eine Antwort (Status `waiting`) oder steht keine Eingabe im Bild, ist der Knopf nicht bedienbar.
+  - Erscheint kurz nach dem Klick keine Aufnahme in Claudes Fusszeile, hört THub sofort auf, entfernt die eigenen Leerzeichen wieder und zeigt einen Hinweis.
+- **Diktat aus oder auf `tap`:** Der Klick schickt nichts, sondern zeigt den Hinweis „Das Diktat ist in Claude nicht bereit. Gib `/voice hold` ein.“ THub liest dafür die `settings.json` des Kontos, ändert sie aber nie.
+- **Aussehen:** ein Mikrofon-Symbol wie die übrigen Symbole, in Ruhe zurückhaltend. Während der Aufnahme deutlich hervorgehoben, ohne Animation bei reduzierter Bewegung. Tooltip und Name für Vorleseprogramme: „Diktat starten“ bzw. „Diktat beenden“.
+- **Einstellung:** im Bereich „Allgemein“ der Schalter **„Sprach-Knopf in Claude-Tabs“**, Standard an. Er wirkt sofort; Ausschalten beendet eine laufende Aufnahme. Gespeichert pro Rechner in den Einstellungen des Kerns, damit auch im Export (Ticket 82).
 
-Empfehlung: zuerst A, dann B. C je nach Ergebnis und Wunsch. E nur, wenn A nicht reicht.
+Nicht Teil des Tickets: ein Tastenkürzel (die Leertaste gibt es schon), eine Anzeige am Tab, das Einschalten von `/voice` durch THub.
 
-## Offene Fragen
+## Was gebaut wird
 
-- Ergibt A, dass `hold` in THub nicht geht? Dann klärt ein Folgeticket, ob THub die Tastenwiederholung anders weitergeben muss, oder es bleibt bei `tap`.
-- Welche Vorschläge kommen, und in welcher Reihenfolge? Daraus werden eigene AFK-Tickets, wie bei Ticket 74.
+1. **Vorab belegen,** nur lesend am installierten Claude Code und ohne es zu starten: ab welchem Takt und nach wie vielen Leerzeichen die Aufnahme beginnt, nach welcher Pause sie endet und woran man sie in der Fusszeile erkennt, auch mit eigener Statuszeile. Was sich nicht belegen lässt, kommt in die Abnahme von Hand.
+2. **Einstellung im Kern:** neues Feld in `Settings` (etwa `voiceButton: boolean`), Prüfung beim Laden, Export und Import.
+3. **Stand des Diktats:** Der Kern liest `voice` aus der `settings.json` des Kontos, mit dem der Tab läuft, bei jedem Klick neu. Fehlende oder unlesbare Datei heisst „nicht bereit“.
+4. **Ablauf der Aufnahme** als reine Logik ohne DOM: starten, Takt, erkannt oder nicht, beenden aus jedem der Gründe oben.
+5. **Knopf** in der Terminalfläche, Lage als reine Rechnung auf `findInput`.
+6. **Schalter** im Einstellungsdialog.
+7. **Doku:** Handbuch, `docs/entwicklung.md`, Spezifikation mit neuer User Story, Changelog unter „Unveröffentlicht“, `docs/abnahme.md`.
 
-## Entscheidungen
+## Akzeptanzkriterien
 
-- **2026-12-16: Claude hört nur zu.** Es geht um das Diktat; THub liest Antworten nicht vor. Vorschlag D entfällt.
+- [ ] Der Knopf steht in jedem eigenen Claude-Tab und im Aufgaben-Tab neben der Eingabe, in beiden Darstellungen. Er fehlt in normalen Terminals, bei Tabs anderer Rechner und bei ausgeschalteter Einstellung.
+- [ ] Die Spaltenzahl des Terminals ist mit und ohne Knopf gleich. Der Knopf verdeckt höchstens eine Spalte und überlagert keinen Hinweis.
+- [ ] Ein Klick schickt Leerzeichen im festgelegten Takt, der zweite beendet sie sofort. THub sendet nie Enter, und der Fokus bleibt im Terminal.
+- [ ] Taste, Tabwechsel, Ende von Claude, Schliessen des Tabs, Ausschalten der Einstellung und die Zeitgrenze beenden die Aufnahme; danach kommt kein Leerzeichen mehr an. Je ein Test.
+- [ ] Im Status `waiting` und ohne sichtbare Eingabe schickt ein Klick nichts.
+- [ ] Bei ausgeschaltetem Diktat, `tap`, fehlender und kaputter `settings.json` schickt ein Klick nichts und zeigt den Hinweis. THub schreibt die Datei nie.
+- [ ] Beginnt keine Aufnahme, sind die Leerzeichen von THub wieder weg, und der Text, der vorher in der Eingabe stand, ist unverändert.
+- [ ] Die Einstellung wirkt sofort, übersteht einen Neustart und ist im Export enthalten. Eine ältere Exportdatei ohne das Feld lässt sich weiter importieren.
+- [ ] In der App im Testmodus mit nachgemachtem `claude` geprüft, das die Fusszeile nachstellt und die Leerzeichen zählt. Kein echtes Claude, kein echtes Mikrofon. Bildschirmfotos hell und dunkel, nicht im Repository.
+- [ ] Typecheck, `npm test` und Build grün; die Doku ist nachgeführt.
+
+## Abnahme von Hand
+
+- [ ] In einem Claude-Tab auf das Mikrofon klicken, einen Satz sprechen, nochmals klicken: Der Text steht in der Eingabe, Enter schickt ihn ab. (T81)
+- [ ] Ein längeres Diktat mit Sprechpausen bricht nicht von selbst ab. (T81)
+- [ ] Während Claude arbeitet und bei mehrzeiliger Eingabe steht der Knopf ruhig neben der Eingabe und stört beim Tippen nicht. (T81)
+- [ ] Nach `/voice off` zeigt ein Klick den Hinweis, und in der Eingabe steht nichts Neues. (T81)
+- [ ] Den Schalter in den Einstellungen aus- und wieder einschalten: Der Knopf verschwindet und kommt sofort wieder. (T81)
