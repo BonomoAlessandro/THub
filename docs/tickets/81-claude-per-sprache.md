@@ -1,8 +1,8 @@
 # 81 – Sprach-Knopf neben Claudes Eingabe
 
-Status: `ready-for-agent` · Typ: AFK
+Status: `in Arbeit` (seit 2026-12-18) · Typ: AFK
 Blockiert durch: –
-Herkunft: Wunsch des Nutzers vom 2026-12-16: „Ich will einbauen, dass Claude per Sprache verwendet werden kann.“ Den Umfang hat er am 2026-12-18 festgelegt: ein Knopf neben der Textleiste, der das Diktat startet, als hielte man die Leertaste gedrückt, ein- und ausschaltbar in den Einstellungen.
+Herkunft: Wunsch des Nutzers vom 2026-12-16: „Ich will einbauen, dass Claude per Sprache verwendet werden kann.“ Den Umfang hat er am 2026-12-18 festgelegt: ein Knopf neben der Textleiste, der das Diktat startet, als hielte man die Leertaste gedrückt, ein- und ausschaltbar in den Einstellungen. Der Knopf steht links von der Eingabe (ebenfalls 2026-12-18).
 Spezifikation: [termhub-v2.md](../specs/termhub-v2.md), „Einstellungen und Aussehen“ und „Oberfläche (Renderer)“
 
 ## Ziel
@@ -17,7 +17,7 @@ In einem Claude-Tab klickst du auf ein Mikrofon neben Claudes Eingabe und sprich
 - **Das Halten erkennt Claude Code an der Tastenwiederholung:** schnell aufeinanderfolgende Leerzeichen. In der Fusszeile steht zuerst `keep holding…`, dann `listening…`. Die ersten Leerzeichen landen in der Eingabe und werden beim Start der Aufnahme wieder entfernt. Bleiben die Leerzeichen aus, endet die Aufnahme.
 - **In THub funktioniert `/voice` mit gehaltener Leertaste** (vom Nutzer am 2026-12-18 ausprobiert).
 - **THub weiss, wo Claudes Eingabe steht:** `findInput` (`src/renderer/terminal/inputArea.ts`) und `terminalInputGeometry` (`inputGeometry.ts`), heute für die Hinweise (Tickets 32 und 35).
-- **Rechts im Terminal sind 14 px frei,** weil Claude-Tabs keinen Scrollbalken zeigen (Ticket 58).
+- **Links vom Terminal sind 16 px frei:** der Innenabstand der Terminal-Karte (`.terminal-card` in `app.css`), auch im Aufgaben-Tab. Claudes Eingabezeile beginnt direkt daneben mit `❯`.
 
 ## Entscheidung
 
@@ -25,7 +25,7 @@ Vom Nutzer: Es geht nur ums Zuhören, THub liest nichts vor (2026-12-16). Gebaut
 
 Beim Schreiben des Tickets festgelegt; eine Abweichung in den Hinweisen aus der Umsetzung begründen:
 
-- **Ort:** rechts aussen auf der Höhe von Claudes Eingabezeile, in den freien 14 px und höchstens einer Spalte daneben. Die Spaltenzahl des Terminals ändert sich nicht. Bei mehreren Zeilen steht der Knopf bei der letzten. Er folgt der Eingabe ruhig, wie die Hinweise, und zuckt nicht, während Claude zeichnet.
+- **Ort:** links von Claudes Eingabezeile (Vorgabe des Nutzers), im freien Rand der Karte. Er verdeckt weder das `❯` noch Text, und die Spaltenzahl des Terminals ändert sich nicht. Die Klickfläche nutzt den ganzen Rand und ist höher als das Symbol, damit man sie gut trifft. Bei mehreren Zeilen steht der Knopf bei der ersten, neben dem `❯`. Er folgt der Eingabe ruhig, wie die Hinweise, und zuckt nicht, während Claude zeichnet.
 - **Wo er steht:** in jedem Claude-Tab des eigenen Rechners und beim Claude im Aufgaben-Tab, in beiden Darstellungen (Tab-Leiste und Seitenleiste). Nicht in normalen Terminals und nicht bei Tabs eines anderen Rechners, denn dort hörte Claude auf dessen Mikrofon. Steuert ein anderer Rechner den Tab, ist er nicht da.
 - **Bedienung:**
   - Klick startet, zweiter Klick beendet. Gedrückt halten muss man nichts.
@@ -54,7 +54,7 @@ Nicht Teil des Tickets: ein Tastenkürzel (die Leertaste gibt es schon), eine An
 ## Akzeptanzkriterien
 
 - [ ] Der Knopf steht in jedem eigenen Claude-Tab und im Aufgaben-Tab neben der Eingabe, in beiden Darstellungen. Er fehlt in normalen Terminals, bei Tabs anderer Rechner und bei ausgeschalteter Einstellung.
-- [ ] Die Spaltenzahl des Terminals ist mit und ohne Knopf gleich. Der Knopf verdeckt höchstens eine Spalte und überlagert keinen Hinweis.
+- [ ] Die Spaltenzahl des Terminals ist mit und ohne Knopf gleich. Der Knopf steht links von der Eingabe und verdeckt keine Spalte, auch nicht das `❯`.
 - [ ] Ein Klick schickt Leerzeichen im festgelegten Takt, der zweite beendet sie sofort. THub sendet nie Enter, und der Fokus bleibt im Terminal.
 - [ ] Taste, Tabwechsel, Ende von Claude, Schliessen des Tabs, Ausschalten der Einstellung und die Zeitgrenze beenden die Aufnahme; danach kommt kein Leerzeichen mehr an. Je ein Test.
 - [ ] Im Status `waiting` und ohne sichtbare Eingabe schickt ein Klick nichts.
