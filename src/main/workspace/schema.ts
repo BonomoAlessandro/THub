@@ -260,6 +260,8 @@ export function normalizeSettings(raw: unknown): Settings {
     reminderTime: isTimeOfDay(s.reminderTime) ? s.reminderTime : DEFAULT_REMINDER_TIME,
     // Fehlt die Angabe (Zustand von vor Ticket 48), ist „Mit Windows starten“ aus, ohne neue Schema-Version.
     openAtLogin: typeof s.openAtLogin === 'boolean' ? s.openAtLogin : false,
+    // Fehlt die Angabe (Zustand und Export von vor Ticket 81), ist der Sprach-Knopf an, ohne neue Schema-Version.
+    voiceButton: typeof s.voiceButton === 'boolean' ? s.voiceButton : true,
     // Fehlt die Angabe (Zustand von vor Ticket 53), gibt es nur das heutige Konto, ohne neue Schema-Version.
     claudeAccounts: normalizeClaudeAccounts(s.claudeAccounts),
   };
@@ -269,8 +271,8 @@ export function normalizeSettings(raw: unknown): Settings {
 
 /**
  * Eine Änderung der Einstellungen aus der Oberfläche (Ticket 48): Eine ungültige Uhrzeit für „Erinnern ohne Uhrzeit
- * um“, ein „Mit Windows starten“, das weder an noch aus ist, und eine unbekannte Darstellung der Tabs (Ticket 80)
- * fallen weg, statt die Einstellung auf den Standard zu setzen. Die Claude-Konten (Ticket 53) ändern sich nie so, nur
+ * um“, ein „Mit Windows starten“ oder ein Sprach-Knopf (Ticket 81), die weder an noch aus sind, und eine unbekannte
+ * Darstellung der Tabs (Ticket 80) fallen weg, statt die Einstellung auf den Standard zu setzen. Die Claude-Konten (Ticket 53) ändern sich nie so, nur
  * über ihre eigenen Befehle.
  */
 export function usableSettingsPatch(patch: unknown): Partial<Settings> {
@@ -278,6 +280,7 @@ export function usableSettingsPatch(patch: unknown): Partial<Settings> {
   const usable: Record<string, unknown> = { ...patch };
   if ('reminderTime' in usable && !isTimeOfDay(usable.reminderTime)) delete usable.reminderTime;
   if ('openAtLogin' in usable && typeof usable.openAtLogin !== 'boolean') delete usable.openAtLogin;
+  if ('voiceButton' in usable && typeof usable.voiceButton !== 'boolean') delete usable.voiceButton;
   if ('tabLayout' in usable && !TAB_LAYOUTS.includes(usable.tabLayout as TabLayout)) delete usable.tabLayout;
   delete usable.claudeAccounts;
   return usable as Partial<Settings>;

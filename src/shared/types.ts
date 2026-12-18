@@ -146,6 +146,11 @@ export interface Settings {
    */
   openAtLogin: boolean;
   /**
+   * „Sprach-Knopf in Claude-Tabs“ (Ticket 81), Standard an, auch nach einem Update: das Mikrofon links neben Claudes
+   * Eingabe, das sein Diktat startet, als hielte man die Leertaste. Ausschalten beendet eine laufende Aufnahme.
+   */
+  voiceButton: boolean;
+  /**
    * Die Claude-Konten (Ticket 53): die weiteren Konten, der Name des heutigen, das Standard-Konto und die Regeln nach
    * Ordner. Ändern lassen sie sich nur über die Befehle der Konten (`accountCreate` usw.); `updateSettings` übergeht sie.
    */
@@ -699,6 +704,53 @@ export interface WorkspaceSnapshot extends ComputerSnapshot {
   keepAwake: KeepAwakeState;
 }
 
+/**
+ * Was die Oberfläche in Claudes Fusszeile zum Diktat sieht (Ticket 81): `warming` bei „keep holding…“, `recording` bei
+ * „listening…“, `gone`, wenn nichts (mehr) davon dort steht.
+ */
+export type DictationFooter = 'warming' | 'recording' | 'gone';
+
+/**
+ * Warum eine Aufnahme über den Sprach-Knopf endete (Ticket 81):
+ * - `stopped`: der zweite Klick, oder der Knopf ist verschwunden;
+ * - `input`: eine Taste oder Einfügen im Terminal;
+ * - `tab`: ein anderer Tab wird angezeigt;
+ * - `waiting`: Claude wartet auf eine Antwort, die Leertaste wählte dort etwas aus;
+ * - `claude`: Claude ist beendet oder wird gerade neu gestartet;
+ * - `closed`: der Tab oder seine Shell ist beendet, oder THub endet;
+ * - `control`: ein anderer Rechner steuert;
+ * - `setting`: der Sprach-Knopf ist ausgeschaltet;
+ * - `limit`: 10 Minuten sind um;
+ * - `notStarted`: in Claudes Fusszeile erschien keine Aufnahme;
+ * - `lost`: die Aufnahme ist aus der Fusszeile verschwunden, oder der Takt war unterbrochen (Ruhezustand);
+ * - `reload`: die Oberfläche lädt neu oder antwortet nicht mehr.
+ */
+export type DictationEnd =
+  | 'stopped'
+  | 'input'
+  | 'tab'
+  | 'waiting'
+  | 'claude'
+  | 'closed'
+  | 'control'
+  | 'setting'
+  | 'limit'
+  | 'notStarted'
+  | 'lost'
+  | 'reload';
+
+/** Der Stand einer Aufnahme über den Sprach-Knopf (Ticket 81), wie der Kern ihn meldet. `run` zählt die Aufnahmen. */
+export type DictationState =
+  /** THub schickt Leerzeichen; `recording`, sobald Claude aufnimmt. */
+  | { phase: 'starting' | 'recording'; run: number; tabId: string }
+  /** Zu Ende: ob Claude aufgenommen hat und wie viele Leerzeichen THub geschickt hat. */
+  | { phase: 'ended'; run: number; tabId: string; reason: DictationEnd; recorded: boolean; sent: number }
+  /**
+   * Der Klick hat nichts geschickt: `notReady`, wenn das Diktat im Konto des Tabs nicht auf `hold` eingeschaltet ist,
+   * `blocked`, wenn der Tab gerade nicht dafür taugt (etwa weil Claude inzwischen wartet).
+   */
+  | { phase: 'refused'; tabId: string; reason: 'notReady' | 'blocked' };
+
 /** Änderungsereignisse vom Kern an den Renderer. */
 export type WorkspaceEvent =
   /**
@@ -754,6 +806,8 @@ export type WorkspaceEvent =
    * Stand. Nur an den eigenen Rechner; ein Gast bekommt ihn mit dem Stand der Gastgeber-Seite.
    */
   | { type: 'keepAwake'; state: KeepAwakeState }
+  /** Eine Aufnahme über den Sprach-Knopf beginnt, läuft oder endet (Ticket 81); nur an den eigenen Rechner. */
+  | { type: 'dictation'; state: DictationState }
   /**
    * Rohe Ausgabe der Shell eines Tabs. Wie Ende, Hinweis im Terminal und Verlauf zum Wiederherstellen bekommt der
    * eigene Rechner sie erst, wenn seine Ansicht des Tabs bereit ist; bis dahin hält der Kern sie zurück (Ticket 61).
@@ -890,6 +944,20 @@ export type WorkspaceCommand =
   | { type: 'viewReady'; tabId: string; cols: number; rows: number; follows?: boolean }
   | { type: 'resizeTab'; tabId: string; cols: number; rows: number }
   | { type: 'writeToTab'; tabId: string; data: string }
+  /**
+   * Klick auf den Sprach-Knopf (Ticket 81): Der Kern liest, ob das Diktat im Konto des Tabs bereit ist, und hält dann die
+   * Leertaste, bis etwas die Aufnahme beendet. Er antwortet immer mit dem Ereignis `dictation`.
+   */
+  | { type: 'dictationStart'; tabId: string }
+  /** Die laufende Aufnahme beenden: der zweite Klick, oder der Knopf ist verschwunden. */
+  | { type: 'dictationStop' }
+  /** Was in Claudes Fusszeile zur Aufnahme `run` steht; nur die Oberfläche hat das Bild des Terminals. */
+  | { type: 'dictationSeen'; run: number; footer: DictationFooter }
+  /**
+   * Nach der Aufnahme `run` stehen noch `count` Leerzeichen von THub links vom Cursor: Der Kern entfernt sie, höchstens so
+   * viele, wie er geschickt hat, und nur, solange der Nutzer nichts eingegeben hat.
+   */
+  | { type: 'dictationErase'; run: number; count: number }
   /** Beendete Shell neu starten (beliebige Taste im Terminal). */
   | { type: 'restartTab'; tabId: string }
   /** Antwort auf `requestHistory`: der serialisierte Inhalt des Terminals eines Tabs. */

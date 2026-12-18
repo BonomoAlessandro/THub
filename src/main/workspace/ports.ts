@@ -429,6 +429,12 @@ export type LogoutResult = { ok: true; warning?: string } | { ok: false; message
  * Prozessaufruf bekommt er hineingereicht. Er ändert nie etwas ausserhalb des Datenordners; den heutigen Ordner liest er
  * höchstens (beim Übernehmen der Einstellungen).
  */
+/**
+ * Das Diktat von Claude Code in einem Konto (Ticket 81): `hold` (Leertaste halten), `tap` (antippen) oder `off`, auch
+ * wenn sich die Einstellung nicht lesen lässt.
+ */
+export type VoiceMode = 'hold' | 'tap' | 'off';
+
 export interface ClaudeAccounts {
   /** Der Konfigurationsordner eines weiteren Kontos: im Datenordner unter `claude-konten\<Kennung>`. */
   folder(accountId: string): string;
@@ -456,6 +462,11 @@ export interface ClaudeAccounts {
   status(accountId: string): Promise<AccountStatus | null>;
   /** Meldet das Konto über `claude auth logout` ab, wie `status` mit `authDir`. */
   logout(accountId: string): Promise<LogoutResult>;
+  /**
+   * Wie das Diktat in diesem Konto eingestellt ist (Ticket 81), bei jedem Aufruf neu aus seiner settings.json gelesen,
+   * nie geschrieben. Fehlt die Datei oder ist sie unlesbar, `off`. Wirft nie.
+   */
+  voiceMode(accountId: string): VoiceMode;
 }
 
 /** Alle Ports zusammen, wie sie der Kern beim Erzeugen bekommt. */

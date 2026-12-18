@@ -26,6 +26,7 @@ import type {
   TaskStorage,
   TerminalBackend,
   TerminalListener,
+  VoiceMode,
 } from '../../src/main/workspace/ports';
 import type { PersistedState } from '../../src/main/workspace/schema';
 import type { TaskFile } from '../../src/main/workspace/taskSchema';
@@ -521,6 +522,10 @@ export class FakeClaudeAccounts implements ClaudeAccounts {
   logoutResult: LogoutResult = { ok: true };
   /** Anlegen scheitert mit diesem Fehler. */
   createError: Error | null = null;
+  /** Wie das Diktat je Konto eingestellt ist (Ticket 81); ohne Angabe `hold`. */
+  readonly voiceModes = new Map<string, VoiceMode>();
+  /** Für welche Konten der Kern das Diktat gelesen hat, der Reihe nach. */
+  readonly voiceReads: string[] = [];
   /**
    * Der Ordner, mit dem `claude auth` für das heutige Konto läuft; ohne Angabe keiner (unveränderte Umgebung). Der Port
    * im Testmodus nennt hier einen Ordner unter dem Test-Datenordner.
@@ -565,6 +570,11 @@ export class FakeClaudeAccounts implements ClaudeAccounts {
     this.calls.push({ call: 'logout', accountId });
     if (this.logoutResult.ok) this.statuses.set(accountId, { loggedIn: false });
     return Promise.resolve({ ...this.logoutResult });
+  }
+
+  voiceMode(accountId: string): VoiceMode {
+    this.voiceReads.push(accountId);
+    return this.voiceModes.get(accountId) ?? 'hold';
   }
 
   /** Abfragen des Anmeldestands bleiben ab jetzt hängen. */

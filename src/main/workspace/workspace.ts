@@ -29,6 +29,8 @@ import type {
   ClaudeError,
   ClosedTabInfo,
   Controller,
+  DictationEnd,
+  DictationFooter,
   GroupSnapshot,
   RecentDir,
   ReminderAction,
@@ -49,7 +51,9 @@ import type {
 } from '../../shared/types';
 import { loginCommand, loginTabName } from './accountLogin';
 import { AutostartSync } from './autostart';
+import { Dictation } from './dictation';
 import {
+  announcesQuestion,
   linkAfterHook,
   linkAfterLaunch,
   normalizeDirectory,
@@ -608,6 +612,19 @@ export interface Workspace extends ClaudeReceiver {
   /** Die Ansicht hat eine neue Grösse; vor ihrem „bereit“ zählt nur die dort gemeldete. */
   resizeTab(tabId: string, cols: number, rows: number, side?: SideId): void;
   writeToTab(tabId: string, data: string, side?: SideId): void;
+  /**
+   * Klick auf den Sprach-Knopf (Ticket 81), nur am eigenen Rechner: Ist das Diktat im Konto des Tabs bereit, hält der
+   * Kern dort die Leertaste (`Dictation`), bis etwas die Aufnahme beendet: der zweite Klick, eine Eingabe, ein anderer
+   * Tab, eine Rückfrage, das Ende von Claude oder der Shell, ein steuernder Gast, die Einstellung oder die Zeitgrenze.
+   * Antwortet immer mit dem Ereignis `dictation`. Schickt nie Enter.
+   */
+  dictationStart(tabId: string): void;
+  /** Beendet die laufende Aufnahme, ohne Angabe wie der zweite Klick; `reload`, wenn die Oberfläche neu lädt. */
+  dictationStop(reason?: 'stopped' | 'reload'): void;
+  /** Was in Claudes Fusszeile zur Aufnahme `run` steht, von der Oberfläche abgelesen. */
+  dictationSeen(run: number, footer: DictationFooter): void;
+  /** Entfernt bis zu `count` eigene Leerzeichen der beendeten Aufnahme `run`, nie mehr, als der Kern geschickt hat. */
+  dictationErase(run: number, count: number): void;
   /** Startet eine beendete Shell neu. */
   restartTab(tabId: string, side?: SideId): void;
 
@@ -1070,6 +1087,10 @@ class WorkspaceCore implements Workspace {
   private readonly extraLimits = new Map<string, AccountLimits>();
   /** Projekt und Farbe jedes offenen Tabs (Ticket 75); die Zuordnung steht in `state.projectColors`. */
   private readonly projects: ProjectColors;
+  /** Die Aufnahme über den Sprach-Knopf (Ticket 81): hält die Leertaste und prüft vor jedem Leerzeichen. */
+  private readonly dictation: Dictation;
+  /** Die Shell, in der die Aufnahme begann; eine andere im selben Tab bekommt kein Leerzeichen. */
+  private dictationShell: object | undefined;
 
   constructor(
     private readonly ports: WorkspacePorts,
@@ -1092,6 +1113,13 @@ class WorkspaceCore implements Workspace {
       () => this.emitToasts(),
       (toast) => this.toastRuns(toast),
     );
+    this.dictation = new Dictation({
+      clock: ports.clock,
+      write: (tabId, data) => this.typeIntoTab(tabId, data),
+      blocked: (tabId) => this.dictationBlocked(tabId),
+      eraseBlocked: (tabId) => this.claudeInputBlocked(tabId) !== null,
+      emit: (state) => this.emit({ type: 'dictation', state }, LOCAL_SIDE),
+    });
     // Eine unlesbare Aufgaben-Datei liegt beiseite; THub beginnt mit leeren Aufgaben und sagt, wo sie liegt. Jede
     // Änderung, auch durch Claude, geht als ganzer Stand an die Oberfläche (Ticket 44).
     this.tasks = new TaskCore(ports.tasks, ports.clock, tasksFolder, () => this.tasksChanged());
@@ -2751,8 +2779,71 @@ class WorkspaceCore implements Workspace {
     const tab = this.findTab(tabId);
     const runtime = this.runtimes.get(tabId);
     if (this.stopping || !tab || runtime?.process !== 'running' || !this.ownsTab(side, tab)) return;
+    // Jede Eingabe beendet eine Aufnahme (Ticket 81), bevor sie ankommt. Antworten des Terminals (Fokus, Maus) nicht: Der
+    // Wechsel in ein anderes Programm schickt eine, und die Aufnahme soll dabei weiterlaufen.
+    if (classifyInput(data) !== 'report') this.dictation.input(tabId);
     this.ports.terminal.write(tabId, data);
     this.takeInput(tabId, runtime, data);
+  }
+
+  /** Zeichen, die THub selbst tippt (Ticket 81), auf demselben Weg wie eine Eingabe; geprüft hat der Aufrufer. */
+  private typeIntoTab(tabId: string, data: string): void {
+    const runtime = this.runtimes.get(tabId);
+    if (runtime?.process !== 'running') return;
+    this.ports.terminal.write(tabId, data);
+    this.takeInput(tabId, runtime, data);
+  }
+
+  dictationStart(tabId: string): void {
+    const tab = this.findTab(tabId);
+    this.dictationShell = this.runtimes.get(tabId)?.run;
+    if (!tab?.claude || this.dictationBlocked(tabId) !== null) {
+      this.dictation.stop('stopped');
+      this.emit({ type: 'dictation', state: { phase: 'refused', tabId, reason: 'blocked' } }, LOCAL_SIDE);
+      return;
+    }
+    // Bei jedem Klick neu gelesen: `/voice` ändert die Datei, ohne dass THub es erfährt.
+    if (this.ports.accounts.voiceMode(this.linkAccount(tab.claude)) !== 'hold') {
+      this.dictation.stop('stopped');
+      this.emit({ type: 'dictation', state: { phase: 'refused', tabId, reason: 'notReady' } }, LOCAL_SIDE);
+      return;
+    }
+    this.dictation.start(tabId);
+  }
+
+  dictationStop(reason: 'stopped' | 'reload' = 'stopped'): void {
+    this.dictation.stop(reason);
+  }
+
+  dictationSeen(run: number, footer: DictationFooter): void {
+    this.dictation.seen(run, footer);
+  }
+
+  dictationErase(run: number, count: number): void {
+    this.dictation.erase(run, count);
+  }
+
+  /** Warum in diesem Tab jetzt nicht aufgenommen werden darf; gefragt beim Klick und vor jedem Leerzeichen. */
+  private dictationBlocked(tabId: string): DictationEnd | null {
+    if (!this.state.settings.voiceButton) return 'setting';
+    const blocked = this.claudeInputBlocked(tabId);
+    if (blocked) return blocked;
+    // Aufgenommen wird nur in dem Tab, den der eigene Rechner zeigt.
+    return this.localTabId() === tabId ? null : 'tab';
+  }
+
+  /**
+   * Warum THub in Claudes Eingabe dieses Tabs nichts tippen darf: Der Tab, seine Shell oder Claude ist weg oder wird
+   * gerade neu gestartet, ein Gast steuert, oder Claude wartet auf eine Antwort (die Leertaste wählte dort etwas aus).
+   */
+  private claudeInputBlocked(tabId: string): DictationEnd | null {
+    const tab = this.findTab(tabId);
+    const runtime = this.runtimes.get(tabId);
+    if (this.stopping || this.frozen || !tab || runtime?.process !== 'running') return 'closed';
+    if (runtime.run !== this.dictationShell) return 'closed';
+    if (!tab.claude || runtime.accountSwitch || runtime.resuming !== undefined) return 'claude';
+    if (this.controllerOf(tab) !== LOCAL_SIDE) return 'control';
+    return shownActivity(runtime.claude) === 'waiting' ? 'waiting' : null;
   }
 
   restartTab(tabId: string, side: SideId = LOCAL_SIDE): void {
@@ -3934,6 +4025,8 @@ class WorkspaceCore implements Workspace {
     if (!tab) return;
     const hook = readHook(event, payload);
     const runtime = this.runtimes.get(tabId);
+    // Gleich erscheint eine Rückfrage: Die Aufnahme endet vorher (Ticket 81), denn Claude wartet auf diese Antwort.
+    if (announcesQuestion(hook) && this.dictation.tabId === tabId) this.dictation.stop('waiting');
     if (runtime?.resuming !== undefined) {
       // Nach einem von THub gestarteten Fortsetzen entscheidet erst die Ende-Meldung des Starters, bis Claude sich
       // meldet: Ein fehlgeschlagenes Fortsetzen schickt SessionEnd (other) etwa 1,5 s vor seinem Ende.
@@ -4458,6 +4551,7 @@ class WorkspaceCore implements Workspace {
 
   freeze(): void {
     this.frozen = true;
+    this.dictation.check();
     // Eingefroren ändert sich keine Zuordnung mehr: Die Fristen nach einem Fortsetzen enden ohne Wirkung, ebenso ein
     // Wechsel des Kontos (Ticket 54).
     for (const runtime of this.runtimes.values()) {
@@ -4486,6 +4580,7 @@ class WorkspaceCore implements Workspace {
       this.toasts.clear();
       // Sofort einfrieren: Ab jetzt ändern Meldungen von Starter und Claude die Zuordnungen nicht mehr.
       this.frozen = true;
+      this.dictation.check();
       // Erst den Verlauf, solange die Shells noch laufen und der Renderer ihn zeigt; dann sichern und beenden.
       this.stopping = this.collectHistory().then(() => {
         // Die Spiegel haben ihren Verlauf geliefert (Ticket 66); sie enden mit THub.
@@ -4722,6 +4817,9 @@ class WorkspaceCore implements Workspace {
       // Das Wachhalten (Ticket 70) bekommt ein Gast mit dem Stand der Gastgeber-Seite, nur Stand und Grund.
       case 'keepAwake':
         return undefined;
+      // Den Sprach-Knopf (Ticket 81) gibt es nur am eigenen Rechner.
+      case 'dictation':
+        return undefined;
       case 'tabs':
         return { ...event, tabs: event.tabs.filter((t) => !t.special), activeTabId: event.sharedActiveTabId };
       case 'usage':
@@ -4856,6 +4954,9 @@ class WorkspaceCore implements Workspace {
    * der Kern für den eigenen Rechner zurück, bis dessen Ansicht des Tabs bereit ist.
    */
   private emit(event: WorkspaceEvent, to?: SideId): void {
+    // Ein anderer Tab, ein neuer Status, ein Ende, ein steuernder Gast oder die Einstellung kann eine Aufnahme beenden
+    // (Ticket 81). Sie endet damit sofort, nicht erst vor dem nächsten Leerzeichen.
+    if (event.type === 'tabs' || event.type === 'control' || event.type === 'settings') this.dictation.check();
     if (to === undefined || to === LOCAL_SIDE) {
       const runtime = isTerminalEvent(event) ? this.runtimes.get(event.tabId) : undefined;
       if (runtime && isTerminalEvent(event) && !runtime.views.has(LOCAL_SIDE)) this.holdForLocal(runtime, event);

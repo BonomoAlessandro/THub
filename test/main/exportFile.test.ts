@@ -37,6 +37,7 @@ function fullState(): PersistedState {
         keepAwakeMode: 'display',
         reminderTime: '08:30',
         openAtLogin: true,
+        voiceButton: false,
         claudeAccounts: {
           standardName: 'Firma Geheim',
           extra: [{ id: 'k1', name: 'Privat Geheim', createdAt: 5 }],
@@ -148,6 +149,7 @@ describe('Export erzeugen', () => {
         keepAwakeMode: 'display',
         reminderTime: '08:30',
         openAtLogin: true,
+        voiceButton: false,
       },
       recentDirs: ['D:\\projekte\\web', 'D:\\projekte\\api'],
       sidebar: { width: 300, collapsed: true },
@@ -268,6 +270,15 @@ describe('Datei prüfen', () => {
     expect(data.settings).toBeUndefined();
     expect(data.tabs).toBeUndefined();
     expect(data.tasks?.file.tasks).toHaveLength(2);
+  });
+
+  it('eine ältere Datei ohne den Sprach-Knopf (Ticket 81) lässt sich lesen; er ist dann an', () => {
+    const file = JSON.parse(serializeExport(buildExport(input())));
+    delete file.settings.settings.voiceButton;
+
+    const read = readExport(JSON.stringify(file), CTX);
+
+    expect(read).toMatchObject({ ok: true, data: { settings: { settings: { voiceButton: true, tabLayout: 'sidebar' } } } });
   });
 
   it('tolerant wie beim Laden: Unbrauchbares fällt auf Standardwerte, unbrauchbare Einträge fallen weg', () => {

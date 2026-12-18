@@ -73,6 +73,11 @@ const DECISIONS: Record<WorkspaceCommand['type'], Decision> = {
   // Ticket 70: Wachhalten aussetzen und fortsetzen, nur im Arbeitsspeicher des Gastgebers.
   pauseKeepAwake: 'ohneSteuerung',
   writeToTab: 'eingabe',
+  // Ticket 81: Claude hört auf das Mikrofon seines eigenen Rechners.
+  dictationStart: 'nie',
+  dictationStop: 'nie',
+  dictationSeen: 'nie',
+  dictationErase: 'nie',
   saveHistory: 'nie',
   mirrorState: 'nie',
   windowForeground: 'nie',

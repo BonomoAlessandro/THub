@@ -158,6 +158,19 @@ export interface HookFacts {
    * (`<task-id>`). Bei einem Agenten ist das seine `agent_id`.
    */
   taskNotificationId?: string;
+  /** Das Werkzeug bei `PreToolUse` (`tool_name`), für die angekündigte Rückfrage (`announcesQuestion`, Ticket 81). */
+  toolName?: string;
+}
+
+/** Werkzeuge, auf deren `PreToolUse` immer eine Rückfrage an den Nutzer folgt: Fragen und der fertige Plan. */
+const ASKING_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
+
+/**
+ * Ob gleich eine Rückfrage erscheint (Ticket 81). Claude wartet auf die Antwort von `PreToolUse`, bevor es weitermacht;
+ * was der Kern bis dahin beendet, ist sicher vor der Rückfrage zu Ende. `PermissionRequest` kommt dagegen erst mit ihr.
+ */
+export function announcesQuestion(hook: HookFacts): boolean {
+  return hook.event === 'PreToolUse' && hook.toolName !== undefined && ASKING_TOOLS.has(hook.toolName);
 }
 
 /** `SessionEnd` mit diesen Gründen beendet Claude nicht: Es folgt ein `SessionStart` mit neuer Kennung. */
@@ -183,6 +196,8 @@ export function readHook(event: string, payload: unknown): HookFacts {
   if (Array.isArray(p.background_tasks)) facts.runningAgents = runningAgents(p.background_tasks);
   const taskId = event === 'UserPromptSubmit' ? taskNotificationId(p.prompt) : undefined;
   if (taskId !== undefined) facts.taskNotificationId = taskId;
+  const toolName = event === 'PreToolUse' ? nonEmpty(p.tool_name) : undefined;
+  if (toolName !== undefined) facts.toolName = toolName;
   return facts;
 }
 

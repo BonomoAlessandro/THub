@@ -605,6 +605,19 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
     case 'restartTab':
       ws.restartTab(command.tabId);
       return;
+    // Sprach-Knopf (Ticket 81); der Kern prüft Tab, Aufnahme und Zahl.
+    case 'dictationStart':
+      ws.dictationStart(command.tabId);
+      return;
+    case 'dictationStop':
+      ws.dictationStop();
+      return;
+    case 'dictationSeen':
+      ws.dictationSeen(command.run, command.footer);
+      return;
+    case 'dictationErase':
+      ws.dictationErase(command.run, command.count);
+      return;
     case 'saveHistory':
       ws.saveHistory(command.tabId, command.content);
       return;
@@ -847,6 +860,13 @@ function createWindow(ws: Workspace, theme: ThemeSource): void {
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   win.webContents.on('will-redirect', (event) => event.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
+  // Lädt die Oberfläche neu, stürzt sie ab oder antwortet sie nicht mehr, könnte niemand eine Aufnahme über den
+  // Sprach-Knopf beenden, und das Bild fehlte, an dem THub ihr Ende erkennt: Sie endet sofort (Ticket 81).
+  const endDictation = (): void => ws.dictationStop('reload');
+  win.webContents.on('did-start-loading', endDictation);
+  win.webContents.on('render-process-gone', endDictation);
+  win.on('unresponsive', endDictation);
 
   // Gemeldet werden die normale Grösse und Lage (auch im maximierten Zustand) und ob maximiert.
   // Minimiert bleibt der zuletzt gemeldete Zustand stehen, sonst ginge „maximiert“ verloren.
