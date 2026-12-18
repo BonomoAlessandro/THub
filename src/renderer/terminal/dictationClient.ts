@@ -32,6 +32,11 @@ export const EVALUATE_MS = 30;
 export const SIGN_GONE_MS = 250;
 export const PROMPT_GONE_MS = 100;
 /**
+ * Gibt Claude nach dem Klick so lange gar nichts aus und hat nie „listening…“ gezeigt, hängt es. Ohne diese Frist stauten
+ * sich bis zu zehn Minuten lang Leerzeichen, die es danach alle auf einmal verarbeitet.
+ */
+export const SILENT_MS = 5000;
+/**
  * So viele Leerzeichen müssen sich gesammelt haben, bis feststeht, dass Claude nicht zuhört, und in so vielen Schritten.
  * Beim Anlaufen erscheinen laut Dokumentation nur die ersten paar als Text und verschwinden wieder. Die Schritte
  * schliessen einen Cursor aus, der neben den Text springt: Der leere Platz dazwischen sieht aus wie Leerzeichen.
@@ -97,6 +102,8 @@ interface Active {
   /** Claude hat etwas zum Diktat angezeigt; `heard`: „listening…“. */
   shown: boolean;
   heard: boolean;
+  /** Wann Claude zuletzt etwas ausgegeben hat, frühestens der Beginn. */
+  outputAt: number;
   /** Was im Bild fehlt, und seit wann. */
   missing: { what: 'prompt' | 'sign'; at: number } | null;
   /** Die Eingabe füllte zuletzt mindestens das halbe Bild: Ihr Anfang kann hinausgeschoben werden. */
@@ -204,6 +211,7 @@ export class DictationClient {
       case 'starting':
         if (this.active?.tabId !== state.tabId || this.active.run !== null) this.active = fresh(state.tabId, null);
         this.active.run = state.run;
+        this.active.outputAt = this.deps.now();
         this.evaluateIn(0);
         break;
       case 'recording':
@@ -237,6 +245,7 @@ export class DictationClient {
   screenChanged(tabId: string, output: boolean): void {
     const typed = this.typed.get(tabId);
     if (output && typed) typed.output = true;
+    if (output && this.active?.tabId === tabId) this.active.outputAt = this.deps.now();
     const watched = [this.active?.tabId, this.cleanup?.of.tabId, this.click?.tabId];
     if (watched.includes(tabId)) this.evaluateIn(EVALUATE_MS);
   }
@@ -298,11 +307,19 @@ export class DictationClient {
     if (active.run === null || !screen) return;
     const found = findClaudePrompt(screen);
     if (found) active.tall = (found.bottomRule - found.promptRow) * 2 >= screen.rows;
-    const prompt = found ?? (active.tall ? overflowedPrompt(screen) : null);
+    const prompt = found ?? overflowedPrompt(screen, active.tall);
     const shown = prompt && dictationShown(screen, prompt);
     if (shown === 'recording' && !active.heard) {
       active.heard = true;
       this.report(active, 'recording');
+    }
+    if (!active.heard) {
+      const left = active.outputAt + SILENT_MS - this.deps.now();
+      if (left <= 0) {
+        this.report(active, 'silent');
+        return;
+      }
+      this.evaluateIn(left);
     }
     if (shown !== null && shown !== 'none') active.shown = true;
     // Ist die Zeile mit der Anzeige nicht im Bild (`null`), sagt das nichts.
@@ -424,6 +441,7 @@ function fresh(tabId: string, mark: CaretMark | null): Active {
     sinceText: growth(),
     shown: false,
     heard: false,
+    outputAt: 0,
     missing: null,
     tall: false,
   };
@@ -452,12 +470,13 @@ function collected(growth: Growth | null): boolean {
  * - Hat Claude etwas zum Diktat angezeigt und damit aufgehört, hat es die Leerzeichen davor verarbeitet. Dann zählt, was
  *   seit dem letzten Text dazukam. Fehlen noch welche, die danach gingen (`atLeast`), hängt Claude: nichts entfernen.
  *   Stand nie „listening…“ da, muss jedes einzeln erschienen sein: Der Cursor kann beim Klick falsch gestanden haben.
+ *   Und war der Anfang nicht zu messen (`sinceClick` fehlt), kann eine Taste des Nutzers dabei sein: nichts entfernen.
  */
 function blanksToErase({ of: ended, sent, atLeast }: Cleanup, mark: CaretMark): number {
   const { sinceClick, sinceText, shown, heard } = ended;
   const grown = sinceClick !== null && (sinceClick.steps > 1 || sent <= 2);
   if (grown && allArrived(sinceClick.from, mark, sent)) return sent;
-  if (!shown || !sinceText) return 0;
+  if (!shown || !sinceText || (!sinceClick && !heard)) return 0;
   const own = Math.min(ownBlanks(sinceText.from, mark), sent);
   return own >= atLeast && (heard || own <= sinceText.steps) ? own : 0;
 }

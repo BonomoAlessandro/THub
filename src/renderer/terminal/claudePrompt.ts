@@ -76,23 +76,31 @@ export function cursorInPrompt(screen: PromptScreen, prompt: ClaudePrompt): bool
 }
 
 /**
- * Claudes Eingabe, wenn ihr Anfang nicht im Bild ist: Ein langes Diktat wächst über die Höhe des Terminals hinaus, am
- * ehesten im schmalen Claude-Fenster des Aufgaben-Tabs. Über der untersten Linie stehen dann bis zum Bildrand nur
- * eingerückte oder leere Zeilen. So sieht auch eine Rückfrage unter einer langen Antwort aus, aber sie hat unter der
- * Linie einen Zeiger. Trotzdem gilt das nur für eine laufende Aufnahme, deren Eingabe schon vorher hoch war.
+ * Claudes Eingabe, wenn ihr Anfang nicht im Bild ist, für eine laufende Aufnahme. Ein langes Diktat wächst, am ehesten im
+ * schmalen Claude-Fenster des Aufgaben-Tabs:
+ *
+ * - Scrollt die Eingabe in ihrem Rahmen, stehen zwischen den beiden Linien nur eingerückte oder leere Zeilen.
+ * - Wächst sie über die Höhe des Terminals hinaus, stehen sie über der untersten Linie bis zum Bildrand. So sieht auch
+ *   eine Rückfrage unter einer langen Antwort aus; das gilt deshalb nur, wenn die Eingabe schon vorher hoch war (`tall`).
+ *
+ * Eine Auswahl hat einen Zeiger und ist es in keinem Fall.
  */
-export function overflowedPrompt(screen: TerminalScreen): ClaudePrompt | null {
+export function overflowedPrompt(screen: TerminalScreen, tall: boolean): ClaudePrompt | null {
   let bottomRule: number | null = null;
   for (let row = screen.rows - 1; row >= 0; row--) {
     const line = blanks(screen.lineAt(row)?.text ?? '');
     if (bottomRule === null) {
       if (isFrame(line, screen.cols)) bottomRule = row;
       else if (POINTER.test(line)) return null;
+    } else if (isFrame(line, screen.cols)) {
+      return row + 1 < bottomRule ? { promptRow: row + 1, bottomRule } : null;
+    } else if (row > 0 && POINTER.test(line)) {
+      return null;
     } else if (line !== '' && !line.startsWith(' '.repeat(INPUT_COL)) && !(row === 0 && PROMPT_START.test(line))) {
       return null;
     }
   }
-  return bottomRule ? { promptRow: 0, bottomRule } : null;
+  return bottomRule && tall ? { promptRow: 0, bottomRule } : null;
 }
 
 /**
@@ -109,11 +117,13 @@ const SHOWN: [RegExp, DictationShown][] = [
 
 /** So viele Spalten darf die Anzeige vor dem rechten Rand enden. */
 const EDGE_SLACK = 4;
+/** So viel Abstand trennt sie von etwas anderem, das links in derselben Zeile steht. */
+const APART = /\s{3,}/;
 
 /**
- * Was Claude zum Diktat anzeigt. Beim echten Claude steht es allein und rechtsbündig in der Zeile über der oberen Linie
- * (Bild vom 2026-12-18); nur so zählt es dort, denn in derselben Zeile kann auch eine Antwort von Claude enden. Andere
- * Versionen zeigen es in der ersten Zeile unter der Eingabe. Weiter unten zählt nichts mehr, dort kann eine Liste
+ * Was Claude zum Diktat anzeigt. Beim echten Claude steht es rechtsbündig in der Zeile über der oberen Linie (Bild vom
+ * 2026-12-18). Es zählt dort nur am rechten Rand und für sich allein oder mit deutlichem Abstand, denn in derselben Zeile
+ * kann auch eine Antwort von Claude enden. Andere Versionen zeigen es in der ersten Zeile unter der Eingabe. Weiter unten zählt nichts mehr, dort kann eine Liste
  * laufender Agenten stehen. `null`, wenn die Zeile darüber nicht im Bild ist.
  */
 export function dictationShown(screen: TerminalScreen, prompt: ClaudePrompt): DictationShown | null {
@@ -123,9 +133,9 @@ export function dictationShown(screen: TerminalScreen, prompt: ClaudePrompt): Di
   for (let row = prompt.bottomRule + 1; row < screen.rows && below === ''; row++) {
     below = blanks(screen.lineAt(row)?.text ?? '').trim();
   }
-  const atEdge = above.length >= screen.cols - EDGE_SLACK;
+  const atEdge = above.length >= screen.cols - EDGE_SLACK ? (above.split(APART).at(-1) ?? '') : '';
   for (const [pattern, shown] of SHOWN) {
-    if (pattern.test(below) || (atEdge && above.trim().replace(pattern, '') === '' && above !== '')) return shown;
+    if (pattern.test(below) || (pattern.test(atEdge) && atEdge.replace(pattern, '') === '')) return shown;
   }
   return hidden ? null : 'none';
 }

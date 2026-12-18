@@ -126,7 +126,7 @@ Geprüft in der App: 23 Prüfungen zu den Befunden 1, 2, 3 und 6, dazu die früh
 
 **Nacharbeit nach dem zweiten Review (2026-12-18):** Ein Bild des echten Claude während der Aufnahme (Leertaste von Hand gehalten) und sieben Befunde. Das nachgemachte Claude in den Tests sieht seither im Normalfall aus wie auf diesem Bild.
 
-- **Was das Bild zeigt:** `listening…` steht allein und rechtsbündig in der Zeile direkt über der oberen Linie, nicht in der Fusszeile. Die Eingabe bleibt erkennbar: `>` am Anfang, beide Linien, an der Schreibmarke ein Pegelbalken; die Leerzeichen verschluckt Claude. Unter der Eingabe stehen eine Leerzeile, der Modus und die laufenden Agenten. Der Nutzer will die Anzeige dort lassen, wo Claude sie zeichnet; THub zeigt keine eigene.
+- **Was das Bild zeigt:** `listening…` steht rechtsbündig in der Zeile direkt über der oberen Linie, nicht in der Fusszeile. Die Eingabe bleibt erkennbar: `>` am Anfang, beide Linien, an der Schreibmarke ein Pegelbalken; die Leerzeichen verschluckt Claude. Unter der Eingabe stehen eine Leerzeile, der Modus und die laufenden Agenten. Der Nutzer will die Anzeige dort lassen, wo Claude sie zeichnet; THub zeigt keine eigene.
 - **Anzeige lesen, wo sie steht** (`dictationShown`): über der Linie nur, wenn sie allein dasteht und am rechten Rand endet, sonst in der ersten Zeile unter der Eingabe (andere Versionen). Ob `keep holding…` und `Transcribing…` am selben Ort stehen, ist nicht belegt.
 - **Befund 1, vorher getippt:** Die Leerzeichen blieben stehen, weil das Echo der letzten Taste nicht als Beleg galt. Jetzt wartet ein Klick bis 250 ms nach der letzten Taste und misst dann; nur wenn das Bild sie dann noch nicht zeigt, entfernt THub nichts.
 - **Befund 2, Ende unbemerkt:** Verschwindet `listening…` für 250 ms, oder folgt `keep holding…`, ist die Aufnahme zu Ende.
@@ -142,8 +142,20 @@ Geprüft:
 - Am Stand vor dieser Nacharbeit scheiterte zu jedem Befund mindestens ein Test. Eine Million zufällige Abläufe, die Hälfte mit dem Aussehen vom Bild, ohne verlorenes Zeichen.
 - In der App mit nachgemachtem `claude`: 35 Prüfungen, darunter zweimal 37 Sekunden Aufnahme mit mitwachsendem Text und Pausen, Ende durch den zweiten Klick und durch Claude (auch minimiert), Rückfrage, langes Menü und Auswahl im Rahmen mitten in der Aufnahme, Diktat aus, langes Diktat im schmalen Aufgaben-Tab.
 
+**Nacharbeit nach dem dritten Review (2026-12-18):** sechs Befunde. Vier sind behoben, jeder mit einem Test, der vorher scheiterte; zwei seltene Fälle stehen unter „Bekannte Grenzen“.
+
+- **Langes Diktat, das im Rahmen scrollt:** Zeigt Claude von einer langen Eingabe nur die letzten Zeilen zwischen den beiden Linien, fehlt das `❯`, und die Aufnahme endete nach 100 ms. Jetzt genügen während der Aufnahme eingerückte Zeilen zwischen zwei Linien, auch wenn die Eingabe nie hoch war.
+- **Claude hängt gleich nach dem Klick:** THub schickte bis zu 10 Minuten lang Leerzeichen. Jetzt ist nach 5 Sekunden ohne jede Ausgabe Schluss, solange `listening…` noch nie zu sehen war (`SILENT_MS`).
+- **Leerzeichen des Nutzers:** Kam eine Taste von vor dem Klick erst danach im Bild an, konnte THub ein Leerzeichen des Nutzers mitzählen und löschen. War der Anfang nicht zu messen und hat Claude nie zugehört, entfernt es jetzt nichts.
+- **Anderer Text in der Zeile der Anzeige:** `listening…` zählt auch, wenn links davon mit mindestens drei Leerzeichen Abstand noch etwas steht.
+
+Geprüft: alle Tests und 100 000 weitere zufällige Abläufe ohne verlorenes Zeichen. In der App liefen die 35 Prüfungen mit dem Aussehen vom Bild nach diesen Änderungen nochmals, alle bestanden.
+
 **Bekannte Grenzen:**
 
+- Steht unter Claudes Eingabe eine Zeile, die mit `❯`, `›` oder `>` beginnt (etwa eine Auswahl in der Liste der Agenten), endet ein Diktat, das höher ist als das ganze Terminal: THub hält sie für eine Rückfrage.
+- Zeichnet Claude gleich nach dem Klick länger als 100 ms neu, etwa weil du die Fenstergrösse änderst, endet die Aufnahme ohne Hinweis, und ein paar Leerzeichen können stehen bleiben.
+- Scrollt eine lange Eingabe in ihrem Rahmen, beginnt ein Klick keine neue Aufnahme, solange das `❯` nicht zu sehen ist.
 - Zeigt Claude `listening…` anderswo als auf dem Bild, läuft die Aufnahme trotzdem; ihr Ende merkt THub dann erst an zwölf gesammelten Leerzeichen, oder gar nicht, wenn Claude sie verschluckt: Der Knopf bleibt rot bis zum zweiten Klick.
 - Einzelne Leerzeichen von THub bleiben stehen, wenn ihre Zahl nicht sicher stimmt: nach einem Hänger beim Ende, nach einem schnellen Abbruch gleich vor einem Zeilenumbruch und wenn Claude beim Aufhören gerade Text eingefügt hat.
 - Hängt Claude oder kommt alles stark verzögert an, kann es aus Leerzeichen, die beim Ende schon unterwegs waren, noch eine kurze Aufnahme machen. Sie endet von selbst, weil keine mehr folgen.

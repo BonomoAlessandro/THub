@@ -138,8 +138,9 @@ export class Dictation {
         run.heard = true;
         this.deps.emit({ phase: 'recording', run: run.run, tabId: run.tabId });
         return;
-      // Die Leerzeichen sind Text: Claude hörte nie zu oder hörte von sich aus auf (Fehler, Grenze).
+      // Die Leerzeichen sind Text: Claude hörte nie zu oder hörte von sich aus auf (Fehler, Grenze). Oder es hängt.
       case 'typing':
+      case 'silent':
         this.stop(run.heard ? 'lost' : 'notStarted');
         return;
       // Liefen die Leerzeichen weiter, begänne die nächste Aufnahme, ohne dass jemand geklickt hat.

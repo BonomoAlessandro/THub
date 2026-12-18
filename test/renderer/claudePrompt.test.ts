@@ -114,6 +114,11 @@ describe('Claudes Anzeige zum Diktat', () => {
     expect(shown(real(''))).toBe('none');
   });
 
+  it('auch wenn links davon in derselben Zeile noch etwas steht, mit deutlichem Abstand', () => {
+    const left = '  Ein Hinweis von Claude';
+    expect(shown(real(left + 'listening…'.padStart(COLS - 2 - left.length)))).toBe('recording');
+  });
+
   it('eine Antwort, die dort endet, zählt nie', () => {
     for (const line of [
       'listening…',
@@ -143,7 +148,7 @@ describe('Die Eingabe ist höher als das Terminal (laufende Aufnahme)', () => {
   const overflowed = (lines: string[]) => {
     const screen = screenOf(lines, { row: 0, col: 2 });
     expect(findClaudePrompt(screen)).toBeNull();
-    return overflowedPrompt(screen);
+    return overflowedPrompt(screen, true);
   };
 
   it('über der untersten Linie stehen nur eingerückte Zeilen, zuoberst vielleicht noch das Zeichen', () => {
@@ -152,12 +157,22 @@ describe('Die Eingabe ist höher als das Terminal (laufende Aufnahme)', () => {
     expect(overflowed(['❯ Zeile 1', '  Zeile 2', RULE, ...footer])).toEqual({ promptRow: 0, bottomRule: 2 });
   });
 
+  it('scrollt die Eingabe in ihrem Rahmen, beginnt sie unter der oberen Linie, auch wenn sie nie hoch war', () => {
+    const screen = screenOf(['● Antwort', '', RULE, '  Zeile 7', '  Zeile 8', RULE, '  Fuss'], { row: 4, col: 5 });
+    expect(findClaudePrompt(screen)).toBeNull();
+    for (const tall of [true, false]) expect(overflowedPrompt(screen, tall)).toEqual({ promptRow: 3, bottomRule: 5 });
+    // Ohne obere Linie im Bild zählt das nur, wenn die Eingabe schon vorher hoch war.
+    expect(overflowedPrompt(screenOf(['  Zeile 7', RULE], { row: 0, col: 5 }), false)).toBeNull();
+  });
+
   it('eine Antwort, eine Shell oder eine Rückfrage ist es nicht', () => {
     for (const lines of [
       ['● Antwort', '  weiter', RULE, '  Fuss'],
       ['C:\\proj> type text.txt', RULE, '  Fuss'],
       ['  lange Antwort', '  noch mehr', RULE, ' Bash command', ' ❯ 1. Yes', '   2. No'],
       ['  eingerückt', '❯ Zitat', '  eingerückt', RULE, ''],
+      [RULE, '  Welche Datei?', '  ❯ eins.ts', '    zwei.ts', RULE, ''],
+      [RULE, RULE, '  Fuss'],
       ['  ohne Linie'],
       [RULE, '  Fuss'],
       [],
@@ -263,8 +278,8 @@ describe('auf dem Puffer eines echten xterm.js', () => {
     );
     const screen = bottomScreen(term);
     expect(screen.lineAt(5)?.text).toBe('');
-    expect(overflowedPrompt(screen)).toEqual({ promptRow: 0, bottomRule: 2 });
-    expect(dictationShown(screen, overflowedPrompt(screen)!)).toBe('recording');
+    expect(overflowedPrompt(screen, true)).toEqual({ promptRow: 0, bottomRule: 2 });
+    expect(dictationShown(screen, overflowedPrompt(screen, true)!)).toBe('recording');
   });
 
   it('liest das Ende des Puffers, auch wenn die Ansicht nach oben gescrollt ist', async () => {

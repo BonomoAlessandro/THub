@@ -12,6 +12,7 @@ import {
   NOTICE_MS,
   PROMPT_GONE_MS,
   SIGN_GONE_MS,
+  SILENT_MS,
   TYPING_BLANKS,
 } from '../../src/renderer/terminal/dictationClient';
 import { findClaudePrompt, type PromptScreen } from '../../src/renderer/terminal/claudePrompt';
@@ -101,6 +102,8 @@ class FakeClaude {
   cursorAtStart = false;
   /** Zeilen des Terminals; ist die Eingabe höher, fehlt ihr Anfang samt `❯`. */
   height = 1000;
+  /** So viele Zeilen zeigt der Rahmen der Eingabe höchstens; eine längere scrollt darin. */
+  boxHeight = 1000;
   /** Was in Claudes Antwort steht. */
   answer = '● Antwort';
   /** Verarbeitet nichts, bis `resume`. */
@@ -262,6 +265,8 @@ class FakeClaude {
     for (let at = 0; at === 0 || at <= this.text.length; at += width) {
       input.push((at === 0 ? `${look.start} ` : '  ') + shown.slice(at, at + width));
     }
+    const scrolled = Math.max(0, input.length - this.boxHeight);
+    input.splice(0, scrolled);
     const name = cols > 40 ? ' THub ─' : '';
     const all = [
       ...this.answer.split('\n'),
@@ -280,7 +285,7 @@ class FakeClaude {
     const lines = all.slice(cut);
     const first = this.answer.split('\n').length + 2 - cut;
     const at = this.cursorAtStart ? 0 : this.caret;
-    let cursorRow = first + Math.floor(at / width);
+    let cursorRow = first + Math.floor(at / width) - scrolled;
     let cursorCol = INDENT + (at % width);
     if (this.dialog) [cursorRow, cursorCol] = [lines.findIndex((line) => /^\W*❯/.test(line)), 1];
     else if (this.cursorAway || (recording && look.cursor === 'away')) [cursorRow, cursorCol] = [0, 0];
@@ -695,6 +700,20 @@ describe('Claude beendet die Aufnahme selbst', () => {
     }
   });
 
+  it('auch wenn Claude die Eingabe in ihrem Rahmen scrollt, also schon bei einer niedrigen', () => {
+    const s = setup('records', { look: { live: true }, cols: 40 });
+    s.claude.boxHeight = 4;
+    s.claude.answer = Array.from({ length: 20 }, () => '● Antwort').join('\n');
+    s.client.toggle('a');
+    s.clock.advance(60_000);
+    expect(findClaudePrompt(s.claude.screen())).toBeNull();
+    expect(s.core.tabId).toBe('a');
+    s.claude.fail();
+    s.draw();
+    s.clock.advance(1500);
+    expect(s.core.tabId).toBeNull();
+  });
+
   it('auch dann beendet sie eine Rückfrage', () => {
     for (const dialog of [QUESTION, LONG_MENU, FRAMED, FREE]) {
       const s = overflowing();
@@ -842,6 +861,27 @@ describe('Es beginnt keine Aufnahme', () => {
     expect(onlyBlanks(s)).toBe(true);
   });
 
+  it('gibt Claude gar nichts mehr aus, hängt es: Nach ein paar Sekunden hört THub auf', () => {
+    const s = setup('records', { text: 'mach das' });
+    s.client.toggle('a');
+    s.claude.stall();
+    s.clock.advance(SILENT_MS + 2 * EVALUATE_MS);
+    expect(s.core.tabId).toBeNull();
+    expect(s.ended.at(-1)?.reason).toBe('notStarted');
+    expect(s.client.view.notice?.kind).toBe('notStarted');
+    s.clock.advance(60_000);
+    expect(s.spaces()).toBeLessThan(200);
+  });
+
+  it('hört es schon zu, darf es beliebig lange still sein', () => {
+    const s = setup('records', { text: 'mach das' });
+    s.client.toggle('a');
+    s.clock.advance(1000);
+    s.claude.stall();
+    s.clock.advance(4 * SILENT_MS);
+    expect(s.core.tabId).toBe('a');
+  });
+
   it('stehen weniger da, als THub schickte, bleiben sie: Claude könnte die übrigen noch vor sich haben', () => {
     const s = setup('keepsTwoSilently', { text: 'mach das' });
     s.client.toggle('a');
@@ -972,6 +1012,23 @@ describe('Es beginnt keine Aufnahme', () => {
         s.draw();
         s.clock.advance(20_000);
         expect(onlyBlanks(s), mode).toBe(true);
+      }
+    }
+  });
+
+  it('kommt eine Taste des Nutzers erst nach dem Klick an, bleibt auch sein Leerzeichen', () => {
+    for (const mode of ['keepsTwo', 'keepsTwoSilently', 'types'] as const) {
+      for (const latency of [300, 350, 400, 450]) {
+        for (const hold of [300, 500, 700, 900, 1200, 2000]) {
+          const s = setup(mode, { text: 'hello', latency });
+          s.type(' ');
+          s.clock.advance(KEY_ECHO_MS);
+          s.client.toggle('a');
+          s.clock.advance(hold);
+          if (s.core.tabId) s.client.toggle('a');
+          s.clock.advance(20_000);
+          expect(s.claude.text.startsWith('hello '), `${mode} ${latency} ${hold}`).toBe(true);
+        }
       }
     }
   });

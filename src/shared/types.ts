@@ -709,9 +709,10 @@ export interface WorkspaceSnapshot extends ComputerSnapshot {
  * - `recording`: Claude hört zu („listening…“);
  * - `ended`: das ist wieder verschwunden, Claude hat von sich aus aufgehört;
  * - `typing`: die Leerzeichen sammeln sich als Text, Claude hört nicht zu;
+ * - `silent`: Claude hat seit dem Klick sekundenlang nichts ausgegeben, es hängt;
  * - `gone`: Claudes Eingabe ist weg, statt ihr steht etwas anderes da, etwa eine Rückfrage.
  */
-export type DictationSign = 'recording' | 'ended' | 'typing' | 'gone';
+export type DictationSign = 'recording' | 'ended' | 'typing' | 'silent' | 'gone';
 
 /**
  * Warum eine Aufnahme über den Sprach-Knopf endete (Ticket 81):
