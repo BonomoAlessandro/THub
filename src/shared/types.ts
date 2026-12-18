@@ -151,6 +151,13 @@ export interface Settings {
    */
   voiceButton: boolean;
   /**
+   * „Taste für die Aufnahme“ (Ticket 83), etwa `F9` oder `Ctrl+Alt+M`; leer heisst keine. Wirkt wie ein Klick auf den
+   * Sprach-Knopf (Regeln und Schreibweise in voiceKey.ts).
+   */
+  voiceKey: string;
+  /** „Auch in anderen Programmen“ (Ticket 83), Standard an: Die Taste gehört THub, auch wenn es im Hintergrund ist. */
+  voiceKeyGlobal: boolean;
+  /**
    * Die Claude-Konten (Ticket 53): die weiteren Konten, der Name des heutigen, das Standard-Konto und die Regeln nach
    * Ordner. Ändern lassen sie sich nur über die Befehle der Konten (`accountCreate` usw.); `updateSettings` übergeht sie.
    */
@@ -725,6 +732,7 @@ export type DictationSign = 'recording' | 'ended' | 'typing' | 'silent' | 'gone'
  * - `closed`: der Tab oder seine Shell ist beendet, oder THub endet;
  * - `control`: ein anderer Rechner steuert;
  * - `setting`: der Sprach-Knopf ist ausgeschaltet;
+ * - `enter`: Enter während der Aufnahme; THub schickt den Text ab, sobald Claude ihn fertig eingesetzt hat (Ticket 83);
  * - `limit`: 10 Minuten sind um;
  * - `notStarted`: Claude hört nicht zu, die Leerzeichen sammeln sich als Text in der Eingabe;
  * - `lost`: Claude hörte von sich aus auf, oder der Takt war unterbrochen (Ruhezustand);
@@ -739,6 +747,7 @@ export type DictationEnd =
   | 'closed'
   | 'control'
   | 'setting'
+  | 'enter'
   | 'limit'
   | 'notStarted'
   | 'lost'
@@ -750,6 +759,8 @@ export type DictationState =
   | { phase: 'starting' | 'recording'; run: number; tabId: string }
   /** Zu Ende: ob Claude aufgenommen hat und wie viele Leerzeichen THub geschickt hat. */
   | { phase: 'ended'; run: number; tabId: string; reason: DictationEnd; recorded: boolean; sent: number }
+  /** Das Enter nach einer Aufnahme, die mit `enter` endete: abgeschickt, oder warum nicht (Ticket 83). */
+  | { phase: 'submitted'; run: number; tabId: string; result: SubmitResult }
   /**
    * Zur beendeten Aufnahme `run` entfernt der Kern keine Leerzeichen (mehr): Der Nutzer hat etwas eingegeben, Claude fragt
    * oder ist weg, oder die Zeit ist um. Antwort auf jedes `dictationErase`, das nichts bewirkt.
@@ -760,6 +771,29 @@ export type DictationState =
    * `blocked`, wenn der Tab gerade nicht dafür taugt (etwa weil Claude inzwischen wartet).
    */
   | { phase: 'refused'; tabId: string; reason: 'notReady' | 'blocked' };
+
+/**
+ * Was aus dem zurückgehaltenen Enter wurde (Ticket 83):
+ * - `sent`: Es ging ab, genau einmal;
+ * - `empty`: Es ist kein gesprochener Text dazugekommen, oder Claude hat ihn mit `autoSubmit` schon selbst abgeschickt;
+ * - `notHeard`: Claude hat nicht zugehört;
+ * - `late`: Claude wurde nicht rechtzeitig fertig;
+ * - `waiting`: Claude wartet auf eine Antwort, dort bestätigte Enter etwas;
+ * - `canceled`: Der Nutzer hat es aufgehoben, oder der Tab taugt nicht mehr.
+ */
+export type SubmitResult = 'sent' | 'empty' | 'notHeard' | 'late' | 'waiting' | 'canceled';
+
+/** Was die Oberfläche nach einer Aufnahme in der Eingabe sieht, bevor das Enter abgeht (Ticket 83). */
+export type DictationText = 'ready' | 'empty' | 'notHeard' | 'gone';
+
+/** Warum die Taste für die Aufnahme nichts auslöste (Ticket 83): kein Sprach-Knopf da, Rückfrage, Eingabe nicht bereit. */
+export type DictationMiss = 'noTab' | 'waiting' | 'notNow';
+
+/**
+ * Ob die gewählte Taste in anderen Programmen geht (Ticket 83): keine gewählt, frei, von einem anderen Programm belegt,
+ * oder Windows kann sie nicht für THub anmelden (etwa `Pause`).
+ */
+export type VoiceKeyStatus = 'none' | 'free' | 'taken' | 'windowOnly';
 
 /** Änderungsereignisse vom Kern an den Renderer. */
 export type WorkspaceEvent =
@@ -818,6 +852,10 @@ export type WorkspaceEvent =
   | { type: 'keepAwake'; state: KeepAwakeState }
   /** Eine Aufnahme über den Sprach-Knopf beginnt, läuft oder endet (Ticket 81); nur an den eigenen Rechner. */
   | { type: 'dictation'; state: DictationState }
+  /** Die Taste für die Aufnahme, in einem anderen Programm gedrückt (Ticket 83): Die Oberfläche drückt den Sprach-Knopf. */
+  | { type: 'voiceKey' }
+  /** Das ging nicht; für das Anzeigefenster. */
+  | { type: 'dictationMissed'; reason: DictationMiss }
   /**
    * Rohe Ausgabe der Shell eines Tabs. Wie Ende, Hinweis im Terminal und Verlauf zum Wiederherstellen bekommt der
    * eigene Rechner sie erst, wenn seine Ansicht des Tabs bereit ist; bis dahin hält der Kern sie zurück (Ticket 61).
@@ -968,6 +1006,12 @@ export type WorkspaceCommand =
    * viele, wie er geschickt hat, und nur, solange der Nutzer nichts eingegeben hat. Sonst meldet er `closed`.
    */
   | { type: 'dictationErase'; run: number; count: number }
+  /** Enter während der Aufnahme (Ticket 83): beenden und den Text abschicken, sobald er fertig dasteht. */
+  | { type: 'dictationSubmit' }
+  /** Was nach der Aufnahme `run` in Claudes Eingabe steht, für das wartende Enter; der Kern prüft davor selbst nochmals. */
+  | { type: 'dictationText'; run: number; text: DictationText }
+  /** Die Taste oder der Klick fand keinen Sprach-Knopf oder keine bereite Eingabe. */
+  | { type: 'dictationMissed'; reason: DictationMiss }
   /** Beendete Shell neu starten (beliebige Taste im Terminal). */
   | { type: 'restartTab'; tabId: string }
   /** Antwort auf `requestHistory`: der serialisierte Inhalt des Terminals eines Tabs. */
@@ -1217,6 +1261,8 @@ export interface OwnComputerApi {
    * neu, denn solange sie gelöst war, meldete sie sich immer als sichtbar.
    */
   onReportVisible(listener: () => void): Unsubscribe;
+  /** Ob die gewählte Taste für die Sprachaufnahme in anderen Programmen geht (Ticket 83), für die Einstellungen. */
+  voiceKeyStatus(): Promise<VoiceKeyStatus>;
   /**
    * Der Hauptprozess holt das Fenster für etwas des eigenen Rechners nach vorne, etwa nach einem Klick auf eine
    * Windows-Benachrichtigung: Die Oberfläche zeigt wieder den eigenen Rechner (Ticket 65).
@@ -1269,6 +1315,7 @@ export const IPC = {
   clipboardWrite: 'clipboard:write',
   linkOpen: 'link:open',
   appInfo: 'app:info',
+  voiceKeyStatus: 'voice-key:status',
   themeCurrent: 'theme:current',
   themeChanged: 'theme:changed',
   remoteView: 'remote:view',

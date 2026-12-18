@@ -38,6 +38,8 @@ function fullState(): PersistedState {
         reminderTime: '08:30',
         openAtLogin: true,
         voiceButton: false,
+        voiceKey: 'Ctrl+Alt+M',
+        voiceKeyGlobal: false,
         claudeAccounts: {
           standardName: 'Firma Geheim',
           extra: [{ id: 'k1', name: 'Privat Geheim', createdAt: 5 }],
@@ -150,6 +152,8 @@ describe('Export erzeugen', () => {
         reminderTime: '08:30',
         openAtLogin: true,
         voiceButton: false,
+        voiceKey: 'Ctrl+Alt+M',
+        voiceKeyGlobal: false,
       },
       recentDirs: ['D:\\projekte\\web', 'D:\\projekte\\api'],
       sidebar: { width: 300, collapsed: true },
@@ -279,6 +283,20 @@ describe('Datei prüfen', () => {
     const read = readExport(JSON.stringify(file), CTX);
 
     expect(read).toMatchObject({ ok: true, data: { settings: { settings: { voiceButton: true, tabLayout: 'sidebar' } } } });
+  });
+
+  it('eine ältere Datei ohne die Taste für die Aufnahme (Ticket 83) ebenso; es ist dann keine gewählt, auch keine unerlaubte', () => {
+    const file = JSON.parse(serializeExport(buildExport(input())));
+    const settings = () => {
+      const read = readExport(JSON.stringify(file), CTX);
+      return read.ok ? read.data.settings?.settings : undefined;
+    };
+    expect(settings()).toMatchObject({ voiceKey: 'Ctrl+Alt+M', voiceKeyGlobal: false });
+    file.settings.settings.voiceKey = 'Enter';
+    expect(settings()).toMatchObject({ voiceKey: '' });
+    delete file.settings.settings.voiceKey;
+    delete file.settings.settings.voiceKeyGlobal;
+    expect(settings()).toMatchObject({ voiceKey: '', voiceKeyGlobal: true });
   });
 
   it('tolerant wie beim Laden: Unbrauchbares fällt auf Standardwerte, unbrauchbare Einträge fallen weg', () => {

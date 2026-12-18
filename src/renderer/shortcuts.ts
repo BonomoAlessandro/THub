@@ -4,6 +4,10 @@
 // gehören aber weiter dem Programm, wenn THub nichts zu kopieren bzw. einzufügen hat (`shared`, Ticket 34): ohne
 // Markierung von THub geht Ctrl+C ans Programm (Abbrechen), in PowerShell ohne Bracketed Paste Ctrl+V an PSReadLine.
 // Kürzel der Fernsteuerung (Ticket 65) stehen in einer eigenen Tabelle; es gibt sie nur mit Freischaltung (`remote`).
+// Die eine Taste, die der Nutzer selbst wählt (Sprachaufnahme, Ticket 83), steht in den Einstellungen; hier kommt sie nur
+// in die Übersicht. Ihre Regeln stehen in voiceKeyChoice.ts, verarbeitet wird sie am Sprach-Knopf.
+
+import { voiceKeyLabels } from '../shared/voiceKey';
 
 export type ShortcutAction =
   | { type: 'newTab' }
@@ -235,6 +239,8 @@ export interface ShortcutOptions {
    * Rechner gibt, den dieser steuern kann; sonst geht `Ctrl+Shift+R` ans Terminal.
    */
   remote?: boolean;
+  /** Die gewählte Taste für die Sprachaufnahme, nur für die Übersicht; leer heisst nicht gewählt (Ticket 83). */
+  voiceKey?: string;
 }
 
 /** Die Tabelle, die gilt. */
@@ -347,18 +353,26 @@ export interface KeyCombo {
 /** Ein Abschnitt der Übersicht mit seinen Kürzeln, in der Reihenfolge der Tabelle. */
 export interface ShortcutSection {
   group: ShortcutGroup;
-  shortcuts: { shortcut: Shortcut; combos: KeyCombo[] }[];
+  shortcuts: { shortcut: Pick<Shortcut, 'id' | 'label'>; combos: KeyCombo[] }[];
 }
 
 /** Die Übersicht der Tastenkürzel, erzeugt aus der Tabelle: jedes Kürzel einmal, nach Abschnitten. */
 export function shortcutOverview(options: ShortcutOptions = {}): ShortcutSection[] {
   const shortcuts = table(options);
+  const { voiceKey } = options;
+  const keys = voiceKeyLabels(voiceKey ?? '');
+  const voice = {
+    shortcut: { id: 'voiceKey', label: 'Sprachaufnahme starten und beenden' },
+    combos: keys.length > 0 ? [{ keys }] : [],
+  };
   return SHORTCUT_GROUPS.map((group) => ({
     group,
-    shortcuts: shortcuts.filter((s) => s.group === group).map((shortcut) => ({
-      shortcut,
-      combos: shortcut.triggers.map(triggerCombo),
-    })),
+    shortcuts: [
+      ...shortcuts
+        .filter((s) => s.group === group)
+        .map((shortcut) => ({ shortcut, combos: shortcut.triggers.map(triggerCombo) })),
+      ...(group === 'Fenster' && voiceKey !== undefined ? [voice] : []),
+    ],
   })).filter((section) => section.shortcuts.length > 0);
 }
 

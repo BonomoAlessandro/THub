@@ -1,0 +1,119 @@
+/* Das Anzeigefenster der Sprachaufnahme (Ticket 83): ein schlichter Streifen mit dem Mikrofon des Sprach-Knopfs, in den
+   Farben der Menüs. Das Fenster ist durchsichtig und etwas grösser, damit der Schatten Platz hat. */
+@import '../styles/tokens.css';
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 14px/1.35 var(--font-ui);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  max-width: calc(100% - 40px);
+  padding: 10px 20px 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 28px;
+  background: var(--menu-bg);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  color: var(--text);
+}
+.bar[hidden] {
+  display: none;
+}
+.mark {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--voice-on);
+  color: #ffffff;
+}
+.mark svg {
+  position: relative;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.text {
+  font-weight: 600;
+}
+.text,
+.tab {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+.tab:empty {
+  display: none;
+}
+/* Claude hört zu: dasselbe ruhige Pulsieren wie am Knopf. */
+.bar[data-kind='recording'] .mark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #000000;
+  opacity: 0;
+  animation: pulse 2s ease-in-out infinite;
+}
+/* Das Enter wartet auf den Text: wie am Knopf ein offener Ring, der sich dreht. */
+.bar[data-kind='sending'] .mark {
+  background: none;
+  color: var(--text);
+}
+.bar[data-kind='sending'] .mark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--voice-on);
+  border-right-color: transparent;
+  border-radius: inherit;
+  animation: turn 1.1s linear infinite;
+}
+.bar[data-kind='problem'] .mark {
+  background: var(--hover-strong);
+  color: var(--text-muted);
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.18;
+  }
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mark::after {
+    animation: none !important;
+  }
+}

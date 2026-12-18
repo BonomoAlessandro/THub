@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Dictation } from '../../src/main/workspace/dictation';
+import { Dictation, SUBMIT_LIMIT_MS } from '../../src/main/workspace/dictation';
 import {
   CLICK_WAIT_MS,
   DictationClient,
@@ -12,6 +12,8 @@ import {
   NOTICE_MS,
   PROMPT_GONE_MS,
   SIGN_GONE_MS,
+  TEXT_SETTLE_MS,
+  TEXT_UNSURE_MS,
   SILENT_MS,
   TYPING_BLANKS,
 } from '../../src/renderer/terminal/dictationClient';
@@ -68,6 +70,13 @@ interface Look {
   startsAt: number;
   /** So viele Spalten früher als üblich bricht es die Eingabe um. */
   narrower: number;
+  /** So lange rechnet es nach dem Loslassen noch, bis das letzte Wort dasteht, und ob es so lange „Transcribing…“ zeigt. */
+  finishMs: number;
+  transcribing: boolean;
+  /** Vorläufiger Text ist abgedunkelt. */
+  dims: boolean;
+  /** Es schickt den fertigen Text selbst ab. */
+  autoSubmit: boolean;
 }
 
 const REAL: Look = {
@@ -79,6 +88,10 @@ const REAL: Look = {
   warmup: 2,
   startsAt: 6,
   narrower: 0,
+  finishMs: 0,
+  transcribing: true,
+  dims: true,
+  autoSubmit: false,
 };
 /** Dasselbe, aber der Text steht erst am Ende da: So sind Zeichen einfacher zu vergleichen. */
 const PLAIN: Look = { ...REAL, live: false };
@@ -112,6 +125,17 @@ class FakeClaude {
   private typedByHold = 0;
   private release: (() => void) | null = null;
   private speaking: (() => void) | null = null;
+  /** Niemand sagt etwas: Es setzt auch am Ende keinen Text ein. */
+  silent = false;
+  /** Es rechnet nach dem Loslassen noch. */
+  finishing = false;
+  /** Was mit Enter oder `autoSubmit` abging. */
+  submitted: string[] = [];
+  /** Enter in einer Rückfrage, und in der leeren Eingabe: Dort nähme es Claudes Vorschlag an. */
+  confirmed = 0;
+  accepted = 0;
+  private provisional = false;
+  private finishDue = false;
   /** Es hat gezeichnet, ohne dass eine Taste kam. */
   drawn: () => void = () => undefined;
 
@@ -140,6 +164,7 @@ class FakeClaude {
     const waiting = this.stalled ?? [];
     this.stalled = null;
     for (const data of waiting) this.input(data);
+    if (this.finishDue) this.finish();
     // Das Loslassen, das es im Hänger verpasst hat, bemerkt es jetzt.
     if (this.held > 0) {
       this.release?.();
@@ -156,11 +181,17 @@ class FakeClaude {
   }
 
   private key(char: string): void {
+    if (char === '\r') {
+      if (this.dialog) this.confirmed++;
+      else if (this.text.trim() === '') this.accepted++;
+      else this.send();
+      return;
+    }
     if (char !== ' ' && !this.recording) {
       // Eine andere Taste unterbricht das Halten; die Leerzeichen davor sind Text.
       this.held = 0;
       this.typedByHold = 0;
-      this.sign = '';
+      if (!this.finishing) this.sign = '';
     }
     if (char === '\x1b[C' || char === '\x1b[D') {
       this.caret = Math.max(0, Math.min(this.caret + (char === '\x1b[C' ? 1 : -1), this.text.length));
@@ -203,11 +234,46 @@ class FakeClaude {
   private released(): void {
     // Ein Claude, das hängt, bemerkt auch das Loslassen nicht; die wartenden Leerzeichen kommen zuerst.
     if (this.stalled) return;
-    if (this.recording && !this.look.live) this.insert('diktiert');
+    const { finishMs, live, transcribing } = this.look;
+    const spoke = this.recording;
     this.silence();
     this.recording = false;
     this.sign = '';
     this.held = 0;
+    this.typedByHold = 0;
+    if (spoke && finishMs > 0) {
+      this.finishing = true;
+      if (transcribing) this.sign = 'Transcribing…';
+      this.clock.schedule(finishMs, () => {
+        this.finishDue = true;
+        if (this.stalled) return;
+        this.finish();
+        this.drawn();
+      });
+    } else if (spoke) {
+      if (!live && !this.silent) this.insert('diktiert');
+      this.provisional = false;
+    }
+  }
+
+  /** Das letzte Wort steht da, und nichts ist mehr vorläufig. */
+  private finish(): void {
+    this.finishDue = false;
+    if (!this.finishing) return;
+    this.finishing = false;
+    this.provisional = false;
+    if (!this.recording) this.sign = '';
+    // Läuft schon die nächste Aufnahme an, gehört der Text vor ihre Leerzeichen.
+    this.caret -= this.typedByHold;
+    if (!this.silent) this.insert('diktiert');
+    this.caret += this.typedByHold;
+    if (this.look.autoSubmit) this.send();
+  }
+
+  private send(): void {
+    this.submitted.push(this.text);
+    this.text = '';
+    this.caret = 0;
     this.typedByHold = 0;
   }
 
@@ -230,7 +296,10 @@ class FakeClaude {
         next();
         if (this.stalled) return;
         beat++;
-        if (this.look.live && beat % 4 === 0) this.insert('diktiert');
+        if (this.look.live && beat % 4 === 0) {
+          this.insert('diktiert');
+          this.provisional = true;
+        }
         if (this.look.live || this.look.bar) this.drawn();
       });
     };
@@ -298,6 +367,7 @@ class FakeClaude {
       cursorCol,
       lineAt: (row) => (lines[row] === undefined ? undefined : { text: lines[row].trimEnd(), isWrapped: false }),
       textBefore: (row, col) => (lines[row] ?? '').padEnd(col).slice(0, col),
+      dimBefore: (row, col) => look.dims && this.provisional && !this.dialog && row === cursorRow && col > INDENT,
     };
   }
 }
@@ -322,6 +392,8 @@ function setup(
     else process();
   };
   const draw = (): void => client.screenChanged('a', true);
+  /** Was im Bild stand, als THub ein Enter schickte: nie eine Rückfrage, nie ein unfertiger Satz. */
+  const entered: { dialog: boolean; early: boolean; empty: boolean }[] = [];
   claude.drawn = draw;
   let blocked: DictationEnd | null = null;
   let refusal: 'notReady' | 'blocked' | null = null;
@@ -332,10 +404,15 @@ function setup(
     clock,
     write: (_tabId, data) => {
       written.push(data);
+      if (data === '\r') {
+        const early = claude.recording || claude.finishing;
+        entered.push({ dialog: claude.dialog !== null, early, empty: claude.text.trim() === '' });
+      }
       arrive(data);
     },
     blocked: () => blocked,
     eraseBlocked: () => claude.dialog !== null,
+    justChanged: () => false,
     emit: (state) => {
       const own = state.phase === 'ended' && ['notStarted', 'lost', 'waiting'].includes(state.reason);
       if (state.phase === 'ended') ended.push({ reason: state.reason, sent: state.sent });
@@ -352,12 +429,20 @@ function setup(
       } else if (command.type === 'dictationStop') core.stop('stopped');
       else if (command.type === 'dictationSeen') core.seen(command.run, command.sign);
       else if (command.type === 'dictationErase') core.erase(command.run, command.count);
+      else if (command.type === 'dictationSubmit') core.submit();
+      else if (command.type === 'dictationText') core.text(command.run, command.text);
     },
     screen: () => claude.screen(),
     now: () => clock.now(),
     schedule: (ms, callback) => clock.schedule(ms, callback),
     changed: () => undefined,
   });
+  const type = (text: string): void => {
+    // Wie in der Ansicht: Zuerst erfährt es die Oberfläche, dann schickt sie es dem Kern.
+    client.userInput('a');
+    core.input('a');
+    arrive(text);
+  };
   return {
     clock,
     claude,
@@ -365,17 +450,17 @@ function setup(
     core,
     sent,
     written,
+    entered,
+    type,
+    /** Enter im Terminal: Gehört es nicht THub, geht es wie jede Taste an Claude. */
+    enter: (): void => {
+      if (!client.submit('a')) type('\r');
+    },
     aborted,
     ended,
     draw,
     block: (reason: DictationEnd | null) => (blocked = reason),
     refuse: (reason: 'notReady' | 'blocked') => (refusal = reason),
-    type: (text: string) => {
-      // Wie in der Ansicht: Zuerst erfährt es die Oberfläche, dann schickt sie es dem Kern.
-      client.userInput('a');
-      core.input('a');
-      arrive(text);
-    },
     spaces: () => written.filter((d) => d === ' ').length,
   };
 }
@@ -460,7 +545,7 @@ describe('Aufnahme, wie sie beim echten Claude aussieht', () => {
       block(s.claude);
       s.client.toggle('a');
       s.clock.advance(10_000);
-      expect(s.sent).toEqual([]);
+      expect(steps(s)).toEqual(['dictationMissed']);
       expect(s.client.view.notice).toEqual({ tabId: 'a', kind: 'notNow' });
     }
   });
@@ -555,11 +640,11 @@ describe('Ein Klick, während Claude zeichnet', () => {
   it('gelingt es nicht, schickt er nichts und sagt es', () => {
     const s = pending();
     s.clock.advance(CLICK_WAIT_MS + 50);
-    expect(s.sent).toEqual([]);
+    expect(steps(s)).toEqual(['dictationMissed']);
     expect(s.client.view).toEqual({ active: null, notice: { tabId: 'a', kind: 'notNow' } });
     back(s);
     s.clock.advance(60_000);
-    expect(s.sent).toEqual([]);
+    expect(steps(s)).toEqual(['dictationMissed']);
     expect(s.clock.pendingTimers()).toBe(0);
   });
 
@@ -1084,6 +1169,168 @@ describe('Es beginnt keine Aufnahme', () => {
   });
 });
 
+describe('Enter während der Aufnahme (Ticket 83)', () => {
+  const enters = (s: { written: string[] }): number => s.written.filter((d) => d === '\r').length;
+
+  it('schickt den ganzen gesprochenen Text genau einmal ab, auch wenn Claude ihn erst nach zwei Sekunden einsetzt', () => {
+    for (const transcribing of [true, false]) {
+      for (const finishMs of [0, 300, 2000]) {
+        const s = listening('Bitte: ', { live: true, finishMs, transcribing });
+        s.enter();
+        expect(s.client.view.active).toEqual({ tabId: 'a', phase: 'sending' });
+        // Weitere Drücke, solange es wartet, zählen nicht.
+        s.clock.advance(100);
+        s.enter();
+        s.clock.advance(10_000);
+        s.enter();
+        const name = `${finishMs} ms, ${transcribing ? 'mit' : 'ohne'} Transcribing…`;
+        expect(s.claude.submitted, name).toHaveLength(1);
+        expect(s.claude.submitted[0], name).toMatch(/^Bitte: (diktiert)+$/);
+        expect(enters(s), name).toBe(1);
+        expect(s.entered, name).toEqual([{ dialog: false, early: false, empty: false }]);
+        expect(s.client.view).toEqual({ active: null, notice: null });
+      }
+    }
+  });
+
+  it('war „Transcribing…“ zu sehen, geht er rasch ab, sonst mit Luft für eine langsame Verbindung', () => {
+    const quick = listening('', { finishMs: 800, transcribing: true });
+    quick.enter();
+    quick.clock.advance(200 + 800 + TEXT_SETTLE_MS + 100);
+    expect(enters(quick)).toBe(1);
+    const slow = listening('', { finishMs: 0 });
+    slow.enter();
+    slow.clock.advance(200 + TEXT_UNSURE_MS - 100);
+    expect(enters(slow)).toBe(0);
+    slow.clock.advance(300);
+    expect(enters(slow)).toBe(1);
+  });
+
+  it('solange noch abgedunkelter Text dasteht, geht nichts ab', () => {
+    const s = listening('', { live: true, finishMs: 9000, transcribing: false });
+    s.enter();
+    s.clock.advance(8500);
+    expect(enters(s)).toBe(0);
+    s.clock.advance(5000);
+    expect(s.entered).toEqual([{ dialog: false, early: false, empty: false }]);
+  });
+
+  it('eine leere Eingabe schickt nichts ab: Enter nähme dort Claudes Vorschlag an', () => {
+    const s = setup('swallows');
+    s.client.toggle('a');
+    s.clock.advance(1000);
+    s.enter();
+    s.clock.advance(20_000);
+    expect(enters(s)).toBe(0);
+    expect(s.claude.accepted).toBe(0);
+    expect(s.client.view).toEqual({ active: null, notice: null });
+  });
+
+  it('sagt der Nutzer nichts, bleibt auch ein früherer Entwurf stehen', () => {
+    for (const finishMs of [0, 800]) {
+      const s = setup('records', { text: 'halber Entwurf ', look: { finishMs } });
+      s.claude.silent = true;
+      s.client.toggle('a');
+      s.clock.advance(3000);
+      s.enter();
+      s.clock.advance(20_000);
+      expect(enters(s)).toBe(0);
+      expect(s.claude.text).toBe('halber Entwurf ');
+      expect(s.client.view).toEqual({ active: null, notice: null });
+    }
+  });
+
+  it('hat Claude mit `autoSubmit` schon selbst abgeschickt, kommt keines dazu', () => {
+    for (const finishMs of [300, 2000]) {
+      const s = listening('', { live: true, finishMs, autoSubmit: true });
+      s.enter();
+      s.clock.advance(20_000);
+      expect(s.claude.submitted).toHaveLength(1);
+      expect(enters(s)).toBe(0);
+    }
+  });
+
+  it('hört Claude nicht zu, geht der alte Text nicht ab; die Leerzeichen sind weg, und ein Hinweis sagt es', () => {
+    for (const at of [60, 300, 500]) {
+      const s = setup('types', { text: 'mach das' });
+      s.client.toggle('a');
+      s.clock.advance(at);
+      s.enter();
+      s.clock.advance(TEXT_UNSURE_MS + CLEAN_MS);
+      expect(enters(s)).toBe(0);
+      expect(s.claude.text).toBe('mach das');
+      expect(s.client.view).toEqual({ active: null, notice: { tabId: 'a', kind: 'notStarted' } });
+    }
+  });
+
+  it('zeigt Claude gar nichts an, geht ein neuer Text trotzdem ab', () => {
+    const s = setup('records', { text: 'Bitte: ', look: { sign: 'none' } });
+    s.client.toggle('a');
+    s.clock.advance(5000);
+    s.enter();
+    s.clock.advance(5000);
+    expect(s.claude.submitted).toEqual(['Bitte: diktiert']);
+  });
+
+  it('eine andere Taste, der Knopf, ein anderer Tab und das Neuladen heben es auf', () => {
+    const ways: [string, (s: ReturnType<typeof setup>) => void][] = [
+      ['Taste', (s) => s.type('x')],
+      ['Pfeil', (s) => s.type('\x1b[D')],
+      ['Knopf', (s) => s.client.toggle('a')],
+      ['Tab', (s) => s.client.buttonGone('a')],
+      ['Neuladen', (s) => s.client.dispose()],
+    ];
+    for (const [name, way] of ways) {
+      const s = listening('', { live: true, finishMs: 1000 });
+      s.enter();
+      s.clock.advance(400);
+      way(s);
+      s.clock.advance(20_000);
+      expect(enters(s), name).toBe(0);
+      expect(s.claude.submitted, name).toEqual([]);
+      expect(s.client.view.active, name).toBeNull();
+      expect(s.clock.pendingTimers(), name).toBe(0);
+    }
+  });
+
+  it.each([['Rückfrage', QUESTION], ['langes Menü', LONG_MENU], ['Rahmen', FRAMED], ['ohne Linie', FREE]])(
+    'geht inzwischen etwas anderes auf, landet dort nie ein Enter: %s',
+    (_name, dialog) => {
+      for (const at of [10, 300, 900, 1400]) {
+        const s = listening('', { live: true, finishMs: 1000 });
+        s.enter();
+        s.clock.advance(at);
+        s.claude.dialog = dialog;
+        s.draw();
+        s.clock.advance(20_000);
+        expect(s.claude.confirmed, `nach ${at} ms`).toBe(0);
+        expect(enters(s), `nach ${at} ms`).toBe(0);
+        expect(s.client.view.active).toBeNull();
+      }
+    },
+  );
+
+  it('wird Claude nicht fertig, geht nach der Grenze nichts ab, und ein Hinweis sagt es', () => {
+    const s = listening('', { live: true, finishMs: SUBMIT_LIMIT_MS + 5000 });
+    s.enter();
+    s.clock.advance(SUBMIT_LIMIT_MS);
+    expect(s.client.view).toEqual({ active: null, notice: { tabId: 'a', kind: 'late' } });
+    s.clock.advance(20_000);
+    expect(enters(s)).toBe(0);
+  });
+
+  it('ohne Aufnahme bleibt Enter, wie es ist', () => {
+    const s = setup('records', { text: 'mach das' });
+    expect(s.client.submit('a')).toBe(false);
+    s.enter();
+    expect(s.claude.submitted).toEqual(['mach das']);
+    expect(enters(s)).toBe(0);
+    // Auch nicht, wenn die Aufnahme in einem anderen Tab läuft.
+    const other = listening('');
+    expect(other.client.submit('b')).toBe(false);
+  });
+});
+
 describe('Zufällige Abläufe', () => {
   /** Feste Folge von Zufallszahlen (mulberry32), damit ein Fehlschlag sich wiederholen lässt. */
   function random(seed: number): () => number {
@@ -1119,7 +1366,13 @@ describe('Zufällige Abläufe', () => {
               // Eine gehaltene Taste erkennt Claude laut Dokumentation erst an mehreren schnellen Leerzeichen.
               startsAt: Math.max(3, warmup + pick([1, 2, 4])),
               narrower: pick([0, 0, 1, 3]),
+              finishMs: 0,
+              transcribing: next() < 0.5,
+              dims: next() < 0.5,
+              autoSubmit: next() < 0.2,
             };
+      // Wie lange Claude nach dem Loslassen noch rechnet.
+      look.finishMs = pick([0, 0, 50, 400, 1200, 2000]);
       const s = setup(mode, { text, caret, latency, cols: pick([24, 60, 120]), look });
       if (next() < 0.2) s.claude.height = pick([12, 14, 18]);
       let typed = '';
@@ -1128,9 +1381,21 @@ describe('Zufällige Abläufe', () => {
       let away = false;
       let asked = false;
       let early = false;
+      /** Enter, und wie viele davon THub zurückhielt. */
+      let presses = 0;
+      let held = 0;
       for (let step = 0; step < 16; step++) {
         const action = next();
-        if (action < 0.4) s.client.toggle('a');
+        if (action < 0.3) s.client.toggle('a');
+        else if (action < 0.4) {
+          presses++;
+          if (s.client.submit('a')) held++;
+          else if (s.claude.dialog === null) {
+            // Ohne Aufnahme geht es wie jede Taste an Claude und schickt den Text ab; hier genügt, dass THub es nicht nimmt.
+            s.type('Q');
+            typed += 'Q';
+          }
+        }
         else if (action < 0.46) {
           stalled = true;
           s.claude.stall();
@@ -1180,18 +1445,32 @@ describe('Zufällige Abläufe', () => {
       // Solange Claude zuhört, hat THub sie nie von sich aus beendet.
       expect(s.aborted, name).toEqual([]);
 
+      // Enter: nie in eine Rückfrage, nie mehr als eines je Druck, nie in eine leere Eingabe und nie vor dem Text. Hängt
+      // Claude, ohne etwas anzuzeigen, oder kommt alles stark verzögert an, ist ihm das nicht anzusehen.
+      const entered = s.written.filter((d) => d === '\r').length;
+      expect(entered, name).toBeLessThanOrEqual(held);
+      expect(held, name).toBeLessThanOrEqual(presses);
+      expect(s.entered.some((e) => e.dialog || e.empty), name).toBe(false);
+      const plainSight = look.sign !== 'none' && look.transcribing && s.claude.height === 1000;
+      if (plainSight || (!stalled && latency <= 60)) expect(s.entered.some((e) => e.early), name).toBe(false);
+      if (latency === 0 && !stalled) expect(s.claude.confirmed, name).toBe(0);
+
       const bare = (value: string): string => {
         // Nach einer Pfeiltaste kann etwas mitten im diktierten Wort landen, auch ein zweites.
         let rest = value.replace(/[Q ]/g, '');
         while (rest.includes('diktiert')) rest = rest.replace('diktiert', '');
         return rest;
       };
-      expect(bare(s.claude.text), name).toBe(bare(text));
+      // Was abgeschickt ist, zählt mit.
+      const all = s.claude.submitted.join('') + s.claude.text;
+      // Rechnet Claude, ohne es zu zeigen, kann es den Text genau dann einsetzen, wenn Rücktasten unterwegs sind.
+      const racing = latency > 0 && look.finishMs > 0 && (!look.transcribing || look.sign === 'none');
+      if (!racing) expect(bare(all), name).toBe(bare(text));
       const count = (value: string) => value.split(' ').length;
-      expect(count(s.claude.text), name).toBeGreaterThanOrEqual(count(text));
+      expect(count(all), name).toBeGreaterThanOrEqual(count(text));
       // Was der Nutzer als Leerzeichen tippt, bleibt ebenfalls stehen, solange Claude Leerzeichen als Text nimmt.
       const own = typed.replace(/Q/g, '').length;
-      if (mode === 'types') expect(count(s.claude.text), name).toBeGreaterThanOrEqual(count(text) + own);
+      if (mode === 'types') expect(count(all), name).toBeGreaterThanOrEqual(count(text) + own);
       // Nie eine Aufnahme ohne Klick. Hängt Claude oder kommt alles stark verzögert an, kann es aus Leerzeichen, die beim
       // Ende schon unterwegs waren, noch eine kurze machen; verhindern kann THub das nicht. Ebenso wenig, wenn es die
       // Anzeige nicht sieht oder Claude schon nach wenigen Leerzeichen neu beginnt. Hinter einer Rückfrage nimmt nur das

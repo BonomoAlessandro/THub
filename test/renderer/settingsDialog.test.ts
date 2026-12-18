@@ -22,6 +22,7 @@ vi.stubGlobal('window', {
     send: (command) => void sent.push(command),
     loadAppInfo: () => new Promise(() => {}),
     pickDirectory: () => Promise.resolve(null),
+    voiceKeyStatus: () => Promise.resolve('none'),
   } satisfies Partial<THubApi>,
 });
 
@@ -163,7 +164,7 @@ describe('Einstellungsdialog mit Seitenleiste (Ticket 56)', () => {
       'Standardordner',
       'Standard-Shell',
       'Mit Windows starten',
-      'Sprach-Knopf in Claude-Tabs',
+      'Sprach-Knopf in Claude-Tabs', 'Taste für die Aufnahme', 'Auch in anderen Programmen',
       'Export und Import',
     ]);
     expect(labels(appearance)).toEqual(['Design', 'Tabs', 'Schriftgrösse im Terminal']);
@@ -183,6 +184,22 @@ describe('Einstellungsdialog mit Seitenleiste (Ticket 56)', () => {
       `<button type="button" role="switch" class="${cls}" aria-checked="${on}" aria-label="Sprach-Knopf in Claude-Tabs"></button>`;
     expect(html()).toContain(control('switch on', true));
     expect(html(false)).toContain(control('switch', false));
+  });
+
+  it('„Taste für die Aufnahme“ (Ticket 83): standardmässig keine, sonst mit `×` zum Entfernen; ohne Sprach-Knopf blass', () => {
+    const general = (patch: Partial<Settings>) => panels(dialog('general', patch)).at(0)!.body;
+    const none = general({});
+    expect(none).toContain('aria-label="Taste für die Aufnahme wählen">Keine</button>');
+    expect(none).not.toContain('Taste entfernen');
+    expect(none).toMatch(/class="switch on" aria-checked="true" aria-label="Auch in anderen Programmen"/);
+    const chosen = general({ voiceKey: 'Ctrl+Alt+M', voiceKeyGlobal: false });
+    expect(chosen).toContain('<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd>');
+    expect(chosen).toContain('aria-label="Taste entfernen"');
+    expect(chosen).toMatch(/class="switch" aria-checked="false" aria-label="Auch in anderen Programmen"/);
+    const off = general({ voiceKey: 'F9', voiceButton: false });
+    expect(off.match(/set-row voice-key off/g)).toHaveLength(2);
+    expect(off.match(/disabled=""/g)).toHaveLength(3);
+    expect(panels(dialog('shortcuts', { voiceKey: 'F9' })).at(-1)!.body).toContain('Sprachaufnahme starten und beenden');
   });
 
   it('„Mit Windows starten“ ist ein Schalter, standardmässig aus', () => {

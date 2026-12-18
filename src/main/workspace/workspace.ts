@@ -30,7 +30,9 @@ import type {
   ClosedTabInfo,
   Controller,
   DictationEnd,
+  DictationMiss,
   DictationSign,
+  DictationText,
   GroupSnapshot,
   RecentDir,
   ReminderAction,
@@ -151,6 +153,13 @@ const KILL_PROBE_TIMEOUT_MS = 1000;
  * einer Unterbrechung oder einer abgelehnten Rückfrage meldet Claude nichts.
  */
 const ESC_QUIET_MS = 1500;
+/**
+ * So lange braucht eine Ausgabe höchstens, bis die Oberfläche sie im Bild hat (Ticket 83). Kam so kurz vor dem Enter noch
+ * etwas, hat sie es vielleicht nicht gesehen.
+ */
+const PICTURE_LAG_MS = 20;
+/** So lange bleibt die Oberfläche nach der Taste für die Aufnahme ungebremst, bis sie beginnt (Ticket 83). */
+const VOICE_KEY_WAIT_MS = 3000;
 /**
  * Nach einer Antwort (Enter oder Ziffer) in einem wartenden Claude-Tab: Kommt so lange weder ein Hook-Ereignis noch
  * ein neuer Nachfahre des Claude-Prozesses, ruht Claude. So endet eine Ablehnung mit „No“ und Enter, nach der Claude
@@ -625,6 +634,19 @@ export interface Workspace extends ClaudeReceiver {
   dictationSeen(run: number, sign: DictationSign): void;
   /** Entfernt bis zu `count` eigene Leerzeichen der beendeten Aufnahme `run`, nie mehr, als der Kern geschickt hat. */
   dictationErase(run: number, count: number): void;
+  /**
+   * Enter während der Aufnahme (Ticket 83): Sie endet, und genau ein Enter geht ab, sobald die Oberfläche mit
+   * `dictationText` meldet, dass Claude den Text fertig eingesetzt hat. Was daraus wird, meldet `submitted`.
+   */
+  dictationSubmit(): void;
+  dictationText(run: number, text: DictationText): void;
+  /**
+   * Die Taste für die Aufnahme, gedrückt in einem anderen Programm (Ticket 83): Läuft eine Aufnahme oder wartet ihr Enter,
+   * endet das. Sonst bekommt die Oberfläche `voiceKey` und drückt den Sprach-Knopf, oder sie meldet mit `dictationMissed`,
+   * warum es nicht geht.
+   */
+  voiceKeyPressed(): void;
+  dictationMissed(reason: DictationMiss): void;
   /** Startet eine beendete Shell neu. */
   restartTab(tabId: string, side?: SideId): void;
 
@@ -899,6 +921,8 @@ interface TabRuntime {
   continuedFrom?: string;
   /** Zählt die Ausgabestücke der Shell; daran erkennt die Sicherung, ob sich der Inhalt geändert hat. */
   output: number;
+  /** Wann das letzte davon kam (Ticket 83). */
+  outputAt?: number;
   /**
    * Nummer des letzten Stücks, das das Bild des Terminals geändert hat (Ticket 66): Ausgabe, Grösse und was THub selbst
    * schreibt, fortlaufend ab 1.
@@ -1091,6 +1115,8 @@ class WorkspaceCore implements Workspace {
   private readonly dictation: Dictation;
   /** Die Shell, in der die Aufnahme begann; eine andere im selben Tab bekommt kein Leerzeichen. */
   private dictationShell: object | undefined;
+  /** Die Taste ist im Hintergrund gedrückt, und die Oberfläche sucht noch den Anfang (Ticket 83). */
+  private voiceKeyWait: CancelTimer | null = null;
   /** Setzt die Bremse der Oberfläche wieder, solange sie für eine Aufnahme gelöst ist (`syncDictationThrottle`). */
   private dictationRestore: (() => void) | null = null;
 
@@ -1120,6 +1146,10 @@ class WorkspaceCore implements Workspace {
       write: (tabId, data) => this.typeIntoTab(tabId, data),
       blocked: (tabId) => this.dictationBlocked(tabId),
       eraseBlocked: (tabId) => this.claudeInputBlocked(tabId) !== null,
+      justChanged: (tabId) => {
+        const changedAt = this.runtimes.get(tabId)?.outputAt;
+        return changedAt !== undefined && this.ports.clock.now() - changedAt < PICTURE_LAG_MS;
+      },
       emit: (state) => {
         this.syncDictationThrottle();
         this.emit({ type: 'dictation', state }, LOCAL_SIDE);
@@ -2828,6 +2858,34 @@ class WorkspaceCore implements Workspace {
     this.dictation.erase(run, count);
   }
 
+  dictationSubmit(): void {
+    this.dictation.submit();
+  }
+
+  dictationText(run: number, text: DictationText): void {
+    this.dictation.text(run, text);
+  }
+
+  voiceKeyPressed(): void {
+    if (this.stopping) return;
+    if (this.dictation.tabId !== null) {
+      this.dictation.stop('stopped');
+      return;
+    }
+    // Im verdeckten Fenster ist die Oberfläche gebremst; den Anfang muss sie sofort messen.
+    this.voiceKeyWait?.();
+    this.voiceKeyWait = this.ports.clock.schedule(VOICE_KEY_WAIT_MS, () => {
+      this.voiceKeyWait = null;
+      this.syncDictationThrottle();
+    });
+    this.syncDictationThrottle();
+    this.emit({ type: 'voiceKey' }, LOCAL_SIDE);
+  }
+
+  dictationMissed(reason: DictationMiss): void {
+    this.emit({ type: 'dictationMissed', reason }, LOCAL_SIDE);
+  }
+
   /**
    * Löst die Bremse der Oberfläche, solange eine Aufnahme läuft und das Fenster verdeckt ist (Ticket 81): Den Takt führt
    * der Kern, aber dass Claude von sich aus aufgehört hat, sieht nur die Oberfläche. Gebremst merkte sie es erst nach
@@ -2837,7 +2895,7 @@ class WorkspaceCore implements Workspace {
    * minimierten Fenster ab. Der Kern merkt sich deshalb „verdeckt“ und übergeht ihre Meldung, bis die Bremse wieder gilt.
    */
   private syncDictationThrottle(): void {
-    const wanted = this.dictation.busy && !this.localVisible && !this.stopping;
+    const wanted = (this.dictation.busy || this.voiceKeyWait !== null) && !this.localVisible && !this.stopping;
     if (wanted === (this.dictationRestore !== null)) return;
     if (wanted) {
       this.dictationRestore = this.ports.window.releaseThrottle?.() ?? (() => undefined);
@@ -2939,6 +2997,7 @@ class WorkspaceCore implements Workspace {
         data: (chunk) => {
           if (!isCurrent()) return;
           runtime.output++;
+          runtime.outputAt = this.ports.clock.now();
           // Die Ordner-Meldungen bleiben im Strom; xterm.js ignoriert sie.
           this.terminalEvent(runtime, { type: 'output', tabId: tab.id, data: chunk }, { kind: 'output', data: chunk });
           this.takeReportedCwd(tab, cwdReports.feed(chunk));
@@ -4850,8 +4909,10 @@ class WorkspaceCore implements Workspace {
       // Das Wachhalten (Ticket 70) bekommt ein Gast mit dem Stand der Gastgeber-Seite, nur Stand und Grund.
       case 'keepAwake':
         return undefined;
-      // Den Sprach-Knopf (Ticket 81) gibt es nur am eigenen Rechner.
+      // Den Sprach-Knopf (Ticket 81) und seine Taste (Ticket 83) gibt es nur am eigenen Rechner.
       case 'dictation':
+      case 'voiceKey':
+      case 'dictationMissed':
         return undefined;
       case 'tabs':
         return { ...event, tabs: event.tabs.filter((t) => !t.special), activeTabId: event.sharedActiveTabId };

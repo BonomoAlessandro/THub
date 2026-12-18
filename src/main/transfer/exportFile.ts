@@ -153,6 +153,8 @@ function exportedSettings(settings: Settings): ExportedSettings {
     reminderTime: settings.reminderTime,
     openAtLogin: settings.openAtLogin,
     voiceButton: settings.voiceButton,
+    voiceKey: settings.voiceKey,
+    voiceKeyGlobal: settings.voiceKeyGlobal,
   };
   if (settings.defaultShellId !== undefined) result.defaultShellId = settings.defaultShellId;
   return result;

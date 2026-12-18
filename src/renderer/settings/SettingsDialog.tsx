@@ -17,6 +17,7 @@ import { AccountSettings } from './AccountSettings';
 import { RemoteSettings } from './RemoteSettings';
 import { FIRST_SETTINGS_SECTION, sectionAfterKey, settingsSections, type SettingsSectionId } from './settingsSections';
 import { ShortcutsSection } from './ShortcutList';
+import { VoiceKeySettings } from './VoiceKeySettings';
 import { TaskSettings } from './TaskSettings';
 
 const api = window.thub;
@@ -146,7 +147,7 @@ export function SettingsDialog({
       />
     ),
     // Mit Fernsteuerung auch ihre Kürzel (Ticket 65).
-    shortcuts: <ShortcutsSection remote={remote !== null} />,
+    shortcuts: <ShortcutsSection remote={remote !== null} voiceKey={settings.voiceKey} />,
   };
 
   return (
@@ -219,7 +220,7 @@ interface SectionProps {
 
 /**
  * Bereich „Allgemein“: Standardordner, Standard-Shell, „Mit Windows starten“ (bis Ticket 56 unter „Aufgaben“) und der
- * Sprach-Knopf (Ticket 81), darunter „Daten“ mit Export und Import (Ticket 82).
+ * Sprach-Knopf (Ticket 81) mit seiner Taste (Ticket 83), darunter „Daten“ mit Export und Import (Ticket 82).
  */
 function GeneralSection({
   settings,
@@ -327,6 +328,7 @@ function GeneralSection({
           />
         </div>
       </div>
+      <VoiceKeySettings settings={settings} update={update} loadStatus={api.voiceKeyStatus} />
       <h4>Daten</h4>
       <div className="set-row data-transfer">
         <div>

@@ -4,22 +4,25 @@
 // - prüft sie beim Klick, ob Claudes Eingabe im Bild steht und den Cursor hat,
 // - sagt sie dem Kern, was sie während der Aufnahme sieht: Claude zeigt „listening…“, das verschwindet wieder, die
 //   Eingabe ist weg, oder die Leerzeichen sammeln sich als Text,
-// - lässt sie danach die Leerzeichen von THub entfernen, die in der Eingabe stehen geblieben sind.
+// - lässt sie danach die Leerzeichen von THub entfernen, die in der Eingabe stehen geblieben sind,
+// - sagt sie nach Enter (Ticket 83), wann Claude mit dem Text fertig ist und er abgehen kann.
 //
 // Wie Claude während einer Aufnahme aussieht, zeigt ein Bild vom 2026-12-18 (claudePrompt.ts). Zeigt eine andere Version
 // nichts davon, läuft die Aufnahme trotzdem, bis der Nutzer sie beendet oder die Leerzeichen sich sammeln.
 
 import { SPACE_INTERVAL_MS } from '../../shared/dictation';
-import type { DictationSign, DictationState, WorkspaceCommand } from '../../shared/types';
+import type { DictationSign, DictationState, DictationText, WorkspaceCommand } from '../../shared/types';
 import {
   addedBlanks,
   allArrived,
   cursorInPrompt,
   dictationShown,
   findClaudePrompt,
+  inputLines,
   markCaret,
   overflowedPrompt,
   ownBlanks,
+  provisionalText,
   sameCaret,
   sameText,
   type CaretMark,
@@ -57,19 +60,29 @@ export const KEY_QUIET_MS = 2000;
 export const CLICK_WAIT_MS = 1500;
 /** So oft sieht ein wartender Klick auch ohne Änderung im Terminal nach. */
 const CLICK_RETRY_MS = 100;
+/**
+ * So lange muss die Eingabe nach Enter ruhig sein, bis der Text abgeht (Ticket 83). Stand „Transcribing…“ da und ist weg,
+ * hat Claude ihn eingesetzt; dann genügt kurz. Sonst ist nicht zu sehen, ob noch etwas kommt: Dann wartet THub lange genug
+ * für eine langsame Verbindung. Zu früh, und Claude bekäme den halben Satz.
+ */
+export const TEXT_SETTLE_MS = 500;
+export const TEXT_UNSURE_MS = 2500;
 /** So lange steht der Hinweis über dem Knopf. */
 export const NOTICE_MS = 10_000;
 
 /**
  * Hinweis über dem Knopf: Das Diktat ist nicht eingeschaltet (`notReady`), Claude hat nicht zu hören begonnen
- * (`notStarted`), oder seine Eingabe war beim Klick nicht bereit (`notNow`).
+ * (`notStarted`), seine Eingabe war beim Klick nicht bereit (`notNow`), oder es wurde nach Enter nicht fertig (`late`).
  */
-export type VoiceNoticeKind = 'notReady' | 'notStarted' | 'notNow';
+export type VoiceNoticeKind = 'notReady' | 'notStarted' | 'notNow' | 'late';
+
+/** `sending`: Enter ist gedrückt, und THub wartet auf den Text. */
+export type VoicePhase = 'starting' | 'recording' | 'sending';
 
 /** Was der Knopf zeigt. */
 export interface VoiceView {
-  /** Die Aufnahme, die beginnt oder läuft, auch ein Klick, der noch auf Claudes Eingabe wartet. */
-  active: { tabId: string; phase: 'starting' | 'recording' } | null;
+  /** Die Aufnahme, die beginnt oder läuft, auch ein Klick, der noch auf Claudes Eingabe wartet, oder ein Enter. */
+  active: { tabId: string; phase: VoicePhase } | null;
   notice: { tabId: string; kind: VoiceNoticeKind } | null;
 }
 
@@ -110,6 +123,19 @@ interface Active {
   tall: boolean;
 }
 
+/** Ein Enter, das auf Claudes Text wartet. */
+interface Sending {
+  /** Die beendete Aufnahme. */
+  of: Active;
+  /** Was zuletzt in der Eingabe stand, und seit wann sie ruhig ist. */
+  input: string;
+  since: number;
+  /** „Transcribing…“ stand da: Ist es weg, ist der Text eingesetzt. */
+  transcribed: boolean;
+  /** Seit wann die Eingabe fehlt. */
+  goneAt: number | null;
+}
+
 /** Was nach einer Aufnahme wegzuräumen ist. */
 interface Cleanup {
   /** Die beendete Aufnahme. */
@@ -127,7 +153,7 @@ interface Cleanup {
 }
 
 /** Nach diesen Enden darf THub eigene Leerzeichen entfernen; wie im Kern (`ERASABLE_ENDS`). */
-const ERASABLE = new Set(['notStarted', 'stopped', 'tab', 'setting', 'lost']);
+const ERASABLE = new Set(['notStarted', 'stopped', 'enter', 'tab', 'setting', 'lost']);
 
 const IDLE: VoiceView = { active: null, notice: null };
 
@@ -135,6 +161,7 @@ export class DictationClient {
   view: VoiceView = IDLE;
   private active: Active | null = null;
   private cleanup: Cleanup | null = null;
+  private sending: Sending | null = null;
   /** Ein Klick, der auf Claudes Eingabe wartet, und bis wann. */
   private click: { tabId: string; until: number } | null = null;
   /** Die letzte Taste des Nutzers je Tab: wann, wo die Schreibmarke stand, und ob Claude seither etwas ausgegeben hat. */
@@ -147,7 +174,7 @@ export class DictationClient {
 
   /** Klick auf den Knopf: beginnen oder beenden. */
   toggle(tabId: string): void {
-    if (this.active) {
+    if (this.active || this.sending) {
       // Auch bevor der Kern geantwortet hat: Er bekommt beide Befehle in dieser Reihenfolge.
       this.deps.send({ type: 'dictationStop' });
       return;
@@ -162,6 +189,18 @@ export class DictationClient {
       this.evaluateIn(EVALUATE_MS);
     }
     this.show();
+  }
+
+  /**
+   * Enter im Terminal dieses Tabs (Ticket 83): Während einer Aufnahme beendet es sie und wartet auf den Text, ein zweites
+   * ändert daran nichts.
+   * @returns `false`, wenn es keine gibt: Dann gehört das Enter dem Programm
+   */
+  submit(tabId: string): boolean {
+    if (this.sending?.of.tabId === tabId) return true;
+    if (this.active?.tabId !== tabId) return false;
+    this.deps.send({ type: 'dictationSubmit' });
+    return true;
   }
 
   /**
@@ -196,7 +235,7 @@ export class DictationClient {
 
   /** Der Knopf dieses Tabs ist verschwunden: anderer Tab, anderer Rechner, eingeklappt. Ohne ihn keine Aufnahme. */
   buttonGone(tabId: string): void {
-    if (this.active?.tabId === tabId) this.deps.send({ type: 'dictationStop' });
+    if ((this.active ?? this.sending?.of)?.tabId === tabId) this.deps.send({ type: 'dictationStop' });
     if (this.click?.tabId === tabId) this.dropClick();
     if (this.view.notice?.tabId === tabId) this.setNotice(null);
   }
@@ -232,8 +271,18 @@ export class DictationClient {
         if (state.reason === 'notStarted') this.setNotice({ tabId: state.tabId, kind: 'notStarted' });
         // Hörte Claude bis zum Schluss zu, hat es die Leerzeichen selbst geschluckt.
         if (ERASABLE.has(state.reason) && (!ended.heard || state.reason === 'lost')) this.cleanAfter(ended, state.sent);
+        if (state.reason === 'enter') {
+          this.sending = { of: ended, input: '', since: this.deps.now(), transcribed: false, goneAt: null };
+          this.evaluateIn(0);
+        }
         break;
       }
+      case 'submitted':
+        if (this.sending?.of.run !== state.run) break;
+        this.sending = null;
+        if (state.result === 'notHeard') this.setNotice({ tabId: state.tabId, kind: 'notStarted' });
+        if (state.result === 'late') this.setNotice({ tabId: state.tabId, kind: 'late' });
+        break;
     }
     this.show();
   }
@@ -246,13 +295,14 @@ export class DictationClient {
     const typed = this.typed.get(tabId);
     if (output && typed) typed.output = true;
     if (output && this.active?.tabId === tabId) this.active.outputAt = this.deps.now();
-    const watched = [this.active?.tabId, this.cleanup?.of.tabId, this.click?.tabId];
+    const watched = [this.active?.tabId, this.sending?.of.tabId, this.cleanup?.of.tabId, this.click?.tabId];
     if (watched.includes(tabId)) this.evaluateIn(EVALUATE_MS);
   }
 
   dispose(): void {
-    if (this.active) this.deps.send({ type: 'dictationStop' });
+    if (this.active || this.sending) this.deps.send({ type: 'dictationStop' });
     this.active = null;
+    this.sending = null;
     this.cleanup = null;
     this.click = null;
     this.cancelEvaluate?.();
@@ -277,6 +327,8 @@ export class DictationClient {
     } else {
       this.click = null;
       this.setNotice({ tabId: click.tabId, kind: 'notNow' });
+      // Kam der Druck aus einem anderen Programm, sagt es das Anzeigefenster.
+      this.deps.send({ type: 'dictationMissed', reason: 'notNow' });
     }
     this.show();
   }
@@ -298,6 +350,7 @@ export class DictationClient {
         return;
       }
       if (this.cleanup) this.cleanStep(this.cleanup);
+      if (this.sending) this.watchText(this.sending);
       if (this.click) this.retryClick(this.click);
     });
   }
@@ -356,6 +409,43 @@ export class DictationClient {
 
   private report(active: Active, sign: DictationSign): void {
     if (active.run !== null) this.deps.send({ type: 'dictationSeen', run: active.run, sign });
+  }
+
+  // ---------- Nach Enter: auf den Text warten ----------
+
+  /**
+   * Meldet dem Kern, wenn Claude den Text fertig eingesetzt hat. Zuständig für das Enter ist er: Passt ihm der Augenblick
+   * nicht, sieht die Oberfläche gleich noch einmal hin; gibt es keine Antwort mehr, hat er eine Grenze.
+   */
+  private watchText(sending: Sending): void {
+    const ended = sending.of;
+    const screen = this.deps.screen(ended.tabId);
+    if (ended.run === null || !screen) return;
+    const now = this.deps.now();
+    const prompt = findClaudePrompt(screen) ?? overflowedPrompt(screen, ended.tall);
+    if (!prompt) {
+      // Statt der Eingabe steht etwas anderes da, etwa eine Rückfrage: Dort darf nie ein Enter hin.
+      sending.goneAt ??= now;
+      if (now - sending.goneAt >= PROMPT_GONE_MS) this.reportText(ended.run, 'gone');
+      this.evaluateIn(PROMPT_GONE_MS);
+      return;
+    }
+    sending.goneAt = null;
+    const shown = dictationShown(screen, prompt);
+    if (shown === 'processing') sending.transcribed = true;
+    const input = inputLines(screen, prompt);
+    const ready = (shown === null || shown === 'none') && !provisionalText(screen, prompt) && cursorInPrompt(screen, prompt);
+    if (!ready || input !== sending.input || this.cleanup) {
+      sending.input = input;
+      sending.since = now;
+    }
+    const left = sending.since + (sending.transcribed ? TEXT_SETTLE_MS : TEXT_UNSURE_MS) - now;
+    if (left <= 0) this.reportText(ended.run, textToSend(ended, markCaret(screen, prompt)));
+    this.evaluateIn(Math.max(left, EVALUATE_MS));
+  }
+
+  private reportText(run: number, text: DictationText): void {
+    this.deps.send({ type: 'dictationText', run, text });
   }
 
   // ---------- Eigene Leerzeichen entfernen ----------
@@ -422,7 +512,8 @@ export class DictationClient {
   }
 
   private show(): void {
-    const shown = this.active ?? (this.click && { tabId: this.click.tabId, phase: 'starting' as const });
+    const waiting = this.sending && { tabId: this.sending.of.tabId, phase: 'sending' as const };
+    const shown = this.active ?? waiting ?? (this.click && { tabId: this.click.tabId, phase: 'starting' as const });
     const active = shown && { tabId: shown.tabId, phase: shown.phase };
     if (active?.tabId === this.view.active?.tabId && active?.phase === this.view.active?.phase) return;
     this.view = { ...this.view, active };
@@ -461,6 +552,17 @@ function grow(growth: Growth, mark: CaretMark): void {
 /** So viele Leerzeichen sammeln sich nur, wenn Claude nicht zuhört. */
 function collected(growth: Growth | null): boolean {
   return growth !== null && growth.added >= TYPING_BLANKS && growth.steps >= TYPING_STEPS;
+}
+
+/**
+ * Ob in der ruhigen Eingabe gesprochener Text zum Abschicken steht, links der Schreibmarke: Rechts davon kann Claudes
+ * Vorschlag stehen, und Enter nähme ihn an. Ist seit dem Klick nichts dazugekommen, bleibt auch ein früherer Entwurf
+ * stehen; aus einem anderen Programm sähe der Nutzer gar nicht, was da abginge.
+ */
+function textToSend({ heard, sinceClick }: Active, mark: CaretMark): DictationText {
+  if (mark.text === '') return 'empty';
+  const spoken = sinceClick ? mark.text !== sinceClick.from.text : heard;
+  return spoken ? 'ready' : heard ? 'empty' : 'notHeard';
 }
 
 /**

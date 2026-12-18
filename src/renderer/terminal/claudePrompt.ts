@@ -12,6 +12,8 @@ export interface PromptScreen extends TerminalScreen {
    * Text lässt sich deshalb nicht nach Spalten zerschneiden.
    */
   textBefore(row: number, col: number): string;
+  /** Ob in den Spalten 0 bis `col` (ohne `col`) ein abgedunkeltes Zeichen steht. */
+  dimBefore(row: number, col: number): boolean;
 }
 
 /** Claudes Eingabefeld im Bild. */
@@ -138,6 +140,24 @@ export function dictationShown(screen: TerminalScreen, prompt: ClaudePrompt): Di
     if (pattern.test(below) || (pattern.test(atEdge) && atEdge.replace(pattern, '') === '')) return shown;
   }
   return hidden ? null : 'none';
+}
+
+/**
+ * Ob links der Schreibmarke noch vorläufiger Text steht (Ticket 83): Laut Dokumentation zeigt Claude Gesprochenes
+ * abgedunkelt, bis es endgültig ist. Rechts der Schreibmarke steht abgedunkelt auch sein Vorschlag.
+ */
+export function provisionalText(screen: PromptScreen, prompt: ClaudePrompt): boolean {
+  for (let row = prompt.promptRow; row <= screen.cursorRow && row < prompt.bottomRule; row++) {
+    if (screen.dimBefore(row, row < screen.cursorRow ? screen.cols : screen.cursorCol)) return true;
+  }
+  return false;
+}
+
+/** Alles, was in der Eingabe steht, Zeile für Zeile; nur um zu sehen, ob sie sich noch ändert. */
+export function inputLines(screen: TerminalScreen, prompt: ClaudePrompt): string {
+  const lines: string[] = [];
+  for (let row = prompt.promptRow; row < prompt.bottomRule; row++) lines.push(screen.lineAt(row)?.text ?? '');
+  return lines.join('\n');
 }
 
 /** Wo die Schreibmarke in der Eingabe steht und was links davon steht. */

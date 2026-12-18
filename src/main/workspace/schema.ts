@@ -12,6 +12,7 @@ import {
 } from '../../shared/accounts';
 import { barEntries } from '../../shared/barEntries';
 import { DEFAULT_REMINDER_TIME, isTimeOfDay } from '../../shared/taskDates';
+import { parseVoiceKey } from '../../shared/voiceKey';
 import {
   FONT_SIZE,
   TASKS_CLAUDE_WIDTH,
@@ -262,6 +263,10 @@ export function normalizeSettings(raw: unknown): Settings {
     openAtLogin: typeof s.openAtLogin === 'boolean' ? s.openAtLogin : false,
     // Fehlt die Angabe (Zustand und Export von vor Ticket 81), ist der Sprach-Knopf an, ohne neue Schema-Version.
     voiceButton: typeof s.voiceButton === 'boolean' ? s.voiceButton : true,
+    // Fehlen die Angaben (Zustand und Export von vor Ticket 83), ist keine Taste gewählt, ohne neue Schema-Version. Eine,
+    // die nicht erlaubt ist, gilt als keine: Sie fehlte sonst womöglich in ganz Windows.
+    voiceKey: parseVoiceKey(s.voiceKey) ? (s.voiceKey as string) : '',
+    voiceKeyGlobal: typeof s.voiceKeyGlobal === 'boolean' ? s.voiceKeyGlobal : true,
     // Fehlt die Angabe (Zustand von vor Ticket 53), gibt es nur das heutige Konto, ohne neue Schema-Version.
     claudeAccounts: normalizeClaudeAccounts(s.claudeAccounts),
   };
@@ -271,9 +276,9 @@ export function normalizeSettings(raw: unknown): Settings {
 
 /**
  * Eine Änderung der Einstellungen aus der Oberfläche (Ticket 48): Eine ungültige Uhrzeit für „Erinnern ohne Uhrzeit
- * um“, ein „Mit Windows starten“ oder ein Sprach-Knopf (Ticket 81), die weder an noch aus sind, und eine unbekannte
- * Darstellung der Tabs (Ticket 80) fallen weg, statt die Einstellung auf den Standard zu setzen. Die Claude-Konten (Ticket 53) ändern sich nie so, nur
- * über ihre eigenen Befehle.
+ * um“, ein „Mit Windows starten“ oder ein Sprach-Knopf (Ticket 81), die weder an noch aus sind, eine unerlaubte Taste für
+ * die Aufnahme (Ticket 83) und eine unbekannte Darstellung der Tabs (Ticket 80) fallen weg, statt die Einstellung auf den
+ * Standard zu setzen. Die Claude-Konten (Ticket 53) ändern sich nie so, nur über ihre eigenen Befehle.
  */
 export function usableSettingsPatch(patch: unknown): Partial<Settings> {
   if (!isRecord(patch)) return {};
@@ -281,6 +286,8 @@ export function usableSettingsPatch(patch: unknown): Partial<Settings> {
   if ('reminderTime' in usable && !isTimeOfDay(usable.reminderTime)) delete usable.reminderTime;
   if ('openAtLogin' in usable && typeof usable.openAtLogin !== 'boolean') delete usable.openAtLogin;
   if ('voiceButton' in usable && typeof usable.voiceButton !== 'boolean') delete usable.voiceButton;
+  if ('voiceKey' in usable && usable.voiceKey !== '' && !parseVoiceKey(usable.voiceKey)) delete usable.voiceKey;
+  if ('voiceKeyGlobal' in usable && typeof usable.voiceKeyGlobal !== 'boolean') delete usable.voiceKeyGlobal;
   if ('tabLayout' in usable && !TAB_LAYOUTS.includes(usable.tabLayout as TabLayout)) delete usable.tabLayout;
   delete usable.claudeAccounts;
   return usable as Partial<Settings>;

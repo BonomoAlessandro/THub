@@ -85,9 +85,20 @@ describe('Übersicht der Tastenkürzel', () => {
     expect(new Set(combos).size).toBe(combos.length);
   });
 
+  it('die selbst gewählte Taste für die Sprachaufnahme steht unter „Fenster“, auch ungewählt (Ticket 83)', () => {
+    const row = (voiceKey?: string) =>
+      shortcutOverview({ voiceKey })
+        .find((s) => s.group === 'Fenster')!
+        .shortcuts.find(({ shortcut }) => shortcut.label === 'Sprachaufnahme starten und beenden');
+    expect(row('Ctrl+Alt+M')?.combos.map(comboText)).toEqual(['Ctrl+Alt+M']);
+    expect(row('')?.combos).toEqual([]);
+    expect(row()).toBeUndefined();
+  });
+
   it('jede angezeigte Taste löst beim Tippen genau ihr Kürzel aus', () => {
     for (const { shortcuts } of shortcutOverview()) {
-      for (const { shortcut, combos } of shortcuts) {
+      for (const { shortcut: listed, combos } of shortcuts) {
+        const shortcut = SHORTCUTS.find((s) => s.id === listed.id)!;
         for (const combo of combos) {
           if (combo.gesture) {
             expect(resolveWheel({ ctrlKey: true }, 1), shortcut.label).toEqual(shortcut.action(1));

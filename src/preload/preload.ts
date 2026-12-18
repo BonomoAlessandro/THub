@@ -24,6 +24,7 @@ const api: THubApi = {
   openLink: (url) => ipcRenderer.invoke(IPC.linkOpen, url),
 
   loadAppInfo: () => ipcRenderer.invoke(IPC.appInfo),
+  voiceKeyStatus: () => ipcRenderer.invoke(IPC.voiceKeyStatus),
 
   loadTheme: () => ipcRenderer.invoke(IPC.themeCurrent),
   onThemeChange: (listener) => {
