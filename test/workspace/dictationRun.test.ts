@@ -357,7 +357,7 @@ describe('Enter während der Aufnahme (Ticket 83)', () => {
   it('kein Text, nicht zugehört, Eingabe weg: Es geht keines ab', () => {
     const cases: [DictationText, SubmitResult][] = [
       ['empty', 'empty'],
-      ['taken', 'taken'],
+      ['cleared', 'empty'],
       ['notHeard', 'notHeard'],
       ['gone', 'waiting'],
     ];
@@ -370,20 +370,15 @@ describe('Enter während der Aufnahme (Ticket 83)', () => {
     }
   });
 
-  it('hat Claude inzwischen einen Prompt angenommen, heisst eine leere Eingabe: schon abgeschickt', () => {
-    const s = waiting();
-    s.dictation.prompted('a');
-    s.dictation.text(1, 'empty');
-    expect(result(s)).toBe('taken');
-    // Es kann auch ein früherer aus der Warteschlange sein: Steht Text da, geht er ab.
-    const queued = waiting();
-    queued.dictation.prompted('a');
-    queued.dictation.text(1, 'ready');
-    expect(queued.enters()).toBe(1);
-    const other = waiting();
-    other.dictation.prompted('b');
-    other.dictation.text(1, 'empty');
-    expect(result(other)).toBe('empty');
+  it('verschwand der Text, hat Claude ihn nur mit `autoSubmit` selbst abgeschickt; sonst hat es ihn verworfen', () => {
+    for (const [text, expected] of [['cleared', 'taken'], ['empty', 'empty'], ['ready', 'sent']] as const) {
+      const s = setup();
+      s.dictation.start('a', true);
+      s.dictation.submit();
+      s.dictation.text(1, text);
+      expect(result(s), text).toBe(expected);
+      expect(s.enters(), text).toBe(expected === 'sent' ? 1 : 0);
+    }
   });
 
   it('geprüft wird im selben Schritt nochmals: Wartet Claude inzwischen oder taugt der Tab nicht mehr, geht keines ab', () => {

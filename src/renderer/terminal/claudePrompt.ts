@@ -154,6 +154,31 @@ export function provisionalText(screen: PromptScreen, prompt: ClaudePrompt): boo
   return false;
 }
 
+/** Der Text der Eingabe ohne Leerraum: links der Schreibmarke und im Ganzen. */
+export interface InputText {
+  left: string;
+  all: string;
+}
+
+/** Der Pegelbalken, der während einer Aufnahme an der Schreibmarke steht. */
+const LEVEL_BAR = /[▁-█]/g;
+
+/** Der Text der Eingabe, um zu vergleichen, ob gesprochener dazukam. Der Pegelbalken zählt nicht. */
+export function inputTextAt(screen: PromptScreen, prompt: ClaudePrompt): InputText {
+  let all = '';
+  for (let row = prompt.promptRow; row < prompt.bottomRule; row++) all += inputText(screen.lineAt(row)?.text ?? '');
+  const bare = (text: string): string => text.replace(/\s/g, '').replace(LEVEL_BAR, '');
+  return { left: bare(markCaret(screen, prompt).text), all: bare(all) };
+}
+
+/**
+ * Ob links der Schreibmarke seit `before` Text dazugekommen ist. Beides muss sich geändert haben: Beim Zeichnen steht der
+ * Cursor manchmal kurz neben dem Text, und rechts davon kann Claudes Vorschlag wechseln.
+ */
+export function textAdded(before: InputText, now: InputText): boolean {
+  return now.left !== '' && now.left !== before.left && now.all !== before.all;
+}
+
 /** Alles, was in der Eingabe steht, Zeile für Zeile; nur um zu sehen, ob sie sich noch ändert. */
 export function inputLines(screen: TerminalScreen, prompt: ClaudePrompt): string {
   const lines: string[] = [];

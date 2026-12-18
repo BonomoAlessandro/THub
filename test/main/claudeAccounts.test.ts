@@ -157,6 +157,25 @@ describe('Port „Claude-Konten“', () => {
       expect([files.mkdirs, files.copies]).toEqual([[], []]);
     });
 
+    it('ob Claude den Text selbst abschickt, steht daneben; ohne Angabe nicht', () => {
+      const { port, files } = setup();
+      const standard = `${STANDARD_DIR}\\settings.json`;
+      const cases: [string, boolean][] = [
+        ['{"voice":{"enabled":true,"autoSubmit":true}}', true],
+        ['\uFEFF{"voice":{"autoSubmit":true}}', true],
+        ['{"voice":{"enabled":true}}', false],
+        ['{"voice":{"autoSubmit":"true"}}', false],
+        ['{"autoSubmit":true}', false],
+        ['{"voice":true}', false],
+        ['kaputt', false],
+      ];
+      for (const [text, expected] of cases) {
+        files.contents.set(standard, text);
+        expect(port.voiceAutoSubmit('standard'), text).toBe(expected);
+      }
+      expect(port.voiceAutoSubmit('k1')).toBe(false);
+    });
+
     it('eine fehlende Datei und eine unbrauchbare Kennung heissen „aus“, ohne zu werfen', () => {
       const { port, files } = setup();
       expect(port.voiceMode('standard')).toBe('off');

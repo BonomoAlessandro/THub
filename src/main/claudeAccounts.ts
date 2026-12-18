@@ -8,7 +8,7 @@
 //   neuen Kontos `.claude.json` an; das ist erwartet.
 // - Die Dateien von Claude (`.credentials.json`, `oauthAccount`) liest THub nie: Ihr Format ist nicht dokumentiert, und
 //   unter Windows kann die Anmeldung in der Anmeldeverwaltung von Windows liegen.
-// - Ausnahme seit Ticket 81: `voice` in der dokumentierten settings.json des Kontos, nur lesend (`voiceMode`).
+// - Ausnahme seit Ticket 81: `voice` in der dokumentierten settings.json des Kontos, nur lesend (`voiceMode`, `voiceAutoSubmit`).
 // - `claude auth logout` endet mit 0, auch wenn Anthropic den Widerruf nicht bestätigt; die Warnung steht dann auf stdout.
 
 import { spawn } from 'node:child_process';
@@ -160,12 +160,20 @@ class ProcessClaudeAccounts implements ClaudeAccounts {
   }
 
   voiceMode(accountId: string): VoiceMode {
+    return readVoiceMode(this.settingsText(accountId));
+  }
+
+  voiceAutoSubmit(accountId: string): boolean {
+    return readVoiceAutoSubmit(this.settingsText(accountId));
+  }
+
+  /** Die settings.json des Kontos; leer, wenn es keine gibt: Dann war das Diktat dort nie eingeschaltet. */
+  private settingsText(accountId: string): string {
     try {
       const dir = accountId === STANDARD_ACCOUNT_ID ? this.standardDir : this.folder(accountId);
-      return readVoiceMode(this.files.readFile(path.win32.join(dir, 'settings.json')));
+      return this.files.readFile(path.win32.join(dir, 'settings.json'));
     } catch {
-      // Keine settings.json: Das Diktat war in diesem Konto nie eingeschaltet.
-      return 'off';
+      return '';
     }
   }
 
@@ -216,18 +224,28 @@ export function readAuthStatus(stdout: string): AccountStatus | null {
  * heisst `off`: Dann füllte die Leertaste nur die Eingabe.
  */
 export function readVoiceMode(text: string): VoiceMode {
-  let settings: unknown;
-  try {
-    // Manche Editoren stellen ein BOM voran; JSON.parse lehnt es ab.
-    settings = JSON.parse(text.replace(/^\uFEFF/, ''));
-  } catch {
-    return 'off';
-  }
-  if (!isObject(settings)) return 'off';
+  const settings = readSettings(text);
   const voice = isObject(settings.voice) ? settings.voice : {};
   if ((voice.enabled ?? settings.voiceEnabled) !== true) return 'off';
   if (voice.mode === undefined) return 'hold';
   return voice.mode === 'hold' || voice.mode === 'tap' ? voice.mode : 'off';
+}
+
+/** Ob Claude diktierten Text selbst abschickt (Ticket 83): `"voice": {"autoSubmit": true}`, Standard aus. */
+export function readVoiceAutoSubmit(text: string): boolean {
+  const { voice } = readSettings(text);
+  return isObject(voice) && voice.autoSubmit === true;
+}
+
+/** Eine settings.json; leer, wenn sie unlesbar ist. */
+function readSettings(text: string): Record<string, unknown> {
+  try {
+    // Manche Editoren stellen ein BOM voran; JSON.parse lehnt es ab.
+    const settings: unknown = JSON.parse(text.replace(/^\uFEFF/, ''));
+    return isObject(settings) ? settings : {};
+  } catch {
+    return {};
+  }
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

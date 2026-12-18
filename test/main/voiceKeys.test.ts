@@ -182,6 +182,11 @@ describe('Enter gehört nur während einer Aufnahme THub', () => {
       s.voice.settingsChanged({ ...SETTINGS, ...off });
       expect(s.registered()).toEqual([]);
     }
+    const other = setup({ voiceKey: '' });
+    other.keys.taken.add('F9');
+    other.voice.settingsChanged(SETTINGS);
+    other.start();
+    expect(other.registered(), 'gehört einem anderen Programm').toEqual([]);
   });
 });
 

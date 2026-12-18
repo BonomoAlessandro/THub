@@ -784,8 +784,11 @@ export type DictationState =
  */
 export type SubmitResult = 'sent' | 'empty' | 'taken' | 'notHeard' | 'late' | 'waiting' | 'canceled';
 
-/** Was die Oberfläche nach einer Aufnahme in der Eingabe sieht, bevor das Enter abgeht (Ticket 83). */
-export type DictationText = 'ready' | 'empty' | 'taken' | 'notHeard' | 'gone';
+/**
+ * Was die Oberfläche nach einer Aufnahme in der Eingabe sieht, bevor das Enter abgeht (Ticket 83). `cleared`: Gesprochener
+ * Text stand da, und jetzt ist die Eingabe leer. Claude hat ihn mit `autoSubmit` abgeschickt oder wieder verworfen.
+ */
+export type DictationText = 'ready' | 'empty' | 'cleared' | 'notHeard' | 'gone';
 
 /** Warum die Taste für die Aufnahme nichts auslöste (Ticket 83): kein Sprach-Knopf da, Rückfrage, Eingabe nicht bereit. */
 export type DictationMiss = 'noTab' | 'waiting' | 'notNow';

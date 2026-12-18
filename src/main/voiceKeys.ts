@@ -172,7 +172,7 @@ export class VoiceKeys {
       background && settings?.voiceButton && settings.voiceKeyGlobal ? voiceKeyAccelerator(settings.voiceKey) : null;
     if (wanted !== this.wanted) this.setKey(wanted);
     const listening = this.run !== null && this.run.kind !== 'sending';
-    this.setEnter(wanted !== null && listening && !this.enterDone);
+    this.setEnter(this.registered && listening && !this.enterDone);
     this.show(background);
   }
 

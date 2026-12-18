@@ -2838,12 +2838,13 @@ class WorkspaceCore implements Workspace {
       return;
     }
     // Bei jedem Klick neu gelesen: `/voice` ändert die Datei, ohne dass THub es erfährt.
-    if (this.ports.accounts.voiceMode(this.linkAccount(tab.claude)) !== 'hold') {
+    const account = this.linkAccount(tab.claude);
+    if (this.ports.accounts.voiceMode(account) !== 'hold') {
       this.dictation.stop('stopped');
       this.emit({ type: 'dictation', state: { phase: 'refused', tabId, reason: 'notReady' } }, LOCAL_SIDE);
       return;
     }
-    this.dictation.start(tabId);
+    this.dictation.start(tabId, this.ports.accounts.voiceAutoSubmit(account));
   }
 
   dictationStop(reason: 'stopped' | 'reload' = 'stopped'): void {
@@ -4119,7 +4120,6 @@ class WorkspaceCore implements Workspace {
     const runtime = this.runtimes.get(tabId);
     // Gleich erscheint eine Rückfrage: Die Aufnahme endet vorher (Ticket 81), denn Claude wartet auf diese Antwort.
     if (announcesQuestion(hook) && this.dictation.tabId === tabId) this.dictation.stop('waiting');
-    if (hook.event === 'UserPromptSubmit' && hook.agentId === undefined) this.dictation.prompted(tabId);
     if (runtime?.resuming !== undefined) {
       // Nach einem von THub gestarteten Fortsetzen entscheidet erst die Ende-Meldung des Starters, bis Claude sich
       // meldet: Ein fehlgeschlagenes Fortsetzen schickt SessionEnd (other) etwa 1,5 s vor seinem Ende.

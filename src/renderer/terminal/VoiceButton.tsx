@@ -7,7 +7,10 @@ import { keepTerminalFocus } from '../tabs/keepTerminalFocus';
 import { isTextField } from '../textField';
 import { DictationClient, type VoiceNoticeKind, type VoiceView } from './dictationClient';
 import { focusTerminal, onTerminalChange, onTerminalInput, terminalViews } from './terminalViews';
-import { SteadyVoice, voicePlace, type VoicePlace } from './voicePlacement';
+import { SteadyVoice, VOICE_MIN_HEIGHT, voicePlace, type VoicePlace } from './voicePlacement';
+
+/** Etwa dort, wo Claudes Eingabe steht, solange ihr Platz nicht bekannt ist. */
+const FALLBACK_TOP = 'calc(100% - 130px)';
 
 /** Eine Aufnahme über den Sprach-Knopf, wie die Terminal-Fläche sie hält: Sie überdauert den Knopf eines Tabs. */
 export interface Voice {
@@ -89,7 +92,7 @@ interface VoiceButtonProps {
  */
 export function VoiceButton({ computer, tab, voice, voiceKey, cardRef }: VoiceButtonProps) {
   const { client, view } = voice;
-  const { place, present } = useVoicePlace(computer, tab.id, cardRef);
+  const { place, present, ready } = useVoicePlace(computer, tab.id, cardRef);
   // Ohne Knopf könnte niemand die Aufnahme beenden: Mit ihm geht auch sie.
   useEffect(() => () => client.buttonGone(tab.id), [client, tab.id]);
 
@@ -99,22 +102,24 @@ export function VoiceButton({ computer, tab, voice, voiceKey, cardRef }: VoiceBu
   const press = (): void => {
     if (usable) client.toggle(tab.id);
   };
-  // Auch ohne Platz für den Knopf, solange eine Aufnahme läuft: Sonst ginge Enter an Claude, bevor der Text dasteht.
-  useVoiceKeys(voice, tab.id, voiceKey, place || phase !== null ? press : null);
-  // Aus einem anderen Programm sieht niemand, ob hier gescrollt ist. Ob Claudes Eingabe bereit ist, prüft der Client am
-  // Ende des Verlaufs.
+  // Aus einem anderen Programm sieht niemand, ob hier nach oben gescrollt ist; das allein hält die Taste nicht auf.
   useAwayPress(voice, () => {
-    if (missed === 'waiting') return missed;
+    if (missed === 'waiting' || (missed && !ready)) return missed;
     client.toggle(tab.id);
     return null;
   });
-  if (!place) return null;
+  const notice = view.notice?.tabId === tab.id ? view.notice.kind : null;
+  // War die Eingabe noch nie im Bild, hat der Knopf keinen Platz. Läuft trotzdem eine Aufnahme (Taste in einem anderen
+  // Programm), muss sie zu sehen und zu beenden sein.
+  const at = place ? `${place.top}px` : phase !== null || notice ? FALLBACK_TOP : null;
+  useVoiceKeys(voice, tab.id, voiceKey, at === null ? null : press);
+  if (at === null) return null;
 
   const label = phase === 'sending' ? 'Wird abgeschickt, Klick bricht ab' : phase ? 'Diktat beenden' : 'Diktat starten';
   const keys = voiceKeyLabels(voiceKey).join('+');
-  const notice = view.notice?.tabId === tab.id ? view.notice.kind : null;
+  const height = `${place?.height ?? VOICE_MIN_HEIGHT}px`;
   return (
-    <div className="voice" style={{ '--voice-top': `${place.top}px`, '--voice-height': `${place.height}px` } as CSSProperties}>
+    <div className="voice" style={{ '--voice-top': at, '--voice-height': height } as CSSProperties}>
       <button
         type="button"
         className="voice-btn"
@@ -180,16 +185,17 @@ export function VoiceNotice({ kind, onClose }: { kind: VoiceNoticeKind; onClose(
 function useVoiceKeys(voice: Voice, tabId: string, voiceKey: string, press: (() => void) | null): void {
   const pressRef = useRef(press);
   pressRef.current = press;
-  const shown = press !== null;
   useEffect(() => {
-    if (!shown) return;
-    /** Das gedrückte Enter hat THub genommen: Auch seine Wiederholungen gehen nie ans Programm. */
+    /**
+     * Das gedrückte Enter hat THub genommen: Auch seine Wiederholungen gehen nie ans Programm. Der Zuhörer bleibt deshalb
+     * auch ohne Knopf angemeldet.
+     */
     let ownEnter = false;
     const onKeyDown = (e: KeyboardEvent): void => {
       if (isTextField(e.target) || isPopupOpen()) return;
-      if (isVoiceKey(voiceKey, e)) {
+      if (pressRef.current && isVoiceKey(voiceKey, e)) {
         // Gehalten zählt sie einmal.
-        if (!e.repeat) pressRef.current?.();
+        if (!e.repeat) pressRef.current();
       } else if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !e.isComposing) {
         if (!e.repeat) ownEnter = voice.client.submit(tabId);
         if (!ownEnter) return;
@@ -199,7 +205,7 @@ function useVoiceKeys(voice: Voice, tabId: string, voiceKey: string, press: (() 
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [voice.client, tabId, voiceKey, shown]);
+  }, [voice.client, tabId, voiceKey]);
 }
 
 /** Nimmt einen Druck aus einem anderen Programm an, solange es den Sprach-Knopf in diesem Tab gibt. */
@@ -215,6 +221,9 @@ function useAwayPress({ away }: Voice, press: () => DictationMiss | null): void 
   }, [away]);
 }
 
+/** Was `SteadyVoice` gerade sagt. */
+type ShownVoice = Pick<SteadyVoice, 'place' | 'present' | 'ready'>;
+
 /**
  * Misst, wo Claudes Eingabe steht, höchstens einmal pro Bild nach einer Änderung im Terminal oder an der Karte, und hält
  * die Lage ruhig (`SteadyVoice`). Im verdeckten Fenster läuft `requestAnimationFrame` nicht; dort springt ein Zeitgeber ein.
@@ -223,8 +232,8 @@ function useVoicePlace(
   computer: Computer,
   tabId: string,
   cardRef: RefObject<HTMLDivElement | null>,
-): { place: VoicePlace | null; present: boolean } {
-  const [shown, setShown] = useState<{ place: VoicePlace | null; present: boolean }>({ place: null, present: false });
+): ShownVoice {
+  const [shown, setShown] = useState<ShownVoice>({ place: null, present: false, ready: true });
   const steady = useRef<SteadyVoice | null>(null);
   useLayoutEffect(() => {
     const own = new SteadyVoice();
@@ -249,9 +258,12 @@ function useVoicePlace(
               promptRow: geometry.promptRow,
             })
           : null;
-      const again = own.measured(target, geometry?.cursor === true, performance.now());
+      const again = own.measured(target, geometry?.cursor ?? null, performance.now());
       if (again !== null) settleTimer = setTimeout(schedule, again);
-      setShown((now) => (now.place === own.place && now.present === own.present ? now : { place: own.place, present: own.present }));
+      const { place, present, ready } = own;
+      setShown((now) =>
+        now.place === place && now.present === present && now.ready === ready ? now : { place, present, ready },
+      );
     };
     const schedule = (): void => {
       if (cancel) return;

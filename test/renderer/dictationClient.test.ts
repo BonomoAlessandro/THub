@@ -130,6 +130,8 @@ class FakeClaude {
   private speaking: (() => void) | null = null;
   /** Niemand sagt etwas: Es setzt auch am Ende keinen Text ein. */
   silent = false;
+  /** Das Auswerten scheitert: Der vorläufige Text verschwindet wieder. */
+  discards = false;
   /** Es rechnet nach dem Loslassen noch. */
   finishing = false;
   /** Was mit Enter oder `autoSubmit` abging. */
@@ -266,6 +268,11 @@ class FakeClaude {
     this.finishing = false;
     this.provisional = false;
     if (!this.recording) this.sign = '';
+    if (this.discards) {
+      this.text = this.text.replaceAll('diktiert', '');
+      this.caret = this.text.length;
+      return;
+    }
     // Läuft schon die nächste Aufnahme an, gehört der Text vor ihre Leerzeichen.
     this.caret -= this.typedByHold;
     if (!this.silent) this.insert('diktiert');
@@ -434,7 +441,7 @@ function setup(
     send: (command) => {
       sent.push(command);
       if (command.type === 'dictationStart') {
-        if (refusal === null) core.start(command.tabId);
+        if (refusal === null) core.start(command.tabId, claude.look.autoSubmit);
         else client.event({ phase: 'refused', tabId: command.tabId, reason: refusal });
       } else if (command.type === 'dictationStop') core.stop('stopped');
       else if (command.type === 'dictationSeen') core.seen(command.run, command.sign);
@@ -1285,6 +1292,71 @@ describe('Enter während der Aufnahme (Ticket 83)', () => {
       if (silent) expect(s.claude.text).toBe('halber Entwurf ');
       else expect(s.claude.submitted).toEqual(['halber Entwurf diktiert']);
     }
+  });
+
+  it('der Pegelbalken und ein Cursor neben dem Text zählen dabei nie als gesprochen', () => {
+    for (const cursor of ['caret', 'next', 'edge', 'away'] as const) {
+      for (const unclear of [true, false]) {
+        for (const text of ['halber Entwurf', '']) {
+          const s = setup('records', { text, look: { cursor } });
+          s.claude.silent = true;
+          if (unclear) {
+            s.type('\x1b[C');
+            s.clock.advance(KEY_ECHO_MS + 50);
+          }
+          s.client.toggle('a');
+          // Gerade wenn Claude zu hören beginnt, steht der Cursor kurz am Anfang.
+          s.clock.advance(300);
+          s.claude.cursorAtStart = true;
+          s.draw();
+          s.clock.advance(60);
+          s.claude.cursorAtStart = false;
+          s.draw();
+          s.clock.advance(3000);
+          s.enter();
+          s.clock.advance(20_000);
+          const name = `${cursor}, ${unclear ? 'unklarer' : 'klarer'} Anfang, „${text}“`;
+          expect(s.results, name).toEqual(['empty']);
+          expect(enters(s), name).toBe(0);
+          expect(s.claude.text.trim(), name).toBe(text);
+        }
+      }
+    }
+  });
+
+  it('steht der Text schon da, wenn THub die Aufnahme zum ersten Mal sieht, geht er trotz unklarem Anfang ab', () => {
+    const s = setup('records', { text: 'Bitte: ' });
+    s.type('\x1b[C');
+    s.clock.advance(KEY_ECHO_MS + 50);
+    s.client.toggle('a');
+    s.clock.advance(250);
+    s.claude.drawn = () => undefined;
+    const screen = s.claude.screen.bind(s.claude);
+    // Claudes erstes Bild mit „listening…“ enthält schon das erste Wort.
+    s.claude.look = { ...s.claude.look, live: true };
+    s.claude.screen = () => {
+      if (s.claude.recording && !s.claude.text.includes('ja')) {
+        s.claude.text += 'ja';
+        s.claude.caret += 2;
+        s.claude.look = { ...s.claude.look, live: false };
+        s.claude.silent = true;
+      }
+      return screen();
+    };
+    s.clock.advance(3000);
+    s.enter();
+    s.clock.advance(20_000);
+    expect(s.results).toEqual(['sent']);
+    expect(s.claude.submitted[0]).toMatch(/^Bitte: ja/);
+  });
+
+  it('verwirft Claude den vorläufigen Text wieder, gilt er nicht als abgeschickt', () => {
+    const s = listening('', { live: true, finishMs: 800 });
+    s.claude.discards = true;
+    s.enter();
+    s.clock.advance(20_000);
+    expect(s.results).toEqual(['empty']);
+    expect(enters(s)).toBe(0);
   });
 
   it('hat Claude mit `autoSubmit` schon selbst abgeschickt, kommt keines dazu, und es gilt nicht als „kein Text“', () => {
