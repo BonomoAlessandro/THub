@@ -94,10 +94,20 @@ await Promise.all([
     jsx: 'automatic',
     define: { 'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production') },
   }),
+  build({
+    ...common,
+    // Die Seite des kleinen Anzeigefensters der Sprachaufnahme (Ticket 83), ohne React und ohne Preload.
+    entryPoints: ['src/renderer/voice/voice.ts'],
+    outfile: 'dist/renderer/voice.js',
+    platform: 'browser',
+    format: 'iife',
+    target: 'chrome130',
+  }),
   buildRelay(),
 ]);
 
 mkdirSync('dist/renderer', { recursive: true });
 copyFileSync('src/renderer/index.html', 'dist/renderer/index.html');
+copyFileSync('src/renderer/voice/voice.html', 'dist/renderer/voice.html');
 // App-Symbol für das Fenster (Ticket 29); THub.exe und der Installer bekommen es über electron-builder.
 copyFileSync('resources/icon/icon.ico', 'dist/icon.ico');

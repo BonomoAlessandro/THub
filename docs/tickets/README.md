@@ -76,7 +76,7 @@ Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, 
 | 80 | [Navigation wählbar: Seitenleiste links oder Tab-Leiste oben](80-navigation-waehlbar.md) | AFK | 79 | erledigt |
 | 81 | [Sprach-Knopf neben Claudes Eingabe](81-claude-per-sprache.md) | AFK | – | erledigt |
 | 82 | [Export und Import von Einstellungen, Tabs und Aufgaben](82-export-und-import.md) | AFK | – | erledigt |
-| 83 | [Taste für die Sprachaufnahme, Enter beendet und schickt ab](83-taste-fuer-die-sprachaufnahme.md) | AFK | 81 | in Arbeit |
+| 83 | [Taste für die Sprachaufnahme, Enter beendet und schickt ab](83-taste-fuer-die-sprachaufnahme.md) | AFK | 81 | erledigt |
 
 ```mermaid
 flowchart LR

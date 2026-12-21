@@ -4,9 +4,10 @@ import {
   ERASE_WINDOW_MS,
   GAP_MS,
   MAX_RECORDING_MS,
+  SUBMIT_LIMIT_MS,
 } from '../../src/main/workspace/dictation';
 import { REPEAT_DELAY_MS, SPACE_INTERVAL_MS } from '../../src/shared/dictation';
-import type { DictationEnd, DictationState } from '../../src/shared/types';
+import type { DictationEnd, DictationState, DictationText, SubmitResult } from '../../src/shared/types';
 import { FakeClock } from '../support/fakes';
 
 // Der Ablauf einer Aufnahme (Ticket 81) als reine Logik: THub hält für den Nutzer die Leertaste, also Leerzeichen im Muster
@@ -18,11 +19,13 @@ function setup() {
   const states: DictationState[] = [];
   let blocked: DictationEnd | null = null;
   let eraseBlocked = false;
+  let changed = false;
   const dictation = new Dictation({
     clock,
     write: (tabId, data) => writes.push({ tabId, data }),
     blocked: () => blocked,
     eraseBlocked: () => eraseBlocked,
+    justChanged: () => changed,
     emit: (state) => states.push(state),
   });
   return {
@@ -32,6 +35,8 @@ function setup() {
     states,
     block: (reason: DictationEnd | null) => (blocked = reason),
     blockErase: (on: boolean) => (eraseBlocked = on),
+    change: (on: boolean) => (changed = on),
+    enters: () => writes.filter((w) => w.data === '\r').length,
     spaces: () => writes.filter((w) => w.data === ' ').length,
     last: () => states.at(-1),
   };
@@ -215,6 +220,7 @@ describe('Was die Aufnahme beendet', () => {
       write: (_tabId, data) => writes.push(data),
       blocked: () => null,
       eraseBlocked: () => false,
+      justChanged: () => false,
       emit: (state) => {
         if (state.phase === 'starting') dictation.stop('stopped');
       },
@@ -306,5 +312,156 @@ describe('Eigene Leerzeichen entfernen', () => {
     s.clock.advance(60_000);
     s.dictation.erase(1, 3);
     expect(s.writes).toEqual([]);
+  });
+});
+
+describe('Enter während der Aufnahme (Ticket 83)', () => {
+  /** Enter ist gedrückt und wartet auf Claudes Text. */
+  function waiting() {
+    const s = recording();
+    s.dictation.submit();
+    expect(s.last()).toMatchObject({ phase: 'ended', run: 1, reason: 'enter', recorded: true });
+    return s;
+  }
+  const result = (s: ReturnType<typeof setup>): SubmitResult | undefined => {
+    const state = s.last();
+    return state?.phase === 'submitted' ? state.result : undefined;
+  };
+
+  it('beendet sie und schickt nichts, bis der Text dasteht; dann geht genau ein Enter ab', () => {
+    const s = waiting();
+    const sent = s.writes.length;
+    s.clock.advance(5000);
+    expect(s.writes).toHaveLength(sent);
+    expect(s.dictation.tabId).toBe('a');
+    // Ein zweiter Druck, während es wartet, ändert nichts.
+    s.dictation.submit();
+    s.dictation.text(1, 'ready');
+    expect(s.writes.slice(sent)).toEqual([{ tabId: 'a', data: '\r' }]);
+    expect(result(s)).toBe('sent');
+    s.dictation.text(1, 'ready');
+    s.dictation.submit();
+    s.clock.advance(60_000);
+    expect(s.enters()).toBe(1);
+    expect(s.dictation.tabId).toBeNull();
+  });
+
+  it('ohne Aufnahme tut es nichts', () => {
+    const s = setup();
+    s.dictation.submit();
+    s.dictation.text(1, 'ready');
+    expect(s.writes).toEqual([]);
+    expect(s.states).toEqual([]);
+  });
+
+  it('kein Text, nicht zugehört, Eingabe weg: Es geht keines ab', () => {
+    const cases: [DictationText, SubmitResult][] = [
+      ['empty', 'empty'],
+      ['cleared', 'empty'],
+      ['notHeard', 'notHeard'],
+      ['gone', 'waiting'],
+    ];
+    for (const [text, expected] of cases) {
+      const s = waiting();
+      s.dictation.text(1, text);
+      expect(result(s)).toBe(expected);
+      s.dictation.text(1, 'ready');
+      expect(s.enters()).toBe(0);
+    }
+  });
+
+  it('verschwand der Text, hat Claude ihn nur dann selbst abgeschickt, wenn es seither einen Prompt annahm', () => {
+    // Auch ein früherer Prompt aus der Warteschlange kann es sein: Dann steht der gesprochene Text noch da und geht ab.
+    for (const [text, expected] of [['cleared', 'taken'], ['empty', 'empty'], ['ready', 'sent']] as const) {
+      const s = waiting();
+      s.dictation.prompted('a');
+      s.dictation.text(1, text);
+      expect(result(s), text).toBe(expected);
+      expect(s.enters(), text).toBe(expected === 'sent' ? 1 : 0);
+    }
+    const before = recording();
+    before.dictation.prompted('a');
+    before.dictation.submit();
+    before.dictation.prompted('b');
+    before.dictation.text(1, 'cleared');
+    expect(result(before)).toBe('empty');
+  });
+
+  it('geprüft wird im selben Schritt nochmals: Wartet Claude inzwischen oder taugt der Tab nicht mehr, geht keines ab', () => {
+    for (const reason of ['waiting', 'tab', 'claude', 'closed', 'control', 'setting'] as const) {
+      const s = waiting();
+      s.block(reason);
+      s.dictation.text(1, 'ready');
+      expect(result(s), reason).toBe(reason === 'waiting' ? 'waiting' : 'canceled');
+      s.block(null);
+      s.dictation.text(1, 'ready');
+      expect(s.enters(), reason).toBe(0);
+      // Auch ohne Meldung der Oberfläche, sobald sich etwas ändert.
+      const checked = waiting();
+      checked.block(reason);
+      checked.dictation.check();
+      expect(result(checked), reason).toBe(reason === 'waiting' ? 'waiting' : 'canceled');
+    }
+  });
+
+  it('hat sich das Bild eben noch geändert, wartet es auf die nächste Meldung', () => {
+    const s = waiting();
+    s.change(true);
+    s.dictation.text(1, 'ready');
+    expect(s.enters()).toBe(0);
+    expect(s.dictation.tabId).toBe('a');
+    s.change(false);
+    s.dictation.text(1, 'ready');
+    expect(s.enters()).toBe(1);
+  });
+
+  it('eine andere Taste, ein Klick, eine neue Aufnahme, eine Rückfrage und ein Neuladen heben es auf', () => {
+    const ways: [string, SubmitResult, (s: ReturnType<typeof setup>) => void][] = [
+      ['Taste', 'canceled', (s) => s.dictation.input('a')],
+      ['Klick', 'canceled', (s) => s.dictation.stop('stopped')],
+      ['Rückfrage', 'waiting', (s) => s.dictation.stop('waiting')],
+      ['Neuladen', 'canceled', (s) => s.dictation.stop('reload')],
+    ];
+    for (const [name, expected, way] of ways) {
+      const s = waiting();
+      way(s);
+      expect(result(s), name).toBe(expected);
+      s.dictation.text(1, 'ready');
+      s.clock.advance(60_000);
+      expect(s.enters(), name).toBe(0);
+    }
+    const again = waiting();
+    again.dictation.start('a');
+    again.dictation.text(1, 'ready');
+    expect(again.enters()).toBe(0);
+    expect(again.last()).toEqual({ phase: 'starting', run: 2, tabId: 'a' });
+    // Eine Taste in einem anderen Tab hebt es nicht auf.
+    const other = waiting();
+    other.dictation.input('b');
+    other.dictation.text(1, 'ready');
+    expect(other.enters()).toBe(1);
+  });
+
+  it('wird Claude nicht fertig, ist nach der Grenze Schluss, ohne Enter', () => {
+    const s = waiting();
+    s.clock.advance(SUBMIT_LIMIT_MS - 1);
+    expect(s.dictation.tabId).toBe('a');
+    s.clock.advance(1);
+    expect(result(s)).toBe('late');
+    s.dictation.text(1, 'ready');
+    expect(s.enters()).toBe(0);
+    s.clock.advance(60_000);
+    expect(s.clock.pendingTimers()).toBe(0);
+  });
+
+  it('hörte Claude noch nicht zu, lassen sich die Leerzeichen davor trotzdem entfernen', () => {
+    const s = setup();
+    s.dictation.start('a');
+    s.clock.advance(300);
+    s.dictation.submit();
+    const sent = s.spaces();
+    s.dictation.erase(1, sent);
+    expect(s.writes.at(-1)).toEqual({ tabId: 'a', data: '\x7f'.repeat(sent) });
+    expect(s.dictation.tabId).toBe('a');
   });
 });

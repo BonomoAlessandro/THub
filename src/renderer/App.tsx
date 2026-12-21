@@ -38,6 +38,7 @@ import { importOutcomeNotice } from './settings/dataTransferText';
 import { SettingsDialog } from './settings/SettingsDialog';
 import { FIRST_SETTINGS_SECTION, type SettingsSectionId } from './settings/settingsSections';
 import { resolveShortcut, resolveWheel, type ShortcutAction } from './shortcuts';
+import { isTextField } from './textField';
 import { CloseDialog } from './tabs/CloseDialog';
 import type { CloseQuestion } from './useWorkspace';
 import type { RenameTarget } from './tabs/RenameInput';
@@ -710,6 +711,7 @@ export function App({ importOutcome = null }: { importOutcome?: ImportOutcome | 
           fontSize={ownView.settings.fontSize}
           hidden={shownRemote !== null}
           voiceButton={ownView.settings.voiceButton}
+          voiceKey={ownView.settings.voiceKey}
           watched={ownBar ? { bar: ownBar, onReclaim: () => ownComputer.send({ type: 'takeControl' }) } : null}
           tasks={
             tasksActive
@@ -808,14 +810,4 @@ export function App({ importOutcome = null }: { importOutcome?: ImportOutcome | 
       <QuitQuestionHost />
     </>
   );
-}
-
-/**
- * Ein Eingabefeld der Oberfläche (Umbenennen, Suche, die Felder der aufgeklappten Aufgabe; Ticket 46): Seine Tasten
- * gehören ihm, auch Ctrl+C und Ctrl+V. Das Terminal nimmt Tasten über eine versteckte Textarea von xterm.js an; sie
- * zählt nicht, sonst gingen dort keine Tastenkürzel mehr.
- */
-function isTextField(target: EventTarget | null): boolean {
-  if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) return true;
-  return target instanceof HTMLTextAreaElement && !target.classList.contains('xterm-helper-textarea');
 }

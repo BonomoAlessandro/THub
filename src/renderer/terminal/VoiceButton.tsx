@@ -1,15 +1,26 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import type { Computer, TabSnapshot } from '../../shared/types';
+import type { Computer, DictationMiss, TabSnapshot } from '../../shared/types';
+import { isVoiceKey, voiceKeyLabels } from '../../shared/voiceKey';
 import { CloseIcon, MicIcon } from '../icons';
+import { isPopupOpen } from '../popup/popups';
 import { keepTerminalFocus } from '../tabs/keepTerminalFocus';
+import { isTextField } from '../textField';
 import { DictationClient, type VoiceNoticeKind, type VoiceView } from './dictationClient';
 import { focusTerminal, onTerminalChange, onTerminalInput, terminalViews } from './terminalViews';
-import { SteadyVoice, voicePlace, type VoicePlace } from './voicePlacement';
+import { SteadyVoice, VOICE_MIN_HEIGHT, voicePlace, type VoicePlace } from './voicePlacement';
+
+/** Etwa dort, wo Claudes Eingabe steht, solange ihr Platz nicht bekannt ist. */
+const FALLBACK_TOP = 'calc(100% - 130px)';
 
 /** Eine Aufnahme über den Sprach-Knopf, wie die Terminal-Fläche sie hält: Sie überdauert den Knopf eines Tabs. */
 export interface Voice {
   client: DictationClient;
   view: VoiceView;
+  /**
+   * Beginnt die Aufnahme im angezeigten Claude-Tab für einen Druck aus einem anderen Programm und liefert, warum es nicht
+   * ging; `null`, solange es dort keinen Sprach-Knopf gibt.
+   */
+  away: RefObject<(() => DictationMiss | null) | null>;
 }
 
 /**
@@ -18,6 +29,7 @@ export interface Voice {
  */
 export function useVoice(computer: Computer): Voice {
   const [, redraw] = useState(0);
+  const away = useRef<(() => DictationMiss | null) | null>(null);
   const [client] = useState(
     () =>
       new DictationClient({
@@ -34,6 +46,11 @@ export function useVoice(computer: Computer): Voice {
   useEffect(() => {
     const stopEvents = computer.onEvent((event) => {
       if (event.type === 'dictation') client.event(event.state);
+      // Die Taste für die Aufnahme, in einem anderen Programm gedrückt (Ticket 83).
+      if (event.type === 'voiceKey') {
+        const missed = away.current ? away.current() : 'noTab';
+        if (missed) computer.send({ type: 'dictationMissed', reason: missed });
+      }
     });
     const stopChanges = onTerminalChange((computerId, tabId, output) => {
       if (computerId === computer.id) client.screenChanged(tabId, output);
@@ -48,13 +65,15 @@ export function useVoice(computer: Computer): Voice {
       client.dispose();
     };
   }, [computer, client]);
-  return { client, view: client.view };
+  return { client, view: client.view, away };
 }
 
 interface VoiceButtonProps {
   computer: Computer;
   tab: TabSnapshot;
   voice: Voice;
+  /** „Taste für die Aufnahme“ (Ticket 83); leer ohne. */
+  voiceKey: string;
   /** Die Terminal-Karte, in deren linkem Rand der Knopf steht. */
   cardRef: RefObject<HTMLDivElement | null>;
 }
@@ -68,30 +87,50 @@ interface VoiceButtonProps {
  * im Bild steht, die Tasten annimmt. `aria-disabled` statt `disabled`: Ein Klick auf einen gesperrten Knopf nähme dem
  * Terminal den Fokus. Während einer Aufnahme bleibt er immer bedienbar, auch wenn ein langes Diktat das `❯` aus dem Bild
  * schiebt: Er behält dann seinen letzten Platz, denn ohne ihn liesse sie sich nicht beenden.
+ *
+ * Solange er dasteht, gehört ihm auch die Taste für die Aufnahme, und während einer Aufnahme Enter (Ticket 83).
  */
-export function VoiceButton({ computer, tab, voice, cardRef }: VoiceButtonProps) {
+export function VoiceButton({ computer, tab, voice, voiceKey, cardRef }: VoiceButtonProps) {
   const { client, view } = voice;
-  const { place, present } = useVoicePlace(computer, tab.id, cardRef);
+  const { place, present, ready } = useVoicePlace(computer, tab.id, cardRef);
   // Ohne Knopf könnte niemand die Aufnahme beenden: Mit ihm geht auch sie.
   useEffect(() => () => client.buttonGone(tab.id), [client, tab.id]);
-  if (!place) return null;
 
   const phase = view.active?.tabId === tab.id ? view.active.phase : null;
-  const usable = phase !== null || (present && tab.status !== 'waiting');
-  const label = phase ? 'Diktat beenden' : 'Diktat starten';
+  const missed = phase !== null ? null : tab.status === 'waiting' ? 'waiting' : present ? null : 'notNow';
+  const usable = missed === null;
+  const press = (): void => {
+    if (usable) client.toggle(tab.id);
+  };
+  // Aus einem anderen Programm sieht niemand, ob hier nach oben gescrollt ist; das allein hält die Taste nicht auf. Im
+  // verdeckten Fenster ist `ready` womöglich überholt: Dann sieht der Client selbst genauer hin.
+  useAwayPress(voice, () => {
+    if (missed === 'waiting') return missed;
+    client.toggle(tab.id, phase === null && !ready);
+    return null;
+  });
   const notice = view.notice?.tabId === tab.id ? view.notice.kind : null;
+  // War die Eingabe noch nie im Bild, hat der Knopf keinen Platz. Läuft trotzdem eine Aufnahme (Taste in einem anderen
+  // Programm), muss sie zu sehen und zu beenden sein.
+  const at = place ? `${place.top}px` : phase !== null || notice ? FALLBACK_TOP : null;
+  useVoiceKeys(voice, tab.id, voiceKey, at === null ? null : press);
+  if (at === null) return null;
+
+  const label = phase === 'sending' ? 'Wird abgeschickt, Klick bricht ab' : phase ? 'Diktat beenden' : 'Diktat starten';
+  const keys = voiceKeyLabels(voiceKey).join('+');
+  const height = `${place?.height ?? VOICE_MIN_HEIGHT}px`;
   return (
-    <div className="voice" style={{ '--voice-top': `${place.top}px`, '--voice-height': `${place.height}px` } as CSSProperties}>
+    <div className="voice" style={{ '--voice-top': at, '--voice-height': height } as CSSProperties}>
       <button
         type="button"
         className="voice-btn"
         data-phase={phase ?? undefined}
         aria-label={label}
         aria-disabled={!usable}
-        title={label}
+        title={keys ? `${label} (${keys})` : label}
         onMouseDown={keepTerminalFocus}
         onClick={() => {
-          if (usable) client.toggle(tab.id);
+          press();
           focusTerminal(computer, tab.id);
         }}
       >
@@ -127,12 +166,64 @@ export function VoiceNotice({ kind, onClose }: { kind: VoiceNoticeKind; onClose(
         </p>
       )}
       {kind === 'notNow' && <p>Claude nimmt gerade keine Eingabe an. Versuch es gleich noch einmal.</p>}
+      {kind === 'late' && (
+        <p>
+          Claude wurde mit dem Text nicht rechtzeitig fertig. Drück <kbd>Enter</kbd>, sobald er dasteht.
+        </p>
+      )}
       <button type="button" className="voice-notice-close" aria-label="Hinweis schliessen" onClick={onClose}>
         <CloseIcon />
       </button>
     </div>
   );
 }
+
+/**
+ * Die Taste für die Aufnahme und Enter im Fenster (Ticket 83), in der Capture-Phase wie die Tastenkürzel, also bevor
+ * xterm.js sie sieht. In Dialogen, Menüs und Eingabefeldern gehören sie diesen, und ohne Knopf (`press` ist `null`) dem
+ * Programm im Terminal.
+ */
+function useVoiceKeys(voice: Voice, tabId: string, voiceKey: string, press: (() => void) | null): void {
+  const pressRef = useRef(press);
+  pressRef.current = press;
+  useEffect(() => {
+    /**
+     * Das gedrückte Enter hat THub genommen: Auch seine Wiederholungen gehen nie ans Programm. Der Zuhörer bleibt deshalb
+     * auch ohne Knopf angemeldet.
+     */
+    let ownEnter = false;
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (isTextField(e.target) || isPopupOpen()) return;
+      if (pressRef.current && isVoiceKey(voiceKey, e)) {
+        // Gehalten zählt sie einmal.
+        if (!e.repeat) pressRef.current();
+      } else if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !e.isComposing) {
+        if (!e.repeat) ownEnter = voice.client.submit(tabId);
+        if (!ownEnter) return;
+      } else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [voice.client, tabId, voiceKey]);
+}
+
+/** Nimmt einen Druck aus einem anderen Programm an, solange es den Sprach-Knopf in diesem Tab gibt. */
+function useAwayPress({ away }: Voice, press: () => DictationMiss | null): void {
+  const pressRef = useRef(press);
+  pressRef.current = press;
+  useEffect(() => {
+    const own = (): DictationMiss | null => pressRef.current();
+    away.current = own;
+    return () => {
+      if (away.current === own) away.current = null;
+    };
+  }, [away]);
+}
+
+/** Was `SteadyVoice` gerade sagt. */
+type ShownVoice = Pick<SteadyVoice, 'place' | 'present' | 'ready'>;
 
 /**
  * Misst, wo Claudes Eingabe steht, höchstens einmal pro Bild nach einer Änderung im Terminal oder an der Karte, und hält
@@ -142,8 +233,8 @@ function useVoicePlace(
   computer: Computer,
   tabId: string,
   cardRef: RefObject<HTMLDivElement | null>,
-): { place: VoicePlace | null; present: boolean } {
-  const [shown, setShown] = useState<{ place: VoicePlace | null; present: boolean }>({ place: null, present: false });
+): ShownVoice {
+  const [shown, setShown] = useState<ShownVoice>({ place: null, present: false, ready: true });
   const steady = useRef<SteadyVoice | null>(null);
   useLayoutEffect(() => {
     const own = new SteadyVoice();
@@ -168,9 +259,12 @@ function useVoicePlace(
               promptRow: geometry.promptRow,
             })
           : null;
-      const again = own.measured(target, geometry?.cursor === true, performance.now());
+      const again = own.measured(target, geometry?.cursor ?? null, performance.now());
       if (again !== null) settleTimer = setTimeout(schedule, again);
-      setShown((now) => (now.place === own.place && now.present === own.present ? now : { place: own.place, present: own.present }));
+      const { place, present, ready } = own;
+      setShown((now) =>
+        now.place === place && now.present === present && now.ready === ready ? now : { place, present, ready },
+      );
     };
     const schedule = (): void => {
       if (cancel) return;

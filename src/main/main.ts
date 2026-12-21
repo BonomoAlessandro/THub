@@ -3,6 +3,7 @@ import {
   BrowserWindow,
   clipboard,
   dialog,
+  globalShortcut,
   ipcMain,
   Menu,
   nativeTheme,
@@ -10,6 +11,7 @@ import {
   Notification,
   powerMonitor,
   safeStorage,
+  screen,
   session,
   shell,
 } from 'electron';
@@ -56,6 +58,9 @@ import { createProcessProbe } from './processProbe';
 import { createKeepAwake } from './keepAwake';
 import { createNotifications, setAppId } from './notifications';
 import { hostSystem, systemClock } from './system';
+import { VoiceKeys } from './voiceKeys';
+import { createGlobalKeys, followTestFile, TestModeKeys } from './voiceKeysPort';
+import { createVoiceOverlay } from './voiceOverlay';
 import { devMenu } from './devMenu';
 import type { LocalApiInfo } from './workspace/claude';
 import type { Energy, ShellInfo } from './workspace/ports';
@@ -221,6 +226,7 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
   localApi?.connect(workspace);
   workspace.subscribe((event) => sendToRenderer(IPC.workspaceEvent, event));
   transfer = startTransfer(workspace, tasksFolder);
+  const voiceKeys = startVoiceKeys(workspace);
 
   // Design hell/dunkel nach der Wahl in den Einstellungen; bei „System“ folgt es Windows (nativeTheme)
   // und zieht bei jedem Wechsel sofort mit. Vor dem Fenster, damit es gleich richtig erscheint.
@@ -243,6 +249,7 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
     testFile: process.env.THUB_TEST_CLIPBOARD,
   });
   registerIpc(workspace, clipboardPort);
+  ipcMain.handle(IPC.voiceKeyStatus, () => voiceKeys.status());
   // Fernsteuerung (Ticket 62): erst nach `ready`, weil `net.WebSocket` und die Session vorher werfen.
   remote = REMOTE && energy ? startRemote(energy) : null;
   // Gastgeber- und Gast-Seite (Ticket 65): Tabs dieses Rechners für Gäste, Tabs der Rechner, die dieser steuern kann.
@@ -260,7 +267,7 @@ async function start(detectedShells: Promise<ShellInfo[]>, executionPolicy: Exec
       })
     : null;
   registerRemoteIpc();
-  createWindow(workspace, theme);
+  createWindow(workspace, theme, voiceKeys);
 }
 
 /**
@@ -481,6 +488,42 @@ function bringWindowToFront(): void {
   mainWindow.focus();
 }
 
+/**
+ * Die Taste für die Sprachaufnahme in ganz Windows und das Anzeigefenster dazu (Ticket 83). Im Testmodus meldet THub nie
+ * eine echte Taste an und zeigt das Fenster nie; gedrückt wird dort über die Datei `THUB_TEST_KEYS`.
+ */
+function startVoiceKeys(ws: Workspace): VoiceKeys {
+  const keys = createGlobalKeys({ testMode: TEST_HIDDEN, globalShortcut });
+  const voice = new VoiceKeys({
+    keys,
+    overlay: createVoiceOverlay({
+      testMode: TEST_HIDDEN,
+      createWindow: (options) => new BrowserWindow(options),
+      screen: () => screen,
+      page: path.join(__dirname, '..', 'renderer', 'voice.html'),
+      theme: () => themeSource?.current() ?? 'dark',
+    }),
+    clock: systemClock,
+    press: () => ws.voiceKeyPressed(),
+    submit: () => ws.dictationSubmit(),
+    tabName: (tabId) => ws.snapshot().tabs.find((tab) => tab.id === tabId)?.name ?? '',
+  });
+  ws.subscribe((event) => {
+    if (event.type === 'dictation') voice.dictation(event.state);
+    else if (event.type === 'dictationMissed') voice.missed(event.reason);
+    else if (event.type === 'settings') voice.settingsChanged(event.settings);
+  });
+  voice.settingsChanged(ws.snapshot().settings);
+  // Mit dem Ende von THub ist jede Taste wieder frei, auch wenn das geordnete Beenden vorher scheitert.
+  app.on('before-quit', () => voice.stop());
+  app.on('will-quit', () => voice.stop());
+  const { THUB_TEST_KEYS } = process.env;
+  if (keys instanceof TestModeKeys && THUB_TEST_KEYS) {
+    followTestFile(THUB_TEST_KEYS, keys, (front) => voice.foregroundChanged(front));
+  }
+  return voice;
+}
+
 // Erst Verlauf und Zustand sichern und alle Shells sauber beenden, dann wirklich beenden.
 function onBeforeQuit(event: Electron.Event): void {
   if (shutdown === 'done' || !workspace) return;
@@ -621,6 +664,16 @@ function handleCommand(ws: Workspace, command: WorkspaceCommand): void {
       return;
     case 'dictationErase':
       ws.dictationErase(command.run, command.count);
+      return;
+    // Enter und die Taste für die Aufnahme (Ticket 83).
+    case 'dictationSubmit':
+      ws.dictationSubmit();
+      return;
+    case 'dictationText':
+      ws.dictationText(command.run, command.text);
+      return;
+    case 'dictationMissed':
+      ws.dictationMissed(command.reason);
       return;
     case 'saveHistory':
       ws.saveHistory(command.tabId, command.content);
@@ -832,7 +885,7 @@ function registerIpc(ws: Workspace, clipboardPort: ClipboardPort): void {
 }
 
 /** Öffnet das Fenster so, wie der Kern es vorgibt, und meldet ihm jede Änderung von Grösse und Lage. */
-function createWindow(ws: Workspace, theme: ThemeSource): void {
+function createWindow(ws: Workspace, theme: ThemeSource, voiceKeys: VoiceKeys): void {
   const { bounds, maximized } = ws.windowState();
   const win = new BrowserWindow({
     ...bounds,
@@ -871,6 +924,10 @@ function createWindow(ws: Workspace, theme: ThemeSource): void {
   win.webContents.on('did-start-loading', endDictation);
   win.webContents.on('render-process-gone', endDictation);
   win.on('unresponsive', endDictation);
+
+  // Im Vordergrund ist keine Taste bei Windows angemeldet (Ticket 83): Dort wirkt sie im Fenster.
+  win.on('focus', () => voiceKeys.foregroundChanged(true));
+  win.on('blur', () => voiceKeys.foregroundChanged(false));
 
   // Gemeldet werden die normale Grösse und Lage (auch im maximierten Zustand) und ob maximiert.
   // Minimiert bleibt der zuletzt gemeldete Zustand stehen, sonst ginge „maximiert“ verloren.

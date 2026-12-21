@@ -372,3 +372,121 @@ describe('Einstellung „Sprach-Knopf in Claude-Tabs“', () => {
     expect(h.snapshot().settings.voiceButton).toBe(false);
   });
 });
+
+describe('Enter während der Aufnahme und die Taste aus anderen Programmen (Ticket 83)', () => {
+  const enters = (h: TestWorkspace): number => h.terminal.writes.filter((w) => w.data === '\r').length;
+
+  it('schickt genau ein Enter an Claude, sobald der Text fertig dasteht', async () => {
+    const { h, a, run } = await recording();
+    h.workspace.dictationSubmit();
+    expect(last(h)).toMatchObject({ phase: 'ended', reason: 'enter' });
+    h.clock.advance(2000);
+    expect(enters(h)).toBe(0);
+    h.workspace.dictationText(run, 'ready');
+    h.workspace.dictationText(run, 'ready');
+    expect(h.terminal.writes.at(-1)).toEqual({ tabId: a.id, data: '\r' });
+    expect(enters(h)).toBe(1);
+    expect(last(h)).toMatchObject({ phase: 'submitted', result: 'sent' });
+  });
+
+  it('nie in eine Rückfrage: weder bei ihrer Ankündigung noch beim Status „wartet“', async () => {
+    const asked = await recording();
+    asked.h.workspace.dictationSubmit();
+    await asked.a.askPermission();
+    expect(last(asked.h)).toMatchObject({ phase: 'submitted', result: 'waiting' });
+    asked.h.workspace.dictationText(asked.run, 'ready');
+    expect(enters(asked.h)).toBe(0);
+
+    const announced = await recording();
+    announced.h.workspace.dictationSubmit();
+    await announced.a.send('PreToolUse-AskUserQuestion');
+    expect(last(announced.h)).toMatchObject({ phase: 'submitted', result: 'waiting' });
+    announced.h.workspace.dictationText(announced.run, 'ready');
+    expect(enters(announced.h)).toBe(0);
+  });
+
+  it('kam gerade noch eine Ausgabe, kann das Bild überholt sein: Es wartet auf die nächste Meldung', async () => {
+    const { h, a, run } = await recording();
+    h.workspace.dictationSubmit();
+    h.clock.advance(1000);
+    h.terminal.output(a.id, 'Do you want to proceed?');
+    h.workspace.dictationText(run, 'ready');
+    expect(enters(h)).toBe(0);
+    h.clock.advance(50);
+    h.workspace.dictationText(run, 'ready');
+    expect(enters(h)).toBe(1);
+  });
+
+  it('anderer Tab, Einstellung, Ende von Claude, eine Taste und das Beenden heben es auf', async () => {
+    const ways: [string, (s: Awaited<ReturnType<typeof recording>>) => unknown][] = [
+      ['Tab', (s) => s.h.workspace.activateTab(s.b.id)],
+      ['Einstellung', (s) => s.h.workspace.updateSettings({ voiceButton: false })],
+      ['Ende von Claude', (s) => s.a.send('SessionEnd-prompt_input_exit')],
+      ['Taste', (s) => s.h.workspace.writeToTab(s.a.id, 'x')],
+      ['Beenden', (s) => s.h.workspace.freeze()],
+    ];
+    for (const [name, way] of ways) {
+      const s = await recording();
+      s.h.workspace.dictationSubmit();
+      await way(s);
+      expect(last(s.h), name).toMatchObject({ phase: 'submitted', result: 'canceled' });
+      s.h.workspace.dictationText(s.run, 'ready');
+      expect(enters(s.h), name).toBe(0);
+    }
+  });
+
+  it('die Taste bittet die Oberfläche, den Knopf zu drücken, und beendet, was läuft oder wartet', async () => {
+    const { h, a } = await startScene();
+    h.workspace.activateTab(a.id);
+    const asked = (): number => h.events.filter((e) => e.type === 'voiceKey').length;
+    h.workspace.voiceKeyPressed();
+    expect(asked()).toBe(1);
+    h.workspace.dictationStart(a.id);
+    h.workspace.voiceKeyPressed();
+    expect(asked()).toBe(1);
+    expect(last(h)).toMatchObject({ phase: 'ended', reason: 'stopped' });
+    h.workspace.dictationStart(a.id);
+    h.workspace.dictationSubmit();
+    h.workspace.voiceKeyPressed();
+    expect(last(h)).toMatchObject({ phase: 'submitted', result: 'canceled' });
+    h.workspace.dictationMissed('noTab');
+    expect(h.events.at(-1)).toEqual({ type: 'dictationMissed', reason: 'noTab' });
+  });
+
+  it('im verdeckten Fenster ist die Oberfläche schon vor dem Beginn ungebremst, aber nicht dauerhaft', async () => {
+    const { h, a } = await startScene();
+    h.workspace.activateTab(a.id);
+    h.workspace.windowForeground(false);
+    h.workspace.windowVisible(false);
+    h.workspace.voiceKeyPressed();
+    expect(h.window.throttleReleased).toBe(true);
+    h.workspace.dictationStart(a.id);
+    h.clock.advance(5000);
+    expect(h.window.throttleReleased).toBe(true);
+    h.workspace.dictationStop();
+    h.clock.advance(ERASE_WINDOW_MS);
+    expect(h.window.throttleReleased).toBe(false);
+    // Begann nichts, gilt die Bremse bald wieder.
+    h.workspace.voiceKeyPressed();
+    expect(h.window.throttleReleased).toBe(true);
+    h.clock.advance(3000);
+    expect(h.window.throttleReleased).toBe(false);
+  });
+
+  it('die Taste: ohne Angabe keine, unerlaubte zählen nicht, gespeichert übersteht sie den Neustart', () => {
+    const stateWith = (settings: Record<string, unknown>) => ({ version: 2, settings, tabs: [], activeTabId: null });
+    expect(startWorkspace().snapshot().settings).toMatchObject({ voiceKey: '', voiceKeyGlobal: true });
+    for (const voiceKey of ['Enter', 'Ctrl+C', 'M', 'Alt+F4', 7, null]) {
+      expect(startWorkspace({ state: stateWith({ voiceKey }) }).snapshot().settings.voiceKey, String(voiceKey)).toBe('');
+    }
+    const h = startWorkspace({ state: stateWith({ voiceKey: 'Ctrl+Alt+M', voiceKeyGlobal: false }) });
+    expect(h.snapshot().settings).toMatchObject({ voiceKey: 'Ctrl+Alt+M', voiceKeyGlobal: false });
+    h.workspace.updateSettings({ voiceKey: 'Enter' });
+    h.workspace.updateSettings({ voiceKeyGlobal: 'ja' as never });
+    expect(h.snapshot().settings).toMatchObject({ voiceKey: 'Ctrl+Alt+M', voiceKeyGlobal: false });
+    h.workspace.updateSettings({ voiceKey: 'F9' });
+    expect(h.storedState().settings.voiceKey).toBe('F9');
+    h.workspace.updateSettings({ voiceKey: '' });
+    expect(h.snapshot().settings.voiceKey).toBe('');
+  });
+});

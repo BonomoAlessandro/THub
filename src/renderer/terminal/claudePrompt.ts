@@ -12,6 +12,8 @@ export interface PromptScreen extends TerminalScreen {
    * Text lässt sich deshalb nicht nach Spalten zerschneiden.
    */
   textBefore(row: number, col: number): string;
+  /** Ob in den Spalten `from` bis `to` (ohne `to`) ein abgedunkeltes Zeichen steht. */
+  dimBetween(row: number, from: number, to: number): boolean;
 }
 
 /** Claudes Eingabefeld im Bild. */
@@ -138,6 +140,55 @@ export function dictationShown(screen: TerminalScreen, prompt: ClaudePrompt): Di
     if (pattern.test(below) || (pattern.test(atEdge) && atEdge.replace(pattern, '') === '')) return shown;
   }
   return hidden ? null : 'none';
+}
+
+/**
+ * Ob links der Schreibmarke noch vorläufiger Text steht (Ticket 83): Laut Dokumentation zeigt Claude Gesprochenes
+ * abgedunkelt, bis es endgültig ist. Rechts der Schreibmarke steht abgedunkelt auch sein Vorschlag, und das `❯` davor
+ * kann abgedunkelt sein, solange Claude noch arbeitet: Beides zählt nicht.
+ */
+export function provisionalText(screen: PromptScreen, prompt: ClaudePrompt): boolean {
+  for (let row = prompt.promptRow; row <= screen.cursorRow && row < prompt.bottomRule; row++) {
+    if (screen.dimBetween(row, INPUT_COL, row < screen.cursorRow ? screen.cols : screen.cursorCol)) return true;
+  }
+  return false;
+}
+
+/** Der Text der Eingabe ohne Leerraum: links der Schreibmarke und im Ganzen. */
+export interface InputText {
+  left: string;
+  all: string;
+}
+
+/** Der Pegelbalken, der während einer Aufnahme an der Schreibmarke steht. */
+const LEVEL_BAR = /[▁-█]/g;
+
+/**
+ * Der Text der Eingabe, um zu vergleichen, ob gesprochener dazukam. Der Pegelbalken zählt nicht, und Abgedunkeltes rechts
+ * der Schreibmarke auch nicht: Das ist Claudes Vorschlag, und der Nutzer kann genau ihn sprechen.
+ */
+export function inputTextAt(screen: PromptScreen, prompt: ClaudePrompt): InputText {
+  const bare = (text: string): string => text.replace(/\s/g, '').replace(LEVEL_BAR, '');
+  const left = bare(markCaret(screen, prompt).text);
+  if (screen.dimBetween(screen.cursorRow, screen.cursorCol, screen.cols)) return { left, all: left };
+  let all = '';
+  for (let row = prompt.promptRow; row < prompt.bottomRule; row++) all += inputText(screen.lineAt(row)?.text ?? '');
+  return { left, all: bare(all) };
+}
+
+/**
+ * Ob links der Schreibmarke seit `before` Text dazugekommen ist. Beides muss sich geändert haben: Beim Zeichnen steht der
+ * Cursor manchmal kurz neben dem Text.
+ */
+export function textAdded(before: InputText, now: InputText): boolean {
+  return now.left !== '' && now.left !== before.left && now.all !== before.all;
+}
+
+/** Alles, was in der Eingabe steht, Zeile für Zeile; nur um zu sehen, ob sie sich noch ändert. */
+export function inputLines(screen: TerminalScreen, prompt: ClaudePrompt): string {
+  const lines: string[] = [];
+  for (let row = prompt.promptRow; row < prompt.bottomRule; row++) lines.push(screen.lineAt(row)?.text ?? '');
+  return lines.join('\n');
 }
 
 /** Wo die Schreibmarke in der Eingabe steht und was links davon steht. */

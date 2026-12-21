@@ -1176,8 +1176,11 @@ function affectsGuests(event: WorkspaceEvent): boolean {
     case 'requestHistory':
     case 'askClose':
     case 'resize':
-    // Der Sprach-Knopf (Ticket 81) gehört dem eigenen Rechner: Claude hört auf dessen Mikrofon.
+    // Der Sprach-Knopf (Ticket 81) und seine Taste (Ticket 83) gehören dem eigenen Rechner: Claude hört auf dessen
+    // Mikrofon.
     case 'dictation':
+    case 'voiceKey':
+    case 'dictationMissed':
       return false;
   }
 }

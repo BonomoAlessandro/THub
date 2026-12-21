@@ -65,6 +65,8 @@ interface TerminalAreaProps {
   watched?: { bar: ControlBarContent; onReclaim(): void } | null;
   /** Einstellung „Sprach-Knopf in Claude-Tabs“ (Ticket 81); ohne Angabe gibt es ihn nicht. */
   voiceButton?: boolean;
+  /** „Taste für die Aufnahme“ (Ticket 83); leer ohne. */
+  voiceKey?: string;
 }
 
 /**
@@ -90,6 +92,7 @@ export function TerminalArea({
   hidden = false,
   watched = null,
   voiceButton = false,
+  voiceKey = '',
 }: TerminalAreaProps) {
   const areaRef = useRef<HTMLElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
@@ -189,7 +192,16 @@ export function TerminalArea({
             ))}
         </div>
         {/* Nach dem Stapel: Beim ersten Messen gibt es die Ansicht des Tabs schon. */}
-        {voiceAt && <VoiceButton key={voiceAt.id} computer={computer} tab={voiceAt} voice={voice} cardRef={cardRef} />}
+        {voiceAt && (
+          <VoiceButton
+            key={voiceAt.id}
+            computer={computer}
+            tab={voiceAt}
+            voice={voice}
+            voiceKey={voiceKey}
+            cardRef={cardRef}
+          />
+        )}
         {tabs.length === 0 && (
           <div className="empty-state">
             <p>Kein Terminal offen.</p>

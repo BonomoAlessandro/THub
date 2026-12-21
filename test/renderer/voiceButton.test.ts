@@ -104,7 +104,7 @@ describe('Ruhig bleiben', () => {
 
   it('die erste Lage gilt sofort, eine neue erst, wenn sie bleibt', () => {
     const steady = new SteadyVoice();
-    expect(steady.measured(null, false, 0)).toBeNull();
+    expect(steady.measured(null, null, 0)).toBeNull();
     expect(steady.place).toBeNull();
     expect(steady.measured(at(100), true, 10)).toBeNull();
     expect(steady.place).toEqual(at(100));
@@ -121,7 +121,7 @@ describe('Ruhig bleiben', () => {
     const steady = new SteadyVoice();
     steady.measured(at(100), true, 0);
     for (let now = 10; now < 5000; now += 60) {
-      steady.measured(now % 120 === 10 ? at(40) : null, false, now);
+      steady.measured(now % 120 === 10 ? at(40) : null, now % 120 === 10 ? false : null, now);
       steady.measured(at(100), true, now + 30);
       expect(steady.place).toEqual(at(100));
       expect(steady.present).toBe(true);
@@ -131,11 +131,11 @@ describe('Ruhig bleiben', () => {
   it('ohne Eingabe im Bild bleibt er stehen und ist nicht bedienbar, bis sie wieder da ist', () => {
     const steady = new SteadyVoice();
     steady.measured(at(100), true, 0);
-    steady.measured(null, false, 1000);
+    steady.measured(null, null, 1000);
     expect(steady.present).toBe(true);
-    steady.measured(null, false, 1000 + VOICE_SETTLE_MS);
+    steady.measured(null, null, 1000 + VOICE_SETTLE_MS);
     expect([steady.place, steady.present]).toEqual([at(100), false]);
-    expect(steady.measured(null, false, 2100)).toBeNull();
+    expect(steady.measured(null, null, 2100)).toBeNull();
     steady.measured(at(100), true, 3000);
     steady.measured(at(100), true, 3000 + VOICE_SETTLE_MS);
     expect(steady.present).toBe(true);
@@ -167,6 +167,21 @@ describe('Ruhig bleiben', () => {
     expect(steady.present).toBe(false);
     steady.measured(at(100), true, 25_080 + VOICE_SETTLE_MS);
     expect(steady.present).toBe(true);
+  });
+
+  it('nach oben gescrollt ist er nicht bedienbar, Claudes Eingabe aber bereit, ausser ein Menü hat den Cursor', () => {
+    const steady = new SteadyVoice();
+    steady.measured(at(100), true, 0);
+    steady.measured(null, true, 1000);
+    steady.measured(null, true, 1000 + VOICE_SETTLE_MS);
+    expect([steady.present, steady.ready]).toEqual([false, true]);
+    steady.measured(null, false, 5000);
+    expect(steady.ready).toBe(true);
+    steady.measured(null, false, 5000 + CURSOR_AWAY_MS);
+    expect([steady.present, steady.ready]).toEqual([false, false]);
+    steady.measured(null, true, 8000);
+    steady.measured(null, true, 8000 + VOICE_SETTLE_MS);
+    expect(steady.ready).toBe(true);
   });
 
   it('ohne Cursor darin folgt er der Eingabe trotzdem an ihren Platz', () => {

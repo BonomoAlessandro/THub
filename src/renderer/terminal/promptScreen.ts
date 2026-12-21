@@ -12,20 +12,22 @@ export function bottomScreen(term: Terminal): PromptScreen {
 }
 
 /**
- * Die Zeile mit dem `❯` im sichtbaren Ausschnitt und ihre Lage im Fenster, für den Platz des Knopfs, dazu, ob der Cursor
- * in der Eingabe steht. `promptRow` ist `null`, wenn dort keine Eingabe steht (Rückfrage, Menü, nach oben gescrollt);
- * alles `null` ohne Grösse.
+ * Die Zeile mit dem `❯` im sichtbaren Ausschnitt und ihre Lage im Fenster, für den Platz des Knopfs. `promptRow` ist
+ * `null`, wenn dort keine Eingabe steht (Rückfrage, Menü, nach oben gescrollt). Dazu, ob der Cursor in der Eingabe steht,
+ * unabhängig davon, wie weit die Ansicht gescrollt ist; `null`, wenn es keine gibt. Alles `null` ohne Grösse.
  */
 export function promptGeometry(
   term: Terminal,
-): { top: number; rowHeight: number; promptRow: number | null; cursor: boolean } | null {
+): { top: number; rowHeight: number; promptRow: number | null; cursor: boolean | null } | null {
   const { element, rows } = term;
   if (!element || rows <= 0) return null;
   const { top, height } = element.getBoundingClientRect();
   if (height <= 0) return null;
-  const screen = screenAt(term, term.buffer.active.viewportY);
-  const prompt = findClaudePrompt(screen);
-  const cursor = prompt !== null && cursorInPrompt(screen, prompt);
+  const { viewportY, baseY } = term.buffer.active;
+  const prompt = findClaudePrompt(screenAt(term, viewportY));
+  const screen = bottomScreen(term);
+  const last = viewportY === baseY ? prompt : findClaudePrompt(screen);
+  const cursor = last && cursorInPrompt(screen, last);
   return { top, rowHeight: height / rows, promptRow: prompt?.promptRow ?? null, cursor };
 }
 
@@ -43,5 +45,13 @@ function screenAt(term: Terminal, firstRow: number): PromptScreen {
       return line && { text: line.translateToString(true, 0, term.cols).trimEnd(), isWrapped: line.isWrapped };
     },
     textBefore: (row, col) => buffer.getLine(firstRow + row)?.translateToString(false, 0, col) ?? '',
+    dimBetween: (row, from, to) => {
+      const line = buffer.getLine(firstRow + row);
+      for (let i = from; line && i < to; i++) {
+        const cell = line.getCell(i);
+        if (cell?.isDim() && cell.getChars().trim() !== '') return true;
+      }
+      return false;
+    },
   };
 }

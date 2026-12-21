@@ -66,14 +66,19 @@ export class SteadyVoice {
     return this.shownPresent && this.cursor;
   }
 
+  /** Claudes Eingabe nimmt Tasten an, auch wenn sie nach oben gescrollt nicht im Bild ist. */
+  get ready(): boolean {
+    return this.cursor;
+  }
+
   /**
    * Eine neue Messung.
    * @param place `null` ohne Eingabe im Bild
-   * @param cursor der Cursor steht in der Eingabe
+   * @param cursor der Cursor steht in der Eingabe; `null`, wenn es keine gibt, auch nicht ausserhalb des Bilds
    * @returns wann frühestens wieder zu messen ist, in ms ab jetzt; `null`, wenn nichts ansteht
    */
-  measured(place: VoicePlace | null, cursor: boolean, now: number): number | null {
-    const next = [this.placeMeasured(place, now), place ? this.cursorMeasured(cursor, now) : null];
+  measured(place: VoicePlace | null, cursor: boolean | null, now: number): number | null {
+    const next = [this.placeMeasured(place, now), cursor === null ? null : this.cursorMeasured(cursor, now)];
     const due = next.filter((ms) => ms !== null);
     return due.length > 0 ? Math.min(...due) : null;
   }

@@ -11,9 +11,13 @@
 //   nichts ändern, und ein Leerzeichen geht nie an eine Stelle, die nicht mehr stimmt.
 // - Die Oberfläche kann neu laden oder hängen; der Takt darf nicht von ihr abhängen. Sie meldet nur, was sie
 //   sieht: Das Bild des Terminals hat nur sie.
+//
+// Enter während der Aufnahme (Ticket 83) beendet sie und wartet dann hier, bis Claude den Text fertig eingesetzt hat. Das
+// sieht die Oberfläche; abgeschickt wird erst, wenn im selben Schritt im Kern nochmals alles stimmt. Ein Enter zu viel
+// bestätigte womöglich eine Rückfrage, die der Nutzer nie gesehen hat. Im Zweifel geht deshalb keines ab.
 
 import { REPEAT_DELAY_MS, SPACE_INTERVAL_MS } from '../../shared/dictation';
-import type { DictationEnd, DictationSign, DictationState } from '../../shared/types';
+import type { DictationEnd, DictationSign, DictationState, DictationText, SubmitResult } from '../../shared/types';
 import type { CancelTimer, Clock } from './ports';
 
 /** Nach 10 Minuten ist in jedem Fall Schluss, etwa wenn der Nutzer die Aufnahme vergisst. */
@@ -25,14 +29,24 @@ export const MAX_RECORDING_MS = 10 * 60_000;
 export const GAP_MS = 1000;
 /** So lange nach dem Ende darf die Oberfläche die eigenen Leerzeichen noch entfernen lassen. */
 export const ERASE_WINDOW_MS = 10_000;
+/** So lange wartet ein Enter höchstens auf Claudes Text; auch eine langsame Verbindung hat darin Platz. */
+export const SUBMIT_LIMIT_MS = 15_000;
 /**
  * Nach diesen Enden können eigene Leerzeichen in der Eingabe stehen, die THub wegräumen darf. Nach einer Eingabe des
  * Nutzers, in einer Rückfrage und ohne Claude rührt es nichts mehr an.
  */
-const ERASABLE_ENDS: ReadonlySet<DictationEnd> = new Set(['notStarted', 'stopped', 'tab', 'setting', 'lost']);
+const ERASABLE_ENDS: ReadonlySet<DictationEnd> = new Set([
+  'notStarted',
+  'stopped',
+  'enter',
+  'tab',
+  'setting',
+  'lost',
+]);
 
-/** Die Rücktaste, wie xterm.js sie schickt. */
+/** Die Rücktaste und Enter, wie xterm.js sie schickt. */
 const BACKSPACE = '\x7f';
+const ENTER = '\r';
 
 export interface DictationDeps {
   clock: Clock;
@@ -42,6 +56,11 @@ export interface DictationDeps {
   blocked(tabId: string): DictationEnd | null;
   /** Ob in diesem Tab jetzt keine Rücktaste ankommen darf (Rückfrage, Claude weg, ein Gast steuert). */
   eraseBlocked(tabId: string): boolean;
+  /**
+   * Ob das Terminal dieses Tabs gerade eben noch etwas ausgegeben hat: Dann kann das Bild, das die Oberfläche beurteilt
+   * hat, schon überholt sein, etwa von einer Rückfrage.
+   */
+  justChanged(tabId: string): boolean;
   /** Meldet jeden Schritt an die Oberfläche. */
   emit(state: DictationState): void;
 }
@@ -64,17 +83,22 @@ export class Dictation {
   private runs = 0;
   /** Die letzte beendete Aufnahme, solange ihre Leerzeichen noch entfernt werden dürfen. */
   private ended: { run: number; tabId: string; left: number; cancel: CancelTimer } | null = null;
+  /** Das Enter nach einer Aufnahme, das auf Claudes Text wartet. */
+  private enter: { run: number; tabId: string; prompted: boolean; cancel: CancelTimer } | null = null;
 
   constructor(private readonly deps: DictationDeps) {}
 
-  /** Der Tab, in dem gerade eine Aufnahme läuft oder beginnt. */
+  /** Der Tab, in dem gerade eine Aufnahme läuft oder beginnt oder ein Enter wartet. */
   get tabId(): string | null {
-    return this.current?.tabId ?? null;
+    return this.current?.tabId ?? this.enter?.tabId ?? null;
   }
 
-  /** Eine Aufnahme läuft, oder ihre Leerzeichen können noch entfernt werden: Solange wird Claudes Bild gebraucht. */
+  /**
+   * Eine Aufnahme läuft, ihr Enter wartet, oder ihre Leerzeichen können noch entfernt werden: Solange wird Claudes Bild
+   * gebraucht.
+   */
   get busy(): boolean {
-    return this.current !== null || this.ended !== null;
+    return this.current !== null || this.enter !== null || this.ended !== null;
   }
 
   /** Beginnt eine Aufnahme; ob der Tab dafür taugt, prüft der Aufrufer. Das erste Leerzeichen geht sofort. */
@@ -88,11 +112,21 @@ export class Dictation {
     this.tick(run);
   }
 
-  /** Beendet die laufende Aufnahme: Claude hört keine Wiederholung mehr und nimmt den Text auf. */
+  /**
+   * Beendet die laufende Aufnahme: Claude hört keine Wiederholung mehr und nimmt den Text auf. Wartet schon ihr Enter,
+   * hebt jeder Grund es auf.
+   */
   stop(reason: DictationEnd): void {
     const run = this.current;
-    if (!run) return;
+    if (!run) {
+      this.finish(reason === 'waiting' ? 'waiting' : 'canceled');
+      return;
+    }
     this.current = null;
+    if (reason === 'enter') {
+      const cancel = this.deps.clock.schedule(SUBMIT_LIMIT_MS, () => this.finish('late'));
+      this.enter = { run: run.run, tabId: run.tabId, prompted: false, cancel };
+    }
     run.cancel?.();
     run.cancel = null;
     const recorded = run.heard;
@@ -106,8 +140,52 @@ export class Dictation {
 
   /** Beendet die Aufnahme, sobald etwas gegen sie spricht, ohne auf das nächste Leerzeichen zu warten. */
   check(): void {
-    const reason = this.current && this.deps.blocked(this.current.tabId);
+    const reason = this.tabId && this.deps.blocked(this.tabId);
     if (reason) this.stop(reason);
+  }
+
+  /** Enter während der Aufnahme: beenden, und der Text geht ab, sobald er fertig dasteht. Ein zweites ändert nichts. */
+  submit(): void {
+    if (this.current) this.stop('enter');
+  }
+
+  /**
+   * Was die Oberfläche nach der Aufnahme in der Eingabe sieht. Bei `ready` geht genau ein Enter ab, wenn jetzt noch alles
+   * stimmt. Hat sich das Bild gerade eben geändert, geschieht nichts: Die Oberfläche sieht noch einmal hin.
+   */
+  text(runId: number, text: DictationText): void {
+    const enter = this.enter;
+    if (!enter || enter.run !== runId) return;
+    const blocked = this.deps.blocked(enter.tabId);
+    if (blocked) {
+      this.finish(blocked === 'waiting' ? 'waiting' : 'canceled');
+    } else if (text === 'gone') {
+      this.finish('waiting');
+    } else if (text === 'cleared') {
+      this.finish(enter.prompted ? 'taken' : 'empty');
+    } else if (text !== 'ready') {
+      this.finish(text);
+    } else if (!this.deps.justChanged(enter.tabId)) {
+      // Erst aufheben, dann schreiben: Was das Schreiben auch auslöst, ein zweites geht nie ab.
+      this.finish('sent');
+      this.deps.write(enter.tabId, ENTER);
+    }
+  }
+
+  /**
+   * Claude hat in diesem Tab einen Prompt angenommen. Stand gesprochener Text da und ist weg, war er es (`autoSubmit`).
+   * Das wartende Enter hebt es nicht auf: Es kann auch ein früherer Prompt aus der Warteschlange sein.
+   */
+  prompted(tabId: string): void {
+    if (this.enter?.tabId === tabId) this.enter.prompted = true;
+  }
+
+  private finish(result: SubmitResult): void {
+    const { enter } = this;
+    if (!enter) return;
+    enter.cancel();
+    this.enter = null;
+    this.deps.emit({ phase: 'submitted', run: enter.run, tabId: enter.tabId, result });
   }
 
   /**
@@ -115,7 +193,7 @@ export class Dictation {
    * Cursor kann jetzt Text des Nutzers stehen, den die Oberfläche noch nicht kennt.
    */
   input(tabId: string): void {
-    if (this.current?.tabId === tabId) this.stop('input');
+    if (this.tabId === tabId) this.stop('input');
     if (this.ended?.tabId === tabId) this.close();
   }
 

@@ -30,6 +30,7 @@ function screenOf(lines: string[], cursor: { row: number; col: number }, cols = 
     cursorCol: cursor.col,
     lineAt: (row) => (lines[row] === undefined ? undefined : { text: lines[row].trimEnd(), isWrapped: false }),
     textBefore: (row, col) => (lines[row] ?? '').padEnd(col).slice(0, col),
+    dimBetween: () => false,
   };
 }
 
