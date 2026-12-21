@@ -370,15 +370,21 @@ describe('Enter während der Aufnahme (Ticket 83)', () => {
     }
   });
 
-  it('verschwand der Text, hat Claude ihn nur mit `autoSubmit` selbst abgeschickt; sonst hat es ihn verworfen', () => {
+  it('verschwand der Text, hat Claude ihn nur dann selbst abgeschickt, wenn es seither einen Prompt annahm', () => {
+    // Auch ein früherer Prompt aus der Warteschlange kann es sein: Dann steht der gesprochene Text noch da und geht ab.
     for (const [text, expected] of [['cleared', 'taken'], ['empty', 'empty'], ['ready', 'sent']] as const) {
-      const s = setup();
-      s.dictation.start('a', true);
-      s.dictation.submit();
+      const s = waiting();
+      s.dictation.prompted('a');
       s.dictation.text(1, text);
       expect(result(s), text).toBe(expected);
       expect(s.enters(), text).toBe(expected === 'sent' ? 1 : 0);
     }
+    const before = recording();
+    before.dictation.prompted('a');
+    before.dictation.submit();
+    before.dictation.prompted('b');
+    before.dictation.text(1, 'cleared');
+    expect(result(before)).toBe('empty');
   });
 
   it('geprüft wird im selben Schritt nochmals: Wartet Claude inzwischen oder taugt der Tab nicht mehr, geht keines ab', () => {

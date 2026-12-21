@@ -531,8 +531,6 @@ export class FakeClaudeAccounts implements ClaudeAccounts {
   createError: Error | null = null;
   /** Wie das Diktat je Konto eingestellt ist (Ticket 81); ohne Angabe `hold`. */
   readonly voiceModes = new Map<string, VoiceMode>();
-  /** Konten, in denen Claude diktierten Text selbst abschickt (Ticket 83). */
-  readonly voiceAutoSubmits = new Set<string>();
   /** Für welche Konten der Kern das Diktat gelesen hat, der Reihe nach. */
   readonly voiceReads: string[] = [];
   /**
@@ -584,10 +582,6 @@ export class FakeClaudeAccounts implements ClaudeAccounts {
   voiceMode(accountId: string): VoiceMode {
     this.voiceReads.push(accountId);
     return this.voiceModes.get(accountId) ?? 'hold';
-  }
-
-  voiceAutoSubmit(accountId: string): boolean {
-    return this.voiceAutoSubmits.has(accountId);
   }
 
   /** Abfragen des Anmeldestands bleiben ab jetzt hängen. */

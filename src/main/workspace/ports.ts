@@ -468,8 +468,6 @@ export interface ClaudeAccounts {
    * nie geschrieben. Fehlt die Datei oder ist sie unlesbar, `off`. Wirft nie.
    */
   voiceMode(accountId: string): VoiceMode;
-  /** Ob Claude in diesem Konto diktierten Text selbst abschickt (`autoSubmit`, Ticket 83); gelesen wie `voiceMode`. */
-  voiceAutoSubmit(accountId: string): boolean;
 }
 
 /** Alle Ports zusammen, wie sie der Kern beim Erzeugen bekommt. */

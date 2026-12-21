@@ -120,10 +120,12 @@ interface Active {
   shown: boolean;
   heard: boolean;
   /**
-   * Was vor der Aufnahme in der Eingabe stand. War der Anfang beim Klick nicht zu messen (`sinceClick` fehlt), können
-   * noch Tasten des Nutzers unterwegs sein; dann gilt der letzte Stand, bevor Claude zuhörte.
+   * Was vor der Aufnahme in der Eingabe stand. War der Anfang beim Klick nicht zu messen, können noch Tasten des Nutzers
+   * unterwegs sein. Dann ist es erst mit „listening…“ sicher (`beforeSure`): Bis dahin hat Claude sie verarbeitet, und
+   * gesprochener Text braucht länger.
    */
   before: InputText | null;
+  beforeSure: boolean;
   /** Gesprochener Text stand schon in der Eingabe. */
   spoke: boolean;
   /** Der zuletzt gesehene Text; ein Stand zählt erst, wenn er zweimal nacheinander gleich ist. */
@@ -147,6 +149,16 @@ interface Sending {
   transcribed: boolean;
   /** Seit wann die Eingabe fehlt. */
   goneAt: number | null;
+}
+
+/** Ein Klick, der auf Claudes Eingabe wartet, und bis wann. */
+interface Click {
+  tabId: string;
+  until: number;
+  /** Es ist unsicher, ob sie bereit ist: Dann muss die Schreibmarke `CLICK_RETRY_MS` lang am selben Ort stehen. */
+  doubtful: boolean;
+  caret: CaretMark | null;
+  since: number;
 }
 
 /** Was nach einer Aufnahme wegzuräumen ist. */
@@ -175,8 +187,7 @@ export class DictationClient {
   private active: Active | null = null;
   private cleanup: Cleanup | null = null;
   private sending: Sending | null = null;
-  /** Ein Klick, der auf Claudes Eingabe wartet, und bis wann. */
-  private click: { tabId: string; until: number } | null = null;
+  private click: Click | null = null;
   /** Die letzte Taste des Nutzers je Tab: wann, wo die Schreibmarke stand, und ob Claude seither etwas ausgegeben hat. */
   private readonly typed = new Map<string, { at: number; mark: CaretMark | null; output: boolean }>();
   private cancelEvaluate: (() => void) | null = null;
@@ -185,8 +196,11 @@ export class DictationClient {
 
   constructor(private readonly deps: DictationClientDeps) {}
 
-  /** Klick auf den Knopf: beginnen oder beenden. */
-  toggle(tabId: string): void {
+  /**
+   * Klick auf den Knopf: beginnen oder beenden.
+   * @param doubtful Claudes Eingabe schien zuletzt nicht bereit; das kann überholt sein, oder ein Menü ist offen
+   */
+  toggle(tabId: string, doubtful = false): void {
     if (this.active || this.sending) {
       // Auch bevor der Kern geantwortet hat: Er bekommt beide Befehle in dieser Reihenfolge.
       this.deps.send({ type: 'dictationStop' });
@@ -197,8 +211,9 @@ export class DictationClient {
       return;
     }
     this.setNotice(null);
-    if (!this.begin(tabId)) {
-      this.click = { tabId, until: this.deps.now() + CLICK_WAIT_MS };
+    if (doubtful || !this.begin(tabId)) {
+      const now = this.deps.now();
+      this.click = { tabId, until: now + CLICK_WAIT_MS, doubtful, caret: null, since: now };
       this.evaluateIn(EVALUATE_MS);
     }
     this.show();
@@ -331,9 +346,16 @@ export class DictationClient {
     this.show();
   }
 
-  private retryClick(click: { tabId: string; until: number }): void {
-    const left = click.until - this.deps.now();
-    if (this.begin(click.tabId)) {
+  private retryClick(click: Click): void {
+    const now = this.deps.now();
+    const left = click.until - now;
+    const caret = this.inputAt(click.tabId)?.caret ?? null;
+    if (!caret || !click.caret || !sameCaret(caret, click.caret)) {
+      click.caret = caret;
+      click.since = now;
+    }
+    const steady = !click.doubtful || now - click.since >= CLICK_RETRY_MS;
+    if (steady && this.begin(click.tabId)) {
       this.click = null;
     } else if (left > 0) {
       this.evaluateIn(Math.min(left, CLICK_RETRY_MS));
@@ -553,6 +575,7 @@ function fresh(tabId: string, mark: CaretMark | null, before: InputText | null):
     shown: false,
     heard: false,
     before,
+    beforeSure: mark !== null,
     spoke: false,
     seen: null,
     outputAt: 0,
@@ -582,8 +605,10 @@ function noteText(active: Active, text: InputText): void {
   const { seen, before } = active;
   active.seen = text;
   if (seen?.left !== text.left || seen.all !== text.all) return;
-  if (!active.sinceClick && !active.heard) active.before = text;
-  else if (before && textAdded(before, text)) active.spoke = true;
+  if (!active.beforeSure) {
+    active.before = text;
+    active.beforeSure = active.heard;
+  } else if (before && textAdded(before, text)) active.spoke = true;
 }
 
 /**
@@ -593,7 +618,7 @@ function noteText(active: Active, text: InputText): void {
  */
 function textToSend({ sinceClick, heard, before, spoke }: Active, text: InputText): DictationText {
   if (text.left === '') return spoke ? 'cleared' : 'empty';
-  // War der Anfang nicht zu messen, kann neuer Text auch vom Nutzer sein, solange Claude nicht zugehört hat.
+  // War der Anfang nicht zu messen und hat Claude nie zugehört, kann neuer Text vom Nutzer sein.
   if ((sinceClick || heard) && before && textAdded(before, text)) return 'ready';
   return heard ? 'empty' : 'notHeard';
 }

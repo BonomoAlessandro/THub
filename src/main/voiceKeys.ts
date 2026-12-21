@@ -70,7 +70,8 @@ const ENDED: Partial<Record<Extract<DictationState, { phase: 'ended' }>['reason'
   closed: 'Der Tab ist beendet',
 };
 const UNSENT: Partial<Record<Extract<DictationState, { phase: 'submitted' }>['result'], string>> = {
-  empty: 'Kein Text, nichts abgeschickt',
+  // Stimmt auch, wenn Claude den Text mit `autoSubmit` selbst genommen hat, ohne dass THub es erfuhr.
+  empty: 'Kein neuer Text, THub hat nichts abgeschickt',
   notHeard: 'Claude hat nicht zugehört, nichts abgeschickt',
   late: 'Claude wurde nicht fertig, nichts abgeschickt',
   waiting: 'Claude wartet auf eine Antwort, nichts abgeschickt',

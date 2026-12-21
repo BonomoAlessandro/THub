@@ -163,17 +163,22 @@ export interface InputText {
 /** Der Pegelbalken, der während einer Aufnahme an der Schreibmarke steht. */
 const LEVEL_BAR = /[▁-█]/g;
 
-/** Der Text der Eingabe, um zu vergleichen, ob gesprochener dazukam. Der Pegelbalken zählt nicht. */
+/**
+ * Der Text der Eingabe, um zu vergleichen, ob gesprochener dazukam. Der Pegelbalken zählt nicht, und Abgedunkeltes rechts
+ * der Schreibmarke auch nicht: Das ist Claudes Vorschlag, und der Nutzer kann genau ihn sprechen.
+ */
 export function inputTextAt(screen: PromptScreen, prompt: ClaudePrompt): InputText {
+  const bare = (text: string): string => text.replace(/\s/g, '').replace(LEVEL_BAR, '');
+  const left = bare(markCaret(screen, prompt).text);
+  if (screen.dimBetween(screen.cursorRow, screen.cursorCol, screen.cols)) return { left, all: left };
   let all = '';
   for (let row = prompt.promptRow; row < prompt.bottomRule; row++) all += inputText(screen.lineAt(row)?.text ?? '');
-  const bare = (text: string): string => text.replace(/\s/g, '').replace(LEVEL_BAR, '');
-  return { left: bare(markCaret(screen, prompt).text), all: bare(all) };
+  return { left, all: bare(all) };
 }
 
 /**
  * Ob links der Schreibmarke seit `before` Text dazugekommen ist. Beides muss sich geändert haben: Beim Zeichnen steht der
- * Cursor manchmal kurz neben dem Text, und rechts davon kann Claudes Vorschlag wechseln.
+ * Cursor manchmal kurz neben dem Text.
  */
 export function textAdded(before: InputText, now: InputText): boolean {
   return now.left !== '' && now.left !== before.left && now.all !== before.all;

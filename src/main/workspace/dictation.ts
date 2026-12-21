@@ -74,8 +74,6 @@ interface Run {
   sent: number;
   /** Claude hat gezeigt, dass es zuhört. */
   heard: boolean;
-  /** Claude schickt den fertigen Text selbst ab. */
-  autoSubmit: boolean;
   cancel: CancelTimer | null;
 }
 
@@ -86,7 +84,7 @@ export class Dictation {
   /** Die letzte beendete Aufnahme, solange ihre Leerzeichen noch entfernt werden dürfen. */
   private ended: { run: number; tabId: string; left: number; cancel: CancelTimer } | null = null;
   /** Das Enter nach einer Aufnahme, das auf Claudes Text wartet. */
-  private enter: { run: number; tabId: string; autoSubmit: boolean; cancel: CancelTimer } | null = null;
+  private enter: { run: number; tabId: string; prompted: boolean; cancel: CancelTimer } | null = null;
 
   constructor(private readonly deps: DictationDeps) {}
 
@@ -103,24 +101,12 @@ export class Dictation {
     return this.current !== null || this.enter !== null || this.ended !== null;
   }
 
-  /**
-   * Beginnt eine Aufnahme; ob der Tab dafür taugt, prüft der Aufrufer. Das erste Leerzeichen geht sofort.
-   * @param autoSubmit Claude ist so eingestellt, dass es den fertigen Text selbst abschickt
-   */
-  start(tabId: string, autoSubmit = false): void {
+  /** Beginnt eine Aufnahme; ob der Tab dafür taugt, prüft der Aufrufer. Das erste Leerzeichen geht sofort. */
+  start(tabId: string): void {
     this.stop('stopped');
     this.close();
     const now = this.deps.clock.now();
-    const run: Run = {
-      run: ++this.runs,
-      tabId,
-      startedAt: now,
-      sentAt: now,
-      sent: 0,
-      heard: false,
-      autoSubmit,
-      cancel: null,
-    };
+    const run: Run = { run: ++this.runs, tabId, startedAt: now, sentAt: now, sent: 0, heard: false, cancel: null };
     this.current = run;
     this.deps.emit({ phase: 'starting', run: run.run, tabId });
     this.tick(run);
@@ -139,7 +125,7 @@ export class Dictation {
     this.current = null;
     if (reason === 'enter') {
       const cancel = this.deps.clock.schedule(SUBMIT_LIMIT_MS, () => this.finish('late'));
-      this.enter = { run: run.run, tabId: run.tabId, autoSubmit: run.autoSubmit, cancel };
+      this.enter = { run: run.run, tabId: run.tabId, prompted: false, cancel };
     }
     run.cancel?.();
     run.cancel = null;
@@ -176,7 +162,7 @@ export class Dictation {
     } else if (text === 'gone') {
       this.finish('waiting');
     } else if (text === 'cleared') {
-      this.finish(enter.autoSubmit ? 'taken' : 'empty');
+      this.finish(enter.prompted ? 'taken' : 'empty');
     } else if (text !== 'ready') {
       this.finish(text);
     } else if (!this.deps.justChanged(enter.tabId)) {
@@ -184,6 +170,14 @@ export class Dictation {
       this.finish('sent');
       this.deps.write(enter.tabId, ENTER);
     }
+  }
+
+  /**
+   * Claude hat in diesem Tab einen Prompt angenommen. Stand gesprochener Text da und ist weg, war er es (`autoSubmit`).
+   * Das wartende Enter hebt es nicht auf: Es kann auch ein früherer Prompt aus der Warteschlange sein.
+   */
+  prompted(tabId: string): void {
+    if (this.enter?.tabId === tabId) this.enter.prompted = true;
   }
 
   private finish(result: SubmitResult): void {

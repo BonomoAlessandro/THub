@@ -229,7 +229,7 @@ describe('Anzeigefenster', () => {
       [(s) => (s.start(), s.end('waiting')), /wartet/],
       [(s) => (s.start(), s.end('notStarted')), /nicht zu hören begonnen/],
       [(s) => (s.start(), s.end('enter'), s.submitted('late')), /nicht fertig, nichts abgeschickt/],
-      [(s) => (s.start(), s.end('enter'), s.submitted('empty')), /Kein Text/],
+      [(s) => (s.start(), s.end('enter'), s.submitted('empty')), /^Kein neuer Text, THub hat nichts abgeschickt$/],
     ];
     for (const [way, text] of cases) {
       const s = setup();

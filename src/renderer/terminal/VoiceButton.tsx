@@ -102,10 +102,11 @@ export function VoiceButton({ computer, tab, voice, voiceKey, cardRef }: VoiceBu
   const press = (): void => {
     if (usable) client.toggle(tab.id);
   };
-  // Aus einem anderen Programm sieht niemand, ob hier nach oben gescrollt ist; das allein hält die Taste nicht auf.
+  // Aus einem anderen Programm sieht niemand, ob hier nach oben gescrollt ist; das allein hält die Taste nicht auf. Im
+  // verdeckten Fenster ist `ready` womöglich überholt: Dann sieht der Client selbst genauer hin.
   useAwayPress(voice, () => {
-    if (missed === 'waiting' || (missed && !ready)) return missed;
-    client.toggle(tab.id);
+    if (missed === 'waiting') return missed;
+    client.toggle(tab.id, phase === null && !ready);
     return null;
   });
   const notice = view.notice?.tabId === tab.id ? view.notice.kind : null;

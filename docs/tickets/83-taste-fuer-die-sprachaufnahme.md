@@ -97,19 +97,19 @@ Beim Schreiben des Tickets festgelegt; eine Abweichung in den Hinweisen aus der 
 - **Enter gehört THub im Hintergrund auch bei einer Aufnahme, die mit dem Klick begann,** aber nur, wenn eine Taste gewählt ist, die in anderen Programmen wirkt. Sonst bleibt es ihnen. Das Anzeigefenster erscheint in beiden Fällen.
 - **Die Menütaste und `Shift+F10` sind nicht erlaubt:** Windows schickt dazu einen Rechtsklick, und der fügt im Terminal die Zwischenablage ein.
 
-**Nach dem Review behoben:**
+**Nach drei Reviews behoben:**
 
 - Arbeitet Claude noch am vorigen Prompt, kann das Zeichen vor seiner Eingabe abgedunkelt sein. THub hielt das für vorläufigen Text, und das Enter ging nie ab.
-- Hat Claude den Text mit `autoSubmit` selbst abgeschickt, sagte das Anzeigefenster „Kein Text, nichts abgeschickt“. Jetzt liest der Kern `voice.autoSubmit` aus der settings.json des Kontos, und die Oberfläche meldet, ob gesprochener Text dastand und wieder weg ist. Ohne `autoSubmit` heisst das: Claude hat ihn verworfen.
-- War der Anfang beim Klick nicht zu messen (eine Taste ohne sichtbare Wirkung kurz davor), konnte ein früherer Entwurf abgehen, ohne dass jemand gesprochen hatte. Jetzt vergleicht THub mit dem Text, der zuletzt dastand, bevor Claude zuhörte, links der Schreibmarke und im Ganzen. Ein Stand während der Aufnahme zählt erst, wenn er zweimal gleich zu sehen war, und der Pegelbalken nie.
+- Hat Claude den Text mit `autoSubmit` selbst abgeschickt, sagte das Anzeigefenster „Kein Text, nichts abgeschickt“. Stand gesprochener Text da und ist weg, zeigt jetzt der Hook `UserPromptSubmit`, ob Claude ihn genommen oder verworfen hat. Im Zweifel heisst es „Kein neuer Text, THub hat nichts abgeschickt“; das stimmt in jedem Fall.
+- War der Anfang beim Klick nicht zu messen (eine Taste ohne sichtbare Wirkung kurz davor), konnte ein früherer Entwurf abgehen, ohne dass jemand gesprochen hatte. Jetzt vergleicht THub mit dem Text, der beim ersten „listening…“ dastand, links der Schreibmarke und im Ganzen, ohne Claudes Vorschlag. Ein Stand während der Aufnahme zählt erst, wenn er zweimal gleich zu sehen war, und der Pegelbalken nie.
 - Enter gehörte THub auch mit ausgeschaltetem „Auch in anderen Programmen“, ohne gewählte Taste und wenn diese einem anderen Programm gehört.
-- Aus einem anderen Programm ging die Taste nicht, wenn der Claude-Tab nach oben gescrollt war. Ist in Claude ein Menü offen, geht sie weiterhin nicht. War Claudes Eingabe noch nie im Bild, steht der Knopf während einer solchen Aufnahme ungefähr an seinem Platz.
+- Aus einem anderen Programm ging die Taste nicht, wenn der Claude-Tab nach oben gescrollt war. Ob in Claude ein Menü offen ist, prüft THub dabei genauer: Der Cursor muss eine Weile in der Eingabe stehen bleiben. War Claudes Eingabe noch nie im Bild, steht der Knopf während einer solchen Aufnahme ungefähr an seinem Platz.
 - Die Menütaste hätte beim Loslassen die Zwischenablage in Claudes Eingabe eingefügt.
 
 **Geprüft:**
 
 - Tests: erlaubte Tasten, An- und Abmelden mit jedem Ausgang, Riegel für den Testmodus, das wartende Enter im Kern (auch mit echten Hook-Ereignissen) und in der Oberfläche. Eine Million zufällige Abläufe mit Enter: nie eines in eine Rückfrage oder eine leere Eingabe, nie mehr als eines je Druck, nie vor dem Text, solange etwas zu sehen ist.
-- In der App im Testmodus mit nachgemachtem `claude`: 59 Prüfungen, darunter Wählen und Ablehnen, Enter mit einem Text, der erst nach zwei Sekunden kommt (mit `Transcribing…`, nur abgedunkelt und ganz ohne Zeichen), gehaltenes Enter, `autoSubmit`, jeder Grund zum Aufheben, aus dem Hintergrund und minimiert, Neuladen, belegte Taste und das Beenden. Dazu die 131 früheren zum Sprach-Knopf und nach dem Review zehn zu den behobenen Punkten. Bildschirmfotos der Einstellungen und des Anzeigefensters hell und dunkel angesehen, nicht im Repository.
+- In der App im Testmodus mit nachgemachtem `claude`: 59 Prüfungen, darunter Wählen und Ablehnen, Enter mit einem Text, der erst nach zwei Sekunden kommt (mit `Transcribing…`, nur abgedunkelt und ganz ohne Zeichen), gehaltenes Enter, `autoSubmit`, jeder Grund zum Aufheben, aus dem Hintergrund und minimiert, Neuladen, belegte Taste und das Beenden. Dazu die 131 früheren zum Sprach-Knopf und nach den drei Reviews 16 zu den behobenen Punkten. Bildschirmfotos der Einstellungen und des Anzeigefensters hell und dunkel angesehen, nicht im Repository.
 - **Nie geprüft,** weil im Testmodus gesperrt: eine echte Anmeldung bei Windows und das Anzeigefenster auf einem echten Bildschirm (Lage, Taskleiste, Alt+Tab, Klicks durchlassen). Das zeigt die Abnahme von Hand.
 
 **Bekannte Grenzen:**
@@ -117,5 +117,4 @@ Beim Schreiben des Tickets festgelegt; eine Abweichung in den Hinweisen aus der 
 - Zeigt Claude weder `Transcribing…` noch abgedunkelten Text und kommt das letzte Wort später als 2,5 Sekunden nach allem anderen, geht der Satz ohne es ab.
 - Geht ohne Meldung von Claude genau in den Millisekunden eine Auswahl auf, in denen das Enter unterwegs ist, kann es dort ankommen. Rückfragen nach einer Berechtigung und Fragen von Claude melden sich vorher.
 - Hält man in einem anderen Programm Enter lange gedrückt, bekommt dieses die Wiederholungen: Für THub ist Enter nach dem ersten Druck schon frei.
-- Hängt Claude mit einer Taste des Nutzers, beginnt dieser in dem Augenblick eine Aufnahme, sagt nichts und drückt Enter, geht sein getippter Text ab.
 - Setzt Claude den Text ohne jede Anzeige genau in dem Augenblick ein, in dem THub eigene Leerzeichen entfernt, kann ein Zeichen des diktierten Texts fehlen.
