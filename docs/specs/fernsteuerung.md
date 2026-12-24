@@ -482,7 +482,7 @@ Ein eigener Testlauf wie der für die echten Shells: Das Programm für Cloudflar
 
 ## Ausserhalb des Umfangs
 
-- Handy und Browser als Gast; die Fernsteuerung von Claude Code bleibt davon unberührt.
+- Handy und Browser als Gast; die Fernsteuerung von Claude Code bleibt davon unberührt. *Seit dem 2026-12-24 gibt es für das Handy eine eigene Spezifikation: [App fürs Android-Handy](android-app.md), Tickets 84 bis 93.*
 - Andere Personen einladen, Benutzer, unterschiedliche Rechte.
 - Bilder und Dateien übertragen.
 - Seiten auf `localhost` des entfernten Rechners durchleiten.
