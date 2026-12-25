@@ -1,7 +1,7 @@
 # 87 – App-Hülle und eine APK zum Installieren
 
 Status: `ready-for-agent` · Typ: AFK
-Blockiert durch: 84
+Blockiert durch: 84, 94
 Herkunft: Spezifikation „App fürs Android-Handy“ vom 2026-12-24. Vom Nutzer am selben Tag festgelegt: keine Veröffentlichung im Google Play Store, nur eine eigene APK, die er von Hand aufs Handy lädt und installiert.
 Spezifikation: [android-app.md](../specs/android-app.md), User Stories 1, 2, 10 und 11; „Aufbau“, „Schlüssel auf dem Handy“, „App“, „APK“
 

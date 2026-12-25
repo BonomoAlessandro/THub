@@ -1,7 +1,7 @@
 # THub: App fürs Android-Handy
 
 > Status: `ready-for-agent`
-> Entstanden am 2026-12-24 aus dem Wunsch des Nutzers, seine THub-Sessions vom Handy aus zu steuern, „wichtig dabei wäre natürlich die Sicherheit“. Baut auf der [Fernsteuerung zwischen Rechnern](fernsteuerung.md) auf: Begriffe wie „Vermittler“, „Freigabe“, „Kopplung“, „Gastgeber“, „Gast“, „Steuerung“, „Zuschauen“, „Spiegel“, „Bild“ und „Stand“ haben dort ihre Bedeutung. Umsetzung in den Tickets 84 bis 93 ([docs/tickets](../tickets/README.md#android-app)).
+> Entstanden am 2026-12-24 aus dem Wunsch des Nutzers, seine THub-Sessions vom Handy aus zu steuern, „wichtig dabei wäre natürlich die Sicherheit“. Baut auf der [Fernsteuerung zwischen Rechnern](fernsteuerung.md) auf: Begriffe wie „Vermittler“, „Freigabe“, „Kopplung“, „Gastgeber“, „Gast“, „Steuerung“, „Zuschauen“, „Spiegel“, „Bild“ und „Stand“ haben dort ihre Bedeutung. Umsetzung in den Tickets 84 bis 94 ([docs/tickets](../tickets/README.md#android-app)).
 
 ## Problemstellung
 
@@ -26,6 +26,7 @@ Eine eigene App für mein Android-Handy. Sie ist ein weiterer Gast der bestehend
 - Nur Android, und nur für das eigene Handy (2026-12-24).
 - Keine Veröffentlichung im Google Play Store. Ziel ist allein eine eigene APK, die er von Hand aufs Handy lädt und installiert (2026-12-24).
 - Sicherheit geht vor Bequemlichkeit (2026-12-24).
+- Die App soll hochwertig, intuitiv und sauber aussehen, wie von einem professionellen Team entworfen und gebaut. Der Nutzer gibt das Aussehen an einem klickbaren Prototyp frei, bevor die Oberfläche entsteht (2026-12-25, Ticket 94).
 
 Alles Übrige ist beim Schreiben festgelegt. Wer davon abweicht, begründet es in den „Hinweisen aus der Umsetzung“.
 

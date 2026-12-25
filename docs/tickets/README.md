@@ -1,6 +1,6 @@
 # Tickets für THub 2
 
-Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, die sich einzeln umsetzen lassen. Die Tickets 41 bis 48 setzen die eigene Spezifikation der [Aufgaben](../specs/aufgaben.md) um (siehe [unten](#aufgaben)). Die Tickets 52 bis 55 setzen die Spezifikation [Mehrere Claude-Konten](../specs/claude-konten.md) um (siehe [unten](#claude-konten)). Die Tickets 59 bis 72 setzen die Spezifikation [Fernsteuerung zwischen Rechnern](../specs/fernsteuerung.md) um (siehe [unten](#fernsteuerung)). Die Tickets 84 bis 93 setzen die Spezifikation [App fürs Android-Handy](../specs/android-app.md) um (siehe [unten](#android-app)). Jedes Ticket ist ein durchgehender Schnitt (Kern, Oberfläche, Tests) und lässt sich für sich prüfen.
+Die Tickets zerlegen die [Spezifikation](../specs/termhub-v2.md) in Abschnitte, die sich einzeln umsetzen lassen. Die Tickets 41 bis 48 setzen die eigene Spezifikation der [Aufgaben](../specs/aufgaben.md) um (siehe [unten](#aufgaben)). Die Tickets 52 bis 55 setzen die Spezifikation [Mehrere Claude-Konten](../specs/claude-konten.md) um (siehe [unten](#claude-konten)). Die Tickets 59 bis 72 setzen die Spezifikation [Fernsteuerung zwischen Rechnern](../specs/fernsteuerung.md) um (siehe [unten](#fernsteuerung)). Die Tickets 84 bis 94 setzen die Spezifikation [App fürs Android-Handy](../specs/android-app.md) um (siehe [unten](#android-app)). Jedes Ticket ist ein durchgehender Schnitt (Kern, Oberfläche, Tests) und lässt sich für sich prüfen.
 
 ## Spielregeln
 
@@ -275,8 +275,9 @@ flowchart LR
 
 ## Android-App
 
-Die Tickets 84 bis 93 setzen die [Spezifikation „App fürs Android-Handy“](../specs/android-app.md) um: eine eigene App, die als weiterer Gast der Fernsteuerung die Tabs von THub zeigt und steuert. Sie kommt nicht in den Google Play Store; Ziel ist eine eigene APK, die der Nutzer von Hand aufs Handy lädt und installiert. Begriffe wie „Hülle“, „Seite“, „Gast-Kern“, „Gerätezugang“, „Freischalten“ und „gesperrte Sitzung“ erklärt diese Spezifikation. Die Spielregeln oben und die der [Fernsteuerung](#fernsteuerung) gelten unverändert, dazu:
+Die Tickets 84 bis 94 setzen die [Spezifikation „App fürs Android-Handy“](../specs/android-app.md) um: eine eigene App, die als weiterer Gast der Fernsteuerung die Tabs von THub zeigt und steuert. Sie kommt nicht in den Google Play Store; Ziel ist eine eigene APK, die der Nutzer von Hand aufs Handy lädt und installiert. Begriffe wie „Hülle“, „Seite“, „Gast-Kern“, „Gerätezugang“, „Freischalten“ und „gesperrte Sitzung“ erklärt diese Spezifikation. Die Spielregeln oben und die der [Fernsteuerung](#fernsteuerung) gelten unverändert, dazu:
 
+- **Modelle** (Wunsch des Nutzers vom 2026-12-25): Wie die App aussieht, entwerfen Agenten mit Fable 5.2, höchstens zwei. Das gilt für Ticket 94 und für spätere Fragen des Aussehens. Alles andere, auch die Umsetzung des Entwurfs, entsteht mit Opus 5.6.
 - **Das Handy des Nutzers ist tabu:** Agenten sprechen es nie an, auch nicht, wenn es per USB angeschlossen ist. Jeder Aufruf von `adb` nennt ausdrücklich den eigenen Emulator (`-s emulator-…`). Was ein echtes Handy braucht, steht in der „Abnahme von Hand“.
 - **Emulator ohne Fenster und ohne Ton** (`-no-window -no-audio`), mit eigenem Gerät im Ordner des Agenten. Der Agent beendet nur, was er selbst gestartet hat, und schaltet dafür keine Windows-Funktion ein.
 - **Nichts von Google ausser dem SDK:** kein Google-Konto, kein Play Store, keine Play-Dienste, kein Firebase, keine Registrierung als Entwickler. Die Lizenzen des SDK nimmt der Nutzer selbst an.
@@ -289,19 +290,21 @@ Die Tickets 84 bis 93 setzen die [Spezifikation „App fürs Android-Handy“](.
 | 84 | [Vorprüfung: Android-App mit Wegwerf-Code](84-vorpruefung-android-app.md) | AFK, mit Messung auf dem Handy | – | offen |
 | 85 | [Umbau: Der Gast-Kern läuft auch ohne Node](85-gast-kern-ohne-node.md) | AFK | 84 | offen |
 | 86 | [Vermittler: eigener Zugang pro Handy, der sich sperren lässt](86-geraetezugang-beim-vermittler.md) | AFK | 84 | offen |
-| 87 | [App-Hülle und eine APK zum Installieren](87-app-huelle-und-apk.md) | AFK | 84 | offen |
+| 87 | [App-Hülle und eine APK zum Installieren](87-app-huelle-und-apk.md) | AFK | 84, 94 | offen |
 | 88 | [Handy koppeln und die Tabs sehen](88-handy-koppeln-und-tabs-sehen.md) | AFK | 85, 86, 87 | offen |
 | 89 | [Freischalten mit Fingerabdruck, durchgesetzt vom Rechner](89-freischalten-mit-fingerabdruck.md) | AFK | 88 | offen |
 | 90 | [Terminal auf dem Handy mitsehen](90-terminal-auf-dem-handy-mitsehen.md) | AFK | 89 | offen |
 | 91 | [Vom Handy aus steuern](91-vom-handy-aus-steuern.md) | AFK | 90 | offen |
 | 92 | [Hinweise auf dem Handy, auch im Hintergrund](92-hinweise-auf-dem-handy.md) | AFK | 90, Messung aus 84 | offen |
 | 93 | [Android-App: echter Vermittler, Handbuch, Abnahme auf dem Handy](93-android-app-abnahme.md) | HITL | 91, 92 | offen |
+| 94 | [Klickbarer Design-Prototyp der Android-App](94-design-prototyp-android-app.md) | HITL | – | in Arbeit |
 
 ```mermaid
 flowchart LR
   T84[84 Vorprüfung] --> T85[85 Gast-Kern ohne Node]
   T84 --> T86[86 Gerätezugang]
   T84 --> T87[87 Hülle + APK]
+  T94[94 Design-Prototyp] --> T87
   T85 --> T88[88 Koppeln + Tabs]
   T86 --> T88
   T87 --> T88
@@ -313,6 +316,7 @@ flowchart LR
   T92 --> T93
 ```
 
+- **94 zuerst oder neben 84:** Der Nutzer gibt das Aussehen am Prototyp frei, bevor mit 87 die erste Oberfläche entsteht. Die Tickets 87 bis 92 folgen ihm.
 - **Parallel möglich:** 85, 86 und 87 nach der Vorprüfung; 91 und 92 nebeneinander, nacheinander zusammenführen (beide ändern Gastgeber-Seite und Kern).
 - **Ab Ticket 87** gibt es eine APK zum Installieren, **ab 90** sieht man die Terminals, **ab 91** lassen sie sich steuern. 89 kommt bewusst vor 90: Das Handy bekommt nie Inhalt, bevor es sich freischalten muss.
 - **Der Vermittler bei Cloudflare** braucht fürs Handy eine neue Version (86). Der Nutzer lädt sie in 93 mit einem neuen Schlüssel von Cloudflare hoch; will er die App vorher mit seinem echten Vermittler ausprobieren, schon nach 88.
