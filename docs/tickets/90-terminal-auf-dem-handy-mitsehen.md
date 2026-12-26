@@ -3,7 +3,7 @@
 Status: `ready-for-agent` · Typ: AFK
 Blockiert durch: 89
 Herkunft: Spezifikation „App fürs Android-Handy“ vom 2026-12-24.
-Spezifikation: [android-app.md](../specs/android-app.md), User Stories 15 und 16; „Bedienung“; [fernsteuerung.md](../specs/fernsteuerung.md), „Spiegel und Bild“, „Übertragung und Limit“
+Spezifikation: [android-app.md](../specs/android-app.md), User Stories 15 und 16; „Bedienung“, „Gestaltung“; [fernsteuerung.md](../specs/fernsteuerung.md), „Spiegel und Bild“, „Übertragung und Limit“; Aussehen: `prototype/app/`, „Tab“
 
 ## Ziel
 
@@ -11,16 +11,17 @@ Ich tippe in der Übersicht auf einen Tab und sehe seinen Inhalt live, Claude eb
 
 ## Was gebaut wird
 
-1. **Tab öffnen:** Name, Status und Zurück oben, darunter das Terminal. Wischen vom Rand und die Zurück-Taste von Android führen zur Übersicht. Neben dem Namen wechselt man zum vorigen und nächsten Tab.
+1. **Tab öffnen:** Name, Status und Zurück oben, darunter das Terminal. Wischen vom Rand und die Zurück-Taste von Android führen zur Übersicht. Der Name öffnet das Blatt „Tabs auf Zuhause“ mit allen Tabs in der Reihenfolge der Leiste, eingerückt nach Gruppen, mit Status und Haken am gezeigten; Antippen wechselt.
 2. **Eigener Tab beim Zuschauen:** Die Gast-Seite meldet dem Gastgeber heute immer den gemeinsamen aktiven Tab. Für das Handy meldet sie den, den ich dort gewählt habe; der Gastgeber nimmt das schon an (`watch`). Der gemeinsame aktive Tab ändert sich dabei nicht, und ein pausierter Claude-Tab setzt nicht fort, sondern zeigt „pausiert“.
 3. **Ansicht:** xterm.js wie beim Notebook, aufgebaut aus dem Bild, danach alles ab der nächsten Nummer; Antworten an Programme bleiben unterdrückt.
-   - Spalten und Zeilen sind die des Rechners. Anfangs passt die ganze Breite auf den Bildschirm, soweit die Schrift lesbar bleibt; darunter gilt die kleinste lesbare Schrift, und man verschiebt den Ausschnitt.
+   - Vorgabe ist die Ausgabe umgebrochen auf die Breite des Handys, soweit Ticket 84 es für machbar befunden hat; am Rechner ändert sich nichts. „Originalbreite“ schaltet um und nennt die Spalten und Zeilen des Rechners.
+   - In Originalbreite passt anfangs die ganze Breite auf den Bildschirm, soweit die Schrift lesbar bleibt; darunter gilt die kleinste lesbare Schrift, und man verschiebt den Ausschnitt.
    - Zwei Finger ändern die Schrift, ein Finger blättert im Verlauf bzw. verschiebt den Ausschnitt. Ein Knopf springt ans Ende, wenn man nicht dort ist.
-   - Langes Drücken markiert, „Kopieren“ legt den Text in die Zwischenablage des Handys.
+   - Langes Drücken markiert; „Kopieren“ erscheint in der Leiste oben, nicht über dem Text, und legt den Text in die Zwischenablage des Handys.
    - Links: Tippen öffnet nach einer Rückfrage mit der ganzen Adresse. Zeigt sie auf den Rechner selbst, kommt der bestehende Hinweis.
 4. **Sparsam:** Ausgabe kommt nur für den angezeigten Tab, nur im Vordergrund und nur freigeschaltet. Quittungen und Rückstau wie beim Notebook. Ein Handy mit langsamer Verbindung bremst weder die Shell noch einen anderen Gast.
-5. **Unterbrochen:** Das letzte Bild wird blass, mit „Verbindung unterbrochen, wird neu aufgebaut“; danach kommt ein neues Bild.
-6. **Verbrauch** des Claude-Tabs mit Modell und Effort-Level in einer Zeile, ausklappbar.
+5. **Unterbrochen:** Das letzte Bild verliert die Farbe und bleibt lesbar, mit „Verbindung unterbrochen, wird neu aufgebaut“, ohne Netz am Handy mit diesem Grund; danach kommt ein neues Bild.
+6. **Verbrauch** des Claude-Tabs mit Modell und Effort-Level in einer Zeile, ausklappbar. Wird es eng, fällt das Effort-Level weg.
 7. **Doku:** `docs/entwicklung.md`.
 
 ## Akzeptanzkriterien

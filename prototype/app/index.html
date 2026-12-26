@@ -1,0 +1,50 @@
+<!doctype html>
+<!--
+  THub App, klickbarer Prototyp (Ticket 94). Kein Baukasten, kein Build, nichts aus dem Netz.
+
+  Am Rechner:  diese Datei im Browser öffnen. Das Handy steht in einem Rahmen, rechts die Steuerleiste.
+               Esc ist die Zurück-Geste.
+  Am Handy:    node prototype/app/serve.mjs  starten und die ausgegebene Adresse im Browser des Handys öffnen.
+               Die App füllt den Bildschirm; die Steuerleiste öffnet die kleine Lasche am rechten Rand.
+               Läuft auch eingebettet in einer fremden Seite (iframe), mit gesperrtem Speicher, in wenig Höhe
+               (etwa 360 × 600) und ohne die Zurück-Taste des Browsers: Alles lässt sich in der App selbst schliessen.
+  Direkt zu einem Zustand:  ?s=tab-ask&theme=light&w=360&o=land&fs=1.3&kb=1&tw=host&motion=reduce
+  Varianten:   ww=orig (Zuschauen in Originalbreite),
+               lag=1500 (Rechner bestätigt Gesendetes erst nach so vielen Millisekunden), frame=0|1 (ohne oder mit Rahmen)
+
+  styles.css, app.js, term.js, icons.js, data.js sind der Entwurf der App.
+  proto.css, proto.js, sys.js sind Rahmen, Steuerleiste und nachgemachtes Android.
+-->
+<html lang="de-CH" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#1d1d22" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>THub App · Prototyp</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./proto.css" />
+  </head>
+  <body>
+    <!-- Das nachgemachte Handy. Alles ausserhalb von #app gehört zum Prototyp oder zu Android, nicht zur App. -->
+    <div class="stage" id="stage">
+      <div class="phone-fit" id="phone-fit">
+        <div class="phone" id="phone">
+          <div class="screen" id="screen" data-orient="portrait">
+            <div class="app" id="app"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Steuerleiste des Prototyps: nicht Teil des Designs. -->
+    <aside class="proto" id="proto" aria-label="Prototyp-Steuerung"></aside>
+
+    <script src="./icons.js"></script>
+    <script src="./data.js"></script>
+    <script src="./term.js"></script>
+    <script src="./sys.js"></script>
+    <script src="./app.js"></script>
+    <script src="./proto.js"></script>
+  </body>
+</html>

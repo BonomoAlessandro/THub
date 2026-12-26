@@ -3,7 +3,7 @@
 Status: `ready-for-agent` · Typ: AFK, mit einer Messung auf dem Handy des Nutzers
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers vom 2026-12-24: eine App für sein Android-Handy, über die er seine THub-Sessions steuert, mit Sicherheit als wichtigstem Punkt. Kein Play Store, nur eine eigene APK, die er von Hand installiert.
-Spezifikation: [android-app.md](../specs/android-app.md), „Aufbau“, „Schlüssel auf dem Handy“, „APK“, „Verbindung im Hintergrund“, „Bedienung“
+Spezifikation: [android-app.md](../specs/android-app.md), „Aufbau“, „Schlüssel auf dem Handy“, „APK“, „Verbindung im Hintergrund“, „Bedienung“, „Gestaltung“
 
 ## Ziel
 
@@ -24,7 +24,9 @@ Die Spezifikation baut auf Annahmen, die niemand gemessen hat: dass der Gast-Ker
    - **Freischalt-Schlüssel:** ECDSA P-256 im Android Keystore mit Bestätigung bei jeder Benutzung, starke Biometrie oder Displaysperre; prüft `node:crypto` die Unterschrift? Was geschieht nach einem neuen Fingerabdruck und nach dem Entfernen der Displaysperre?
    - **Anmeldung ohne Kopfzeilen:** Der `WebSocket` eines WebView kann keine setzen. Plan: über `Sec-WebSocket-Protocol`, nie in der Adresse. Geht das mit dem Worker in `miniflare`, und kommt die Antwort auf die Frage nach dem Grund trotz fremder Herkunft (CORS) an?
    - **Claude auf dem Handy:** Bilder von Claude mit und ohne Vollbild, einer Rückfrage und einem Diff bei 40, 50 und 60 Spalten im Hochformat, dazu im Querformat und mit der Breite des Rechners samt verschiebbarem Ausschnitt. Claude läuft gegen den nachgemachten API-Server aus Ticket 49.
-4. **Entscheidungen:** Weicht ein Befund vom Plan ab, den Weg festlegen und in Spezifikation und betroffenen Tickets eintragen, besonders: Plan A oder B, Pakete für die Kryptografie, Abstand der Lebenszeichen, Breite beim Steuern.
+   - **Umgebrochen zuschauen:** Der freigegebene Entwurf zeigt beim Zuschauen die Ausgabe umgebrochen auf die Breite des Handys, ohne dass sich am Rechner etwas ändert. Geht das aus dem Bild des Spiegels, live und ohne falsche Zeilen, für eine Shell, für Claude ohne Vollbild und für ein Vollbildprogramm? Wo nicht, gilt dort die Originalbreite mit verschiebbarem Ausschnitt.
+   - **Schrift:** Passen mit Cascadia Mono in 12 px und `textZoom` 100 im WebView die 47, 55 und 64 Spalten bei 360, 412 und 480 dp?
+4. **Entscheidungen:** Weicht ein Befund vom Plan ab, den Weg festlegen und in Spezifikation und betroffenen Tickets eintragen, besonders: Plan A oder B, Pakete für die Kryptografie, Abstand der Lebenszeichen, Breite beim Steuern, Umbrechen beim Zuschauen.
 
 ## Akzeptanzkriterien
 

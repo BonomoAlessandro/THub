@@ -3,7 +3,7 @@
 Status: `ready-for-agent` · Typ: AFK
 Blockiert durch: 85, 86, 87
 Herkunft: Spezifikation „App fürs Android-Handy“ vom 2026-12-24.
-Spezifikation: [android-app.md](../specs/android-app.md), User Stories 3 bis 5, 8, 9 und 12 bis 14; „Gerätezugang beim Vermittler“, „Bedienung“ (Übersicht), „Was der Gast-Kern und das Protokoll neu brauchen“; [fernsteuerung.md](../specs/fernsteuerung.md), „Koppeln“
+Spezifikation: [android-app.md](../specs/android-app.md), User Stories 3 bis 5, 8, 9 und 12 bis 14; „Gerätezugang beim Vermittler“, „Bedienung“ (Übersicht, mehrere Rechner), „Gestaltung“, „Was der Gast-Kern und das Protokoll neu brauchen“; [fernsteuerung.md](../specs/fernsteuerung.md), „Koppeln“; Aussehen: `prototype/app/`, „Erster Start und Koppeln“, „Übersicht“, „Rechner und Verbindung“
 
 ## Ziel
 
@@ -18,8 +18,8 @@ Ich koppele das Handy mit meinem Rechner wie ein Notebook, mit Code und Prüfzah
 3. **Gerätezugang statt Zugangsschlüssel:** Einem Handy schickt der Rechner beim „Erlauben“ nur dessen Gerätezugang. Der volle Zugangsschlüssel verlässt den Rechner zu einem Handy nie.
 4. **Vermittler zu alt:** Läuft noch Version 1, bricht das Koppeln eines Handys vor der Prüfzahl ab. Rechner und App sagen, dass am Rechner „Vermittler aktualisieren …“ nötig ist.
 5. **Entfernen sperrt:** „Entfernen“ eines Handys am Rechner trennt es, löscht die Kopplung und sperrt die Kennung beim Vermittler. Ohne Verbindung zum Vermittler merkt sich THub das Sperren und holt es nach. Die Rückfrage sagt es: „Das Handy kommt danach auch nicht mehr zum Vermittler.“ Erneutes Koppeln desselben Handys hebt die Sperre auf.
-6. **Mehrere Rechner:** Die App hält mehrere Kopplungen über denselben Vermittler und wechselt oben zwischen ihnen. Ein Rechner an einem anderen Vermittler führt zur bestehenden Rückfrage beim Wechsel der Adresse.
-7. **Übersicht:** Rechner mit Verbindung (verbunden, wird verbunden, nicht erreichbar, nicht freigegeben, nicht mehr gekoppelt, Update nötig, Tageslimit), darunter die Tabs in der Reihenfolge der Leiste mit Gruppe, Farbe, Symbol und Status. „Wartet auf dich“ steht zuoberst, wenn es etwas gibt. Unten der Verbrauch von Session und Woche. Ein Tippen auf einen Tab führt erst ab Ticket 90 weiter.
+6. **Mehrere Rechner:** Die App hält mehrere Kopplungen über denselben Vermittler und wechselt oben zwischen ihnen. Sperre und Steuerung gelten je Rechner; der Wechsel ändert an beiden nichts. Was auf einem anderen Rechner wartet oder fertig ist, steht klein neben der Verbindung. Ein Rechner an einem anderen Vermittler führt zur bestehenden Rückfrage beim Wechsel der Adresse.
+7. **Übersicht:** Rechner mit Verbindung (verbunden, wird verbunden, unterbrochen, kein Netz am Handy, nicht erreichbar, nicht freigegeben, nicht mehr gekoppelt, Update nötig, Tageslimit), jeder Zustand ohne Tabs mit einem Satz, was zu tun ist. Nach einem Unterbruch bleibt der letzte Stand stehen, ohne Farbe und als solcher benannt. Darunter die Tabs in der Reihenfolge der Leiste mit Gruppe, Farbe, Symbol und Status. „Wartet auf dich“ steht zuoberst, wenn es etwas gibt, auch für einen API-Fehler. Unten der Verbrauch von Session und Woche. Ein Tippen auf einen Tab führt erst ab Ticket 90 weiter.
 8. **Einstellungen der App:** Name des Handys, gekoppelte Rechner mit „Entfernen“, Version.
 9. **Verbinden:** nur, solange die App im Vordergrund ist. Beim Verlassen trennt sie sich nach 30 Sekunden, beim Zurückkommen verbindet sie sich sofort. Der Hintergrund kommt mit Ticket 92.
 10. **Doku:** `docs/entwicklung.md` (Art des Geräts, Gerätezugang, Sperren).
@@ -33,7 +33,8 @@ Ich koppele das Handy mit meinem Rechner wie ein Notebook, mit Code und Prüfzah
 - [ ] Zwei gekoppelte Rechner in der App, Wechsel zwischen ihnen, einer nicht erreichbar.
 - [ ] Kopplungen aus 0.14.0 ohne Angabe der Art bleiben gültig; eine THub 0.14.0 liest die neue Datei, ohne sie zu verwerfen.
 - [ ] Vermittler in Version 1: klare Meldung auf beiden Seiten, nichts gespeichert.
-- [ ] Markup: Übersicht in jedem Zustand der Verbindung, leer, mit Gruppen, mit „Wartet auf dich“, lange Namen; am Desktop die Bestätigung und die Liste mit einem Handy.
+- [ ] Markup: Übersicht in jedem Zustand der Verbindung, leer, mit Gruppen, mit „Wartet auf dich“, lange Namen, über 30 Tabs; am Desktop die Bestätigung und die Liste mit einem Handy.
+- [ ] Jedes Bedienelement und jeder Status trägt einen Namen für TalkBack (Test am Markup).
 - [ ] Im Emulator gegen eine Test-App von THub und `relay:dev`: koppeln, Tabs erscheinen, ein neuer Tab und ein Statuswechsel kommen von selbst, App neu gestartet und noch gekoppelt, am Rechner entfernt. Bildschirmfotos hell und dunkel.
 - [ ] Typecheck, `npm test`, `npm run test:relay`, `npm run test:app` und der Build sind grün.
 

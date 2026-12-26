@@ -1,0 +1,995 @@
+/*
+ * THub App, Prototyp: alles, was nicht zur App gehört. Der Rahmen des Handys am Rechner, die Steuerleiste des Prototyps
+ * und das nachgemachte Android (Leiste oben, Gesten-Leiste, Tastatur, Dialoge, Sperrbildschirm, Benachrichtigungen).
+ * Die Gestaltung der App steht in styles.css.
+ */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  overflow: hidden;
+  background: #0d0d10;
+  color: #e6e6ea;
+  font: 13px/1.4 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* Am Rechner zeigt der Prototyp die App durchgehend in Segoe UI. Roboto ist dort oft nur mit einzelnen Schnitten
+   installiert; dann stünde Fliesstext in Roboto und Halbfettes in Segoe UI. Auf dem Handy bleibt es Roboto. */
+body:not(.device) {
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* ---------- Am Rechner: Handy im Rahmen ---------- */
+.stage {
+  position: fixed;
+  inset: 0 312px 0 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.phone-fit {
+  position: relative;
+}
+.phone {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 10px;
+  border-radius: 46px;
+  background: #060608;
+  box-shadow: 0 0 0 1px #2b2b31, 0 0 0 2px #060608, 0 0 0 3px #232328, 0 40px 90px rgba(0, 0, 0, 0.55);
+  transform-origin: 0 0;
+}
+body:not(.device) .phone .screen {
+  width: var(--w, 412px);
+  height: var(--h, 915px);
+  border-radius: 36px;
+  --it: var(--f-it, 36px);
+  --il: var(--f-il, 0px);
+  --ir: var(--f-ir, 0px);
+  --ib: var(--f-ib, 20px);
+}
+body:not(.device) .phone .screen[data-kb] {
+  --ib: 0px;
+}
+
+/* ---------- Auf dem Handy: ohne Rahmen ---------- */
+body.device {
+  background: var(--bg);
+}
+body.device .stage {
+  inset: 0;
+  display: block;
+}
+body.device .phone-fit,
+body.device .phone {
+  position: absolute;
+  inset: 0;
+  width: auto !important;
+  height: auto !important;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none !important;
+  background: none;
+}
+body.device .screen {
+  position: absolute;
+  inset: 0;
+}
+body.device .sb,
+body.device .cut,
+body.device .navpill {
+  display: none;
+}
+
+/* ---------- Nachgemachtes Android ---------- */
+.sysui {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  font-family: 'Google Sans', Roboto, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --sys-bg: #1f2024;
+  --sys-surface: #2b2c31;
+  --sys-key: #3b3c42;
+  --sys-key-fn: #2a2b30;
+  --sys-text: #e6e6ea;
+  --sys-text-2: #b4b5bd;
+  --sys-accent: #d6d7de;
+  --sys-on-accent: #1b1c20;
+}
+:root[data-theme='light'] .sysui {
+  --sys-bg: #e9ebf0;
+  --sys-surface: #ffffff;
+  --sys-key: #ffffff;
+  --sys-key-fn: #cdd1d9;
+  --sys-text: #1d1e22;
+  --sys-text-2: #55575f;
+  --sys-accent: #2a2b30;
+  --sys-on-accent: #ffffff;
+}
+:where(.sysui) button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+.sb {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--f-it, 36px);
+  padding: 0 24px 0 calc(26px + var(--f-il, 0px));
+  color: var(--text);
+  font: 500 14px/1 Roboto, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.screen[data-scene] .sb {
+  color: #fff;
+}
+.screen[data-scene='shade'] .sb {
+  color: var(--sys-text);
+}
+.sb-icons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.sb-icons svg {
+  height: 13px;
+  width: auto;
+}
+.cut {
+  position: absolute;
+  z-index: 7;
+  top: 8px;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border-radius: 50%;
+  background: #000;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.screen[data-orient='landscape'] .cut {
+  top: 50%;
+  left: 9px;
+  margin: -10px 0 0;
+}
+.navpill {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  height: 20px;
+}
+.screen[data-orient='landscape'] .navpill {
+  height: 16px;
+}
+.navpill i {
+  width: 108px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text);
+  opacity: 0.55;
+}
+.screen[data-scene='lockscreen'] .navpill i,
+.screen[data-scene='headsup'] .navpill i {
+  background: #fff;
+}
+.screen[data-kb] .navpill i {
+  background: var(--sys-text);
+}
+
+/* Bildschirmtastatur */
+.kbd {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 3px;
+  background: var(--sys-bg);
+  color: var(--sys-text);
+  pointer-events: auto;
+  user-select: none;
+  animation: kbd-in 0.22s cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+.kbd[hidden] {
+  display: none;
+}
+@keyframes kbd-in {
+  from { transform: translateY(40%); opacity: 0; }
+}
+.kb-sug {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  padding: 0 4px;
+}
+.kk-sug {
+  flex: 1 1 0;
+  height: 100%;
+  font-size: 15px;
+  color: var(--sys-text);
+  text-align: center;
+}
+.kk-sug + .kk-sug {
+  box-shadow: -1px 0 0 rgba(128, 128, 140, 0.25);
+}
+.kk-mic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+  color: var(--sys-text-2);
+}
+.kk-mic svg,
+.kk-hide svg,
+.kk svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.kk-mic.on {
+  color: #ef4444;
+}
+.kb-row {
+  display: flex;
+  padding: 0;
+}
+.kb-row.half {
+  padding: 0 5%;
+}
+.kk {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 44px;
+  margin: 4px 2.5px;
+  border-radius: 6px;
+  background: var(--sys-key) !important;
+  font-size: 20px;
+  line-height: 1;
+  text-align: center;
+}
+.kk:active {
+  filter: brightness(1.35);
+}
+.kk.fn {
+  background: var(--sys-key-fn) !important;
+  font-size: 14px;
+}
+.kk.wide {
+  flex-grow: 1.5;
+}
+.kk.space {
+  flex-grow: 5;
+  font-size: 13px;
+  color: var(--sys-text-2);
+}
+.kbd.shift .kk[data-c] {
+  text-transform: uppercase;
+}
+.kbd.shift .kk.space {
+  text-transform: none;
+}
+.kbd.shift .kk[data-shift] {
+  background: var(--sys-accent) !important;
+  color: var(--sys-on-accent);
+}
+.kb-foot {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 14px;
+}
+.kk-hide {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 30px;
+  color: var(--sys-text-2);
+}
+.screen[data-orient='landscape'] .kb-sug {
+  height: 32px;
+}
+.screen[data-orient='landscape'] .kk {
+  height: 32px;
+  margin: 3px 2.5px;
+  font-size: 17px;
+}
+.screen[data-orient='landscape'] .kb-foot {
+  height: 20px;
+}
+.screen[data-orient='landscape'] .kbd {
+  padding: 0 12% 0 calc(12% + var(--f-il, 0px));
+}
+
+/* Dialoge von Android */
+.sys-modal {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  pointer-events: auto;
+  color: var(--sys-text);
+}
+.sys-modal[hidden],
+.sys-scene[hidden],
+.sys-toast[hidden] {
+  display: none;
+}
+.sys-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transition: opacity 0.2s linear;
+}
+.sys-modal.open .sys-scrim {
+  opacity: 1;
+}
+.bio {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 24px calc(14px + var(--ib));
+  border-radius: 28px 28px 0 0;
+  background: var(--sys-surface);
+  text-align: center;
+  transform: translateY(105%);
+  transition: transform 0.22s cubic-bezier(0.3, 0, 0.8, 0.15);
+}
+.sys-modal.open .bio {
+  transform: none;
+  transition: transform 0.36s cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+.screen[data-orient='landscape'] .bio {
+  left: 50%;
+  right: auto;
+  width: 420px;
+  margin-left: -210px;
+  padding-top: 14px;
+}
+.bio-app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--sys-text-2);
+}
+.bio h2 {
+  margin: 14px 0 0;
+  font: 400 24px/1.25 'Google Sans', Roboto, 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+}
+.bio p {
+  margin: 8px 0 0;
+  max-width: 300px;
+  color: var(--sys-text-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.bio-sensor {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-top: 26px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sys-text) 9%, transparent) !important;
+  color: var(--sys-text);
+  transition: background 0.2s, color 0.2s, transform 0.2s;
+}
+.screen[data-orient='landscape'] .bio-sensor {
+  width: 56px;
+  height: 56px;
+  margin-top: 12px;
+}
+.bio-sensor svg {
+  width: 36px;
+  height: 36px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bio-sensor:active {
+  transform: scale(0.95);
+}
+.bio-sensor.ok {
+  background: #1f9d55 !important;
+  color: #fff;
+}
+.bio-sensor.ok svg {
+  stroke-width: 2.4;
+}
+.bio-hint {
+  margin-top: 12px;
+  color: var(--sys-text-2);
+  font-size: 13px;
+}
+.bio-acts {
+  display: flex;
+  justify-content: space-between;
+  align-self: stretch;
+  margin-top: 18px;
+}
+.bio-acts button {
+  min-height: 48px;
+  padding: 0 12px;
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--sys-text);
+}
+.perm {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(320px, calc(100% - 48px));
+  padding: 24px 20px 16px;
+  border-radius: 28px;
+  background: var(--sys-surface);
+  text-align: center;
+  transform: translate(-50%, -46%) scale(0.96);
+  opacity: 0;
+  transition: transform 0.24s cubic-bezier(0.05, 0.7, 0.1, 1), opacity 0.16s;
+}
+.sys-modal.open .perm {
+  transform: translate(-50%, -50%);
+  opacity: 1;
+}
+.perm-ic svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--sys-text-2);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.perm h2 {
+  margin: 12px 0 18px;
+  font: 400 20px/1.3 'Google Sans', Roboto, 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+}
+.perm-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.perm-acts button {
+  min-height: 52px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sys-text) 9%, transparent) !important;
+  font-weight: 500;
+  font-size: 14px;
+}
+
+/* Sperrbildschirm, Startbildschirm mit Banner, Benachrichtigungsleiste */
+.sys-scene {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 0.22s linear;
+  color: #fff;
+}
+.sys-scene.open {
+  opacity: 1;
+}
+.sys-scene.lockscreen {
+  background: #0a0b0e;
+}
+.sys-scene.headsup {
+  background: #31343c;
+}
+.sys-scene.shade {
+  background: var(--sys-bg);
+  color: var(--sys-text);
+}
+.ls {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: calc(var(--it) + 34px) calc(18px + var(--ir)) calc(var(--ib) + 22px) calc(18px + var(--il));
+}
+.ls-date {
+  padding: 0 8px;
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.82);
+}
+.ls-clock {
+  padding: 0 6px;
+  font: 300 76px/1.05 'Google Sans', Roboto, 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.screen[data-orient='landscape'] .ls {
+  padding-top: calc(var(--it) + 4px);
+}
+.screen[data-orient='landscape'] .ls-clock {
+  font-size: 44px;
+}
+.ls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 26px;
+}
+.screen[data-orient='landscape'] .ls-list {
+  margin-top: 10px;
+  max-width: 460px;
+}
+.ls-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: auto;
+  color: rgba(255, 255, 255, 0.66);
+  font-size: 13px;
+}
+.ls-foot svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.notif {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 16px !important;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.13) !important;
+  text-align: left;
+  box-sizing: border-box;
+}
+.notif.silent {
+  min-height: 52px;
+  border-radius: 20px;
+}
+.notif-chip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  --notif-cut: #2d2f36;
+}
+.notif.silent .notif-chip {
+  width: 26px;
+  height: 26px;
+  margin: 0 4px;
+}
+.notif-ic {
+  width: 18px;
+  height: 18px;
+}
+.notif.silent .notif-ic {
+  width: 15px;
+  height: 15px;
+}
+.notif-txt {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.notif-meta {
+  font-size: 12px;
+  opacity: 0.72;
+}
+.notif-title {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.notif-text {
+  font-size: 14px;
+  line-height: 1.3;
+  opacity: 0.8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notif.silent .notif-meta {
+  display: none;
+}
+.notif.silent .notif-title {
+  font-size: 14px;
+  font-weight: 400;
+}
+.notif-act {
+  flex: none;
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.home {
+  position: relative;
+  height: 100%;
+  padding: calc(var(--it) + 120px) 30px 0;
+}
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 30px 0;
+  justify-items: center;
+  opacity: 0.5;
+}
+.home-grid i,
+.home-dock i {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+}
+.home-dock {
+  position: absolute;
+  left: 30px;
+  right: 30px;
+  bottom: calc(var(--ib) + 34px);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  justify-items: center;
+  opacity: 0.5;
+}
+.screen[data-orient='landscape'] .home {
+  padding-top: calc(var(--it) + 90px);
+}
+.screen[data-orient='landscape'] .home-grid {
+  display: none;
+}
+.hu-list {
+  position: absolute;
+  left: calc(10px + var(--il));
+  right: calc(10px + var(--ir));
+  top: calc(var(--it) + 6px);
+  animation: headsup-in 0.42s cubic-bezier(0.05, 0.7, 0.1, 1) 0.25s both;
+}
+.screen[data-orient='landscape'] .hu-list {
+  left: 50%;
+  right: auto;
+  width: 440px;
+  margin-left: -220px;
+}
+@keyframes headsup-in {
+  from { transform: translateY(-130%); }
+}
+.hu-list .notif {
+  background: var(--sys-surface) !important;
+  color: var(--sys-text);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.hu-list .notif-chip,
+.shade .notif-chip {
+  background: color-mix(in srgb, var(--sys-text) 12%, transparent);
+  color: var(--sys-text);
+  --notif-cut: var(--sys-surface);
+}
+.shade {
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: calc(var(--it) + 10px) calc(12px + var(--ir)) calc(var(--ib) + 16px) calc(12px + var(--il));
+}
+.shade-qs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.shade-qs i {
+  display: flex;
+  align-items: center;
+  height: 56px;
+  padding: 0 20px;
+  border-radius: 28px;
+  background: var(--sys-surface);
+  font-style: normal;
+  font-size: 14px;
+  color: var(--sys-text-2);
+}
+.shade-qs i:first-child {
+  background: var(--sys-accent);
+  color: var(--sys-on-accent);
+}
+.shade-label {
+  padding: 18px 12px 8px;
+  font-size: 13px;
+  color: var(--sys-text-2);
+}
+.shade-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.shade .notif {
+  background: var(--sys-surface) !important;
+  color: var(--sys-text);
+  border-radius: 6px;
+}
+.shade .notif:first-child {
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+}
+.shade .notif:last-child {
+  border-bottom-left-radius: 24px;
+  border-bottom-right-radius: 24px;
+}
+.screen[data-orient='landscape'] .shade {
+  padding-left: 18%;
+  padding-right: 18%;
+}
+.sys-toast {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  bottom: calc(var(--ib) + 76px);
+  transform: translateX(-50%);
+  max-width: 80%;
+  padding: 10px 18px;
+  border-radius: 22px;
+  background: var(--sys-surface);
+  color: var(--sys-text);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  font-size: 14px;
+  white-space: nowrap;
+  animation: toast-in 0.18s ease-out;
+}
+.sys-toast.out {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(6px); }
+}
+
+/* ---------- Steuerleiste des Prototyps ---------- */
+.proto {
+  position: fixed;
+  z-index: 100;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 312px;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid #26262c;
+  background: #141418;
+  color: #e6e6ea;
+  font: 12.5px/1.4 'Segoe UI Variable Text', 'Segoe UI', Roboto, system-ui, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.proto * {
+  box-sizing: border-box;
+}
+.proto-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+}
+.proto-head b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.proto-head span {
+  color: #8f8f9c;
+  font-size: 11.5px;
+}
+.proto-close {
+  display: none;
+}
+.proto-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0 16px 20px;
+  scrollbar-width: thin;
+  scrollbar-color: #33333a transparent;
+}
+.proto h5 {
+  margin: 16px 0 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8f8f9c;
+}
+.proto-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.proto button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.pchip {
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid #2e2e35;
+  border-radius: 7px;
+  background: #1c1c21;
+  color: #d2d2d9;
+  text-align: left;
+}
+.pchip:hover {
+  background: #25252b;
+}
+.pchip[aria-pressed='true'] {
+  border-color: #e6e6ea;
+  background: #e6e6ea;
+  color: #141418;
+}
+.proto-note {
+  margin: 10px 0 0;
+  color: #8f8f9c;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.proto-handle {
+  display: none;
+}
+
+/* Auf dem Handy: eine unauffällige Lasche am rechten Rand öffnet die Steuerleiste als Blatt von unten. */
+body.device .proto-handle {
+  position: fixed;
+  z-index: 99;
+  right: 0;
+  top: 34%;
+  display: block;
+  width: 22px;
+  height: 64px;
+  border: 0;
+  padding: 0;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body.device .proto-handle::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  top: 12px;
+  bottom: 12px;
+  width: 4px;
+  border-radius: 2px;
+  background: #8a8a96;
+  opacity: 0.45;
+}
+body.device .proto {
+  top: auto;
+  left: 0;
+  width: auto;
+  max-height: 72%;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
+  transform: translateY(105%);
+  transition: transform 0.28s cubic-bezier(0.05, 0.7, 0.1, 1);
+  font-size: 14px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+body.device.proto-open .proto {
+  transform: none;
+}
+body.device .proto-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px -8px 0;
+  border: 0;
+  background: none;
+  font-size: 22px;
+  color: #b4b4be;
+}
+body.device .pchip {
+  min-height: 40px;
+  padding: 6px 12px;
+}
+body.device .only-frame {
+  display: none;
+}
+body:not(.device) .only-device {
+  display: none;
+}
+
+/* Beim Öffnen auf dem Handy: kurzer Hinweis auf die Lasche, hinter der die Steuerleiste steckt. */
+.proto-coach {
+  position: fixed;
+  z-index: 98;
+  right: 30px;
+  top: calc(34% + 32px);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: min(260px, calc(100vw - 60px));
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #e6e6ea;
+  color: #141418;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  font: 13px/1.35 Roboto, 'Segoe UI', system-ui, sans-serif;
+  text-align: left;
+  animation: coach-in 0.3s 0.5s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+}
+.proto-coach::after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  transform: translateY(-50%) rotate(45deg);
+}
+.proto-coach b {
+  font-weight: 600;
+}
+.proto-coach.out {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+body.proto-hint .proto-handle::after {
+  opacity: 1;
+  background: #e6e6ea;
+  animation: coach-pulse 1s ease-in-out 0.5s 5;
+}
+@keyframes coach-in {
+  from { opacity: 0; transform: translateY(-50%) translateX(10px); }
+}
+@keyframes coach-pulse {
+  50% { transform: scaleX(2); }
+}
+
+/* ?panel=0: nur das Handy, für Bilder. */
+body.no-panel .proto,
+body.no-panel .proto-handle {
+  display: none;
+}
+body.no-panel .stage {
+  inset: 0;
+}

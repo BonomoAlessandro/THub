@@ -297,7 +297,7 @@ Die Tickets 84 bis 94 setzen die [Spezifikation „App fürs Android-Handy“](.
 | 91 | [Vom Handy aus steuern](91-vom-handy-aus-steuern.md) | AFK | 90 | offen |
 | 92 | [Hinweise auf dem Handy, auch im Hintergrund](92-hinweise-auf-dem-handy.md) | AFK | 90, Messung aus 84 | offen |
 | 93 | [Android-App: echter Vermittler, Handbuch, Abnahme auf dem Handy](93-android-app-abnahme.md) | HITL | 91, 92 | offen |
-| 94 | [Klickbarer Design-Prototyp der Android-App](94-design-prototyp-android-app.md) | HITL | – | in Arbeit |
+| 94 | [Klickbarer Design-Prototyp der Android-App](94-design-prototyp-android-app.md) | HITL | – | erledigt |
 
 ```mermaid
 flowchart LR
@@ -316,7 +316,7 @@ flowchart LR
   T92 --> T93
 ```
 
-- **94 zuerst oder neben 84:** Der Nutzer gibt das Aussehen am Prototyp frei, bevor mit 87 die erste Oberfläche entsteht. Die Tickets 87 bis 92 folgen ihm.
+- **94 ist freigegeben** (2026-12-26). Die Tickets 87 bis 92 folgen dem Prototyp in `prototype/app/` und dem Abschnitt „Gestaltung“ der Spezifikation.
 - **Parallel möglich:** 85, 86 und 87 nach der Vorprüfung; 91 und 92 nebeneinander, nacheinander zusammenführen (beide ändern Gastgeber-Seite und Kern).
 - **Ab Ticket 87** gibt es eine APK zum Installieren, **ab 90** sieht man die Terminals, **ab 91** lassen sie sich steuern. 89 kommt bewusst vor 90: Das Handy bekommt nie Inhalt, bevor es sich freischalten muss.
 - **Der Vermittler bei Cloudflare** braucht fürs Handy eine neue Version (86). Der Nutzer lädt sie in 93 mit einem neuen Schlüssel von Cloudflare hoch; will er die App vorher mit seinem echten Vermittler ausprobieren, schon nach 88.

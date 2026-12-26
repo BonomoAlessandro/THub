@@ -26,7 +26,8 @@ Eine eigene App für mein Android-Handy. Sie ist ein weiterer Gast der bestehend
 - Nur Android, und nur für das eigene Handy (2026-12-24).
 - Keine Veröffentlichung im Google Play Store. Ziel ist allein eine eigene APK, die er von Hand aufs Handy lädt und installiert (2026-12-24).
 - Sicherheit geht vor Bequemlichkeit (2026-12-24).
-- Die App soll hochwertig, intuitiv und sauber aussehen, wie von einem professionellen Team entworfen und gebaut. Der Nutzer gibt das Aussehen an einem klickbaren Prototyp frei, bevor die Oberfläche entsteht (2026-12-25, Ticket 94).
+- Die App soll hochwertig, intuitiv und sauber aussehen, wie von einem professionellen Team entworfen und gebaut. Der Nutzer gibt das Aussehen an einem klickbaren Prototyp frei, bevor die Oberfläche entsteht (2026-12-25, Ticket 94). Freigegeben hat er ihn am 2026-12-26; er liegt in `prototype/app/`.
+- Im geöffneten Tab wechselt man über den Namen zum nächsten: Er öffnet eine Liste aller Tabs mit ihrem Status. Pfeile ‹ › gibt es nicht (2026-12-26).
 
 Alles Übrige ist beim Schreiben festgelegt. Wer davon abweicht, begründet es in den „Hinweisen aus der Umsetzung“.
 
@@ -123,8 +124,9 @@ Ein gekoppeltes Handy hat dieselbe Macht wie ein gekoppelter Rechner: Es kann au
 3. Der Gastgeber prüft die Unterschrift und schaltet frei. Jeder Zufall gilt einmal und höchstens 60 Sekunden.
 
 - **Gesperrt** bekommt das Handy nur Name und Status der Tabs, Gruppen, Erreichbarkeit und Hinweise ohne freie Texte (kein Text von Claude, keine offenen Punkte). Es darf freischalten, melden, ob es im Vordergrund ist, und einen Hinweis wegklicken. Alles andere übergeht der Gastgeber: Bild, Ausgabe, Eingaben, Befehle zu Tabs, Ordner, Zwischenablage.
+- **Je Rechner:** Jeder Rechner verlangt seine eigene Freischaltung. „Jetzt sperren“ in der App sperrt alle. Die Sperre sagt, was der Rechner trotzdem schickt: Namen und Status der Tabs.
 - **Ende:** Der Gastgeber sperrt wieder, sobald die App fünf Minuten nicht im Vordergrund war oder die Sitzung so lange unterbrochen ist, sonst nach höchstens zwölf Stunden. Ein kürzerer Unterbruch, etwa beim Wechsel von WLAN zu Mobilfunk, verlangt keinen neuen Fingerabdruck. Die Zeit misst der Gastgeber.
-- **Mit dem Sperren** geht auch die Steuerung an den eigenen Rechner zurück, und die Terminals bekommen dessen Grösse wieder.
+- **Die Steuerung** geht schon vorher an den eigenen Rechner zurück: eine Minute, nachdem die App den Vordergrund verlassen hat oder die Sitzung abriss, spätestens mit dem Sperren. Die Terminals bekommen dann dessen Grösse wieder. Auch diese Zeit misst der Gastgeber.
 - **Rechner als Gast** betrifft das nicht. Dort bleibt es bei der Entscheidung, dass die Windows-Anmeldung genügt.
 - **Kein Umgehen:** Ob ein Gast ein Handy ist, steht beim Gastgeber in der Kopplung, nicht in dem, was der Gast beim Verbinden sagt.
 
@@ -170,7 +172,8 @@ Das Handbuch nennt alle drei.
 
 ## Verbindung im Hintergrund
 
-- **Dienst im Vordergrund:** Solange „Im Hintergrund verbunden bleiben“ an ist, hält ein Dienst der App die Verbindung, mit der von Android verlangten ständigen Benachrichtigung in einem stillen Kanal.
+- **Dienst im Vordergrund:** Solange „Im Hintergrund verbunden bleiben“ an ist, hält ein Dienst der App die Verbindung, mit der von Android verlangten ständigen Benachrichtigung in einem stillen Kanal: „Verbunden mit Zuhause“ bzw. „Verbunden mit 2 Rechnern“, mit „Trennen“. Auf dem Sperrbildschirm steht sie nicht, denn sie nennt den Rechner.
+- **Einschalten:** Die Vorgabe ist aus. Nach dem ersten Koppeln fragt die App einmal „Soll sich das Handy melden?“. Lehnt man ab, steht in der Übersicht eine Zeile „Hinweise sind aus“ mit „Einschalten“, die sich wegklicken lässt.
 - **Schlafendes Handy:** Im Ruhezustand (Doze) nimmt Android gewöhnlichen Apps das Netz weg. Die App bittet deshalb um die Ausnahme von der Akku-Optimierung. Google rät von eigenen Dauerverbindungen ab und empfiehlt den eigenen Dienst; für eine App ohne Play Store ist das eine Empfehlung, keine Schranke.
 - **Lebenszeichen:** Ein Rechner meldet sich alle 60 Sekunden und gilt nach 150 Sekunden als verschwunden. Ein Handy müsste dafür ständig aufwachen. Mit einem Gerätezugang nennt es deshalb beim Verbinden seine eigene Frist, höchstens 30 Minuten. Welcher Abstand im Mobilfunk hält, misst Ticket 84.
 - **Sparsam:** Ist die App nicht im Vordergrund, schickt der Gastgeber nur Hinweise und dazu den Stand, wenn ein Hinweis ihn braucht, nicht jede Änderung. Das schont Akku und Tageslimit.
@@ -188,13 +191,81 @@ Welche Hinweise ein Gast bekommt, regelt die [Fernsteuerung](fernsteuerung.md#hi
 
 ## Bedienung
 
-- **Hochformat zuerst,** Querformat geht auch. Hell und dunkel nach dem Handy, Farben und Symbole wie auf dem Desktop.
-- **Übersicht:** oben Rechner und Verbindung, darunter die Tabs in der Reihenfolge der Leiste mit ihren Gruppen; ein Abschnitt „Wartet auf dich“ steht zuoberst, wenn es etwas gibt. Der Aufgaben-Tab fehlt wie bei jedem Gast.
-- **Tab:** oben Name, Status und Zurück, in der Mitte das Terminal, unten Eingabezeile und Tastenreihe. Beim Zuschauen steht dort stattdessen „Zuhause steuert“ mit „Steuern“.
+Wie jede Ansicht aussieht und welche Worte darin stehen, zeigt der freigegebene Prototyp (`prototype/app/index.html`, im Browser öffnen). Hier stehen die Regeln dahinter.
+
+- **Hochformat zuerst,** Querformat geht auch; dann stehen die Tasten rechts neben dem Terminal. Hell und dunkel nach dem Handy.
+- **Übersicht:** oben der Rechner mit seiner Verbindung, darunter „Wartet auf dich“, wenn es etwas gibt, dann alle Tabs in der Reihenfolge der Leiste mit ihren Gruppen, unten der Verbrauch und „Neuer Tab“. Ein API-Fehler gehört in „Wartet auf dich“, weil es ohne mich nicht weitergeht. Der Aufgaben-Tab fehlt wie bei jedem Gast.
+- **Mehrere Rechner:** Der Name oben öffnet die Liste der Rechner. Was auf einem anderen fertig ist oder wartet, steht klein neben der Verbindung („Büro: 1 fertig“). Der Wechsel gibt die Steuerung nicht ab; die Übersicht sagt dann „Du steuerst noch Zuhause“ mit „Abgeben“.
+- **Tab:** oben Zurück, Name mit Status und das Menü, in der Mitte das Terminal, unten beim Steuern „Du steuerst“ mit „Abgeben“, die Tastenreihe und die Eingabezeile. Beim Zuschauen steht unten stattdessen „Zuhause steuert“ mit „Steuern“.
+- **Tab wechseln:** Der Name öffnet ein Blatt „Tabs auf Zuhause“ in der Reihenfolge der Leiste. Was zu einer Gruppe gehört, ist eingerückt; auch die Tabs zugeklappter Gruppen stehen dort. Der gezeigte Tab trägt einen Haken.
 - **Zuschauen ist der Anfang:** Anders als ein Rechner übernimmt das Handy die Steuerung nie schon beim Öffnen. Der gemeinsame aktive Tab wechselt deshalb auch erst beim Steuern; beim Zuschauen zeigt das Handy einen Tab, ohne ihn am Rechner nach vorne zu holen.
-- **Breite:** Beim Steuern gilt die Grösse des Handys, wie bei jedem Gast. Taugt Claude bei 40 bis 60 Spalten nicht, bleibt die Breite des Rechners, und man verschiebt den Ausschnitt; das entscheidet Ticket 84 an Bildern.
-- **Eingabezeile statt Tippen ins Terminal:** Bildschirmtastaturen mit Autokorrektur und Diktat schicken keine einzelnen Tasten, und xterm.js kommt damit schlecht zurecht. Die Zeile ist ein gewöhnliches Textfeld. „Senden“ fügt den Text ein und schickt Enter, ein zweiter Knopf fügt nur ein.
-- **Tastenreihe:** Esc, Tab, Shift+Tab, Pfeile, Enter, Ctrl+C und „Ctrl“ für die nächste Taste.
+- **Pausierte Tabs** setzt das Handy nie von selbst fort, weder beim Ansehen noch beim Wechseln, während man steuert. Dort steht „Fortsetzen“; der Knopf übernimmt auch die Steuerung und sagt das.
+- **Breite beim Zuschauen:** umgebrochen auf die Breite des Handys, umschaltbar auf „Originalbreite“ mit verschiebbarem Ausschnitt. Ob sich die Ausgabe eines Vollbildprogramms brauchbar umbrechen lässt, klärt Ticket 84; sonst gilt überall die Originalbreite. Am Rechner ändert sich in beiden Fällen nichts.
+- **Breite beim Steuern:** Es gilt die Grösse des Handys, wie bei jedem Gast, umschaltbar im Menü des Tabs auf die Breite des Rechners. Taugt Claude bei 40 bis 60 Spalten nicht, ist diese die Vorgabe; das entscheidet Ticket 84 an Bildern.
+- **Eingabezeile statt Tippen ins Terminal:** Bildschirmtastaturen mit Autokorrektur und Diktat schicken keine einzelnen Tasten, und xterm.js kommt damit schlecht zurecht. Die Zeile ist ein gewöhnliches Textfeld. „Senden“ fügt den Text ein und schickt Enter, bei leerer Zeile nur Enter; „Ohne Enter“ fügt nur ein. „Verdecken“ macht die Zeile für Passwörter unlesbar.
+- **Gesendet ist erst, was der Rechner bestätigt hat:** Bis dahin bleibt der Text in der Zeile stehen, nach 300 ms mit „unterwegs“. Kommt keine Bestätigung, steht dort „Nicht gesendet“, und nachgeschickt wird nichts.
+- **Tastenreihe:** oben Esc, Tab, Shift+Tab, Ctrl+C und „Ctrl“, unten die vier Pfeile und Enter. „Ctrl“ gilt für genau eine nächste Taste: eine aus der Auswahl C, D, L, R, Z, O und B, die an die Stelle der Reihe tritt, oder ein Buchstabe der Bildschirmtastatur.
+- **Tastatur offen:** Verbrauch und „Du steuerst“ weichen dem Terminal, „Abgeben“ rückt in die Leiste oben.
+- **Steuerung weg:** Holt der Rechner sie zurück oder war ich über eine Minute weg, sagt es ein Satz über dem Terminal. Angefangener Text bleibt stehen, bis sich die App sperrt.
+- **Unterbruch:** Das letzte Bild bleibt lesbar, aber ohne Farbe, mit „Verbindung unterbrochen, wird neu aufgebaut“. Hat das Handy selbst kein Netz, steht das als eigener Grund da, nicht als Fehler des Rechners.
+
+## Gestaltung
+
+Freigegeben am 2026-12-26 mit dem Prototyp (Ticket 94). Dessen `styles.css` hält alle Werte als Design-Variablen; Ticket 87 übernimmt sie von dort. Masse sind dp (im WebView ein CSS-Pixel). `proto.css`, `proto.js` und `sys.js` gehören zum Rahmen des Prototyps und nicht zur App.
+
+**Grundsätze**
+
+- **Familie:** Status-Symbole, Status- und Projektfarben und die neutrale Hervorhebung ohne Akzentfarbe kommen unverändert aus `src/renderer/styles/tokens.css`. Abweichungen stehen unten in der Tabelle.
+- **Petrol heisst „du steuerst“,** und nur das. Leiste oben und unten tragen es, solange das Handy steuert, wie der Balken am Rechner.
+- **Statusfarben gehören Claude.** Die Verbindung ist neutral und unterscheidet sich durch Symbol und Worte. Kein Zustand hängt nur an der Farbe.
+- **Worte vor Symbolen:** Knöpfe sagen, was sie tun. Ein Symbol allein steht nur, wo es jeder kennt oder der Platz fehlt, und trägt dann einen Namen für TalkBack.
+
+**Farben, die es auf dem Desktop so nicht gibt**
+
+| Zweck | Dunkel | Hell |
+|---|---|---|
+| Hintergrund | `#1d1d22` | `#f3f3f6` |
+| Karte, Blatt | `#25252b` | `#ffffff` |
+| Erhöhte Fläche | `#2c2c32` | `#ffffff` |
+| „Du steuerst“ | `#0d3436` | `#cfeee9` |
+| Text zweiter und dritter Stufe | `#a1a1ad`, `#8f8f9b` | `#5b5b66`, `#6a6a75` |
+| Gefährlicher Knopf | `#dc2f36` | `#d32229` |
+| Status „pausiert“ | wie Desktop | `#7f7f8e` |
+| Terminal, abgeschwächter Text | `#8a8a96` | `#6e6e7a` |
+
+Text hat überall mindestens 4,5 : 1 Kontrast. Deshalb weichen die letzten beiden Zeilen vom Desktop ab.
+
+**Schrift**
+
+- **Oberfläche:** die Systemschrift (Roboto). Grössen 28 (Titel, 600), 20, 17, 16 (Zeilen), 15 (Text), 13 und 12, Tasten 14.
+- **Systemschrift vergrössert:** Alles wächst mit, Grosses weniger: 28 bis 130 %, 20 bis 145 %, 17 bis 160 %, 16 und 15 bis 180 %, 13 und 12 bis 200 %; in Leisten bis 130 %, auf Tasten bis 125 %, in der Eingabezeile bis 140 %. Ab 130 % steht „Einfügen“ beim Koppeln unter dem Feld statt darin.
+- **Terminal:** Cascadia Mono, in der APK mitgeliefert (SIL OFL 1.1, Lizenztext in der App), 12 px mit Zeilenhöhe 1,42. Das ergibt 47, 55 und 64 Spalten bei 360, 412 und 480 dp. Zwei Finger ändern sie von 7 bis 24. Der Systemschrift folgt sie nicht (`textZoom` 100), weil sonst die Spalten nicht stimmten.
+
+**Masse**
+
+| Was | dp |
+|---|---|
+| Seitenrand | 20, unter 400 dp Breite 16 |
+| Berührungsziel | mindestens 48 × 48 |
+| Leiste oben, Zeile | 56 |
+| Zeile in „Wartet auf dich“, Zeile der Einstellungen | 64, 60 |
+| Taste | 48 hoch, Abstand 6 |
+| Hauptknopf | 52 |
+| Schalter | 52 × 32 |
+| Status-Symbol | 20, Punkt darin 10 |
+| Projektfarbe | Streifen von 4 am linken Rand |
+| Radius: Chip, Taste, Feld und Knopf, grosser Knopf | 6, 10, 12, 14 |
+| Radius: Karte, Eingabezeile, Blatt | 18, 24, 26 |
+
+Wird es eng (unter 380 dp oder mit grosser Schrift), fällt in der Zeile des Verbrauchs zuerst das Effort-Level weg.
+
+**Bewegung**
+
+- Dauer: Druck 90 ms, kleine Wechsel 140, Standard 220, Ansicht 320, Blatt 360. Hinein `cubic-bezier(0.05, 0.7, 0.1, 1)`, hinaus `cubic-bezier(0.3, 0, 0.8, 0.15)`.
+- Die alte Ansicht ist weg, bevor die neue erscheint; nie liegen zwei übereinander.
+- Sperren geschieht ohne Übergang. Sind Animationen in Android ausgeschaltet, gibt es keine.
+
+**App-Symbol:** dasselbe wie am Rechner, zwei gestapelte Terminals auf Graphit (`resources/icon/`), als adaptives Symbol. In der Benachrichtigung steht seine einfarbige Form.
 
 ## Was der Gast-Kern und das Protokoll neu brauchen
 

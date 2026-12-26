@@ -3,7 +3,7 @@
 Status: `ready-for-agent` · Typ: AFK
 Blockiert durch: 90, dazu die Messung auf dem Handy aus 84 („Abnahme von Hand“)
 Herkunft: Spezifikation „App fürs Android-Handy“ vom 2026-12-24. Ohne Google Play Store und ohne dessen Dienste, deshalb auch ohne Push über Firebase.
-Spezifikation: [android-app.md](../specs/android-app.md), User Stories 9 und 22 bis 26; „Hinweise“, „Verbindung im Hintergrund“; [fernsteuerung.md](../specs/fernsteuerung.md), „Hinweise“
+Spezifikation: [android-app.md](../specs/android-app.md), User Stories 9 und 22 bis 26; „Hinweise“, „Verbindung im Hintergrund“; [fernsteuerung.md](../specs/fernsteuerung.md), „Hinweise“; Aussehen: `prototype/app/`, „Frage nach Hinweisen“, „Benachrichtigungen“, „Einstellungen“
 
 ## Ziel
 
@@ -12,8 +12,9 @@ Wartet Claude auf mich oder ist fertig, während ich nicht am Rechner bin, melde
 ## Was gebaut wird
 
 1. **Dienst im Vordergrund** in der Hülle, mit der Art aus Ticket 84 und dem Weg, den es für den Gast-Kern festgelegt hat. Er hält die Verbindung, solange „Im Hintergrund verbunden bleiben“ an ist.
-   - Die ständige Benachrichtigung von Android steht in einem stillen Kanal: „Verbunden mit Zuhause“ mit „Trennen“.
-   - Beim ersten Einschalten erklärt die App, wozu sie Benachrichtigungen und die Ausnahme von der Akku-Optimierung braucht, und öffnet dann die Dialoge von Android. Lehnt man ab, sagt sie, was dann nicht geht.
+   - Die ständige Benachrichtigung von Android steht in einem stillen Kanal: „Verbunden mit Zuhause“, bei mehreren „Verbunden mit 2 Rechnern“, mit „Trennen“. Auf dem Sperrbildschirm erscheint sie nicht.
+   - Nach dem ersten Koppeln fragt die App einmal „Soll sich das Handy melden?“. Ohne Hinweise steht in der Übersicht „Hinweise sind aus“ mit „Einschalten“, bis man die Zeile wegklickt.
+   - Beim ersten Einschalten erklärt die App, wozu sie Benachrichtigungen und die Ausnahme von der Akku-Optimierung braucht, und öffnet dann die Dialoge von Android. Lehnt man ab, sagt sie, was dann nicht geht, und führt in den Einstellungen zu denen von Android.
    - Nach dem Einschalten des Handys startet er wieder, soweit Android es erlaubt.
 2. **Lebenszeichen und Frist** mit den Werten aus Ticket 84. Bei wiederkehrendem Netz und beim Wechsel zwischen WLAN und Mobilfunk verbindet sich die App sofort neu, sonst mit wachsendem Abstand.
 3. **Sparsam im Hintergrund:** Das Handy meldet, dass es im Hintergrund ist. Der Gastgeber schickt ihm dann nur Hinweise und den Stand nur mit einem Hinweis, der ihn braucht, höchstens alle 5 Sekunden.
@@ -51,5 +52,5 @@ Wartet Claude auf mich oder ist fertig, während ich nicht am Rechner bin, melde
 - **Hält die Verbindung auf dem Handy des Nutzers laut Ticket 84 nicht,** vor der Umsetzung mit ihm klären: Hinweise nur bei offener App, oder ein anderer Weg wie Firebase (Google-Konto, eigenes Projekt, ein Schlüssel am Rechner; Google sieht dann, wann eine Nachricht kommt, aber nicht, was darin steht). Ohne seine Entscheidung keinen anderen Weg bauen.
 - Manche Hersteller beenden Dienste trotz Ausnahme. Was der Nutzer an seinem Handy dafür einstellen muss, gehört ins Handbuch (93).
 - Der Rechner muss dafür wach und freigegeben sein; das regelt das Wachhalten durch die Freigabe (Ticket 70).
-- **Sicherheit im Review:** was auf dem Sperrbildschirm, in der Benachrichtigung und im Protokoll von Android steht.
+- **Sicherheit im Review:** was auf dem Sperrbildschirm (auch die ständige Benachrichtigung nennt dort keinen Rechner), in der Benachrichtigung und im Protokoll von Android steht.
 - Fundstellen: `isVisible`, `markShownTabSeen`, `guestToasts` und `emitGuestToasts` in `src/main/workspace/workspace.ts`; `src/main/energy.ts` (`getSystemIdleTime`) und Port `Energy` in `workspace/ports.ts`; `src/main/remote/guestToasts.ts`, `hostSide.ts` (Versand des Stands).

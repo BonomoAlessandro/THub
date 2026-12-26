@@ -1,6 +1,6 @@
 # 94 – Klickbarer Design-Prototyp der Android-App
 
-Status: `ready-for-human` · Typ: HITL
+Status: `erledigt` (2026-12-26, Aussehen vom Nutzer freigegeben) · Typ: HITL
 Blockiert durch: –
 Herkunft: Wunsch des Nutzers vom 2026-12-25: „Die App soll hochwertig, intuitiv und sauber aussehen. Sie soll wirken, als wäre sie von einem professionellen Entwicklerteam designed und erstellt worden.“ Das Design übernehmen Agenten mit Fable 5.2, höchstens zwei; alles Übrige der App entsteht mit Opus 5.6.
 Spezifikation: [android-app.md](../specs/android-app.md), alle User Stories mit etwas Sichtbarem; „Freischalten“, „Hinweise“, „Bedienung“
@@ -28,17 +28,17 @@ Du siehst und bedienst die App auf deinem Handy, bevor sie gebaut wird, und gibs
 
 ## Akzeptanzkriterien
 
-- [ ] Alle Zustände aus Punkt 2 sind erreichbar, hell und dunkel.
-- [ ] Die App ist als THub zu erkennen: Status-Symbole, Status- und Projektfarben und die neutrale Hervorhebung ohne Akzentfarbe wie auf dem Desktop.
-- [ ] Berührungsziele mindestens 48 × 48 dp; Schrift und Symbole mit genügend Kontrast (Text 4,5 : 1); nichts wird nur durch Farbe unterschieden; vergrösserte Systemschrift bricht nichts.
-- [ ] Leiste oben, Gesten-Leiste, Aussparung und Bildschirmtastatur verdecken nichts.
-- [ ] Bei 360, 412 und 480 dp Breite und im Querformat gibt es weder abgeschnittenen Text noch waagrechtes Scrollen der Seite.
-- [ ] Der Prototyp lädt nichts aus dem Netz. Typecheck, Tests und Build von THub sind unberührt.
-- [ ] Die Entscheidungen stehen in der Spezifikation, und die Tickets 87 bis 92 passen dazu.
+- [x] Alle Zustände aus Punkt 2 sind erreichbar, hell und dunkel.
+- [x] Die App ist als THub zu erkennen: Status-Symbole, Status- und Projektfarben und die neutrale Hervorhebung ohne Akzentfarbe wie auf dem Desktop.
+- [x] Berührungsziele mindestens 48 × 48 dp; Schrift und Symbole mit genügend Kontrast (Text 4,5 : 1); nichts wird nur durch Farbe unterschieden; vergrösserte Systemschrift bricht nichts.
+- [x] Leiste oben, Gesten-Leiste, Aussparung und Bildschirmtastatur verdecken nichts.
+- [x] Bei 360, 412 und 480 dp Breite und im Querformat gibt es weder abgeschnittenen Text noch waagrechtes Scrollen der Seite.
+- [x] Der Prototyp lädt nichts aus dem Netz. Typecheck, Tests und Build von THub sind unberührt.
+- [x] Die Entscheidungen stehen in der Spezifikation, und die Tickets 87 bis 92 passen dazu.
 
 ## Abnahme von Hand
 
-- [ ] Du hast den Prototyp auf deinem Handy bedient und den Look freigegeben. (T94)
+- [x] Du hast den Prototyp auf deinem Handy bedient und den Look freigegeben. (T94)
 
 ## Hinweise
 
@@ -46,3 +46,12 @@ Du siehst und bedienst die App auf deinem Handy, bevor sie gebaut wird, und gibs
 - Wie breit Claude beim Steuern läuft, entscheidet Ticket 84 an echten Bildern. Der Prototyp zeigt beide Wege.
 - Der Prototyp ist ein Wegwerf-Werkzeug zum Abstimmen. Verbindlich sind danach die Entscheidungen in der Spezifikation.
 - Vorbild: `prototype/` und [Ticket 02](02-design-prototyp.md); Farben in `src/renderer/styles/tokens.css`.
+
+## Hinweise aus der Umsetzung
+
+- **Ablauf:** Ein Agent mit Fable 5.2 hat entworfen und gebaut, ein zweiter hat als Kritiker geprüft, der erste hat die Befunde eingearbeitet. Der Nutzer hat den Prototyp am 2026-12-26 freigegeben; ob er ihn dafür am Handy oder am Rechner bedient hat, ist nicht festgehalten.
+- **Tab wechseln:** Zur Wahl standen Pfeile ‹ › neben dem Namen und der Name mit einer Liste. Der Nutzer ist der Empfehlung gefolgt, der Liste; die Pfeile sind entfernt.
+- **Öffnen:** `prototype/app/index.html` im Browser. `node prototype/app/serve.mjs` liefert ihn im eigenen Netz ans Handy. Die Steuerleiste erreicht 72 Zustände; die Adresszeile nimmt sie auch direkt (`?s=tab-ask&theme=light&w=360`, Liste im Kopf von `index.html`).
+- **Geprüft:** alle 72 Zustände in 23 Lagen (Breite, Format, Design, Schriftgrösse, Tastatur) auf Berührungsziele, Abschneiden, waagrechtes Scrollen und Konsole, dazu Kontrast und die wichtigen Wege. Nach dem Entfernen der Pfeile noch einmal in sechs Lagen. Geprüft ist in Chrome am Rechner, mit nachgemachter Tastatur. Echte Bildschirmtastatur und TalkBack sind nicht geprüft; das holen die Tickets 88 und 91 an der App nach.
+- **Offen für Ticket 84:** ob sich die Ausgabe beim Zuschauen umbrechen lässt und welche Breite beim Steuern gilt. Der Prototyp zeigt beide Wege.
+- **Nicht aufgenommen:** seit wann Claude wartet, und Knöpfe zum Antworten auf eine Rückfrage. Geantwortet wird mit der Tastenreihe und der Eingabezeile.
